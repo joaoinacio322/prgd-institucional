@@ -1,0 +1,92 @@
+# PRGD — Plataforma de Relacionamento do Governo Digital
+
+Base nova para a ATI/PE, preparada para desenvolvimento pela equipe da PRGD e instalação em máquinas virtuais pela equipe de infraestrutura. **Versão 0.1.0: desenvolvimento e avaliação; ainda depende de homologação institucional.**
+
+O gestor entra com sua identidade institucional, usa um vínculo aprovado com o órgão e inscreve colaboradores nos eventos. Cadastrar um colaborador **não** cria acesso ao sistema. A equipe GRGD acompanha os eventos e as inscrições.
+
+## O que esta versão já faz
+
+- Cadastra órgãos, setores e colaboradores.
+- Cria eventos com responsável GRGD, período de inscrição, capacidade e público por órgão.
+- Confirma e cancela inscrições, preserva o histórico e exporta CSV.
+- Limita gestores ao órgão e, quando definido, ao setor autorizado.
+- Aprova e revoga vínculos; confere as permissões no servidor a cada operação.
+- Armazena dados e sessões no PostgreSQL e mantém trilha de alterações.
+- Oferece integração OIDC configurável para o serviço institucional ligado ao LDAP. A conexão real depende da ATI.
+
+## Tecnologias escolhidas
+
+| Parte               | Escolha                    | Para que serve                                                     |
+| ------------------- | -------------------------- | ------------------------------------------------------------------ |
+| Linguagem           | TypeScript                 | Mesma linguagem nas telas e no servidor, com verificação de tipos  |
+| Telas               | React + Vite               | Interface responsiva, em português, sem fontes ou scripts externos |
+| Servidor            | Node.js 24 + Fastify 5     | Regras de acesso, cadastros e inscrições                           |
+| Banco               | PostgreSQL 18              | Dados persistentes, relações e transações                          |
+| Login institucional | OpenID Connect             | Usa um provedor institucional que consulta o LDAP                  |
+| Instalação prevista | VM Linux + systemd + Nginx | Execução interna com HTTPS e serviço supervisionado                |
+
+É uma aplicação única com módulos separados. Não exige OpenShift nem Kubernetes. O GitHub guarda o código; a operação prevista ocorre dentro da infraestrutura da ATI. O modelo visual usa elementos institucionais como referência e ainda precisa de validação de marca e acessibilidade.
+
+Repositório privado: [joaoinacio322/prgd-institucional](https://github.com/joaoinacio322/prgd-institucional).
+
+## Começar no computador de desenvolvimento
+
+Requisitos: Node.js 24, npm e PostgreSQL 18. O Docker é **opcional**, usado abaixo apenas para facilitar o banco local.
+
+```bash
+cp .env.example .env
+# Edite a senha local no .env e na DATABASE_URL antes de continuar.
+npm ci
+docker compose up -d --wait
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Acesse `http://localhost:5173`. Escolha uma conta fictícia na tela de entrada. Experimente primeiro o administrador e depois um gestor de cada órgão fictício. A API fica em `127.0.0.1:3000`.
+
+Se já houver PostgreSQL instalado, crie um banco vazio `prgd_dev`, ajuste `DATABASE_URL` e pule o comando Docker. A credencial de proprietário no exemplo é exclusivamente para o banco local. Na ATI, use os papéis separados descritos em [instalação na VM](docs/instalacao-vm.md).
+
+O modo demonstrativo exige endereço local e é recusado em produção. O servidor de produção também recusa bancos com identidades fictícias. Use bancos separados para desenvolvimento, homologação e produção.
+
+## Comandos principais
+
+| Comando                 | Resultado                                                              |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `npm run dev`           | Inicia telas e API para desenvolvimento                                |
+| `npm run build`         | Verifica tipos e gera a versão compilada                               |
+| `npm start`             | Executa a versão compilada e serve as telas                            |
+| `npm run db:migrate`    | Aplica somente migrações novas, com credencial de proprietário         |
+| `npm run db:seed`       | Inclui dados fictícios somente em banco local de desenvolvimento       |
+| `npm run test:wasm`     | Testa regras e permissões com PostgreSQL em WASM, sem servidor externo |
+| `npm run test:postgres` | Executa a suíte em banco PostgreSQL nativo exclusivo de testes         |
+| `npm run format`        | Padroniza a formatação do código                                       |
+
+Para visualizar o resultado compilado localmente, mantenha `AUTH_MODE=development`, ajuste `APP_ORIGIN=http://localhost:3000`, execute `npm run build` e `npm start`. Não rode `npm run dev` simultaneamente na mesma porta.
+
+## Onde encontrar cada coisa
+
+```text
+apps/api/src/auth/       Login, sessões e autorização
+apps/api/src/modules/    Regras dos cadastros e eventos
+apps/web/src/pages/      Telas da aplicação
+db/migrations/          Evolução versionada do banco
+db/roles.sql            Permissões limitadas da aplicação
+scripts/                Migrações e provisionamento operados pela equipe
+tests/                  Verificações de acesso e integridade
+deploy/                 Modelos de instalação para a ATI
+docs/                   Arquitetura, operação e próximas entregas
+```
+
+- [Arquitetura e modelo dos dados](docs/arquitetura.md)
+- [Login institucional e aprovação de acesso](docs/identidade-e-acesso.md)
+- [Instalação, atualização e backup na VM](docs/instalacao-vm.md)
+- [Backlog por etapas e responsabilidades](docs/backlog.md)
+- [Guia de desenvolvimento e API](docs/desenvolvimento.md)
+- [Validação e limites da entrega](docs/validacao.md)
+
+## Antes de usar com pessoas reais
+
+A equipe precisa homologar o login institucional, executar os testes em PostgreSQL nativo, testar restauração de backup e validar acesso entre órgãos, acessibilidade e privacidade. Não foram recebidos endereços, credenciais ou certificados internos da ATI. Esta entrega não publica o sistema na rede da instituição.
+
+Os componentes utilizados conservam suas próprias licenças. A licença e a titularidade do código da PRGD devem ser definidas pela instituição antes de qualquer distribuição pública.
