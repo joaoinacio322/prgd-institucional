@@ -1,0 +1,50 @@
+let csrfToken: string | undefined;
+export function setCsrf(token?: string) {
+  csrfToken = token;
+}
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+async function request(path: string, body?: unknown) {
+  const response = await fetch(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    credentials: 'same-origin',
+    headers:
+      body === undefined
+        ? {}
+        : {
+            'Content-Type': 'application/json',
+            ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+          },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    let message = 'Não foi possível concluir a operação.',
+      code = 'REQUEST_FAILED';
+    try {
+      const data = await response.json();
+      message = data.error || message;
+      code = data.code || code;
+    } catch {}
+    throw new ApiError(message, code, response.status);
+  }
+  return response;
+}
+export async function api<T>(path: string, body?: unknown): Promise<T> {
+  return (await request(path, body)).json();
+}
+export async function exportRegistrations(body: Record<string, string>) {
+  const response = await request('/api/inscricoes/exportar', body);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'prgd-inscricoes.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

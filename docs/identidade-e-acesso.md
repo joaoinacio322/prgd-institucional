@@ -1,0 +1,61 @@
+# Identidade institucional e permissões
+
+## Caminho escolhido para o LDAP
+
+A implementação usa **OpenID Connect (OIDC)**. A ATI deve confirmar se já oferece um provedor de identidade integrado ao seu LDAP. Um produto como Keycloak é apenas uma possibilidade; não se presume que esteja instalado. O navegador autentica no provedor, e a PRGD recebe a confirmação da identidade.
+
+Se a ATI disponibilizar somente LDAP direto, há uma dependência a resolver: fornecer um provedor OIDC ou desenvolver e homologar um adaptador específico. **O código atual não implementa bind LDAP direto.** Não devemos inventar endereço do LDAP, formato de usuário ou mecanismo de senha.
+
+## Informações a solicitar à ATI
+
+| Informação                                          | Uso                                                        |
+| --------------------------------------------------- | ---------------------------------------------------------- |
+| URL HTTPS do emissor OIDC e descoberta              | Identifica e configura o provedor                          |
+| Cadastro de cliente confidencial                    | `client_id`, segredo e fluxo Authorization Code            |
+| URL definitiva da PRGD                              | Cadastrar retorno exato `https://DOMINIO/auth/callback`    |
+| Suporte a PKCE S256, `nonce`, `state` e `auth_time` | Protege o login e confirma autenticação recente            |
+| Suporte a `prompt=login` e `max_age=0`              | Reconfirma identidade antes de aprovar ou revogar vínculos |
+| `issuer` e `sub` estável das pessoas autorizadas    | Provisiona identidades sem associar contas por e-mail      |
+| Política de desligamento e atualização LDAP         | Define como comunicar bloqueios ao sistema                 |
+| Certificados e conectividade da VM                  | Permite HTTPS confiável até o provedor                     |
+
+Não enviar segredos por issue, arquivo do Git ou mensagem pública. O modelo `.env.production.example` contém somente valores ilustrativos.
+
+## Papéis da primeira versão
+
+| Papel                       | Pode fazer                                                              |
+| --------------------------- | ----------------------------------------------------------------------- |
+| Administrador PRGD          | Gerir órgãos, setores, vínculos e auditoria; executar funções GRGD      |
+| Equipe GRGD                 | Gerir colaboradores e eventos; consultar inscrições de todos os órgãos  |
+| Gestor de órgão / NSI       | Gerir colaboradores e inscrições do órgão; pode ser limitado a um setor |
+| Pessoa sem vínculo aprovado | Autenticar após provisionamento, sem acesso aos dados de negócio        |
+| Colaborador participante    | Ser inscrito por operador autorizado, sem necessidade de login          |
+
+O papel GRGD é global por definição nesta base. A instituição precisa confirmar quem pode recebê-lo. E-mail, domínio e grupo LDAP não promovem uma pessoa automaticamente. Concessões com validade expirada deixam de funcionar mesmo que continuem registradas como aprovadas no histórico.
+
+## Primeiro administrador, sem usuário e senha padrão
+
+1. Criar o banco institucional vazio e aplicar as migrações, conforme o guia de VM.
+2. Criar o primeiro órgão usando a credencial de proprietário e uma identificação UUID gerada pela equipe.
+3. Confirmar com a ATI o emissor e o `sub` exatos do administrador designado.
+4. Executar, como operador autorizado, com `MIGRATION_DATABASE_URL` disponível apenas nesse terminal:
+
+```bash
+npm run user:provision -- --name="Nome do administrador" --issuer="https://EMISSOR-CONFIRMADO" --subject="SUB-CONFIRMADO" --organizationId="UUID-DO-ORGAO"
+```
+
+`--organizationId` cria o **primeiro** vínculo administrativo e é recusado se já existir administrador ativo. A ação fica auditada. Não use esse mecanismo como recuperação rotineira de acesso; defina previamente um segundo administrador e procedimento institucional de recuperação.
+
+Para outra pessoa, use o mesmo comando **sem** `--organizationId`; ele cria identidade sem permissão. Depois, um administrador com autenticação recente aprova o vínculo pela tela. A ferramenta cria uma pessoa nova e não faz fusão com colaboradores existentes; unificação de registros é item do backlog.
+
+## Sessões e desligamentos
+
+- Cookie `HttpOnly`, `SameSite=Lax`, `Secure` em produção; identificador aleatório armazenado como hash no banco.
+- Prazo absoluto de sessão configurável, padrão 30 minutos. Não há renovação silenciosa nesta versão.
+- Mudanças exigem origem permitida e token CSRF; concessões exigem autenticação nos últimos cinco minutos.
+- O aplicativo não persiste access token, refresh token nem senha LDAP.
+- Revogar vínculo ou desativar identidade/pessoa na PRGD bloqueia novas operações.
+- Desativar somente no LDAP **não garante** encerramento imediato de uma sessão PRGD já aberta. Até existir integração de desligamento, a equipe deve revogar na PRGD e usar prazo de sessão compatível com sua política.
+- Sair encerra a sessão da PRGD; a sessão do provedor institucional pode continuar ativa. Logout federado e back-channel logout ficam para evolução.
+
+Na demonstração local, a autenticação recente começa ao escolher uma conta. Após cinco minutos, saia e entre novamente para testar a concessão de vínculos. Em produção, a tela oferece a reconfirmação pelo provedor institucional.

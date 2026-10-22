@@ -1,0 +1,23 @@
+[Unit]
+Description=PRGD - Plataforma de Relacionamento do Governo Digital
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=prgd
+Group=prgd
+WorkingDirectory=/opt/prgd/current
+EnvironmentFile=/etc/prgd/prgd.env
+ExecStart=/usr/bin/node /opt/prgd/current/dist/api/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,157 @@
+import Fastify from 'fastify';
+import cookie from '@fastify/cookie';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import staticFiles from '@fastify/static';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { Pool } from 'pg';
+import { ZodError } from 'zod';
+import type { Config } from './config.js';
+import { viewerFor } from './auth/access.js';
+import { SESSION_COOKIE } from './auth/session.js';
+import { ensure, AppError } from './shared/errors.js';
+import { authRoutes } from './auth/routes.js';
+import { catalogRoutes } from './modules/catalogs.js';
+import { eventRoutes } from './modules/events.js';
+export async function buildApp(config: Config, db: Pool) {
+  if (config.NODE_ENV === 'production') {
+    const demo = await db.query(
+      "SELECT 1 FROM identities WHERE issuer='urn:prgd:development' LIMIT 1",
+    );
+    if (demo.rows.length)
+      throw Error(
+        'Banco de produção contém identidades fictícias. Use um banco institucional separado.',
+      );
+  }
+  const app = Fastify({
+    logger:
+      config.NODE_ENV === 'test'
+        ? false
+        : {
+            level: 'info',
+            serializers: {
+              req: (req: { method: string; url: string }) => ({
+                method: req.method,
+                url: req.url.split('?')[0],
+              }),
+            },
+            redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers.set-cookie'],
+          },
+    trustProxy: config.TRUST_PROXY === 'loopback' ? 'loopback' : false,
+    bodyLimit: 32768,
+  });
+  await app.register(cookie);
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'"],
+        frameAncestors: ["'none'"],
+        formAction: ["'self'"],
+        baseUri: ["'none'"],
+      },
+    },
+  });
+  await app.register(rateLimit, {
+    max: config.NODE_ENV === 'test' ? 10000 : 200,
+    timeWindow: '1 minute',
+  });
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.url.startsWith('/api') || req.url.startsWith('/auth'))
+      reply.header('Cache-Control', 'no-store');
+    if (
+      config.AUTH_MODE === 'disabled' &&
+      req.url.startsWith('/api/') &&
+      !['/api/health', '/api/session'].includes(req.url.split('?')[0])
+    )
+      throw new AppError(
+        503,
+        'O acesso institucional ainda não foi configurado.',
+        'AUTH_NOT_CONFIGURED',
+      );
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      ensure(
+        req.headers.origin === config.APP_ORIGIN,
+        403,
+        'Origem da requisição não autorizada.',
+        'ORIGIN_DENIED',
+      );
+      if (req.url !== '/auth/development') {
+        const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
+        ensure(viewer, 401, 'Sua sessão expirou. Entre novamente.', 'AUTH_REQUIRED');
+        ensure(
+          req.headers['x-csrf-token'] === viewer.csrfToken,
+          403,
+          'Confirmação de segurança inválida. Recarregue a página.',
+          'CSRF_DENIED',
+        );
+      }
+    }
+  });
+  app.get('/api/health', async () => {
+    await db.query('SELECT 1');
+    return { status: 'ok', version: '0.1.0', database: 'postgresql' };
+  });
+  await authRoutes(app, db, config);
+  await catalogRoutes(app, db);
+  await eventRoutes(app, db);
+  app.setErrorHandler((error, req, reply) => {
+    if (error instanceof AppError) {
+      if (error.status === 403)
+        req.log.warn({ code: error.code, requestId: req.id }, 'Operação negada');
+      return reply.code(error.status).send({ error: error.message, code: error.code });
+    }
+    if (error instanceof ZodError)
+      return reply
+        .code(400)
+        .send({
+          error: 'Confira os campos informados.',
+          code: 'INVALID_INPUT',
+          fields: error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
+        });
+    const code = (error as { code?: string }).code;
+    if (code === '23505')
+      return reply
+        .code(409)
+        .send({ error: 'Já existe um registro com esses dados.', code: 'DUPLICATE_RECORD' });
+    if (code === '23503' || code === '23514')
+      return reply
+        .code(400)
+        .send({
+          error: 'O registro não atende às regras de vínculo ou integridade.',
+          code: 'INVALID_RELATION',
+        });
+    const httpStatus = (error as { statusCode?: number }).statusCode;
+    if (httpStatus && [400, 413, 415, 429].includes(httpStatus))
+      return reply
+        .code(httpStatus)
+        .send({
+          error:
+            httpStatus === 429
+              ? 'Muitas solicitações. Aguarde um momento.'
+              : 'Requisição inválida ou acima do limite permitido.',
+          code: 'REQUEST_REJECTED',
+        });
+    req.log.error({ code: code ?? 'UNKNOWN', requestId: req.id }, 'Falha interna na operação');
+    return reply
+      .code(500)
+      .send({
+        error: 'Não foi possível concluir a operação. Informe o identificador ao suporte.',
+        requestId: req.id,
+      });
+  });
+  const webRoot = resolve(process.cwd(), 'apps/web/dist');
+  if (config.NODE_ENV !== 'test' && existsSync(webRoot)) {
+    await app.register(staticFiles, { root: webRoot, prefix: '/' });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.url.startsWith('/api') || req.url.startsWith('/auth'))
+        return reply.code(404).send({ error: 'Rota não encontrada.' });
+      return reply.sendFile('index.html');
+    });
+  }
+  return app;
+}

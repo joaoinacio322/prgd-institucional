@@ -1,0 +1,12 @@
+node_modules/
+dist/
+apps/web/dist/
+.env
+.env.*
+!.env.example
+!.env.production.example
+coverage/
+*.log
+.local/
+*.tsbuildinfo
+outputs/

@@ -1,0 +1,10 @@
+-- Executar como proprietário do banco após as migrações.
+-- A criação/ativação do login e sua senha pertencem ao procedimento da ATI.
+-- Exemplo inicial: CREATE ROLE prgd_app LOGIN; depois definir senha pelo comando \password no psql.
+GRANT USAGE ON SCHEMA public TO prgd_app;
+GRANT SELECT,INSERT,UPDATE ON organizations,sectors,people,memberships,participants,events,event_organizations,registrations TO prgd_app;
+GRANT SELECT ON identities TO prgd_app;
+GRANT SELECT,INSERT,UPDATE,DELETE ON sessions,login_flows TO prgd_app;
+GRANT SELECT,INSERT ON audit_events TO prgd_app;
+REVOKE UPDATE,DELETE,TRUNCATE ON audit_events FROM prgd_app;
+-- Não conceder propriedade do esquema, superusuário, BYPASSRLS ou criação de tabelas ao usuário da aplicação.

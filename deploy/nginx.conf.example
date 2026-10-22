@@ -1,0 +1,28 @@
+# Modelo para a equipe ATI. Substituir domínio e certificados.
+server {
+  listen 80;
+  server_name prgd.interno.example;
+  return 301 https://$host$request_uri;
+}
+server {
+  listen 443 ssl;
+  server_name prgd.interno.example;
+  ssl_certificate /etc/prgd/tls/fullchain.pem;
+  ssl_certificate_key /etc/prgd/tls/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  client_max_body_size 32k;
+
+  # $request_uri contém o código OIDC no retorno do login. Não registrá-lo.
+  access_log off;
+  error_log /var/log/nginx/prgd_error.log crit;
+
+  location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_read_timeout 30s;
+  }
+}

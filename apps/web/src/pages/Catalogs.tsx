@@ -1,0 +1,234 @@
+import { useEffect, useState } from 'react';
+import { Plus, Users, Building2, GitBranch } from 'lucide-react';
+import { api } from '../api';
+import type { Context, Organization, Sector, Participant, Page } from '../types';
+import { Modal, Form, inputValue, ErrorNotice, Success, Empty } from '../components/Interface';
+export default function Catalogs({
+  kind,
+  ctx,
+}: {
+  kind: 'orgaos' | 'setores' | 'colaboradores';
+  ctx: Context;
+}) {
+  const [rows, setRows] = useState<Record<string, string>[]>([]),
+    [next, setNext] = useState<number | null>(null),
+    [search, setSearch] = useState(''),
+    [error, setError] = useState(''),
+    [success, setSuccess] = useState(''),
+    [modal, setModal] = useState(false),
+    [busy, setBusy] = useState(false),
+    [organizations, setOrganizations] = useState<Organization[]>([]),
+    [sectors, setSectors] = useState<Sector[]>([]),
+    [org, setOrg] = useState(ctx.organizationId);
+  const canCreate = kind === 'colaboradores' || ctx.role === 'admin';
+  async function load(offset = 0) {
+    setError('');
+    try {
+      const data = await api<Page<Record<string, string>>>(
+        `/api/${kind}?limit=50&offset=${offset}&q=${encodeURIComponent(search)}`,
+      );
+      setRows((old) => (offset ? [...old, ...data.items] : data.items));
+      setNext(data.nextOffset);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  useEffect(() => {
+    setRows([]);
+    setSearch('');
+    setSuccess('');
+  }, [kind]);
+  useEffect(() => {
+    void load();
+  }, [kind, search]);
+  async function open() {
+    setError('');
+    try {
+      if (kind !== 'orgaos') {
+        const data = await api<Page<Organization>>('/api/orgaos?limit=100');
+        setOrganizations(data.items);
+        setOrg(ctx.role === 'manager' ? ctx.organizationId : data.items[0]?.id || '');
+      }
+      if (kind === 'colaboradores')
+        setSectors((await api<Page<Sector>>('/api/setores?limit=100')).items);
+      setModal(true);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  async function save(data: FormData) {
+    setBusy(true);
+    setError('');
+    try {
+      await api(
+        `/api/${kind}`,
+        kind === 'orgaos'
+          ? { code: inputValue(data, 'code'), name: inputValue(data, 'name') }
+          : kind === 'setores'
+            ? { organizationId: org, name: inputValue(data, 'name') }
+            : {
+                organizationId: org,
+                sectorId: inputValue(data, 'sectorId'),
+                name: inputValue(data, 'name'),
+                email: inputValue(data, 'email'),
+              },
+      );
+      setModal(false);
+      setSuccess('Cadastro salvo.');
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">CADASTROS INSTITUCIONAIS</span>
+          <h1>{kind === 'orgaos' ? 'Órgãos' : kind === 'setores' ? 'Setores' : 'Colaboradores'}</h1>
+          <p>
+            {kind === 'colaboradores'
+              ? 'Participantes vinculados ao órgão e setor. O cadastro não cria conta de login.'
+              : 'Organize as informações institucionais usadas nos vínculos e eventos.'}
+          </p>
+        </div>
+        {canCreate && (
+          <button className="primary" onClick={open}>
+            <Plus size={17} />
+            {kind === 'orgaos'
+              ? 'Novo órgão'
+              : kind === 'setores'
+                ? 'Novo setor'
+                : 'Novo colaborador'}
+          </button>
+        )}
+      </div>
+      <ErrorNotice message={!modal ? error : ''} />
+      <Success message={success} />
+      <div className="panel">
+        <div className="toolbar">
+          <input
+            aria-label="Buscar cadastros"
+            placeholder="Buscar…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <span>Até 50 registros por página</span>
+        </div>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>{kind === 'colaboradores' ? 'Pessoa' : 'Nome'}</th>
+                {kind === 'orgaos' ? <th>Sigla ou código</th> : <th>Órgão</th>}
+                {kind === 'colaboradores' && (
+                  <>
+                    <th>Setor</th>
+                    <th>E-mail de trabalho</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <div className="table-name">
+                      <span className="avatar">
+                        {(r.full_name || r.name).slice(0, 2).toUpperCase()}
+                      </span>
+                      <strong>{r.full_name || r.name}</strong>
+                    </div>
+                  </td>
+                  <td>{kind === 'orgaos' ? r.code : r.organization_name}</td>
+                  {kind === 'colaboradores' && (
+                    <>
+                      <td>{r.sector_name}</td>
+                      <td>{r.work_email}</td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!rows.length && <Empty>Nenhum registro encontrado.</Empty>}
+        {next !== null && (
+          <button className="secondary more" onClick={() => load(next)}>
+            Carregar mais
+          </button>
+        )}
+      </div>
+      {modal && (
+        <Modal
+          title={
+            kind === 'orgaos'
+              ? 'Novo órgão'
+              : kind === 'setores'
+                ? 'Novo setor'
+                : 'Novo colaborador'
+          }
+          onClose={() => setModal(false)}
+        >
+          <ErrorNotice message={error} />
+          <Form busy={busy} onSubmit={save}>
+            {kind === 'orgaos' && (
+              <label>
+                Sigla ou código
+                <input
+                  name="code"
+                  required
+                  minLength={2}
+                  maxLength={30}
+                  pattern="[A-Z0-9_-]+"
+                  placeholder="Ex.: ORGAO-DEMO"
+                />
+              </label>
+            )}
+            {kind !== 'orgaos' && (
+              <label>
+                Órgão
+                <select required value={org} onChange={(e) => setOrg(e.target.value)}>
+                  {organizations.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              {kind === 'colaboradores' ? 'Nome completo' : 'Nome'}
+              <input name="name" required minLength={kind === 'setores' ? 2 : 3} maxLength={150} />
+            </label>
+            {kind === 'colaboradores' && (
+              <>
+                <label>
+                  Setor
+                  <select name="sectorId" required defaultValue="">
+                    <option value="" disabled>
+                      Selecione o setor
+                    </option>
+                    {sectors
+                      .filter((s) => s.organization_id === org)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label>
+                  E-mail de trabalho
+                  <input name="email" type="email" required maxLength={200} />
+                </label>
+              </>
+            )}
+          </Form>
+        </Modal>
+      )}
+    </>
+  );
+}

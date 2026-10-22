@@ -1,0 +1,88 @@
+# Guia para quem vai desenvolver
+
+## Como ler o código
+
+Comece por `apps/api/src/app.ts`, que registra segurança e rotas. Leia `auth/access.ts` para entender como a sessão vira um contexto autorizado. Depois veja `modules/catalogs.ts` e `modules/events.ts`. As telas correspondentes ficam em `apps/web/src/pages`.
+
+Os arquivos usam nomes técnicos curtos e comentários em português para as decisões importantes. Evite regras de negócio no componente visual: a API precisa continuar segura mesmo quando alguém envia uma requisição manualmente.
+
+## Regras de contribuição
+
+1. Use Node.js 24 e `npm ci`, preservando o lockfile.
+2. Faça alterações em branch e abra pull request com problema, mudança e verificação.
+3. Valide entrada com Zod e consultas com parâmetros; não monte SQL com valores do usuário.
+4. Use `current` para ler o contexto e `mutate` para alterações de negócio. Não confie em órgão, papel ou autor enviados pela tela.
+5. Registre auditoria na mesma transação da alteração. Não inserir senha, token ou conteúdo pessoal desnecessário em logs/auditoria.
+6. Crie migração numerada para mudar o banco. Nunca reescreva uma migração aplicada.
+7. Rode `npm run format`, `npm run build` e os testes apropriados.
+
+O usuário da aplicação não tem permissão de provisionar identidades. O script de provisionamento é uma ferramenta administrativa com credencial de proprietário, fora do processo web.
+
+## API inicial
+
+Os caminhos usam prefixo `/api` e retornam JSON, salvo o CSV. Não há API pública para terceiros nem token de serviço nesta versão.
+
+| Caminho                         | Métodos   | Acesso / função                                                 |
+| ------------------------------- | --------- | --------------------------------------------------------------- |
+| `/api/health`                   | GET       | Saúde e consulta ao banco, sem dados pessoais                   |
+| `/api/session`                  | GET       | Estado de login e vínculos da própria pessoa                    |
+| `/api/me`, `/api/resumo`        | GET       | Contexto selecionado e totais dentro do escopo                  |
+| `/api/context`                  | POST      | Escolher um dos próprios vínculos válidos                       |
+| `/api/orgaos`, `/api/setores`   | GET, POST | Consulta por escopo; criação administrativa                     |
+| `/api/colaboradores`            | GET, POST | Consulta/cadastro por órgão e setor autorizados                 |
+| `/api/responsaveis`             | GET       | Pessoas com vínculo GRGD/administrativo válido                  |
+| `/api/eventos`                  | GET, POST | Consulta de eventos elegíveis; criação pela GRGD                |
+| `/api/eventos/:id/inscricoes`   | POST      | Inscrever colaborador elegível                                  |
+| `/api/inscricoes`               | GET       | Histórico de inscrições dentro do escopo                        |
+| `/api/inscricoes/:id/cancelar`  | POST      | Cancelar preservando histórico                                  |
+| `/api/inscricoes/exportar`      | POST      | CSV por evento/situação, até 5.000 registros                    |
+| `/api/pessoas-acesso`           | GET       | Pessoas já provisionadas, para administradores                  |
+| `/api/vinculos`                 | GET, POST | Consultar/aprovar vínculos, para administradores                |
+| `/api/vinculos/:id/revogar`     | POST      | Revogar vínculo, para administradores                           |
+| `/api/auditoria`                | GET       | Histórico administrativo paginado                               |
+| `/auth/login`, `/auth/callback` | GET       | Entrada e retorno OIDC                                          |
+| `/auth/logout`                  | POST      | Encerrar sessão PRGD                                            |
+| `/auth/development`             | POST      | Conta fictícia, exclusivamente no modo local de desenvolvimento |
+
+Mutações exigem `Origin` igual a `APP_ORIGIN`, cookie de sessão e `x-csrf-token` obtido em `/api/session`. A entrada demonstrativa é a única exceção ao token CSRF; continua exigindo origem válida e modo local. O cookie é HttpOnly, e o token CSRF fica somente na memória da tela.
+
+Consultas paginadas retornam `{ items, nextOffset }` e aceitam `limit` (máximo 100) e `offset`. Busca `q` está implementada em órgãos, setores, colaboradores, eventos e inscrições. Vínculos, auditoria e pessoas de acesso usam paginação sem busca nesta versão. Inscrições aceitam `eventId` e `status`.
+
+## Inscrição sem duplicar ao tentar novamente
+
+```json
+{
+  "participantId": "UUID-DO-COLABORADOR",
+  "requestKey": "UUID-GERADO-PARA-ESTA-TENTATIVA"
+}
+```
+
+O cliente deve conservar a mesma `requestKey` se a resposta se perder e precisar repetir a tentativa. A tela já faz isso enquanto o diálogo estiver aberto para o mesmo evento/colaborador. Uma chave usada para outra combinação é recusada. Existe também índice único para impedir duas inscrições ativas.
+
+## Erros esperados
+
+| Código HTTP | Significado                                             |
+| ----------- | ------------------------------------------------------- |
+| 400         | Campos ou relações inválidos                            |
+| 401         | Precisa entrar novamente                                |
+| 403         | Origem, CSRF, vínculo ou escopo não autorizado          |
+| 404         | Recurso ou rota indisponível                            |
+| 409         | Duplicidade, falta de vaga, período fechado ou conflito |
+| 422         | Exportação acima do limite                              |
+| 428         | Precisa reconfirmar identidade para uma ação sensível   |
+| 429         | Limite de requisições atingido                          |
+| 500         | Falha interna, com identificador para suporte           |
+| 503         | Identidade institucional ainda não configurada          |
+
+## Testes
+
+`npm run test:wasm` roda sem servidor externo. O adaptador de testes não faz parte da execução da aplicação. Para testar PostgreSQL nativo, configure um banco **novo, descartável e com nome terminado em `_test`** e uma conta de testes que possa criar o papel limitado:
+
+```bash
+# Defina DATABASE_URL pelo seu gerenciador de segredo para prgd_test.
+npm run test:postgres
+```
+
+A suíte cria dados e objetos temporários; use um banco limpo a cada execução. A barreira de sufixo também é aplicada a `MIGRATION_DATABASE_URL`, quando fornecida. Nunca apontar para homologação compartilhada ou produção.
+
+O workflow `.github/workflows/ci.yml` prepara PostgreSQL 18 descartável e executa build e testes nativos a cada push em `main` e pull request. A existência do workflow não comprova uma execução bem-sucedida; verifique o resultado no GitHub.

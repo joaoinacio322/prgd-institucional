@@ -1,0 +1,184 @@
+import type { FastifyInstance } from 'fastify';
+import type { Pool } from 'pg';
+import type { Config } from '../config.js';
+import { z } from 'zod';
+import { randomBytes } from 'node:crypto';
+import * as oidc from 'openid-client';
+import { hashToken, membershipsFor, viewerFor } from './access.js';
+import { createSession, SESSION_COOKIE } from './session.js';
+import { ensure } from '../shared/errors.js';
+export async function authRoutes(app: FastifyInstance, db: Pool, config: Config) {
+  let oidcConfig: Promise<oidc.Configuration> | undefined;
+  const provider = () =>
+    (oidcConfig ??= oidc.discovery(
+      new URL(config.OIDC_ISSUER!),
+      config.OIDC_CLIENT_ID!,
+      config.OIDC_CLIENT_SECRET!,
+    ));
+  app.get('/api/session', async (req) => {
+    const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
+    const memberships = viewer ? await membershipsFor(db, viewer.personId) : [];
+    const developmentUsers =
+      config.AUTH_MODE === 'development'
+        ? (
+            await db.query(
+              "SELECT p.id,p.full_name FROM people p JOIN identities i ON i.person_id=p.id WHERE p.active AND i.active AND i.issuer='urn:prgd:development' ORDER BY p.full_name",
+            )
+          ).rows
+        : [];
+    return {
+      authenticated: !!viewer,
+      authMode: config.AUTH_MODE,
+      person: viewer ? { id: viewer.personId, name: viewer.name } : null,
+      csrfToken: viewer?.csrfToken,
+      memberships,
+      activeMembershipId: viewer?.membershipId,
+      developmentUsers,
+    };
+  });
+  app.post('/auth/development', async (req, reply) => {
+    ensure(config.AUTH_MODE === 'development', 404, 'Rota não disponível.');
+    const body = z.object({ personId: z.string().uuid() }).strict().parse(req.body);
+    const result = await db.query(
+      "SELECT i.id,i.person_id FROM identities i JOIN people p ON p.id=i.person_id WHERE i.person_id=$1 AND i.issuer='urn:prgd:development' AND i.active AND p.active",
+      [body.personId],
+    );
+    ensure(result.rows[0], 403, 'Conta de teste não cadastrada.');
+    await createSession(
+      db,
+      reply,
+      config,
+      body.personId,
+      result.rows[0].id,
+      new Date(),
+      req.cookies[SESSION_COOKIE],
+    );
+    return { ok: true };
+  });
+  app.post('/auth/logout', async (req, reply) => {
+    if (req.cookies[SESSION_COOKIE])
+      await db.query('DELETE FROM sessions WHERE token_hash=$1', [
+        hashToken(req.cookies[SESSION_COOKIE]),
+      ]);
+    reply.clearCookie(SESSION_COOKIE, { path: '/' });
+    return { ok: true };
+  });
+  app.post('/api/context', async (req) => {
+    const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
+    ensure(viewer, 401, 'Entre no sistema.');
+    const body = z.object({ membershipId: z.string().uuid() }).strict().parse(req.body);
+    ensure(
+      (await membershipsFor(db, viewer.personId)).some((m) => m.id === body.membershipId),
+      403,
+      'Vínculo não autorizado.',
+    );
+    await db.query('UPDATE sessions SET active_membership_id=$1 WHERE token_hash=$2', [
+      body.membershipId,
+      viewer.tokenHash,
+    ]);
+    return { ok: true };
+  });
+  app.get('/auth/login', async (req, reply) => {
+    ensure(config.AUTH_MODE === 'oidc', 503, 'O login institucional ainda não foi configurado.');
+    const reauth = (req.query as { reauth?: string }).reauth === '1';
+    const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
+    if (reauth) ensure(viewer, 401, 'Entre antes de confirmar novamente a identidade.');
+    const p = await provider(),
+      verifier = oidc.randomPKCECodeVerifier(),
+      state = oidc.randomState(),
+      nonce = oidc.randomNonce(),
+      token = randomBytes(32).toString('base64url');
+    await db.query(
+      'INSERT INTO login_flows(token_hash,state,nonce,code_verifier,target_person_id,expires_at)VALUES($1,$2,$3,$4,$5,$6)',
+      [
+        hashToken(token),
+        state,
+        nonce,
+        verifier,
+        reauth ? viewer!.personId : null,
+        new Date(Date.now() + 300000),
+      ],
+    );
+    reply.setCookie('prgd_login', token, {
+      path: '/auth',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: config.NODE_ENV === 'production',
+      maxAge: 300,
+    });
+    const url = oidc.buildAuthorizationUrl(p, {
+      redirect_uri: config.APP_ORIGIN + '/auth/callback',
+      scope: 'openid profile email',
+      state,
+      nonce,
+      code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
+      code_challenge_method: 'S256',
+      ...(reauth ? { prompt: 'login', max_age: '0' } : {}),
+    });
+    return reply.redirect(url.href);
+  });
+  app.get('/auth/callback', async (req, reply) => {
+    ensure(config.AUTH_MODE === 'oidc', 404, 'Rota não disponível.');
+    const token = req.cookies.prgd_login;
+    reply.clearCookie('prgd_login', { path: '/auth' });
+    ensure(token, 400, 'Solicitação de login ausente ou expirada.');
+    const flow = (
+      await db.query(
+        'DELETE FROM login_flows WHERE token_hash=$1 AND expires_at>now() RETURNING *',
+        [hashToken(token)],
+      )
+    ).rows[0];
+    ensure(flow, 400, 'Solicitação de login expirada ou já utilizada.');
+    try {
+      const p = await provider();
+      const tokens = await oidc.authorizationCodeGrant(p, new URL(req.url, config.APP_ORIGIN), {
+        pkceCodeVerifier: flow.code_verifier,
+        expectedState: flow.state,
+        expectedNonce: flow.nonce,
+        idTokenExpected: true,
+      });
+      const claims = tokens.claims();
+      ensure(claims?.sub, 403, 'Identidade não confirmada.');
+      const identity = (
+        await db.query(
+          'SELECT i.id,i.person_id FROM identities i JOIN people p ON p.id=i.person_id WHERE i.issuer=$1 AND i.subject=$2 AND i.active AND p.active',
+          [config.OIDC_ISSUER, claims.sub],
+        )
+      ).rows[0];
+      ensure(
+        identity,
+        403,
+        'Sua identidade ainda não foi vinculada à PRGD. Solicite o cadastro à administração.',
+      );
+      if (flow.target_person_id)
+        ensure(
+          identity.person_id === flow.target_person_id,
+          403,
+          'Confirme com a mesma conta que iniciou a operação.',
+        );
+      const seconds = claims.auth_time;
+      const authTime =
+        typeof seconds === 'number' && seconds <= Date.now() / 1000 + 60
+          ? new Date(seconds * 1000)
+          : null;
+      if (flow.target_person_id)
+        ensure(
+          authTime && Date.now() - authTime.getTime() < 300000,
+          403,
+          'O provedor não confirmou autenticação recente.',
+        );
+      await createSession(
+        db,
+        reply,
+        config,
+        identity.person_id,
+        identity.id,
+        authTime,
+        req.cookies[SESSION_COOKIE],
+      );
+      return reply.redirect('/');
+    } catch {
+      return reply.redirect('/?loginError=1');
+    }
+  });
+}

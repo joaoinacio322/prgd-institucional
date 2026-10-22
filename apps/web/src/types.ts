@@ -1,0 +1,81 @@
+export type Membership = {
+  id: string;
+  organization_id: string;
+  organization_name: string;
+  sector_id: string | null;
+  sector_name: string | null;
+  role: 'admin' | 'grgd' | 'manager';
+  valid_until: string | null;
+};
+export type Session = {
+  authenticated: boolean;
+  authMode: 'disabled' | 'development' | 'oidc';
+  person: { id: string; name: string } | null;
+  csrfToken?: string;
+  memberships: Membership[];
+  activeMembershipId: string | null;
+  developmentUsers: { id: string; full_name: string }[];
+};
+export type Context = {
+  personId: string;
+  name: string;
+  membershipId: string;
+  organizationId: string;
+  organizationName: string;
+  sectorId: string | null;
+  role: 'admin' | 'grgd' | 'manager';
+};
+export type Organization = { id: string; code: string; name: string };
+export type Sector = {
+  id: string;
+  organization_id: string;
+  name: string;
+  organization_name: string;
+};
+export type Participant = {
+  id: string;
+  person_id: string;
+  full_name: string;
+  work_email: string;
+  organization_id: string;
+  sector_id: string;
+  organization_name: string;
+  sector_name: string;
+};
+export type Event = {
+  id: string;
+  title: string;
+  description: string;
+  starts_at: string;
+  registration_opens_at: string;
+  registration_closes_at: string;
+  location: string;
+  capacity: number;
+  occupied: number;
+  status: string;
+  audience: string;
+  responsible_name: string;
+};
+export type Registration = {
+  id: string;
+  event_id: string;
+  event_title: string;
+  participant_id: string;
+  participant_name: string;
+  work_email: string;
+  organization_name: string;
+  sector_name: string;
+  status: string;
+  operator_name: string;
+  created_at: string;
+};
+export type Grant = Membership & { person_id: string; full_name: string; status: string };
+export type Audit = {
+  id: string;
+  action: string;
+  actor_name: string;
+  resource_type: string;
+  resource_id: string;
+  created_at: string;
+};
+export type Page<T> = { items: T[]; nextOffset: number | null };
