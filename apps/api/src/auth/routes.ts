@@ -214,6 +214,7 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
         req.cookies[SESSION_COOKIE],
         flow.created_at,
         'pwd_otp',
+        Boolean(flow.target_person_id),
       );
       return reply.redirect('/');
     } catch (error) {

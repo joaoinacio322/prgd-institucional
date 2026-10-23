@@ -8,6 +8,8 @@ import { buildApp } from '../apps/api/src/app.js';
 import { readConfig } from '../apps/api/src/config.js';
 import { migrate } from '../apps/api/src/db/migrate.js';
 import { seedDevelopment, ids } from '../apps/api/src/db/seed.js';
+import type { FastifyReply } from 'fastify';
+import { createSession } from '../apps/api/src/auth/session.js';
 import { hashToken } from '../apps/api/src/auth/access.js';
 import { createTestPools } from './pglite-pool.js';
 
@@ -257,6 +259,33 @@ void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t
         true,
       );
     });
+    await t.test(
+      'sessão revogada entre conferência e gravação não ressuscita na reconfirmação',
+      async () => {
+        const session = await login();
+        const token = session.split('=')[1];
+        await owner.query('DELETE FROM sessions WHERE token_hash=$1', [hashToken(token)]);
+        await assert.rejects(
+          createSession(
+            db,
+            {
+              setCookie: () => {
+                throw Error('Não deve gravar cookie');
+              },
+            } as unknown as FastifyReply,
+            config,
+            ids.admin,
+            identity,
+            new Date(),
+            token,
+            new Date(),
+            'pwd_otp',
+            true,
+          ),
+          { code: 'REAUTH_SESSION_ENDED' },
+        );
+      },
+    );
     await t.test('sessão legada ou demonstrativa não passa por login institucional', async () => {
       const s = await login();
       await owner.query("UPDATE sessions SET auth_assurance='legacy' WHERE token_hash=$1", [

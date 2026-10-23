@@ -42,7 +42,7 @@ O primeiro comando cria configurações e senhas aleatórias apenas na pasta pri
 
 1. No VS Code, abra `.local/identity-pilot/contas-iniciais.txt` no seu computador.
 2. Clique em **Entrar no piloto com Authenticator** e use `administrador` com sua senha temporária.
-3. Escolha uma nova senha com pelo menos 14 caracteres.
+3. Siga as telas para trocar a senha temporária (mínimo de 14 caracteres) e cadastrar o Authenticator; a ordem pode variar.
 4. No Microsoft Authenticator ou Google Authenticator do celular, adicione uma conta por QR code; escaneie o código mostrado pelo serviço de identidade.
 5. Digite o código de seis números e conclua. Se voltar sem autenticar logo após o cadastro, clique para entrar novamente com a nova senha e o código atual.
 
@@ -81,6 +81,6 @@ O `start-dev`, o HTTP local e a conta administrativa de bootstrap do Keycloak s�
 
 ## Verificação automatizada
 
-A suíte de regras e PostgreSQL verifica controle de acesso e migrações. O job `identidade-real` do GitHub inicia Keycloak e PostgreSQL reais e usa navegador para testar senha, cadastro TOTP, retorno OIDC e recusa de código expirado. Nenhuma imagem do QR code nem credencial é publicada. Isso não substitui a homologação do LDAP, da recuperação de conta ou da infraestrutura da ATI.
+A suíte de regras e PostgreSQL verifica controle de acesso e migrações. O job `identidade-real` do GitHub inicia Keycloak e PostgreSQL reais e usa navegador para testar senha incorreta, cadastro TOTP, retorno OIDC, recusa de código já utilizado/expirado e reconfirmação completa com novo código. Nenhuma imagem do QR code nem credencial é publicada. Isso não substitui a homologação do LDAP, da recuperação de conta ou da infraestrutura da ATI.
 
 Referências de implementação: documentação oficial [Keycloak](https://www.keycloak.org/docs/latest/server_admin/) e [contêineres](https://www.keycloak.org/server/containers); versão do piloto fixada em 26.8.1. O protocolo da aplicação usa a dependência `openid-client` fixada no projeto.
