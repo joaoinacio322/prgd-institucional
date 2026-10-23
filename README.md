@@ -10,9 +10,10 @@ O gestor entra com sua identidade institucional, usa um vínculo aprovado com o 
 - Cria eventos com responsável GRGD, período de inscrição, capacidade e público por órgão.
 - Confirma e cancela inscrições, preserva o histórico e exporta CSV.
 - Limita gestores ao órgão e, quando definido, ao setor autorizado.
-- Aprova e revoga vínculos; confere as permissões no servidor a cada operação.
+- Busca e filtra vínculos por perfil, órgão, setor e situação efetiva; mostra detalhes e resumo antes da concessão.
+- Aprova e revoga vínculos; recusa autoaprovação e concessões duplicadas, inclusive simultâneas; confere permissões no servidor.
 - Armazena dados e sessões no PostgreSQL e mantém trilha de alterações.
-- Oferece integração OIDC configurável para o serviço institucional ligado ao LDAP. A conexão real depende da ATI.
+- Oferece integração OIDC configurável. O próximo login previsto é senha + Authenticator em serviço interno; provedor, MFA e eventual integração LDAP ainda precisam de implementação/configuração e homologação.
 
 ## Tecnologias escolhidas
 
@@ -22,7 +23,7 @@ O gestor entra com sua identidade institucional, usa um vínculo aprovado com o 
 | Telas               | React + Vite               | Interface responsiva, em português, sem fontes ou scripts externos |
 | Servidor            | Node.js 24 + Fastify 5     | Regras de acesso, cadastros e inscrições                           |
 | Banco               | PostgreSQL 18              | Dados persistentes, relações e transações                          |
-| Login institucional | OpenID Connect             | Usa um provedor institucional que consulta o LDAP                  |
+| Login institucional | OpenID Connect             | Conecta ao provedor interno; Authenticator e LDAP dependem da configuração homologada |
 | Instalação prevista | VM Linux + systemd + Nginx | Execução interna com HTTPS e serviço supervisionado                |
 
 É uma aplicação única com módulos separados. Não exige OpenShift nem Kubernetes. O GitHub guarda o código; a operação prevista ocorre dentro da infraestrutura da ATI. O modelo visual usa elementos institucionais como referência e ainda precisa de validação de marca e acessibilidade.
@@ -80,6 +81,8 @@ docs/                   Arquitetura, operação e próximas entregas
 
 - [Arquitetura e modelo dos dados](docs/arquitetura.md)
 - [Login institucional e aprovação de acesso](docs/identidade-e-acesso.md)
+- [Controle de acesso, regras e primeiro lote](docs/controle-de-acesso.md)
+- [Atualizar o projeto no Windows sem reinstalar este lote](docs/atualizar-windows.md)
 - [Instalação, atualização e backup na VM](docs/instalacao-vm.md)
 - [Backlog por etapas e responsabilidades](docs/backlog.md)
 - [Guia de desenvolvimento e API](docs/desenvolvimento.md)

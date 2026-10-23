@@ -337,7 +337,12 @@ export default function App() {
               ) : view === 'inscricoes' ? (
                 <Registrations key={ctx.membershipId} />
               ) : view === 'vinculos' || view === 'auditoria' ? (
-                <Governance key={view + ctx.membershipId} kind={view} />
+                <Governance
+                  key={view + ctx.membershipId}
+                  kind={view}
+                  personId={ctx.personId}
+                  authMode={session.authMode}
+                />
               ) : (
                 <Catalogs
                   key={view + ctx.membershipId}

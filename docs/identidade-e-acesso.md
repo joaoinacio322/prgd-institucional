@@ -1,6 +1,12 @@
 # Identidade institucional e permissões
 
-## Caminho escolhido para o LDAP
+## Caminho previsto para o Authenticator e o LDAP
+
+O plano atual prevê **senha e código TOTP do Authenticator**, em um serviço de identidade interno ligado ao PRGD por OIDC. Keycloak é um candidato a validar; não se presume que esteja instalado. O piloto pode usar contas próprias desse serviço, sem depender do LDAP inicialmente. MFA, recuperação e comprovação do segundo fator no retorno ainda não foram implementados/configurados e homologados. O login demonstrativo continua sendo apenas para testes locais com contas fictícias.
+
+As regras e o estado do primeiro lote estão em [controle de acesso](controle-de-acesso.md). A consulta de vínculos agora explica situações efetivas, possui busca/paginação e recusa autoaprovação e duplicidade. O cadastro de identidades ainda usa o procedimento de provisionamento descrito abaixo.
+
+## Eventual integração LDAP
 
 A implementação usa **OpenID Connect (OIDC)**. A ATI deve confirmar se já oferece um provedor de identidade integrado ao seu LDAP. Um produto como Keycloak é apenas uma possibilidade; não se presume que esteja instalado. O navegador autentica no provedor, e a PRGD recebe a confirmação da identidade.
 

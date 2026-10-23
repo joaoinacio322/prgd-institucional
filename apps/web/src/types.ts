@@ -69,7 +69,27 @@ export type Registration = {
   operator_name: string;
   created_at: string;
 };
-export type Grant = Membership & { person_id: string; full_name: string; status: string };
+export type EffectiveStatus =
+  | 'active'
+  | 'pending'
+  | 'scheduled'
+  | 'expired'
+  | 'revoked'
+  | 'person_inactive'
+  | 'identity_inactive'
+  | 'organization_inactive'
+  | 'sector_inactive';
+export type Grant = Membership & {
+  person_id: string;
+  full_name: string;
+  status: 'pending' | 'active' | 'revoked';
+  effective_status: EffectiveStatus;
+  valid_from: string;
+  created_at: string;
+  approver_name: string | null;
+  person_active: boolean;
+  identity_active: boolean;
+};
 export type Audit = {
   id: string;
   action: string;

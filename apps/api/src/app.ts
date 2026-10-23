@@ -12,6 +12,7 @@ import { viewerFor } from './auth/access.js';
 import { SESSION_COOKIE } from './auth/session.js';
 import { ensure, AppError } from './shared/errors.js';
 import { authRoutes } from './auth/routes.js';
+import { membershipRoutes } from './modules/memberships.js';
 import { catalogRoutes } from './modules/catalogs.js';
 import { eventRoutes } from './modules/events.js';
 export async function buildApp(config: Config, db: Pool) {
@@ -98,6 +99,7 @@ export async function buildApp(config: Config, db: Pool) {
   });
   await authRoutes(app, db, config);
   await catalogRoutes(app, db);
+  await membershipRoutes(app, db);
   await eventRoutes(app, db);
   app.setErrorHandler((error, req, reply) => {
     if (error instanceof AppError) {
@@ -106,43 +108,35 @@ export async function buildApp(config: Config, db: Pool) {
       return reply.code(error.status).send({ error: error.message, code: error.code });
     }
     if (error instanceof ZodError)
-      return reply
-        .code(400)
-        .send({
-          error: 'Confira os campos informados.',
-          code: 'INVALID_INPUT',
-          fields: error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
-        });
+      return reply.code(400).send({
+        error: 'Confira os campos informados.',
+        code: 'INVALID_INPUT',
+        fields: error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
+      });
     const code = (error as { code?: string }).code;
     if (code === '23505')
       return reply
         .code(409)
         .send({ error: 'Já existe um registro com esses dados.', code: 'DUPLICATE_RECORD' });
     if (code === '23503' || code === '23514')
-      return reply
-        .code(400)
-        .send({
-          error: 'O registro não atende às regras de vínculo ou integridade.',
-          code: 'INVALID_RELATION',
-        });
+      return reply.code(400).send({
+        error: 'O registro não atende às regras de vínculo ou integridade.',
+        code: 'INVALID_RELATION',
+      });
     const httpStatus = (error as { statusCode?: number }).statusCode;
     if (httpStatus && [400, 413, 415, 429].includes(httpStatus))
-      return reply
-        .code(httpStatus)
-        .send({
-          error:
-            httpStatus === 429
-              ? 'Muitas solicitações. Aguarde um momento.'
-              : 'Requisição inválida ou acima do limite permitido.',
-          code: 'REQUEST_REJECTED',
-        });
-    req.log.error({ code: code ?? 'UNKNOWN', requestId: req.id }, 'Falha interna na operação');
-    return reply
-      .code(500)
-      .send({
-        error: 'Não foi possível concluir a operação. Informe o identificador ao suporte.',
-        requestId: req.id,
+      return reply.code(httpStatus).send({
+        error:
+          httpStatus === 429
+            ? 'Muitas solicitações. Aguarde um momento.'
+            : 'Requisição inválida ou acima do limite permitido.',
+        code: 'REQUEST_REJECTED',
       });
+    req.log.error({ code: code ?? 'UNKNOWN', requestId: req.id }, 'Falha interna na operação');
+    return reply.code(500).send({
+      error: 'Não foi possível concluir a operação. Informe o identificador ao suporte.',
+      requestId: req.id,
+    });
   });
   const webRoot = resolve(process.cwd(), 'apps/web/dist');
   if (config.NODE_ENV !== 'test' && existsSync(webRoot)) {
