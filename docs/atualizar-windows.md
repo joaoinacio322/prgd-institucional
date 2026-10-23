@@ -1,22 +1,23 @@
-# Atualizar este lote no Windows
+# Atualizar o projeto no Windows pelo Git
 
-Este roteiro é para quem baixou o código por ZIP e já está executando o PRGD no VS Code.
+Este roteiro é para quem **já clonou o repositório no VS Code** e está com o sistema funcionando. Não é necessário baixar ZIP novamente.
 
-1. No terminal onde o PRGD está funcionando, pressione **Ctrl + C** para encerrar a aplicação.
-2. Abra o [repositório privado](https://github.com/joaoinacio322/prgd-institucional), clique no botão **Code** e depois em **Download ZIP**. Extraia o arquivo em uma pasta temporária.
-3. Abra a pasta extraída que contém `package.json`, `README.md`, `apps`, `docs` e os demais arquivos. Copie **o conteúdo dessa pasta**.
-4. Cole o conteúdo na pasta original do projeto que você já usa no VS Code. Escolha **Substituir os arquivos no destino**. Não coloque a pasta extraída inteira dentro do projeto: `package.json` deve continuar diretamente na pasta original.
-5. Preserve o seu arquivo `.env` e a pasta `node_modules`. Eles não fazem parte do ZIP do repositório e devem continuar na pasta original. Não apague a pasta original antes da cópia.
-6. No terminal do VS Code da pasta original, execute:
+1. Abra a pasta `prgd-institucional` no VS Code.
+2. No terminal onde o sistema está rodando, pressione **Ctrl+C**. Se perguntar se deseja finalizar, confirme.
+3. No terminal dessa mesma pasta, execute cada comando abaixo e espere terminar antes de executar o próximo:
 
 ```powershell
+git pull --ff-only
+npm.cmd run db:migrate
 npm.cmd run dev
 ```
 
-7. Acesse `http://localhost:5173`. Se a página já estava aberta, pressione **Ctrl + F5**. Entre como **Administração PRGD** e abra **Vínculos e permissões**.
+4. Abra [http://localhost:5173](http://localhost:5173) e atualize a página.
+5. Entre como **Administração PRGD**. O menu deve mostrar **Contas de acesso**.
+6. Siga o [roteiro de teste das contas](contas-de-acesso.md#roteiro-para-testar-com-dados-fictícios).
 
-**Somente para este lote:** não houve alteração de dependências nem de estrutura do banco. Não é necessário executar novamente instalação, migração ou dados fictícios. Seus cadastros do PostgreSQL permanecem no banco existente.
+**Neste segundo lote há uma migração nova do banco.** `db:migrate` cria as estruturas de contas e preserva os cadastros existentes; migrações anteriores não são repetidas. Espere o comando terminar sem erro antes de iniciar o sistema. Mantenha o PostgreSQL ligado, como nos testes anteriores.
 
-O que deve aparecer: busca por pessoa/órgão/setor, filtros de perfil e situação, botão **Detalhes** e resumo antes de aprovar uma permissão. O Authenticator ainda será implementado em outro lote.
+Não houve mudança de dependências. Para este lote, não precisa instalar pacotes, executar `db:seed` ou recriar o banco. Mantenha seu arquivo `.env` atual. O Authenticator real será configurado em uma próxima etapa; o seletor de contas continua fictício e local.
 
-Envie uma descrição por texto caso algo fique diferente. Imagem só é necessária em caso de erro ou comportamento difícil de explicar; mantenha o `.env` fechado.
+Se `git pull` indicar alterações locais ou conflito, pare e envie apenas a mensagem por texto. Não use `reset --hard`, não apague arquivos e não substitua o `.env`. Se qualquer comando mostrar erro, não execute os próximos: envie a mensagem para ajustarmos. Imagem só é necessária quando o problema for difícil de explicar; mantenha o `.env` fechado.

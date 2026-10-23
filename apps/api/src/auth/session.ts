@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import type { FastifyReply } from 'fastify';
 import type { Config } from '../config.js';
 import { hashToken, membershipsFor } from './access.js';
+import { transaction } from '../db/database.js';
+import { ensure } from '../shared/errors.js';
 export const SESSION_COOKIE = 'prgd_session';
 export async function createSession(
   db: Pool,
@@ -12,24 +14,57 @@ export async function createSession(
   identityId: string,
   authTime: Date | null,
   previousToken?: string,
+  loginStartedAt = new Date(),
 ) {
   const token = randomBytes(32).toString('base64url'),
     csrf = randomBytes(24).toString('base64url');
-  const memberships = await membershipsFor(db, personId);
-  if (previousToken)
-    await db.query('DELETE FROM sessions WHERE token_hash=$1', [hashToken(previousToken)]);
-  await db.query(
-    'INSERT INTO sessions(token_hash,person_id,identity_id,active_membership_id,csrf_token,authenticated_at,expires_at)VALUES($1,$2,$3,$4,$5,$6,$7)',
-    [
-      hashToken(token),
-      personId,
-      identityId,
-      memberships.length === 1 ? memberships[0].id : null,
-      csrf,
-      authTime,
-      new Date(Date.now() + config.SESSION_TTL_MINUTES * 60000),
-    ],
-  );
+  await transaction(db, async (client) => {
+    // Compartilha a trava da conta até inserir a sessão. Um bloqueio concorrente
+    // aguarda e remove a sessão, ou é visto aqui antes de criá-la.
+    const account = (
+      await client.query(
+        'SELECT status,login_not_before FROM access_accounts WHERE person_id=$1 FOR SHARE',
+        [personId],
+      )
+    ).rows[0];
+    ensure(
+      account?.status === 'active',
+      403,
+      'Conta bloqueada ou não cadastrada.',
+      'ACCOUNT_BLOCKED',
+    );
+    ensure(
+      !account.login_not_before || loginStartedAt > new Date(account.login_not_before),
+      403,
+      'Inicie uma nova entrada após a alteração da conta.',
+      'LOGIN_RESTART_REQUIRED',
+    );
+    ensure(
+      (
+        await client.query(
+          'SELECT i.id FROM identities i JOIN people p ON p.id=i.person_id WHERE i.id=$1 AND i.person_id=$2 AND i.active AND p.active FOR SHARE OF p',
+          [identityId, personId],
+        )
+      ).rows[0],
+      403,
+      'Identidade de acesso inativa.',
+    );
+    const memberships = await membershipsFor(client, personId);
+    if (previousToken)
+      await client.query('DELETE FROM sessions WHERE token_hash=$1', [hashToken(previousToken)]);
+    await client.query(
+      'INSERT INTO sessions(token_hash,person_id,identity_id,active_membership_id,csrf_token,authenticated_at,expires_at)VALUES($1,$2,$3,$4,$5,$6,$7)',
+      [
+        hashToken(token),
+        personId,
+        identityId,
+        memberships.length === 1 ? memberships[0].id : null,
+        csrf,
+        authTime,
+        new Date(Date.now() + config.SESSION_TTL_MINUTES * 60000),
+      ],
+    );
+  });
   reply.setCookie(SESSION_COOKIE, token, {
     path: '/',
     httpOnly: true,

@@ -32,6 +32,12 @@ async function request(path: string, body?: unknown) {
       message = data.error || message;
       code = data.code || code;
     } catch {}
+    if (
+      typeof window !== 'undefined' &&
+      path !== '/api/session' &&
+      (response.status === 401 || ['MEMBERSHIP_REQUIRED', 'MEMBERSHIP_INACTIVE'].includes(code))
+    )
+      window.dispatchEvent(new Event('prgd:access-changed'));
     throw new ApiError(message, code, response.status);
   }
   return response;

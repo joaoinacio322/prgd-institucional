@@ -2,7 +2,7 @@
 
 ## Como ler o código
 
-Comece por `apps/api/src/app.ts`, que registra segurança e rotas. Leia `auth/access.ts` para entender como a sessão vira um contexto autorizado. Depois veja `modules/catalogs.ts`, `modules/memberships.ts` e `modules/events.ts`. As telas correspondentes ficam em `apps/web/src/pages`. As regras e a matriz de acesso estão em [controle de acesso](controle-de-acesso.md).
+Comece por `apps/api/src/app.ts`, que registra segurança e rotas. Leia `auth/access.ts` para entender como a sessão vira um contexto autorizado. Depois veja `modules/catalogs.ts`, `modules/memberships.ts`, `modules/accounts.ts` e `modules/events.ts`. As telas correspondentes ficam em `apps/web/src/pages`. As regras e a matriz de acesso estão em [controle de acesso](controle-de-acesso.md).
 
 Os arquivos usam nomes técnicos curtos e comentários em português para as decisões importantes. Evite regras de negócio no componente visual: a API precisa continuar segura mesmo quando alguém envia uma requisição manualmente.
 
@@ -11,12 +11,12 @@ Os arquivos usam nomes técnicos curtos e comentários em português para as dec
 1. Use Node.js 24 e `npm ci`, preservando o lockfile.
 2. Faça alterações em branch e abra pull request com problema, mudança e verificação.
 3. Valide entrada com Zod e consultas com parâmetros; não monte SQL com valores do usuário.
-4. Use `current` para ler o contexto e `mutate` para alterações de negócio. Concessões e revogações usam `changeMembership` em `modules/memberships.ts`, com trava antes de revalidar o administrador. Novos fluxos de bloqueio que afetem a continuidade administrativa devem seguir essa ordem. Não confie em órgão, papel ou autor enviados pela tela.
+4. Use `current` para ler o contexto e `mutate` para alterações de negócio. Contas e vínculos usam `changeAccess` em `auth/administration.ts`, com a mesma trava antes de revalidar o administrador. Novos fluxos que afetem a continuidade administrativa devem seguir essa ordem. Não confie em órgão, papel ou autor enviados pela tela.
 5. Registre auditoria na mesma transação da alteração. Não inserir senha, token ou conteúdo pessoal desnecessário em logs/auditoria.
 6. Crie migração numerada para mudar o banco. Nunca reescreva uma migração aplicada.
 7. Rode `npm run format`, `npm run build` e os testes apropriados.
 
-O usuário da aplicação não tem permissão de provisionar identidades. O script de provisionamento é uma ferramenta administrativa com credencial de proprietário, fora do processo web.
+O papel da aplicação pode inserir identidades pela API de contas, protegida por administração e autenticação recente; não pode atualizá-las ou apagá-las. O script de provisionamento usa credencial de proprietário e permanece reservado ao primeiro administrador e aos procedimentos operacionais autorizados. O formulário permite associação explícita de pessoa ainda sem conta; não permite reassociar identidade existente.
 
 ## API inicial
 
@@ -39,6 +39,11 @@ Os caminhos usam prefixo `/api` e retornam JSON, salvo o CSV. Não há API públ
 | `/api/pessoas-acesso`           | GET       | Pessoas já provisionadas, para administradores                  |
 | `/api/vinculos`                 | GET, POST | Consultar/aprovar vínculos, para administradores                |
 | `/api/vinculos/:id/revogar`     | POST      | Revogar vínculo, para administradores                           |
+| `/api/contas/configuracao` | GET | Configuração pública de identidade para administrador, sem segredos |
+| `/api/contas` | GET, POST | Consultar/criar contas sem permissões, somente administrador |
+| `/api/contas/:id` | GET | Detalhes e identificadores técnicos, somente administrador |
+| `/api/pessoas-sem-conta` | GET | Pessoas elegíveis à associação explícita, somente administrador |
+| `/api/contas/:id/bloquear`, `/api/contas/:id/reativar` | POST | Alterar situação com motivo, encerrar sessões, somente administrador |
 | `/api/auditoria`                | GET       | Histórico administrativo paginado                               |
 | `/auth/login`, `/auth/callback` | GET       | Entrada e retorno OIDC                                          |
 | `/auth/logout`                  | POST      | Encerrar sessão PRGD                                            |
@@ -46,11 +51,13 @@ Os caminhos usam prefixo `/api` e retornam JSON, salvo o CSV. Não há API públ
 
 Mutações exigem `Origin` igual a `APP_ORIGIN`, cookie de sessão e `x-csrf-token` obtido em `/api/session`. A entrada demonstrativa é a única exceção ao token CSRF; continua exigindo origem válida e modo local. O cookie é HttpOnly, e o token CSRF fica somente na memória da tela.
 
-Consultas paginadas retornam `{ items, nextOffset }` e aceitam `limit` (máximo 100) e `offset`. Busca `q` está implementada em órgãos, setores, colaboradores, eventos, inscrições, vínculos e pessoas de acesso. Auditoria usa paginação sem busca nesta versão. Inscrições aceitam `eventId` e `status`; setores aceitam `organizationId` mantendo a restrição de escopo.
+Consultas paginadas retornam `{ items, nextOffset }` e aceitam `limit` (máximo 100) e `offset`. Busca `q` está implementada em órgãos, setores, colaboradores, eventos, inscrições, vínculos e pessoas de acesso. Contas e pessoas sem conta também aceitam `q`; contas aceitam `status=active|blocked` e `hasMembership=true|false`. Auditoria usa paginação sem busca nesta versão. Inscrições aceitam `eventId` e `status`; setores aceitam `organizationId` mantendo a restrição de escopo.
 
 `GET /api/vinculos` aceita `q`, `role`, `organizationId`, `sectorId` e `effectiveStatus`. Busca e filtros são aplicados antes da paginação. Retorna estado registrado, `effective_status`, validade, aprovador e indicadores de pessoa/identidade ativos. Consulte os estados em [controle de acesso](controle-de-acesso.md). `GET /api/pessoas-acesso` aceita `q` e `excludeSelf=true` para o formulário de concessão.
 
 Autoaprovação e revogação própria retornam 409 (`SELF_APPROVAL_DENIED`/`SELF_REVOCATION_DENIED`). Concessão equivalente com período sobreposto retorna 409 `MEMBERSHIP_DUPLICATE`; em perfis globais, o órgão de referência não cria abrangência distinta. Administrador com prazo final retorna 400 `ADMIN_EXPIRATION_DENIED`, conforme a regra do piloto. A prova de MFA não está implementada neste lote: `assertRecent` continua verificando o horário de autenticação.
+
+O cadastro de conta recebe `{ personMode: "new", name }` ou `{ personMode: "existing", personId }`. No modo OIDC, acrescentar `subject`; o emissor vem do servidor. No modo local, o identificador é gerado pelo servidor. Campos extras, incluindo papel e emissor, são recusados. Bloqueio/reativação recebem `{ reason }`, de 3 a 300 caracteres. Regras e efeitos estão em [contas de acesso](contas-de-acesso.md).
 
 ## Inscrição sem duplicar ao tentar novamente
 
@@ -90,3 +97,10 @@ npm run test:postgres
 A suíte cria dados e objetos temporários; use um banco limpo a cada execução. A barreira de sufixo também é aplicada a `MIGRATION_DATABASE_URL`, quando fornecida. Nunca apontar para homologação compartilhada ou produção.
 
 O workflow `.github/workflows/ci.yml` prepara PostgreSQL 18 descartável e executa build e testes nativos a cada push em `main` e pull request. A existência do workflow não comprova uma execução bem-sucedida; verifique o resultado no GitHub.
+
+
+## Verificação de interface
+
+O job `navegador` do GitHub Actions instala Playwright 1.64.1 em diretório temporário separado, compila a interface e executa `npm run test:browser`. O roteiro `tests/browser-accounts.mts` cria banco PGlite descartável e cobre criação/revisão, associação sem duplicação, permissão inicial vazia, concessão, bloqueio, reativação, sessão antiga e menu administrativo. Exercita largura de computador e celular e recusa erros JavaScript/transbordamento da página.
+
+Esse comando é opcional no computador do desenvolvedor e exige Playwright/Chromium preparados como no workflow, com `PRGD_BROWSER_PACKAGE` apontando para o pacote. `PRGD_BROWSER_EXECUTABLE` pode apontar para um navegador de QA já instalado. As ferramentas de navegador não são dependência do servidor nem exigência para o usuário testar a aplicação. A suíte nativa continua responsável pela concorrência real.

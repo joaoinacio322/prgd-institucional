@@ -82,7 +82,10 @@ export function Modal({
     <dialog
       ref={dialog}
       className="modal"
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === dialog.current) onClose();
       }}

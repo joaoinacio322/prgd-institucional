@@ -19,8 +19,9 @@
     "test": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/*.test.ts",
     "test:postgres": "npm test",
     "user:provision": "node --env-file-if-exists=.env --import tsx scripts/provision-user.ts",
-    "test:wasm": "PRGD_WASM_TEST=1 node --import tsx --test --test-concurrency=1 tests/integration.test.ts tests/config.test.ts",
-    "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"scripts/*.{ts,mjs}\" \"tests/*.{ts,mjs}\" \"*.json\""
+    "test:wasm": "PRGD_WASM_TEST=1 node --import tsx --test --test-concurrency=1 tests/*.test.ts",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"scripts/*.{ts,mjs}\" \"tests/*.{ts,mjs}\" \"*.json\"",
+    "test:browser": "node --import tsx tests/browser-accounts.mts"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.3",

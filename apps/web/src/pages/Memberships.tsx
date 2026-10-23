@@ -16,6 +16,7 @@ import SearchSelect from '../components/SearchSelect';
 import { usePagedSearch } from '../components/usePagedSearch';
 
 const statusLabel: Record<EffectiveStatus, string> = {
+  account_blocked: 'Conta bloqueada',
   active: 'Ativo',
   pending: 'Pendente',
   scheduled: 'Ainda não iniciou',

@@ -13,6 +13,7 @@ import { SESSION_COOKIE } from './auth/session.js';
 import { ensure, AppError } from './shared/errors.js';
 import { authRoutes } from './auth/routes.js';
 import { membershipRoutes } from './modules/memberships.js';
+import { accountRoutes } from './modules/accounts.js';
 import { catalogRoutes } from './modules/catalogs.js';
 import { eventRoutes } from './modules/events.js';
 export async function buildApp(config: Config, db: Pool) {
@@ -100,6 +101,7 @@ export async function buildApp(config: Config, db: Pool) {
   await authRoutes(app, db, config);
   await catalogRoutes(app, db);
   await membershipRoutes(app, db);
+  await accountRoutes(app, db, config);
   await eventRoutes(app, db);
   app.setErrorHandler((error, req, reply) => {
     if (error instanceof AppError) {

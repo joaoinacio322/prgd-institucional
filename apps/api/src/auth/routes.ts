@@ -22,7 +22,7 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
       config.AUTH_MODE === 'development'
         ? (
             await db.query(
-              "SELECT p.id,p.full_name FROM people p JOIN identities i ON i.person_id=p.id WHERE p.active AND i.active AND i.issuer='urn:prgd:development' ORDER BY p.full_name",
+              "SELECT DISTINCT p.id,p.full_name FROM people p JOIN identities i ON i.person_id=p.id JOIN access_accounts a ON a.person_id=p.id WHERE p.active AND a.status='active' AND i.active AND i.issuer='urn:prgd:development' ORDER BY p.full_name,p.id",
             )
           ).rows
         : [];
@@ -37,10 +37,11 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
     };
   });
   app.post('/auth/development', async (req, reply) => {
+    const loginStartedAt = new Date();
     ensure(config.AUTH_MODE === 'development', 404, 'Rota não disponível.');
     const body = z.object({ personId: z.string().uuid() }).strict().parse(req.body);
     const result = await db.query(
-      "SELECT i.id,i.person_id FROM identities i JOIN people p ON p.id=i.person_id WHERE i.person_id=$1 AND i.issuer='urn:prgd:development' AND i.active AND p.active",
+      "SELECT i.id,i.person_id FROM identities i JOIN people p ON p.id=i.person_id JOIN access_accounts a ON a.person_id=p.id WHERE i.person_id=$1 AND a.status='active' AND i.issuer='urn:prgd:development' AND i.active AND p.active",
       [body.personId],
     );
     ensure(result.rows[0], 403, 'Conta de teste não cadastrada.');
@@ -52,6 +53,7 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
       result.rows[0].id,
       new Date(),
       req.cookies[SESSION_COOKIE],
+      loginStartedAt,
     );
     return { ok: true };
   });
@@ -175,6 +177,7 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
         identity.id,
         authTime,
         req.cookies[SESSION_COOKIE],
+        flow.created_at,
       );
       return reply.redirect('/');
     } catch {

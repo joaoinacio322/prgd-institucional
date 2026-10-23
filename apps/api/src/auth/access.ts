@@ -26,8 +26,9 @@ export async function viewerFor(db: Pool | PoolClient, token?: string): Promise<
   if (!token) return null;
   const result = await db.query(
     `SELECT s.token_hash,s.person_id,p.full_name,s.active_membership_id,s.csrf_token,s.authenticated_at,s.expires_at
- FROM sessions s JOIN people p ON p.id=s.person_id JOIN identities i ON i.id=s.identity_id
- WHERE s.token_hash=$1 AND s.expires_at>now() AND p.active AND i.active`,
+ FROM sessions s JOIN people p ON p.id=s.person_id JOIN identities i ON i.id=s.identity_id AND i.person_id=p.id
+ JOIN access_accounts a ON a.person_id=p.id
+ WHERE s.token_hash=$1 AND s.expires_at>now() AND p.active AND i.active AND a.status='active'`,
     [hashToken(token)],
   );
   const row = result.rows[0];
@@ -48,7 +49,8 @@ export async function membershipsFor(db: Pool | PoolClient, personId: string) {
     await db.query(
       `SELECT m.id,m.organization_id,m.sector_id,m.role,o.name AS organization_name,s.name AS sector_name,m.valid_until
  FROM memberships m JOIN organizations o ON o.id=m.organization_id LEFT JOIN sectors s ON s.id=m.sector_id
- WHERE m.person_id=$1 AND m.status='active' AND m.approved_by IS NOT NULL AND m.valid_from<=now()
+ JOIN people p ON p.id=m.person_id JOIN access_accounts a ON a.person_id=p.id
+ WHERE m.person_id=$1 AND p.active AND a.status='active' AND m.status='active' AND m.approved_by IS NOT NULL AND m.valid_from<=now()
  AND(m.valid_until IS NULL OR m.valid_until>now())AND o.active AND(s.id IS NULL OR s.active)
  ORDER BY o.name,m.role`,
       [personId],
@@ -66,10 +68,11 @@ export async function contextFor(
   const result = await db.query(
     `SELECT m.id,m.organization_id,m.sector_id,m.role,o.name AS organization_name,p.full_name
  FROM memberships m JOIN organizations o ON o.id=m.organization_id JOIN people p ON p.id=m.person_id
+ JOIN access_accounts a ON a.person_id=p.id
  LEFT JOIN sectors s ON s.id=m.sector_id
- WHERE m.id=$1 AND m.person_id=$2 AND p.active AND o.active AND(s.id IS NULL OR s.active)
+ WHERE m.id=$1 AND m.person_id=$2 AND p.active AND a.status='active' AND o.active AND(s.id IS NULL OR s.active)
  AND m.status='active' AND m.approved_by IS NOT NULL AND m.valid_from<=now() AND(m.valid_until IS NULL OR m.valid_until>now())
- ${lock ? 'FOR SHARE OF m,p,o' : ''}`,
+ ${lock ? 'FOR SHARE OF a,m,p,o' : ''}`,
     [viewer.membershipId, viewer.personId],
   );
   const m = result.rows[0];

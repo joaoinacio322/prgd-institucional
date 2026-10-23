@@ -25,6 +25,7 @@ const config = readConfig({
 const db = createDatabase(config);
 try {
   await transaction(db, async (c) => {
+    await c.query('SELECT pg_advisory_xact_lock(1347569476, 1)');
     const personId = randomUUID(),
       identityId = randomUUID();
     await c.query('INSERT INTO people(id,full_name)VALUES($1,$2)', [personId, input.name]);
@@ -34,13 +35,13 @@ try {
       input.issuer,
       input.subject,
     ]);
+    await c.query('INSERT INTO access_accounts(person_id)VALUES($1)', [personId]);
     await c.query(
       "INSERT INTO audit_events(id,action,resource_type,resource_id,details)VALUES($1,'identity.provisioned','identity',$2,'{}')",
       [randomUUID(), identityId],
     );
     // Bootstrap administrativo é opt-in e só permitido quando ainda não existe administrador ativo.
     if (input.organizationId) {
-      await c.query('SELECT pg_advisory_xact_lock(73002102)');
       const existing = (
         await c.query("SELECT id FROM memberships WHERE role='admin'AND status='active'")
       ).rows;

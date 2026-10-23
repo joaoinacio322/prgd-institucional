@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFile, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import { buildApp } from '../apps/api/src/app.ts';
+import { readConfig } from '../apps/api/src/config.ts';
+import { migrate } from '../apps/api/src/db/migrate.ts';
+import { seedDevelopment, ids } from '../apps/api/src/db/seed.ts';
+import { createTestPools } from './pglite-pool.ts';
+const require = createRequire(import.meta.url);
+// O navegador é ferramenta de QA opcional; não integra as dependências da aplicação.
+const { chromium } = require(process.env.PRGD_BROWSER_PACKAGE || 'playwright');
+const root = resolve('.');
+const output = await mkdtemp(resolve(tmpdir(), 'prgd-browser-'));
+const base = 'http://127.0.0.1:3971';
+const pools = await createTestPools();
+await migrate(pools.owner);
+await seedDevelopment(pools.owner);
+await pools.owner.query('CREATE ROLE prgd_app NOLOGIN');
+await pools.owner.query(await readFile(root + '/db/roles.sql', 'utf8'));
+const config = readConfig({
+  NODE_ENV: 'test',
+  HOST: '127.0.0.1',
+  PORT: '3971',
+  APP_ORIGIN: base,
+  AUTH_MODE: 'development',
+  DATABASE_URL: 'postgresql://unused@localhost/prgd_browser_test',
+});
+const app = await buildApp(config, pools.runtime);
+await app.register(require('@fastify/static'), { root: root + '/apps/web/dist', prefix: '/' });
+await app.listen({ host: '127.0.0.1', port: 3971 });
+const browser = await chromium.launch({
+  headless: true,
+  ...(process.env.PRGD_BROWSER_EXECUTABLE
+    ? { executablePath: process.env.PRGD_BROWSER_EXECUTABLE }
+    : {}),
+});
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+const jsErrors: string[] = [];
+page.on('pageerror', (e: Error) => jsErrors.push(e.message));
+async function rows(n: number) {
+  await page.waitForFunction((n) => document.querySelectorAll('tbody tr').length === n, n);
+}
+async function enter(p: any, label: string) {
+  await p.goto(base);
+  await p.getByLabel('Conta de desenvolvimento').selectOption({ label });
+  await p.getByRole('button', { name: 'Entrar no ambiente de testes' }).click();
+}
+try {
+  await enter(page, 'Administração PRGD');
+  await page.getByRole('button', { name: 'Contas de acesso', exact: true }).click();
+  await rows(6);
+  const own = page.locator('tbody tr').filter({ hasText: 'Administração PRGD' });
+  assert.equal(await own.getByRole('button', { name: 'Bloquear', exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Nova conta', exact: true }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nome completo').fill('Operador piloto fictício');
+  await dialog.getByRole('button', { name: 'Revisar cadastro' }).click();
+  assert.match(await dialog.innerText(), /Nenhuma. O acesso aos dados depende/);
+  await dialog.getByRole('button', { name: 'Voltar e ajustar' }).click();
+  assert.equal(await dialog.getByLabel('Nome completo').inputValue(), 'Operador piloto fictício');
+  await dialog.getByRole('button', { name: 'Revisar cadastro' }).click();
+  await dialog.getByRole('button', { name: 'Confirmar cadastro', exact: true }).click();
+  await page.getByText('Conta cadastrada sem permissões.', { exact: false }).waitFor();
+  await rows(7);
+  let operator = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
+  await operator.getByRole('button', { name: 'Detalhes' }).click();
+  assert.match(await page.getByRole('dialog').innerText(), /Sem acesso aos dados neste momento/);
+  await page.getByRole('button', { name: 'Fechar', exact: true }).click();
+  // Associação explícita de uma colaboradora, sem duplicar a pessoa.
+  await page.getByRole('button', { name: 'Nova conta', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Origem da pessoa').selectOption('existing');
+  const person = dialog.getByLabel('Selecionar pessoa sem conta de acesso', { exact: true });
+  await person.locator('option').filter({ hasText: 'Ana Martins' }).waitFor({ state: 'attached' });
+  await person.selectOption({
+    label: await person.locator('option').filter({ hasText: 'Ana Martins' }).innerText(),
+  });
+  await dialog.getByRole('button', { name: 'Revisar cadastro' }).click();
+  assert.match(await dialog.innerText(), /Ana Martins/);
+  await dialog.getByRole('button', { name: 'Confirmar cadastro', exact: true }).click();
+  await rows(8);
+  assert.equal(
+    Number(
+      (await pools.owner.query("SELECT count(*) FROM people WHERE full_name='Ana Martins'")).rows[0]
+        .count,
+    ),
+    1,
+  );
+  await page.getByLabel('Vínculos aprovados no prazo').selectOption('false');
+  await rows(3);
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await rows(8);
+  await page.screenshot({ path: output + '/lista.png', fullPage: true });
+  const operatorContext = await browser.newContext();
+  const operatorPage = await operatorContext.newPage();
+  operatorPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
+  await enter(operatorPage, 'Operador piloto fictício');
+  await operatorPage.getByRole('heading', { name: 'Seu acesso aguarda aprovação' }).waitFor();
+  assert.equal(
+    await operatorPage.getByRole('button', { name: 'Contas de acesso', exact: true }).count(),
+    0,
+  );
+  await operatorPage.getByRole('button', { name: 'Sair', exact: true }).click();
+  await page.getByRole('button', { name: 'Gerenciar vínculos e permissões' }).click();
+  await page.getByRole('button', { name: 'Aprovar vínculo', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog
+    .getByLabel('Selecionar pessoa com identidade de login', { exact: true })
+    .selectOption({ label: 'Operador piloto fictício' });
+  const org = dialog.getByLabel('Selecionar órgão autorizado', { exact: true });
+  await org.locator('option').filter({ hasText: 'AURORA' }).waitFor({ state: 'attached' });
+  await org.selectOption(ids.aurora);
+  await dialog.getByRole('button', { name: 'Revisar permissão' }).click();
+  await dialog.getByRole('button', { name: 'Confirmar aprovação' }).click();
+  await page
+    .getByText('Vínculo aprovado. As próximas operações já considerarão essa permissão.')
+    .waitFor();
+  await enter(operatorPage, 'Operador piloto fictício');
+  await operatorPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
+  const oldCookies = await operatorContext.cookies();
+  assert.equal(
+    await operatorPage.getByRole('button', { name: 'Contas de acesso', exact: true }).count(),
+    0,
+  );
+  await page.getByRole('button', { name: 'Contas de acesso', exact: true }).click();
+  await rows(8);
+  operator = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
+  await operator.getByRole('button', { name: 'Bloquear', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Motivo da alteração').fill('Teste local de bloqueio');
+  await page.screenshot({ path: output + '/bloqueio.png', fullPage: true });
+  await dialog.getByRole('button', { name: 'Confirmar bloqueio' }).click();
+  await page.getByText('Conta bloqueada. As sessões foram encerradas;', { exact: false }).waitFor();
+  // A próxima operação real recolhe a sessão no servidor e remove a tela antiga.
+  await operatorPage.getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await operatorPage.getByRole('button', { name: 'Entrar no ambiente de testes' }).waitFor();
+  assert.equal(
+    await operatorPage
+      .getByLabel('Conta de desenvolvimento')
+      .locator('option')
+      .filter({ hasText: 'Operador piloto fictício' })
+      .count(),
+    0,
+  );
+  await page.getByLabel('Situação da conta').selectOption('blocked');
+  await rows(1);
+  operator = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
+  await operator.getByRole('button', { name: 'Reativar', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Motivo da alteração').fill('Fim do teste de bloqueio');
+  await page.getByRole('button', { name: 'Confirmar reativação' }).click();
+  await page
+    .getByText('Conta reativada. A pessoa precisa entrar novamente;', { exact: false })
+    .waitFor();
+  await page.getByText('Nenhuma conta encontrada para estes filtros.').waitFor();
+  const staleContext = await browser.newContext();
+  await staleContext.addCookies(oldCookies);
+  const stale = await staleContext.newPage();
+  await stale.goto(base);
+  await stale.getByRole('button', { name: 'Entrar no ambiente de testes' }).waitFor();
+  await staleContext.close();
+  await enter(operatorPage, 'Operador piloto fictício');
+  await operatorPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
+  await operatorContext.close();
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await rows(8);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(
+    () => document.querySelector('.sidebar')!.getBoundingClientRect().right <= 1,
+  );
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.screenshot({ path: output + '/mobile.png', fullPage: true });
+  assert.deepEqual(jsErrors, []);
+  console.log('Imagens de QA:', output);
+  console.log(
+    'PASSOU: criação e revisão; associação sem duplicação; filtros; ausência de permissão inicial; concessão; bloqueio na próxima operação; reativação exige login novo; sessão antiga inválida; menu restrito ao administrador; desktop e celular sem transbordamento; zero erros JavaScript.',
+  );
+} catch (error) {
+  await page.screenshot({ path: output + '/erro.png', fullPage: true });
+  throw error;
+} finally {
+  await browser.close();
+  await app.close();
+  await pools.close();
+}

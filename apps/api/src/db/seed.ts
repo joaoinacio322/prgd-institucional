@@ -64,6 +64,11 @@ export async function seedDevelopment(db: Pool) {
         ],
       );
     }
+    for (const [id] of users)
+      await c.query(
+        'INSERT INTO access_accounts(person_id)VALUES($1)ON CONFLICT(person_id)DO NOTHING',
+        [id],
+      );
     const grants = [
       [ids.admin, ids.ati, null, 'admin'],
       [ids.staff, ids.ati, null, 'grgd'],

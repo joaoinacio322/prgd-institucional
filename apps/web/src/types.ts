@@ -70,6 +70,7 @@ export type Registration = {
   created_at: string;
 };
 export type EffectiveStatus =
+  | 'account_blocked'
   | 'active'
   | 'pending'
   | 'scheduled'
@@ -99,3 +100,19 @@ export type Audit = {
   created_at: string;
 };
 export type Page<T> = { items: T[]; nextOffset: number | null };
+export type AccessAccount = {
+  person_id: string;
+  full_name: string;
+  status: 'active' | 'blocked';
+  person_active: boolean;
+  identity_active: boolean;
+  valid_memberships: number;
+  active_sessions: number;
+  created_at: string;
+  status_changed_at: string;
+  changed_by_name: string | null;
+  change_reason: string;
+};
+export type AccountDetails = AccessAccount & {
+  identities: { id: string; issuer: string; subject: string; active: boolean }[];
+};

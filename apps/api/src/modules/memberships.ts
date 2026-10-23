@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { Pool, PoolClient } from 'pg';
+import type { FastifyInstance } from 'fastify';
+import type { Pool } from 'pg';
 import { z } from 'zod';
-import { contextFor, viewerFor, assertRecent, type AccessContext } from '../auth/access.js';
-import { SESSION_COOKIE } from '../auth/session.js';
-import { transaction } from '../db/database.js';
+import { changeAccess } from '../auth/administration.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
 import { current, pagination, page } from './catalogs.js';
@@ -15,6 +13,7 @@ const effectiveStatuses = [
   'scheduled',
   'expired',
   'revoked',
+  'account_blocked',
   'person_inactive',
   'identity_inactive',
   'organization_inactive',
@@ -35,6 +34,7 @@ const grantsQuery = `WITH grants AS (
     CASE
       WHEN m.status='revoked' THEN 'revoked'
       WHEN m.status='pending' OR m.approved_by IS NULL THEN 'pending'
+      WHEN a.status='blocked' THEN 'account_blocked'
       WHEN NOT p.active THEN 'person_inactive'
       WHEN NOT EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active) THEN 'identity_inactive'
       WHEN NOT o.active THEN 'organization_inactive'
@@ -43,30 +43,10 @@ const grantsQuery = `WITH grants AS (
       WHEN m.valid_until IS NOT NULL AND m.valid_until<=now() THEN 'expired'
       ELSE 'active'
     END AS effective_status
-  FROM memberships m JOIN people p ON p.id=m.person_id
+  FROM memberships m JOIN people p ON p.id=m.person_id JOIN access_accounts a ON a.person_id=p.id
   JOIN organizations o ON o.id=m.organization_id LEFT JOIN sectors s ON s.id=m.sector_id
   LEFT JOIN people approver ON approver.id=m.approved_by
 )`;
-
-async function changeMembership<T>(
-  db: Pool,
-  req: FastifyRequest,
-  work: (client: PoolClient, ctx: AccessContext) => Promise<T>,
-) {
-  return transaction(db, async (client) => {
-    // Mesma ordem para concessões e revogações. Revalida o administrador DEPOIS
-    // da espera: duas revogações cruzadas não podem retirar ambos os acessos.
-    await client.query('SELECT pg_advisory_xact_lock(1347569476, 1)');
-    const ctx = await contextFor(
-      client,
-      await viewerFor(client, req.cookies[SESSION_COOKIE]),
-      true,
-    );
-    ensure(ctx.role === 'admin', 403, 'Somente administradores podem alterar vínculos.');
-    assertRecent(ctx);
-    return work(client, ctx);
-  });
-}
 
 export async function membershipRoutes(app: FastifyInstance, db: Pool) {
   app.get('/api/vinculos', async (req) => {
@@ -102,7 +82,7 @@ export async function membershipRoutes(app: FastifyInstance, db: Pool) {
       .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT p.id,p.full_name FROM people p WHERE p.active
+        `SELECT p.id,p.full_name FROM people p JOIN access_accounts a ON a.person_id=p.id WHERE p.active AND a.status='active'
        AND EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active)
        AND p.full_name ILIKE $1 AND($2::uuid IS NULL OR p.id<>$2)
        ORDER BY p.full_name,p.id LIMIT $3 OFFSET $4`,
@@ -128,7 +108,7 @@ export async function membershipRoutes(app: FastifyInstance, db: Pool) {
       })
       .strict()
       .parse(req.body);
-    return changeMembership(db, req, async (client, ctx) => {
+    return changeAccess(db, req, async (client, ctx) => {
       ensure(
         body.personId !== ctx.personId,
         409,
@@ -154,12 +134,12 @@ export async function membershipRoutes(app: FastifyInstance, db: Pool) {
       ensure(
         (
           await client.query(
-            'SELECT p.id FROM people p WHERE p.id=$1 AND p.active AND EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active)',
+            "SELECT p.id FROM people p JOIN access_accounts a ON a.person_id=p.id WHERE p.id=$1 AND p.active AND a.status='active' AND EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active)",
             [body.personId],
           )
         ).rows[0],
         400,
-        'A pessoa precisa de identidade de acesso provisionada.',
+        'A pessoa precisa de uma conta liberada e identidade de acesso ativa.',
       );
       ensure(
         (
@@ -224,7 +204,7 @@ export async function membershipRoutes(app: FastifyInstance, db: Pool) {
       .string()
       .uuid()
       .parse((req.params as { id: string }).id);
-    return changeMembership(db, req, async (client, ctx) => {
+    return changeAccess(db, req, async (client, ctx) => {
       const m = (await client.query('SELECT * FROM memberships WHERE id=$1 FOR UPDATE', [id]))
         .rows[0];
       ensure(m, 404, 'Vínculo não encontrado.');
