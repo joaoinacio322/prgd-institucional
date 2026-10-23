@@ -1,0 +1,2 @@
+# Migrações devem manter as mesmas quebras de linha em todos os sistemas.
+*.sql text eol=lf
