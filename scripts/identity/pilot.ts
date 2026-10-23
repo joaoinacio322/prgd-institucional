@@ -1,11 +1,11 @@
 import { spawnSync, spawn } from 'node:child_process';
 import { readFile, writeFile, access } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { preparePilot, directory } from './prepare.js';
 import { migrate } from '../../apps/api/src/db/migrate.js';
-import { seedDevelopment, ids } from '../../apps/api/src/db/seed.js';
+import { seedDevelopment } from '../../apps/api/src/db/seed.js';
 
 const command = process.argv[2];
 if (!['start', 'stop', 'app'].includes(command)) throw Error('Comando do piloto inválido.');
@@ -76,41 +76,32 @@ if (command === 'app') {
         if (!response.ok)
           throw Error('Não foi possível preparar usuários fictícios no serviço de identidade.');
         const token = ((await response.json()) as { access_token: string }).access_token;
-        const lines: string[] = ['CONTAS FICTÍCIAS DO PILOTO — NÃO COMPARTILHAR'];
-        for (const [username, person] of [
-          ['administrador', ids.admin],
-          ['gestor', ids.managerA],
-          ['sem-vinculo', ids.pending],
-        ]) {
-          const password = randomBytes(18).toString('base64url');
-          const user = await fetch(origin + '/admin/realms/prgd-piloto/users', {
-            method: 'POST',
-            headers: { Authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-            body: JSON.stringify({
-              username,
-              enabled: true,
-              firstName: username,
-              lastName: 'Piloto',
-              requiredActions: ['UPDATE_PASSWORD', 'CONFIGURE_TOTP'],
-              credentials: [{ type: 'password', value: password, temporary: true }],
-            }),
+        const manifest = JSON.parse(await readFile(directory + '/users.json', 'utf8')) as {
+          setup: string;
+          accounts: { id: string; person: string; username: string }[];
+        };
+        for (const account of manifest.accounts) {
+          const response = await fetch(origin + '/admin/realms/prgd-piloto/users/' + account.id, {
+            headers: { Authorization: 'Bearer ' + token },
           });
-          if (user.status !== 201)
-            throw Error(
-              'Usuário já existe ou preparação interrompida. Não redefinimos credenciais automaticamente; consulte o guia.',
-            );
-          const subject = user.headers.get('location')?.split('/').pop();
-          if (!subject) throw Error('Identificador institucional ausente.');
+          if (!response.ok)
+            throw Error('Conta fictícia não importada. Não redefina senhas; consulte o guia.');
+          const user = (await response.json()) as {
+            id: string;
+            username: string;
+            attributes?: Record<string, string[]>;
+          };
+          if (
+            user.id !== account.id ||
+            user.username !== account.username ||
+            user.attributes?.prgdPilotSetup?.[0] !== manifest.setup
+          )
+            throw Error('Identidade não pertence a esta preparação do piloto.');
           await owner.query(
             'INSERT INTO identities(id,person_id,issuer,subject)VALUES($1,$2,$3,$4) ON CONFLICT(issuer,subject) DO NOTHING',
-            [randomUUID(), person, env.OIDC_ISSUER, subject],
+            [randomUUID(), account.person, env.OIDC_ISSUER, account.id],
           );
-          lines.push(`Usuário: ${username} | Senha temporária: ${password}`);
         }
-        await writeFile(directory + '/contas-iniciais.txt', lines.join('\n'), {
-          mode: 0o600,
-          flag: 'wx',
-        });
         await writeFile(marker, 'ok', { mode: 0o600, flag: 'wx' });
       }
     } finally {
