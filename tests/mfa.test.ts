@@ -49,6 +49,7 @@ void test('realm exige senha, OTP e mapper baseado em execuções', () => {
     realm.authenticationFlows[0].authenticationExecutions.map((x) => x.requirement),
     ['REQUIRED', 'REQUIRED'],
   );
+  assert.ok(realm.clients[0].defaultClientScopes.includes('basic'));
   assert.equal(realm.clients[0].directAccessGrantsEnabled, false);
   assert.equal(realm.clients[0].protocolMappers[0].protocolMapper, 'oidc-amr-mapper');
   assert.equal(realm.otpPolicyCodeReusable, false);

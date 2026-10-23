@@ -64,7 +64,8 @@ export function pilotRealm(clientSecret: string) {
         redirectUris: ['http://127.0.0.1:3001/auth/callback'],
         webOrigins: ['http://127.0.0.1:3001'],
         attributes: { 'pkce.code.challenge.method': 'S256' },
-        defaultClientScopes: ['profile', 'email'],
+        // basic fornece sub e auth_time nas versões atuais do Keycloak.
+        defaultClientScopes: ['basic', 'profile', 'email'],
         protocolMappers: [
           {
             name: 'Métodos realmente executados',

@@ -142,6 +142,8 @@ try {
   await page.locator('#kc-login').click();
   await page.locator('#otp').waitFor();
   assert.equal(new URL(page.url()).port, '8080', 'Código usado não pode ser reutilizado');
+  // Mantém as tentativas separadas do limiar de falhas rápidas do provedor.
+  await new Promise((resolve) => setTimeout(resolve, 1200));
   await page.locator('#otp').fill(totp(secret, -10));
   await page.locator('#kc-login').click();
   await page.locator('#otp').waitFor();
