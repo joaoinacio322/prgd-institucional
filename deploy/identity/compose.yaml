@@ -1,0 +1,38 @@
+# Somente piloto local. Todos os serviços e volumes pertencem a este projeto.
+name: prgd-identidade-piloto
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: prgd_owner
+      POSTGRES_PASSWORD: ${PILOT_DB_PASSWORD:?Execute identity:prepare}
+      POSTGRES_DB: prgd_identity_pilot
+    ports: ["127.0.0.1:5434:5432"]
+    volumes:
+      - dados:/var/lib/postgresql
+      - ../../.local/identity-pilot/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prgd_owner -d prgd_identity_pilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: prgd_idp
+      KC_DB_PASSWORD: ${PILOT_IDP_PASSWORD:?Execute identity:prepare}
+      KC_BOOTSTRAP_ADMIN_USERNAME: piloto-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${PILOT_ADMIN_PASSWORD:?Execute identity:prepare}
+      JAVA_OPTS_KC_HEAP: -Xms128m -Xmx512m
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - ../../.local/identity-pilot/realm.json:/opt/keycloak/data/import/prgd.json:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+    mem_limit: 1g
+volumes:
+  dados:

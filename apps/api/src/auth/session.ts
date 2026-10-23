@@ -15,7 +15,14 @@ export async function createSession(
   authTime: Date | null,
   previousToken?: string,
   loginStartedAt = new Date(),
+  assurance: 'development' | 'pwd_otp' = 'development',
 ) {
+  ensure(
+    config.AUTH_MODE !== 'oidc' || assurance === 'pwd_otp',
+    403,
+    'A sessão institucional exige os dois fatores.',
+    'MFA_REQUIRED',
+  );
   const token = randomBytes(32).toString('base64url'),
     csrf = randomBytes(24).toString('base64url');
   await transaction(db, async (client) => {
@@ -53,7 +60,7 @@ export async function createSession(
     if (previousToken)
       await client.query('DELETE FROM sessions WHERE token_hash=$1', [hashToken(previousToken)]);
     await client.query(
-      'INSERT INTO sessions(token_hash,person_id,identity_id,active_membership_id,csrf_token,authenticated_at,expires_at)VALUES($1,$2,$3,$4,$5,$6,$7)',
+      'INSERT INTO sessions(token_hash,person_id,identity_id,active_membership_id,csrf_token,authenticated_at,expires_at,auth_assurance)VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
       [
         hashToken(token),
         personId,
@@ -62,6 +69,7 @@ export async function createSession(
         csrf,
         authTime,
         new Date(Date.now() + config.SESSION_TTL_MINUTES * 60000),
+        assurance,
       ],
     );
   });

@@ -4,6 +4,9 @@ import { ensure } from '../shared/errors.js';
 export type Viewer = {
   tokenHash: string;
   personId: string;
+  identityId: string;
+  issuer: string;
+  assurance: 'legacy' | 'development' | 'pwd_otp';
   name: string;
   membershipId: string | null;
   csrfToken: string;
@@ -25,10 +28,10 @@ export const hashToken = (token: string) => createHash('sha256').update(token).d
 export async function viewerFor(db: Pool | PoolClient, token?: string): Promise<Viewer | null> {
   if (!token) return null;
   const result = await db.query(
-    `SELECT s.token_hash,s.person_id,p.full_name,s.active_membership_id,s.csrf_token,s.authenticated_at,s.expires_at
+    `SELECT s.token_hash,s.person_id,s.identity_id,i.issuer,s.auth_assurance,p.full_name,s.active_membership_id,s.csrf_token,s.authenticated_at,s.expires_at
  FROM sessions s JOIN people p ON p.id=s.person_id JOIN identities i ON i.id=s.identity_id AND i.person_id=p.id
  JOIN access_accounts a ON a.person_id=p.id
- WHERE s.token_hash=$1 AND s.expires_at>now() AND p.active AND i.active AND a.status='active'`,
+ WHERE s.token_hash=$1 AND s.expires_at>now() AND p.active AND i.active AND a.status='active' AND(i.issuer='urn:prgd:development' OR s.auth_assurance='pwd_otp')`,
     [hashToken(token)],
   );
   const row = result.rows[0];
@@ -36,6 +39,9 @@ export async function viewerFor(db: Pool | PoolClient, token?: string): Promise<
     ? {
         tokenHash: row.token_hash,
         personId: row.person_id,
+        identityId: row.identity_id,
+        issuer: row.issuer,
+        assurance: row.auth_assurance,
         name: row.full_name,
         membershipId: row.active_membership_id,
         csrfToken: row.csrf_token,

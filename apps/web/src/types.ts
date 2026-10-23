@@ -10,6 +10,8 @@ export type Membership = {
 export type Session = {
   authenticated: boolean;
   expiresInSeconds: number | null;
+  mfaVerified: boolean;
+  identityPilot: boolean;
   authMode: 'disabled' | 'development' | 'oidc';
   person: { id: string; name: string } | null;
   csrfToken?: string;
