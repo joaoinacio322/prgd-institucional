@@ -12,6 +12,29 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PRGD_BROWSER_PACKAGE || 'playwright');
 const env = parseEnv(await readFile('.local/identity-pilot/prgd.env', 'utf8'));
 assert.equal(new URL(env.DATABASE_URL!).pathname, '/prgd_identity_pilot');
+// Observação limitada a métodos/horário para diagnosticar o contrato do provedor.
+// Nenhum token, pessoa ou segredo entra no relatório de testes.
+let observed: { methods: string[]; authTimePresent: boolean } | undefined;
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async (...args: Parameters<typeof fetch>) => {
+  const response = await originalFetch(...args);
+  const target = String(args[0] instanceof Request ? args[0].url : args[0]);
+  if (target.endsWith('/realms/prgd-piloto/protocol/openid-connect/token')) {
+    const body = (await response.clone().json()) as { id_token?: string };
+    if (body.id_token) {
+      const claims = JSON.parse(Buffer.from(body.id_token.split('.')[1], 'base64url').toString());
+      observed = {
+        methods: Array.isArray(claims.amr)
+          ? claims.amr.map((value: unknown) =>
+              value === 'pwd' || value === 'otp' ? value : 'outro',
+            )
+          : [],
+        authTimePresent: typeof claims.auth_time === 'number',
+      };
+    }
+  }
+  return response;
+};
 const db = new Pool({ connectionString: env.DATABASE_URL });
 const app = await buildApp(readConfig({ ...env, NODE_ENV: 'test' }), db);
 await app.register(require('@fastify/static'), { root: resolve('apps/web/dist'), prefix: '/' });
@@ -98,7 +121,17 @@ try {
     await page.waitForURL((url) => url.origin === base);
   }
   phase = 'validação da sessão no PRGD';
-  assert.equal((await session()).authenticated, true, 'Senha e OTP precisam criar sessão real');
+  const verifiedSession = await session();
+  console.log(
+    'Contrato de identidade: ' +
+      JSON.stringify({
+        ...observed,
+        authenticated: verifiedSession.authenticated,
+        mfaVerified: verifiedSession.mfaVerified,
+        error: new URL(page.url()).searchParams.get('loginError'),
+      }),
+  );
+  assert.equal(verifiedSession.authenticated, true, 'Senha e OTP precisam criar sessão real');
   assert.equal((await session()).mfaVerified, true);
   assert.equal((await session()).developmentUsers.length, 0);
   console.log('OK: senha, cadastro TOTP e callback OIDC com MFA verificado.');
@@ -132,15 +165,13 @@ try {
   console.error(
     'Campos presentes: ' +
       JSON.stringify(
-        await page
-          .locator('input,button')
-          .evaluateAll((elements) =>
-            elements.map((element) => ({
-              id: element.id,
-              tag: element.tagName,
-              type: element.getAttribute('type'),
-            })),
-          ),
+        await page.locator('input,button').evaluateAll((elements) =>
+          elements.map((element) => ({
+            id: element.id,
+            tag: element.tagName,
+            type: element.getAttribute('type'),
+          })),
+        ),
       ),
   );
   process.exitCode = 1;
@@ -148,4 +179,5 @@ try {
   await browser.close();
   await app.close();
   await db.end();
+  globalThis.fetch = originalFetch;
 }
