@@ -2,7 +2,17 @@
 
 Este registro distingue o que foi verificado no desenvolvimento do que ainda depende do ambiente da ATI. Não representa auditoria independente nem autorização para produção.
 
-## Incremento do controle de acesso em 23 de outubro de 2026
+## Segundo lote de contas em 23 de outubro de 2026
+
+- Build e verificação de tipos aprovados.
+- Suíte local: 47 testes aprovados em PostgreSQL WASM, incluindo migração da base anterior, autorização/CSRF/autenticação recente, associação sem duplicação, bloqueio e reativação, sessões antigas, vínculo por órgão, preservação das inscrições, rollback e permissões limitadas do banco.
+- Suíte nativa PostgreSQL 18 e build aprovados no [GitHub Actions](https://github.com/joaoinacio322/prgd-institucional/actions/runs/39993125754), commit `1c799e4`. Inclui associação simultânea, login durante bloqueio e bloqueios cruzados entre administradores. O adaptador local serializa transações; a execução nativa verifica conexões distintas.
+- Chromium no mesmo CI: criação/revisão, associação sem duplicação, filtros, conta sem permissão inicial, concessão de vínculo, bloqueio e retorno à entrada na próxima operação, reativação com novo login, sessão antiga inválida e menu administrativo restrito. Larguras de 1440 e 390 pixels, sem erro JavaScript ou transbordamento da página. Roteiro reproduzível em `tests/browser-accounts.mts`.
+- Teste OIDC desta suíte verifica somente o cadastro com emissor configurado e identidade única; não executa login em provedor real nem MFA.
+
+Este lote cria a migração `002_access_accounts.sql`, sem mudança de dependências. Consulte [contas de acesso](contas-de-acesso.md) e [atualização pelo Git](atualizar-windows.md).
+
+## Primeiro lote do controle de acesso em 23 de outubro de 2026
 
 - Build e verificação de tipos aprovados.
 - Suíte local com 32 testes aprovados, usando o adaptador PostgreSQL em WASM. Inclui filtros, situações efetivas, seletores além de cem pessoas, autoaprovação, duplicidade, autenticação recente e revogações cruzadas.
@@ -56,6 +66,6 @@ O adaptador WASM tem uma conexão e serializa transações. Ele verifica SQL, co
 
 ## Limites funcionais conhecidos
 
-Não inclui edição/inativação de contas pela interface, presença, certificados, envio de mensagens, agenda externa ou importação do sistema anterior. Os seletores de concessão de vínculos já têm busca e paginação; alguns seletores dos demais módulos ainda carregam os primeiros 100 itens. O provisionamento de identidade é administrativo e não funde pessoas já cadastradas como colaboradores.
+Inclui criação/associação inicial e bloqueio/reativação de contas pela interface. Não inclui edição/reassociação de identidade existente, redefinição de MFA, presença, certificados, envio de mensagens, agenda externa ou importação do sistema anterior. Os seletores de concessão de vínculos já têm busca e paginação; alguns seletores dos demais módulos ainda carregam os primeiros 100 itens. O cadastro de identidade é administrativo, permite associação explícita somente a pessoas ainda sem conta/identidade/histórico de permissão e nunca faz fusão automática por nome ou e-mail.
 
 Há sessão absoluta, sem renovação automática nem logout federado. A desativação somente no provedor de identidade ou LDAP não revoga imediatamente uma sessão existente na PRGD. A trilha é protegida do papel da aplicação, mas não é um armazenamento imutável contra administradores do banco.

@@ -1321,6 +1321,10 @@ tr:last-child td {
   flex-wrap: wrap;
   gap: 10px;
 }
+.account-technical summary {
+  cursor: pointer;
+  margin: 12px 0;
+}
 @media (max-width: 900px) {
   .membership-filter-row {
     grid-template-columns: 1fr;

@@ -1,6 +1,6 @@
 # Controle de acesso — primeiro lote
 
-Entrega incremental para avaliação com dados fictícios. A tela **Vínculos e permissões** foi melhorada; o cadastro completo de contas, bloqueio/reativação e o Authenticator ainda pertencem aos próximos lotes. O banco existente é preservado e esta entrega não cria migração nem muda dependências.
+Este documento registra as regras e o primeiro lote da tela **Vínculos e permissões**. O [segundo lote de contas](contas-de-acesso.md) acrescenta cadastro, associação explícita e bloqueio/reativação, com a migração `002_access_accounts.sql`. O Authenticator real permanece pendente. Ambos são entregas para avaliação com dados fictícios.
 
 ## Matriz de permissões
 
@@ -30,7 +30,7 @@ Administradores novos devem ter vínculo **sem vencimento** no piloto. Designar 
 
 Concessões com o mesmo perfil e abrangência não podem se sobrepor no tempo. Para perfis globais, mudar o órgão de referência não permite duplicar o mesmo papel. Um vínculo revogado ou encerrado não impede nova concessão. Delegações de setor e órgão são abrangências distintas.
 
-Concessões e revogações usam uma trava transacional comum antes de revalidar a autorização do administrador. Isso impede duplicidade em solicitações simultâneas e evita que duas revogações cruzadas retirem os dois administradores pela API. A trava não protege alterações manuais feitas por proprietário do banco ou futuros caminhos de bloqueio: novos fluxos administrativos deverão participar da mesma governança.
+Concessões e revogações usam uma trava transacional comum antes de revalidar a autorização do administrador. Isso impede duplicidade em solicitações simultâneas e evita que duas revogações cruzadas retirem os dois administradores pela API. O segundo lote usa a mesma trava nas alterações de conta, incluindo bloqueio. A trava não protege alterações manuais feitas pelo proprietário do banco; novos fluxos administrativos deverão participar da mesma governança.
 
 ## Situação efetiva
 
@@ -44,10 +44,11 @@ O estado registrado no histórico (`pending`, `active`, `revoked`) é diferente 
 | Expirado | A data final foi atingida |
 | Revogado | O vínculo foi retirado, preservando o histórico |
 | Pessoa inativa | O cadastro da pessoa está inativo |
+| Conta bloqueada | A conta está suspensa no PRGD; cadastro e vínculos são preservados |
 | Identidade inativa | Não há identidade de login ativa para a pessoa |
 | Órgão ou setor inativo | A unidade de referência está inativa |
 
-Havendo vários impedimentos, a tela mostra o primeiro na ordem: revogação, pendência, pessoa, identidade, órgão, setor, início futuro e vencimento. A identidade ativa é informada separadamente nos detalhes. Isso não significa que o usuário tenha concluído o login com o provedor atualmente configurado.
+Havendo vários impedimentos, a tela mostra o primeiro na ordem: revogação, pendência, conta, pessoa, identidade, órgão, setor, início futuro e vencimento. A identidade ativa é informada separadamente nos detalhes. Isso não significa que o usuário tenha concluído o login com o provedor atualmente configurado.
 
 ## Busca e seletores
 
@@ -70,13 +71,13 @@ Após cinco minutos da entrada, o ambiente local solicita que o administrador fe
 
 ## Próximos lotes
 
-| Item do plano | Situação após este lote |
+| Item do plano | Situação com o segundo lote |
 | --- | --- |
 | AC01 — matriz e governança | Matriz documentada; designações, canal de suporte e validade institucional ainda precisam da gestão |
 | AC02 — prova do provedor com Authenticator | Pendente; nenhum provedor foi instalado ou configurado nesta entrega |
-| AC03 e AC04 — busca, filtros, detalhes e confirmação | Implementados para os vínculos; listagem completa de pessoas sem vínculo virá com a administração de contas |
-| AC05 e AC06 — contas e ciclo de vida | Pendente: cadastro assistido, associação segura, bloqueio/reativação e renovação |
-| AC07 — concessões e continuidade | Autoaprovação, duplicidade e revogações cruzadas protegidas na API atual; integrar as proteções aos futuros fluxos de bloqueio |
+| AC03 e AC04 — busca, filtros, detalhes e confirmação | Implementados para vínculos e contas; pessoas sem vínculo podem ser filtradas nas contas |
+| AC05 e AC06 — contas e ciclo de vida | Cadastro assistido, associação inicial e bloqueio/reativação entregues; edição/recuperação de identidade e renovação pendentes |
+| AC07 — concessões e continuidade | Autoaprovação, duplicidade, revogações e bloqueios cruzados protegidos pela trava compartilhada entre alterações administrativas |
 | AC08 — revisão de todos os módulos | Testes existentes de órgão e setor preservados; revisão integral acompanha os próximos incrementos |
 | AC09 a AC16 — MFA, recuperação, auditoria ampliada e piloto | Pendente conforme o plano; histórico de concessão e revogação já é preservado |
 

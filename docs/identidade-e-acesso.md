@@ -4,7 +4,7 @@
 
 O plano atual prevê **senha e código TOTP do Authenticator**, em um serviço de identidade interno ligado ao PRGD por OIDC. Keycloak é um candidato a validar; não se presume que esteja instalado. O piloto pode usar contas próprias desse serviço, sem depender do LDAP inicialmente. MFA, recuperação e comprovação do segundo fator no retorno ainda não foram implementados/configurados e homologados. O login demonstrativo continua sendo apenas para testes locais com contas fictícias.
 
-As regras e o estado do primeiro lote estão em [controle de acesso](controle-de-acesso.md). A consulta de vínculos agora explica situações efetivas, possui busca/paginação e recusa autoaprovação e duplicidade. O cadastro de identidades ainda usa o procedimento de provisionamento descrito abaixo.
+As regras e o estado do primeiro lote estão em [controle de acesso](controle-de-acesso.md). A consulta de vínculos agora explica situações efetivas, possui busca/paginação e recusa autoaprovação e duplicidade. O [segundo lote](contas-de-acesso.md) inclui cadastro administrativo de contas sem permissão, associação explícita a colaboradores e bloqueio/reativação. O provisionamento abaixo continua necessário para o primeiro administrador.
 
 ## Eventual integração LDAP
 
@@ -31,7 +31,7 @@ Não enviar segredos por issue, arquivo do Git ou mensagem pública. O modelo `.
 
 | Papel                       | Pode fazer                                                              |
 | --------------------------- | ----------------------------------------------------------------------- |
-| Administrador PRGD          | Gerir órgãos, setores, vínculos e auditoria; executar funções GRGD      |
+| Administrador PRGD          | Gerir órgãos, setores, contas, vínculos e auditoria; executar funções GRGD      |
 | Equipe GRGD                 | Gerir colaboradores e eventos; consultar inscrições de todos os órgãos  |
 | Gestor de órgão / NSI       | Gerir colaboradores e inscrições do órgão; pode ser limitado a um setor |
 | Pessoa sem vínculo aprovado | Autenticar após provisionamento, sem acesso aos dados de negócio        |
@@ -52,7 +52,7 @@ npm run user:provision -- --name="Nome do administrador" --issuer="https://EMISS
 
 `--organizationId` cria o **primeiro** vínculo administrativo e é recusado se já existir administrador ativo. A ação fica auditada. Não use esse mecanismo como recuperação rotineira de acesso; defina previamente um segundo administrador e procedimento institucional de recuperação.
 
-Para outra pessoa, use o mesmo comando **sem** `--organizationId`; ele cria identidade sem permissão. Depois, um administrador com autenticação recente aprova o vínculo pela tela. A ferramenta cria uma pessoa nova e não faz fusão com colaboradores existentes; unificação de registros é item do backlog.
+Para outras pessoas, o administrador usa **Contas de acesso**: cria uma pessoa ou seleciona explicitamente um colaborador ainda sem conta/identidade/histórico de permissão. No modo OIDC, informa o `sub` confirmado da conta já existente no provedor. Isso não cria a conta no provedor nem configura MFA. Depois, aprova o vínculo separadamente. O comando sem `--organizationId` continua disponível para operação autorizada, mas cria pessoa nova e não deve ser usado para duplicar colaboradores existentes.
 
 ## Sessões e desligamentos
 
@@ -61,6 +61,7 @@ Para outra pessoa, use o mesmo comando **sem** `--organizationId`; ele cria iden
 - Mudanças exigem origem permitida e token CSRF; concessões exigem autenticação nos últimos cinco minutos.
 - O aplicativo não persiste access token, refresh token nem senha LDAP.
 - Revogar vínculo ou desativar identidade/pessoa na PRGD bloqueia novas operações.
+- O bloqueio de conta pela tela **Contas de acesso** encerra todas as sessões PRGD da pessoa. Reativação exige login novo e preserva as permissões válidas; não altera o provedor/LDAP nem o cadastro de participante.
 - Desativar somente no LDAP **não garante** encerramento imediato de uma sessão PRGD já aberta. Até existir integração de desligamento, a equipe deve revogar na PRGD e usar prazo de sessão compatível com sua política.
 - Sair encerra a sessão da PRGD; a sessão do provedor institucional pode continuar ativa. Logout federado e back-channel logout ficam para evolução.
 

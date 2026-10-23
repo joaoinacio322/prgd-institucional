@@ -22,6 +22,7 @@ import Catalogs from './pages/Catalogs';
 import Events from './pages/Events';
 import Registrations from './pages/Registrations';
 import Governance from './pages/Governance';
+import Accounts from './pages/Accounts';
 const navigation = [
   { id: 'overview', name: 'Visão geral', icon: LayoutDashboard },
   { id: 'eventos', name: 'Eventos', icon: CalendarDays },
@@ -30,6 +31,7 @@ const navigation = [
   { id: 'orgaos', name: 'Órgãos', icon: Building2 },
   { id: 'setores', name: 'Setores', icon: GitBranch },
   { id: 'vinculos', name: 'Vínculos e permissões', icon: ShieldCheck },
+  { id: 'contas', name: 'Contas de acesso', icon: Users },
   { id: 'auditoria', name: 'Histórico de ações', icon: History },
 ];
 function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) => void }) {
@@ -138,6 +140,13 @@ export default function App() {
     const theme = localStorage.getItem('prgd-theme');
     if (theme) document.documentElement.dataset.theme = theme;
     void reload();
+    function accessChanged() {
+      setCtx(null);
+      setView('overview');
+      void reload();
+    }
+    window.addEventListener('prgd:access-changed', accessChanged);
+    return () => window.removeEventListener('prgd:access-changed', accessChanged);
   }, []);
   async function logout() {
     try {
@@ -257,7 +266,7 @@ export default function App() {
             <div className="nav-label">ESPAÇO DE TRABALHO</div>
             <nav aria-label="Navegação principal">
               {navigation
-                .filter((n) => admin || !['vinculos', 'auditoria'].includes(n.id))
+                .filter((n) => admin || !['vinculos', 'auditoria', 'contas'].includes(n.id))
                 .map((n) => (
                   <button
                     className={view === n.id ? 'active' : ''}
@@ -336,6 +345,13 @@ export default function App() {
                 <Events key={ctx.membershipId} ctx={ctx} />
               ) : view === 'inscricoes' ? (
                 <Registrations key={ctx.membershipId} />
+              ) : view === 'contas' ? (
+                <Accounts
+                  key={ctx.membershipId}
+                  personId={ctx.personId}
+                  authMode={session.authMode}
+                  onMemberships={() => navigate('vinculos')}
+                />
               ) : view === 'vinculos' || view === 'auditoria' ? (
                 <Governance
                   key={view + ctx.membershipId}

@@ -1,0 +1,379 @@
+import { useState } from 'react';
+import { Plus, Users, ShieldCheck } from 'lucide-react';
+import { api, ApiError } from '../api';
+import type { AccessAccount, AccountDetails, Session } from '../types';
+import {
+  Modal,
+  Form,
+  ErrorNotice,
+  Success,
+  Empty,
+  formatDate,
+  inputValue,
+} from '../components/Interface';
+import { usePagedSearch } from '../components/usePagedSearch';
+import AccountCreate from './AccountCreate';
+
+function canAccess(account: AccessAccount) {
+  return (
+    account.status === 'active' &&
+    account.person_active &&
+    account.identity_active &&
+    account.valid_memberships > 0
+  );
+}
+function Summary({ account }: { account: AccessAccount }) {
+  return (
+    <dl className="permission-summary">
+      <dt>Pessoa</dt>
+      <dd>{account.full_name}</dd>
+      <dt>Situação da conta</dt>
+      <dd>{account.status === 'active' ? 'Liberada' : 'Bloqueada no PRGD'}</dd>
+      <dt>Acesso aos dados</dt>
+      <dd>
+        {canAccess(account)
+          ? 'Há vínculo válido para operar no escopo aprovado'
+          : 'Sem acesso aos dados neste momento'}
+      </dd>
+      <dt>Vínculos válidos</dt>
+      <dd>{account.valid_memberships}</dd>
+      <dt>Sessões registradas não expiradas</dt>
+      <dd>{account.active_sessions}</dd>
+      <dt>Cadastro da pessoa</dt>
+      <dd>{account.person_active ? 'Ativo' : 'Inativo'}</dd>
+      <dt>Identidade</dt>
+      <dd>{account.identity_active ? 'Há identidade ativa' : 'Sem identidade ativa'}</dd>
+      <dt>Última alteração da conta</dt>
+      <dd>
+        {formatDate(account.status_changed_at)} ·{' '}
+        {account.changed_by_name || 'Provisionamento inicial'}
+      </dd>
+      {account.change_reason && (
+        <>
+          <dt>Motivo registrado</dt>
+          <dd>{account.change_reason}</dd>
+        </>
+      )}
+    </dl>
+  );
+}
+export default function Accounts({
+  personId,
+  authMode,
+  onMemberships,
+}: {
+  personId: string;
+  authMode: Session['authMode'];
+  onMemberships: () => void;
+}) {
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState('');
+  const [hasMembership, setHasMembership] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [create, setCreate] = useState(false);
+  const [detail, setDetail] = useState<AccountDetails | null>(null);
+  const [action, setAction] = useState<{
+    account: AccessAccount;
+    operation: 'bloquear' | 'reativar';
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [reauth, setReauth] = useState(false);
+  const query = new URLSearchParams({ q });
+  if (status) query.set('status', status);
+  if (hasMembership) query.set('hasMembership', hasMembership);
+  const result = usePagedSearch<AccessAccount>('/api/contas?' + query.toString(), revision);
+  function clearNotice() {
+    setError('');
+    setSuccess('');
+    setReauth(false);
+  }
+  async function showDetails(account: AccessAccount) {
+    clearNotice();
+    setBusy(true);
+    try {
+      setDetail(await api<AccountDetails>('/api/contas/' + account.person_id));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function changeStatus(data: FormData) {
+    if (!action || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api('/api/contas/' + action.account.person_id + '/' + action.operation, {
+        reason: inputValue(data, 'reason'),
+      });
+      setSuccess(
+        action.operation === 'bloquear'
+          ? 'Conta bloqueada. As sessões foram encerradas; colaboradores, inscrições e vínculos foram preservados.'
+          : 'Conta reativada. A pessoa precisa entrar novamente; permissões revogadas ou vencidas continuam sem efeito.',
+      );
+      setAction(null);
+      setReauth(false);
+      setRevision((r) => r + 1);
+    } catch (e) {
+      setError((e as Error).message);
+      setReauth(e instanceof ApiError && e.code === 'REAUTHENTICATION_REQUIRED');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const notice = (
+    <>
+      <ErrorNotice message={error} />
+      {reauth &&
+        (authMode === 'development' ? (
+          <p className="field-help">
+            Feche esta janela, saia e entre novamente como administrador. Depois repita a operação.
+          </p>
+        ) : (
+          <a className="secondary" href="/auth/login?reauth=1">
+            Confirmar novamente minha identidade
+          </a>
+        ))}
+    </>
+  );
+  return (
+    <>
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
+          <h1>Contas de acesso</h1>
+          <p>
+            Cadastre operadores e controle quem pode entrar. As permissões por órgão e setor ficam
+            nos vínculos.
+          </p>
+        </div>
+        <button
+          className="primary"
+          onClick={() => {
+            clearNotice();
+            setCreate(true);
+          }}
+        >
+          <Plus size={17} />
+          Nova conta
+        </button>
+      </div>
+      <div className="notice">
+        <ShieldCheck size={18} />
+        <span>
+          Liberar uma conta permite entrar. Somente um vínculo aprovado libera o acesso aos dados.
+          Bloquear a conta preserva o histórico e encerra suas sessões.
+        </span>
+      </div>
+      <Success message={success} />
+      {!action && notice}
+      <section className="panel membership-filters" aria-label="Filtros das contas">
+        <div className="membership-filter-row">
+          <label>
+            Buscar conta por nome
+            <input
+              type="search"
+              maxLength={100}
+              value={q}
+              placeholder="Digite parte do nome"
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </label>
+          <label>
+            Situação da conta
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">Todas as contas</option>
+              <option value="active">Sem bloqueio no PRGD</option>
+              <option value="blocked">Bloqueadas no PRGD</option>
+            </select>
+          </label>
+          <label>
+            Vínculos aprovados no prazo
+            <select value={hasMembership} onChange={(e) => setHasMembership(e.target.value)}>
+              <option value="">Com ou sem vínculos</option>
+              <option value="true">Com vínculos válidos</option>
+              <option value="false">Sem vínculos válidos</option>
+            </select>
+          </label>
+        </div>
+        <div className="membership-actions">
+          <button
+            className="text-button"
+            onClick={() => {
+              setQ('');
+              setStatus('');
+              setHasMembership('');
+            }}
+          >
+            Limpar filtros
+          </button>
+          <button className="text-button" onClick={onMemberships}>
+            Gerenciar vínculos e permissões
+          </button>
+        </div>
+      </section>
+      <ErrorNotice message={result.error} />
+      {result.error && (
+        <button className="secondary" onClick={() => setRevision((r) => r + 1)}>
+          Tentar carregar novamente
+        </button>
+      )}
+      <div className="panel table-scroll" aria-busy={result.loading}>
+        <table>
+          <thead>
+            <tr>
+              <th>Pessoa</th>
+              <th>Conta</th>
+              <th>Acesso aos dados</th>
+              <th>Vínculos válidos</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.items.map((account) => (
+              <tr key={account.person_id}>
+                <td>
+                  {account.full_name}
+                  {account.person_id === personId && (
+                    <small>Sua conta · revisão por outro administrador</small>
+                  )}
+                </td>
+                <td>
+                  <span className={'badge ' + (account.status === 'active' ? 'green' : 'gray')}>
+                    {account.status === 'active' ? 'Liberada' : 'Bloqueada'}
+                  </span>
+                  {!account.person_active && <small>Cadastro da pessoa inativo</small>}
+                  {!account.identity_active && <small>Identidade inativa</small>}
+                </td>
+                <td>
+                  {canAccess(account)
+                    ? 'Conforme vínculos aprovados'
+                    : account.status === 'blocked'
+                      ? 'Suspenso pelo bloqueio'
+                      : 'Sem acesso no momento'}
+                </td>
+                <td>{account.valid_memberships}</td>
+                <td>
+                  <div className="membership-actions">
+                    <button
+                      className="text-button"
+                      disabled={busy}
+                      onClick={() => showDetails(account)}
+                    >
+                      Detalhes
+                    </button>
+                    {account.person_id !== personId && (
+                      <button
+                        className={'text-button ' + (account.status === 'active' ? 'danger' : '')}
+                        disabled={busy}
+                        onClick={() => {
+                          clearNotice();
+                          setAction({
+                            account,
+                            operation: account.status === 'active' ? 'bloquear' : 'reativar',
+                          });
+                        }}
+                      >
+                        {account.status === 'active' ? 'Bloquear' : 'Reativar'}
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {result.loading && (
+          <p className="empty" role="status">
+            Carregando contas…
+          </p>
+        )}
+        {!result.loading && !result.error && !result.items.length && (
+          <Empty>
+            <Users size={22} />
+            Nenhuma conta encontrada para estes filtros.
+          </Empty>
+        )}
+        {result.nextOffset !== null && (
+          <button className="secondary more" disabled={result.loading} onClick={result.loadMore}>
+            Carregar mais contas
+          </button>
+        )}
+      </div>
+      {create && (
+        <AccountCreate
+          authMode={authMode}
+          onClose={() => setCreate(false)}
+          onCreated={() => {
+            setCreate(false);
+            setRevision((r) => r + 1);
+            setSuccess(
+              'Conta cadastrada sem permissões. Aprove o vínculo em Vínculos e permissões quando a designação estiver validada.',
+            );
+          }}
+        />
+      )}
+      {detail && (
+        <Modal title="Detalhes da conta de acesso" onClose={() => setDetail(null)}>
+          <Summary account={detail} />
+          <details className="account-technical">
+            <summary>Identificação técnica do login</summary>
+            <p className="field-help">
+              Esta identificação permite conferir a associação com o serviço de identidade. Não é
+              senha nem código do Authenticator.
+            </p>
+            {detail.identities.map((identity) => (
+              <dl className="permission-summary" key={identity.id}>
+                <dt>Serviço de identidade</dt>
+                <dd>{identity.issuer}</dd>
+                <dt>Identificador estável</dt>
+                <dd>{identity.subject}</dd>
+                <dt>Identidade</dt>
+                <dd>{identity.active ? 'Ativa' : 'Inativa'}</dd>
+              </dl>
+            ))}
+          </details>
+        </Modal>
+      )}
+      {action && (
+        <Modal
+          title={
+            action.operation === 'bloquear' ? 'Bloquear conta no PRGD' : 'Reativar conta no PRGD'
+          }
+          onClose={() => {
+            if (!busy) setAction(null);
+          }}
+        >
+          <Summary account={action.account} />
+          {notice}
+          <p className="field-help">
+            {action.operation === 'bloquear'
+              ? 'A pessoa não poderá entrar ou executar novas operações no PRGD. O cadastro do colaborador, inscrições e vínculos serão preservados. A conta no provedor não será alterada.'
+              : 'Será necessário entrar novamente. A reativação não recupera sessões antigas nem permissões revogadas ou vencidas.'}
+          </p>
+          <Form
+            busy={busy}
+            onSubmit={changeStatus}
+            submitLabel={
+              action.operation === 'bloquear' ? 'Confirmar bloqueio' : 'Confirmar reativação'
+            }
+          >
+            <label>
+              Motivo da alteração
+              <textarea
+                name="reason"
+                required
+                minLength={3}
+                maxLength={300}
+                rows={3}
+                placeholder="Registre o motivo, sem senhas ou códigos de acesso"
+              />
+            </label>
+          </Form>
+        </Modal>
+      )}
+    </>
+  );
+}

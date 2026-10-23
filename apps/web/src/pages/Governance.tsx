@@ -4,6 +4,9 @@ import type { Audit, Page, Session } from '../types';
 import { ErrorNotice, Empty, formatDate } from '../components/Interface';
 import Memberships from './Memberships';
 const actions: Record<string, string> = {
+  'account.created': 'Conta de acesso cadastrada',
+  'account.blocked': 'Conta de acesso bloqueada',
+  'account.reactivated': 'Conta de acesso reativada',
   'organization.created': 'Órgão cadastrado',
   'sector.created': 'Setor cadastrado',
   'participant.created': 'Colaborador cadastrado',

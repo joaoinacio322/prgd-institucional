@@ -54,7 +54,7 @@ Configure `DATABASE_URL` com o usuário limitado e `MIGRATION_DATABASE_URL` temp
 npm run db:migrate
 ```
 
-Com `psql` como proprietário, aplique `db/roles.sql` no banco. Esse arquivo concede as permissões das tabelas; reaplique após migrações que criem objetos, revisando as novas concessões. A conta de aplicação não acessa a tabela de controle das migrações.
+Com `psql` como proprietário, aplique `db/roles.sql` no banco. Esse arquivo concede as permissões das tabelas; reaplique após migrações que criem objetos, revisando as novas concessões. A conta de aplicação não acessa a tabela de controle das migrações. O segundo lote exige a migração `002_access_accounts.sql`: cria contas para identidades existentes e concede as novas permissões caso `prgd_app` já exista. Em instalação nova, continue aplicando `db/roles.sql` após criar o papel. O processo web pode inserir identidades pela API administrativa, mas não pode alterá-las ou apagá-las.
 
 Crie o primeiro órgão com um UUID gerado e dados confirmados:
 

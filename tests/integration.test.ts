@@ -289,6 +289,9 @@ void test('API institucional com PostgreSQL e papel limitado', async (t) => {
             "INSERT INTO identities(id,person_id,issuer,subject) SELECT gen_random_uuid(),id,'urn:prgd:development','lookup-'||id FROM people WHERE id=ANY($1::uuid[])",
             [created],
           );
+          await owner.query('INSERT INTO access_accounts(person_id)SELECT unnest($1::uuid[])', [
+            created,
+          ]);
           const tail = await call(
             admin,
             '/api/pessoas-acesso?q=Pessoa%20paginada&limit=20&offset=100',
@@ -307,6 +310,9 @@ void test('API institucional com PostgreSQL e papel limitado', async (t) => {
           );
         } finally {
           await owner.query('DELETE FROM identities WHERE person_id=ANY($1::uuid[])', [created]);
+          await owner.query('DELETE FROM access_accounts WHERE person_id=ANY($1::uuid[])', [
+            created,
+          ]);
           await owner.query('DELETE FROM people WHERE id=ANY($1::uuid[])', [created]);
         }
       },

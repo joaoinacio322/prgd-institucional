@@ -43,7 +43,7 @@ O desenho prevê aplicação e banco em VMs separadas quando disponíveis. Para 
 | `sessions` / `login_flows`       | Sessões e solicitações temporárias de autenticação                      |
 | `audit_events`                   | Autor, ação, recurso e data das alterações                              |
 
-Pessoa, identidade de login e vínculo de acesso são registros distintos. O gestor cadastra colaboradores para participação; somente o processo administrativo autorizado provisiona identidades e aprova acesso.
+Pessoa, conta de acesso (`access_accounts`), identidade de login e vínculo de acesso são registros distintos. A conta controla o bloqueio local sem inativar o colaborador; o vínculo define função e escopo. O gestor cadastra colaboradores para participação; somente o processo administrativo autorizado provisiona identidades e aprova acesso.
 
 ## Garantias implementadas
 
