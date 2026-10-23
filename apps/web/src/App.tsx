@@ -23,6 +23,7 @@ import Events from './pages/Events';
 import Registrations from './pages/Registrations';
 import Governance from './pages/Governance';
 import Accounts from './pages/Accounts';
+import Sessions from './pages/Sessions';
 const navigation = [
   { id: 'overview', name: 'Visão geral', icon: LayoutDashboard },
   { id: 'eventos', name: 'Eventos', icon: CalendarDays },
@@ -33,6 +34,7 @@ const navigation = [
   { id: 'vinculos', name: 'Vínculos e permissões', icon: ShieldCheck },
   { id: 'contas', name: 'Contas de acesso', icon: Users },
   { id: 'auditoria', name: 'Histórico de ações', icon: History },
+  { id: 'sessoes', name: 'Minhas sessões', icon: ShieldCheck },
 ];
 function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) => void }) {
   const [summary, setSummary] = useState<{
@@ -148,6 +150,15 @@ export default function App() {
     window.addEventListener('prgd:access-changed', accessChanged);
     return () => window.removeEventListener('prgd:access-changed', accessChanged);
   }, []);
+  useEffect(() => {
+    if (!session?.authenticated || session.expiresInSeconds == null) return;
+    // O servidor informa o prazo restante; a tela não depende do relógio local.
+    const timer = window.setTimeout(
+      () => window.dispatchEvent(new Event('prgd:access-changed')),
+      Math.max(1, session.expiresInSeconds) * 1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [session]);
   async function logout() {
     try {
       await api('/auth/logout', {});
@@ -197,6 +208,13 @@ export default function App() {
             </div>
           )}
         </>
+      ) : !ctx && view === 'sessoes' ? (
+        <main className="membership-page">
+          <Sessions authMode={session.authMode} onCurrentEnded={reload} />
+          <button className="secondary" onClick={() => setView('overview')}>
+            Voltar aos vínculos
+          </button>
+        </main>
       ) : !ctx ? (
         <main className="membership-page">
           <div className="logo">
@@ -226,6 +244,9 @@ export default function App() {
               <ArrowRight size={18} />
             </button>
           ))}
+          <button className="secondary" onClick={() => setView('sessoes')}>
+            Minhas sessões
+          </button>
           <button className="secondary" onClick={logout}>
             Sair
           </button>
@@ -351,6 +372,12 @@ export default function App() {
                   personId={ctx.personId}
                   authMode={session.authMode}
                   onMemberships={() => navigate('vinculos')}
+                />
+              ) : view === 'sessoes' ? (
+                <Sessions
+                  key={ctx.membershipId}
+                  authMode={session.authMode}
+                  onCurrentEnded={reload}
                 />
               ) : view === 'vinculos' || view === 'auditoria' ? (
                 <Governance

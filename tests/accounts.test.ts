@@ -117,7 +117,7 @@ void test('Contas de acesso e preservação dos dados institucionais', async (t)
       await migrate(owner);
       assert.equal(
         Number((await owner.query('SELECT count(*) FROM schema_migrations')).rows[0].count),
-        2,
+        3,
       );
     });
     await t.test(

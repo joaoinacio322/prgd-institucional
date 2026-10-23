@@ -1,6 +1,6 @@
 # Controle de acesso — primeiro lote
 
-Este documento registra as regras e o primeiro lote da tela **Vínculos e permissões**. O [segundo lote de contas](contas-de-acesso.md) acrescenta cadastro, associação explícita e bloqueio/reativação, com a migração `002_access_accounts.sql`. O Authenticator real permanece pendente. Ambos são entregas para avaliação com dados fictícios.
+Este documento registra as regras e o primeiro lote da tela **Vínculos e permissões**. O [segundo lote de contas](contas-de-acesso.md) acrescenta cadastro, associação explícita e bloqueio/reativação, com a migração `002_access_accounts.sql`. Os [incrementos seguintes](acesso-lotes-3-5.md) acrescentam renovação, sessões e histórico filtrável. O Authenticator real permanece pendente. São entregas para avaliação com dados fictícios.
 
 ## Matriz de permissões
 
@@ -76,10 +76,10 @@ Após cinco minutos da entrada, o ambiente local solicita que o administrador fe
 | AC01 — matriz e governança | Matriz documentada; designações, canal de suporte e validade institucional ainda precisam da gestão |
 | AC02 — prova do provedor com Authenticator | Pendente; nenhum provedor foi instalado ou configurado nesta entrega |
 | AC03 e AC04 — busca, filtros, detalhes e confirmação | Implementados para vínculos e contas; pessoas sem vínculo podem ser filtradas nas contas |
-| AC05 e AC06 — contas e ciclo de vida | Cadastro assistido, associação inicial e bloqueio/reativação entregues; edição/recuperação de identidade e renovação pendentes |
+| AC05 e AC06 — contas e ciclo de vida | Cadastro assistido, associação inicial, bloqueio/reativação e renovação entregues; edição/recuperação de identidade pendentes |
 | AC07 — concessões e continuidade | Autoaprovação, duplicidade, revogações e bloqueios cruzados protegidos pela trava compartilhada entre alterações administrativas |
 | AC08 — revisão de todos os módulos | Testes existentes de órgão e setor preservados; revisão integral acompanha os próximos incrementos |
-| AC09 a AC16 — MFA, recuperação, auditoria ampliada e piloto | Pendente conforme o plano; histórico de concessão e revogação já é preservado |
+| AC09 a AC16 — MFA, recuperação, auditoria ampliada e piloto | MFA, recuperação e piloto pendentes; histórico filtrável e controle de sessões implementados |
 
 Recomendação para o login real: serviço de identidade interno com senha e TOTP (Authenticator), integrado por OIDC. Keycloak é um candidato a validar, não infraestrutura confirmada. A integração LDAP pode ser avaliada depois. **Selecionar uma conta fictícia local não é autenticação com Authenticator.**
 

@@ -106,7 +106,7 @@ export function assertScope(ctx: AccessContext, organizationId: string, sectorId
     'SCOPE_DENIED',
   );
 }
-export function assertRecent(ctx: AccessContext) {
+export function assertRecent(ctx: Pick<AccessContext, 'authenticatedAt'>) {
   ensure(
     ctx.authenticatedAt &&
       Date.now() - ctx.authenticatedAt.getTime() < 300000 &&

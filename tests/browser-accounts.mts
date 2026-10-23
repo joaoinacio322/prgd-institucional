@@ -102,6 +102,10 @@ try {
     await operatorPage.getByRole('button', { name: 'Contas de acesso', exact: true }).count(),
     0,
   );
+  await operatorPage.getByRole('button', { name: 'Minhas sessões', exact: true }).click();
+  await operatorPage.getByRole('heading', { name: 'Minhas sessões', exact: true }).waitFor();
+  await operatorPage.getByText('Esta sessão', { exact: true }).waitFor();
+  await operatorPage.getByRole('button', { name: 'Voltar aos vínculos' }).click();
   await operatorPage.getByRole('button', { name: 'Sair', exact: true }).click();
   await page.getByRole('button', { name: 'Gerenciar vínculos e permissões' }).click();
   await page.getByRole('button', { name: 'Aprovar vínculo', exact: true }).click();
@@ -112,6 +116,8 @@ try {
   const org = dialog.getByLabel('Selecionar órgão autorizado', { exact: true });
   await org.locator('option').filter({ hasText: 'AURORA' }).waitFor({ state: 'attached' });
   await org.selectOption(ids.aurora);
+  const initialUntil = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 16);
+  await dialog.getByLabel('Válido até (opcional)').fill(initialUntil);
   await dialog.getByRole('button', { name: 'Revisar permissão' }).click();
   await dialog.getByRole('button', { name: 'Confirmar aprovação' }).click();
   await page
@@ -162,9 +168,116 @@ try {
   await staleContext.close();
   await enter(operatorPage, 'Operador piloto fictício');
   await operatorPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
-  await operatorContext.close();
+
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await rows(8);
+  // Renovação cria sucessor e mantém o registro anterior visível.
+  await page.getByRole('button', { name: 'Vínculos e permissões', exact: true }).click();
+  await rows(6);
+  let grants = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
+  await grants.getByRole('button', { name: 'Renovar', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  const newUntil = new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 16);
+  await dialog.getByLabel('Nova validade', { exact: true }).fill(newUntil);
+  await dialog.getByLabel('Motivo da renovação').fill('Prorrogação validada no piloto fictício');
+  await dialog.getByRole('button', { name: 'Revisar renovação' }).click();
+  await dialog.getByRole('heading', { name: 'Confirmar renovação do vínculo' }).waitFor();
+  await dialog.getByRole('button', { name: 'Voltar e ajustar' }).click();
+  assert.equal(await dialog.getByLabel('Nova validade', { exact: true }).inputValue(), newUntil);
+  await dialog.getByRole('button', { name: 'Revisar renovação' }).click();
+  await page.screenshot({ path: output + '/renovacao.png', fullPage: true });
+  await dialog.getByRole('button', { name: 'Confirmar renovação' }).click();
+  await page
+    .getByText('Vínculo renovado. O anterior permanece encerrado no histórico;', { exact: false })
+    .waitFor();
+  await rows(7);
+  grants = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
+  assert.equal(await grants.getByText('Revogado', { exact: true }).count(), 1);
+  assert.equal(await grants.getByText('Ativo', { exact: true }).count(), 1);
+  await operatorPage.getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await operatorPage.getByRole('heading', { name: 'Escolha seu vínculo institucional' }).waitFor();
+  await operatorPage.locator('.membership-option').click();
+  await operatorPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
+  // Encerrar outras entradas preserva a atual.
+  const anotherContext = await browser.newContext();
+  const anotherPage = await anotherContext.newPage();
+  await enter(anotherPage, 'Operador piloto fictício');
+  await anotherPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
+  await operatorPage.getByRole('button', { name: 'Minhas sessões', exact: true }).click();
+  await operatorPage.getByRole('heading', { name: 'Minhas sessões', exact: true }).waitFor();
+  await operatorPage.waitForFunction(() => document.querySelectorAll('tbody tr').length === 2);
+  await operatorPage.screenshot({ path: output + '/sessoes.png', fullPage: true });
+  await operatorPage.getByRole('button', { name: 'Encerrar outras sessões', exact: true }).click();
+  await operatorPage.getByRole('button', { name: 'Confirmar encerramento' }).click();
+  await operatorPage
+    .getByText('sessão(ões) encerrada(s). A conta e os vínculos foram preservados.', {
+      exact: false,
+    })
+    .waitFor();
+  await operatorPage.waitForFunction(() => document.querySelectorAll('tbody tr').length === 1);
+  await anotherPage.getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await anotherPage.getByRole('button', { name: 'Entrar no ambiente de testes' }).waitFor();
+  await anotherContext.close();
+  // A administração encerra a sessão restante sem bloquear a conta.
+  await page.getByRole('button', { name: 'Contas de acesso', exact: true }).click();
+  await rows(8);
+  operator = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
+  await operator.getByRole('button', { name: 'Sessões', exact: true }).click();
+  await page.getByRole('button', { name: 'Encerrar todas as sessões' }).click();
+  dialog = page.getByRole('dialog').last();
+  await dialog.getByLabel('Motivo do encerramento').fill('Conferência administrativa das entradas');
+  await dialog.getByRole('button', { name: 'Confirmar encerramento' }).click();
+  await page
+    .getByText('sessão(ões) encerrada(s). A conta e os vínculos foram preservados.', {
+      exact: false,
+    })
+    .waitFor();
+  await operatorPage.getByRole('button', { name: 'Atualizar sessões' }).click();
+  await operatorPage.getByRole('button', { name: 'Entrar no ambiente de testes' }).waitFor();
+  await page.getByRole('button', { name: 'Fechar', exact: true }).click();
+  assert.match(
+    await page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' }).innerText(),
+    /Liberada/,
+  );
+  // O prazo informado pelo servidor limpa a tela mesmo sem nova ação do usuário.
+  await enter(operatorPage, 'Operador piloto fictício');
+  await operatorPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
+  await pools.owner.query(
+    "UPDATE sessions SET expires_at=now()+interval '2 seconds' WHERE person_id=(SELECT id FROM people WHERE full_name='Operador piloto fictício')",
+  );
+  await operatorPage.reload();
+  await operatorPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
+  await operatorPage
+    .getByRole('button', { name: 'Entrar no ambiente de testes' })
+    .waitFor({ timeout: 10000 });
+  await operatorContext.close();
+  // Busca, filtro e detalhe de uma alteração preservam o motivo e as duas validades.
+  await page.getByRole('button', { name: 'Histórico de ações', exact: true }).click();
+  await page.getByLabel('Buscar responsável, pessoa ou registro').fill('Operador piloto fictício');
+  await page.getByLabel('Ação registrada').selectOption('membership.renewed');
+  await rows(1);
+  await page.locator('tbody').getByRole('button', { name: 'Detalhes' }).click();
+  dialog = page.getByRole('dialog');
+  assert.match(await dialog.innerText(), /Prorrogação validada no piloto fictício/);
+  assert.match(await dialog.innerText(), /Validade anterior/);
+  assert.match(await dialog.innerText(), /Validade concedida/);
+  await page.screenshot({ path: output + '/auditoria-detalhes.png', fullPage: true });
+  await page.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByLabel('Ação registrada').selectOption('account.sessions_ended');
+  await rows(1);
+  await page.locator('tbody').getByRole('button', { name: 'Detalhes' }).click();
+  assert.match(
+    await page.getByRole('dialog').innerText(),
+    /Conferência administrativa das entradas/,
+  );
+  await page.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page
+    .getByLabel('Buscar responsável, pessoa ou registro')
+    .fill('Nome inexistente no piloto');
+  await page.getByText('Nenhum registro encontrado para estes filtros.').waitFor();
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await page.getByLabel('Ação registrada').selectOption('membership.renewed');
+  await rows(1);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForFunction(
@@ -175,9 +288,10 @@ try {
   assert.deepEqual(jsErrors, []);
   console.log('Imagens de QA:', output);
   console.log(
-    'PASSOU: criação e revisão; associação sem duplicação; filtros; ausência de permissão inicial; concessão; bloqueio na próxima operação; reativação exige login novo; sessão antiga inválida; menu restrito ao administrador; desktop e celular sem transbordamento; zero erros JavaScript.',
+    'PASSOU: criação e revisão; associação sem duplicação; filtros; ausência de permissão inicial; concessão; bloqueio na próxima operação; reativação exige login novo; sessão antiga inválida; menu restrito ao administrador; desktop e celular sem transbordamento; renovação com histórico e reseleção; sessões próprias e administrativas; expiração automática; busca e detalhes da auditoria; zero erros JavaScript.',
   );
 } catch (error) {
+  console.error('Imagens de QA:', output);
   await page.screenshot({ path: output + '/erro.png', fullPage: true });
   throw error;
 } finally {

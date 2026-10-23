@@ -2,6 +2,14 @@
 
 Este registro distingue o que foi verificado no desenvolvimento do que ainda depende do ambiente da ATI. Não representa auditoria independente nem autorização para produção.
 
+## Renovação, sessões e auditoria — três incrementos seguintes
+
+- Build/tipos e 68 testes locais PostgreSQL WASM aprovados. Incluem renovação com sucessor, expiração/revogação/conta bloqueada, revisão desatualizada, sobreposição futura, concorrência de renovação, escopo e CSRF, IDs públicos de sessão, encerramento sem vínculo, corte de fluxos anteriores e rollback quando a auditoria falha.
+- Migração nova `003_sessions_and_audit.sql`; migrações anteriores preservadas. O teste da base legada continua verificando a sessão anterior após atualizar o esquema.
+- Chromium local: roteiro ampliado aprovado para renovação/revisão/reseleção, sessões próprias sem vínculo, encerramento próprio/administrativo, expiração sem nova operação e busca/detalhes de auditoria. Layout conferido em 1440 e 390 pixels, sem erros JavaScript nem transbordamento da página.
+- [GitHub Actions](https://github.com/joaoinacio322/prgd-institucional/actions/runs/40001799879), commit `80e8ea4`: build/tipos e 68 testes aprovados em PostgreSQL 18 nativo, incluindo renovações simultâneas e login concorrente com encerramento administrativo. O mesmo CI aprovou o roteiro ampliado de Chromium. A suíte WASM continua complementar e serializa transações.
+- Não houve prova de login OIDC real, Authenticator ou recuperação de identidade neste incremento. O escopo e o roteiro estão em [três incrementos](acesso-lotes-3-5.md).
+
 ## Segundo lote de contas em 23 de outubro de 2026
 
 - Build e verificação de tipos aprovados.
@@ -66,6 +74,6 @@ O adaptador WASM tem uma conexão e serializa transações. Ele verifica SQL, co
 
 ## Limites funcionais conhecidos
 
-Inclui criação/associação inicial e bloqueio/reativação de contas pela interface. Não inclui edição/reassociação de identidade existente, redefinição de MFA, presença, certificados, envio de mensagens, agenda externa ou importação do sistema anterior. Os seletores de concessão de vínculos já têm busca e paginação; alguns seletores dos demais módulos ainda carregam os primeiros 100 itens. O cadastro de identidade é administrativo, permite associação explícita somente a pessoas ainda sem conta/identidade/histórico de permissão e nunca faz fusão automática por nome ou e-mail.
+Inclui criação/associação inicial, bloqueio/reativação, renovação de vínculos, sessões próprias/administrativas e histórico filtrável pela interface. Não inclui edição/reassociação de identidade existente, redefinição de MFA, presença, certificados, envio de mensagens, agenda externa ou importação do sistema anterior. Os seletores de concessão de vínculos já têm busca e paginação; alguns seletores dos demais módulos ainda carregam os primeiros 100 itens. O cadastro de identidade é administrativo, permite associação explícita somente a pessoas ainda sem conta/identidade/histórico de permissão e nunca faz fusão automática por nome ou e-mail.
 
 Há sessão absoluta, sem renovação automática nem logout federado. A desativação somente no provedor de identidade ou LDAP não revoga imediatamente uma sessão existente na PRGD. A trilha é protegida do papel da aplicação, mas não é um armazenamento imutável contra administradores do banco.

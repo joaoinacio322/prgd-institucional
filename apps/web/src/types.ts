@@ -9,6 +9,7 @@ export type Membership = {
 };
 export type Session = {
   authenticated: boolean;
+  expiresInSeconds: number | null;
   authMode: 'disabled' | 'development' | 'oidc';
   person: { id: string; name: string } | null;
   csrfToken?: string;
@@ -94,7 +95,10 @@ export type Grant = Membership & {
 export type Audit = {
   id: string;
   action: string;
-  actor_name: string;
+  actor_name: string | null;
+  person_name: string | null;
+  organization_name: string | null;
+  details: Record<string, unknown>;
   resource_type: string;
   resource_id: string;
   created_at: string;
@@ -115,4 +119,14 @@ export type AccessAccount = {
 };
 export type AccountDetails = AccessAccount & {
   identities: { id: string; issuer: string; subject: string; active: boolean }[];
+};
+
+export type AccessSession = {
+  id: string;
+  created_at: string;
+  expires_at: string;
+  authenticated_at: string | null;
+  organization_name: string | null;
+  role: Membership['role'] | null;
+  is_current: boolean;
 };

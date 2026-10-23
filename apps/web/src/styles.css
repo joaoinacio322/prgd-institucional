@@ -1331,3 +1331,12 @@ tr:last-child td {
     gap: 0;
   }
 }
+
+.session-actions {
+  margin: 18px 0;
+}
+.audit-data {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}

@@ -14,11 +14,11 @@ npm.cmd run dev
 
 4. Abra [http://localhost:5173](http://localhost:5173) e atualize a página.
 5. Entre como **Administração PRGD**. O menu deve mostrar **Contas de acesso**.
-6. Siga o [roteiro de teste das contas](contas-de-acesso.md#roteiro-para-testar-com-dados-fictícios).
+6. Siga o [roteiro de renovação, sessões e auditoria](acesso-lotes-3-5.md). A renovação aparece somente em vínculos com vencimento; Minhas sessões fica disponível a todos os operadores.
 
-**Neste segundo lote há uma migração nova do banco.** `db:migrate` cria as estruturas de contas e preserva os cadastros existentes; migrações anteriores não são repetidas. Espere o comando terminar sem erro antes de iniciar o sistema. Mantenha o PostgreSQL ligado, como nos testes anteriores.
+**Os incrementos de renovação, sessões e auditoria exigem a migração 003 do banco.** `db:migrate` cria as estruturas de contas e preserva os cadastros existentes; migrações anteriores não são repetidas. Espere o comando terminar sem erro antes de iniciar o sistema. Mantenha o PostgreSQL ligado, como nos testes anteriores.
 
-Não houve mudança de dependências. Para este lote, não precisa instalar pacotes, executar `db:seed` ou recriar o banco. Mantenha seu arquivo `.env` atual. O Authenticator real será configurado em uma próxima etapa; o seletor de contas continua fictício e local.
+Não houve mudança de dependências. Para estes incrementos, não precisa instalar pacotes, executar `db:seed` ou recriar o banco. Mantenha seu arquivo `.env` atual. O Authenticator real será configurado em uma próxima etapa; o seletor de contas continua fictício e local.
 
 Se `git pull` indicar alterações locais ou conflito, pare e envie apenas a mensagem por texto. Não use `reset --hard`, não apague arquivos e não substitua o `.env`. Se qualquer comando mostrar erro, não execute os próximos: envie a mensagem para ajustarmos. Imagem só é necessária quando o problema for difícil de explicar; mantenha o `.env` fechado.
 

@@ -57,7 +57,8 @@ Para outras pessoas, o administrador usa **Contas de acesso**: cria uma pessoa o
 ## Sessões e desligamentos
 
 - Cookie `HttpOnly`, `SameSite=Lax`, `Secure` em produção; identificador aleatório armazenado como hash no banco.
-- Prazo absoluto de sessão configurável, padrão 30 minutos. Não há renovação silenciosa nesta versão.
+- Prazo absoluto de sessão configurável, padrão 30 minutos. Não há renovação silenciosa nesta versão. A interface recebe o prazo restante e limpa o contexto ao expirar; o servidor valida a sessão em cada operação.
+- Minhas sessões permite consultar/encerrar entradas próprias, inclusive sem vínculo selecionado. A administração pode encerrar todas as sessões de outra conta, com motivo, sem bloquear a conta. Veja [renovação, sessões e auditoria](acesso-lotes-3-5.md).
 - Mudanças exigem origem permitida e token CSRF; concessões exigem autenticação nos últimos cinco minutos.
 - O aplicativo não persiste access token, refresh token nem senha LDAP.
 - Revogar vínculo ou desativar identidade/pessoa na PRGD bloqueia novas operações.

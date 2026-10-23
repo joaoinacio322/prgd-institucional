@@ -28,6 +28,9 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
         : [];
     return {
       authenticated: !!viewer,
+      expiresInSeconds: viewer
+        ? Math.max(0, Math.ceil((new Date(viewer.expiresAt).getTime() - Date.now()) / 1000))
+        : null,
       authMode: config.AUTH_MODE,
       person: viewer ? { id: viewer.personId, name: viewer.name } : null,
       csrfToken: viewer?.csrfToken,
