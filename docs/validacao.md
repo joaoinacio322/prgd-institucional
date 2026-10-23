@@ -7,7 +7,7 @@ Este registro distingue o que foi verificado no desenvolvimento do que ainda dep
 - Build/tipos e 68 testes locais PostgreSQL WASM aprovados. Incluem renovação com sucessor, expiração/revogação/conta bloqueada, revisão desatualizada, sobreposição futura, concorrência de renovação, escopo e CSRF, IDs públicos de sessão, encerramento sem vínculo, corte de fluxos anteriores e rollback quando a auditoria falha.
 - Migração nova `003_sessions_and_audit.sql`; migrações anteriores preservadas. O teste da base legada continua verificando a sessão anterior após atualizar o esquema.
 - Chromium local: roteiro ampliado aprovado para renovação/revisão/reseleção, sessões próprias sem vínculo, encerramento próprio/administrativo, expiração sem nova operação e busca/detalhes de auditoria. Layout conferido em 1440 e 390 pixels, sem erros JavaScript nem transbordamento da página.
-- A validação nativa entre conexões e o roteiro Chromium do CI serão registrados na pull request desta revisão após a execução. Não se deve apresentar a execução local serializada como prova de concorrência nativa.
+- [GitHub Actions](https://github.com/joaoinacio322/prgd-institucional/actions/runs/40001799879), commit `80e8ea4`: build/tipos e 68 testes aprovados em PostgreSQL 18 nativo, incluindo renovações simultâneas e login concorrente com encerramento administrativo. O mesmo CI aprovou o roteiro ampliado de Chromium. A suíte WASM continua complementar e serializa transações.
 - Não houve prova de login OIDC real, Authenticator ou recuperação de identidade neste incremento. O escopo e o roteiro estão em [três incrementos](acesso-lotes-3-5.md).
 
 ## Segundo lote de contas em 23 de outubro de 2026
