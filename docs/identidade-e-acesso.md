@@ -2,7 +2,7 @@
 
 ## Caminho previsto para o Authenticator e o LDAP
 
-O plano atual prevê **senha e código TOTP do Authenticator**, em um serviço de identidade interno ligado ao PRGD por OIDC. Keycloak é um candidato a validar; não se presume que esteja instalado. O piloto pode usar contas próprias desse serviço, sem depender do LDAP inicialmente. MFA, recuperação e comprovação do segundo fator no retorno ainda não foram implementados/configurados e homologados. O login demonstrativo continua sendo apenas para testes locais com contas fictícias.
+O login OIDC exige **senha e código TOTP do Authenticator**, comprovados por `amr` (`pwd` e `otp`) no ID token assinado e por `auth_time` recente. O [piloto local com Keycloak](piloto-authenticator.md) permite testar contas fictícias sem depender do LDAP. Isso não presume Keycloak instalado na ATI: o serviço institucional, certificados, recuperação e eventual LDAP ainda precisam de definição e homologação. O login demonstrativo permanece exclusivo de testes locais.
 
 As regras e o estado do primeiro lote estão em [controle de acesso](controle-de-acesso.md). A consulta de vínculos agora explica situações efetivas, possui busca/paginação e recusa autoaprovação e duplicidade. O [segundo lote](contas-de-acesso.md) inclui cadastro administrativo de contas sem permissão, associação explícita a colaboradores e bloqueio/reativação. O provisionamento abaixo continua necessário para o primeiro administrador.
 
@@ -20,6 +20,7 @@ Se a ATI disponibilizar somente LDAP direto, há uma dependência a resolver: fo
 | Cadastro de cliente confidencial                    | `client_id`, segredo e fluxo Authorization Code            |
 | URL definitiva da PRGD                              | Cadastrar retorno exato `https://DOMINIO/auth/callback`    |
 | Suporte a PKCE S256, `nonce`, `state` e `auth_time` | Protege o login e confirma autenticação recente            |
+| `amr` com `pwd` e `otp` a partir das execuções reais | Permite ao PRGD conferir a realização dos dois fatores; claim fixo não é aceito como política de integração |
 | Suporte a `prompt=login` e `max_age=0`              | Reconfirma identidade antes de aprovar ou revogar vínculos |
 | `issuer` e `sub` estável das pessoas autorizadas    | Provisiona identidades sem associar contas por e-mail      |
 | Política de desligamento e atualização LDAP         | Define como comunicar bloqueios ao sistema                 |
@@ -59,6 +60,7 @@ Para outras pessoas, o administrador usa **Contas de acesso**: cria uma pessoa o
 - Cookie `HttpOnly`, `SameSite=Lax`, `Secure` em produção; identificador aleatório armazenado como hash no banco.
 - Prazo absoluto de sessão configurável, padrão 30 minutos. Não há renovação silenciosa nesta versão. A interface recebe o prazo restante e limpa o contexto ao expirar; o servidor valida a sessão em cada operação.
 - Minhas sessões permite consultar/encerrar entradas próprias, inclusive sem vínculo selecionado. A administração pode encerrar todas as sessões de outra conta, com motivo, sem bloquear a conta. Veja [renovação, sessões e auditoria](acesso-lotes-3-5.md).
+- Sessões OIDC legadas sem comprovação de MFA e cookies de outro modo/emissor são recusados. A reconfirmação exige a identidade e sessão originais ainda ativas dentro da transação.
 - Mudanças exigem origem permitida e token CSRF; concessões exigem autenticação nos últimos cinco minutos.
 - O aplicativo não persiste access token, refresh token nem senha LDAP.
 - Revogar vínculo ou desativar identidade/pessoa na PRGD bloqueia novas operações.
