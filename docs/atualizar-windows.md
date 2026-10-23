@@ -21,3 +21,10 @@ npm.cmd run dev
 Não houve mudança de dependências. Para este lote, não precisa instalar pacotes, executar `db:seed` ou recriar o banco. Mantenha seu arquivo `.env` atual. O Authenticator real será configurado em uma próxima etapa; o seletor de contas continua fictício e local.
 
 Se `git pull` indicar alterações locais ou conflito, pare e envie apenas a mensagem por texto. Não use `reset --hard`, não apague arquivos e não substitua o `.env`. Se qualquer comando mostrar erro, não execute os próximos: envie a mensagem para ajustarmos. Imagem só é necessária quando o problema for difícil de explicar; mantenha o `.env` fechado.
+
+
+## Mensagem de migração inicial alterada após clonar
+
+A correção de compatibilidade Windows/Linux compara as formas LF e CRLF do mesmo arquivo SQL. `git pull --ff-only` recebe a correção; depois execute `npm.cmd run db:migrate` antes de iniciar o sistema. Hash e data das migrações antigas são preservados, e alterações reais de conteúdo continuam recusadas. Não apague o banco nem a tabela de histórico para contornar esse erro.
+
+Se o erro continuar após atualizar e executar a migração, envie a mensagem exata. Pode haver uma diferença real no arquivo ou outra configuração de banco a conferir.
