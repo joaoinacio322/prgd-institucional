@@ -117,7 +117,7 @@ void test('Contas de acesso e preservação dos dados institucionais', async (t)
       await migrate(owner);
       assert.equal(
         Number((await owner.query('SELECT count(*) FROM schema_migrations')).rows[0].count),
-        3,
+        4,
       );
     });
     await t.test(
@@ -529,11 +529,36 @@ void test('Contas de acesso e preservação dos dados institucionais', async (t)
           db,
         );
         await oidcApp.ready();
+        const oidcIdentity = randomUUID();
+        await owner.query(
+          'INSERT INTO identities(id,person_id,issuer,subject)VALUES($1,$2,$3,$4)',
+          [oidcIdentity, ids.admin, 'https://identity.ati.example', oidcIdentity],
+        );
+        let oidcCookie = '';
+        // Fixture de autorização; o protocolo de login é exercitado na suíte OIDC.
+        await createSession(
+          db,
+          {
+            setCookie: (name: string, value: string) => {
+              oidcCookie = name + '=' + value;
+            },
+          } as unknown as FastifyReply,
+          { ...config, AUTH_MODE: 'oidc' },
+          ids.admin,
+          oidcIdentity,
+          new Date(),
+          undefined,
+          new Date(),
+          'pwd_otp',
+        );
+        const oidcCsrf = (
+          await oidcApp.inject({ url: '/api/session', headers: { cookie: oidcCookie } })
+        ).json().csrfToken;
         async function oidcCall(body: Record<string, unknown>) {
           return oidcApp.inject({
             method: 'POST',
             url: '/api/contas',
-            headers: { origin, cookie: admin.cookie, 'x-csrf-token': admin.csrf },
+            headers: { origin, cookie: oidcCookie, 'x-csrf-token': oidcCsrf },
             payload: body,
           });
         }
@@ -582,6 +607,8 @@ void test('Contas de acesso e preservação dos dados institucionais', async (t)
             r.json().personId,
           );
         } finally {
+          await owner.query('DELETE FROM sessions WHERE identity_id=$1', [oidcIdentity]);
+          await owner.query('DELETE FROM identities WHERE id=$1', [oidcIdentity]);
           await oidcApp.close();
         }
       },

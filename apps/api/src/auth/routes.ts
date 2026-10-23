@@ -6,15 +6,28 @@ import { randomBytes } from 'node:crypto';
 import * as oidc from 'openid-client';
 import { hashToken, membershipsFor, viewerFor } from './access.js';
 import { createSession, SESSION_COOKIE } from './session.js';
-import { ensure } from '../shared/errors.js';
+import { verifiedMfa } from './mfa.js';
+import { ensure, AppError } from '../shared/errors.js';
 export async function authRoutes(app: FastifyInstance, db: Pool, config: Config) {
   let oidcConfig: Promise<oidc.Configuration> | undefined;
   const provider = () =>
-    (oidcConfig ??= oidc.discovery(
-      new URL(config.OIDC_ISSUER!),
-      config.OIDC_CLIENT_ID!,
-      config.OIDC_CLIENT_SECRET!,
-    ));
+    (oidcConfig ??= oidc
+      .discovery(
+        new URL(config.OIDC_ISSUER!),
+        config.OIDC_CLIENT_ID!,
+        config.OIDC_CLIENT_SECRET!,
+        undefined,
+        {
+          execute: [
+            oidc.enableNonRepudiationChecks,
+            ...(config.OIDC_LOCAL_PILOT ? [oidc.allowInsecureRequests] : []),
+          ],
+        },
+      )
+      .catch((error) => {
+        oidcConfig = undefined;
+        throw error;
+      }));
   app.get('/api/session', async (req) => {
     const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
     const memberships = viewer ? await membershipsFor(db, viewer.personId) : [];
@@ -28,6 +41,8 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
         : [];
     return {
       authenticated: !!viewer,
+      mfaVerified: viewer?.assurance === 'pwd_otp',
+      identityPilot: config.OIDC_LOCAL_PILOT,
       expiresInSeconds: viewer
         ? Math.max(0, Math.ceil((new Date(viewer.expiresAt).getTime() - Date.now()) / 1000))
         : null,
@@ -88,13 +103,22 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
     const reauth = (req.query as { reauth?: string }).reauth === '1';
     const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
     if (reauth) ensure(viewer, 401, 'Entre antes de confirmar novamente a identidade.');
-    const p = await provider(),
-      verifier = oidc.randomPKCECodeVerifier(),
+    let p: oidc.Configuration;
+    try {
+      p = await provider();
+    } catch {
+      throw new AppError(
+        503,
+        'O serviço de identidade está indisponível. Tente novamente em instantes.',
+        'IDENTITY_UNAVAILABLE',
+      );
+    }
+    const verifier = oidc.randomPKCECodeVerifier(),
       state = oidc.randomState(),
       nonce = oidc.randomNonce(),
       token = randomBytes(32).toString('base64url');
     await db.query(
-      'INSERT INTO login_flows(token_hash,state,nonce,code_verifier,target_person_id,expires_at)VALUES($1,$2,$3,$4,$5,$6)',
+      'INSERT INTO login_flows(token_hash,state,nonce,code_verifier,target_person_id,expires_at,target_identity_id,target_session_hash)VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
       [
         hashToken(token),
         state,
@@ -102,6 +126,8 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
         verifier,
         reauth ? viewer!.personId : null,
         new Date(Date.now() + 300000),
+        reauth ? viewer!.identityId : null,
+        reauth ? viewer!.tokenHash : null,
       ],
     );
     reply.setCookie('prgd_login', token, {
@@ -118,7 +144,11 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
       nonce,
       code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
       code_challenge_method: 'S256',
-      ...(reauth ? { prompt: 'login', max_age: '0' } : {}),
+      prompt: 'login',
+      max_age: '0',
+      claims: JSON.stringify({
+        id_token: { amr: { essential: true }, auth_time: { essential: true } },
+      }),
     });
     return reply.redirect(url.href);
   });
@@ -155,23 +185,25 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
         403,
         'Sua identidade ainda não foi vinculada à PRGD. Solicite o cadastro à administração.',
       );
-      if (flow.target_person_id)
+      const authTime = verifiedMfa(
+        claims as Record<string, unknown> | undefined,
+        new Date(flow.created_at),
+      );
+      if (flow.target_person_id) {
+        const current = await viewerFor(db, req.cookies[SESSION_COOKIE]);
         ensure(
-          identity.person_id === flow.target_person_id,
+          current &&
+            flow.target_identity_id &&
+            flow.target_session_hash &&
+            current.tokenHash === flow.target_session_hash &&
+            current.identityId === flow.target_identity_id &&
+            identity.id === flow.target_identity_id &&
+            identity.person_id === flow.target_person_id,
           403,
-          'Confirme com a mesma conta que iniciou a operação.',
+          'Confirme com a mesma conta e sessão que iniciou a operação.',
+          'REAUTH_ACCOUNT_MISMATCH',
         );
-      const seconds = claims.auth_time;
-      const authTime =
-        typeof seconds === 'number' && seconds <= Date.now() / 1000 + 60
-          ? new Date(seconds * 1000)
-          : null;
-      if (flow.target_person_id)
-        ensure(
-          authTime && Date.now() - authTime.getTime() < 300000,
-          403,
-          'O provedor não confirmou autenticação recente.',
-        );
+      }
       await createSession(
         db,
         reply,
@@ -181,10 +213,14 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
         authTime,
         req.cookies[SESSION_COOKIE],
         flow.created_at,
+        'pwd_otp',
+        Boolean(flow.target_person_id),
       );
       return reply.redirect('/');
-    } catch {
-      return reply.redirect('/?loginError=1');
+    } catch (error) {
+      const code = error instanceof AppError ? error.code : 'OIDC_RESPONSE_REJECTED';
+      req.log.warn({ code, requestId: req.id }, 'Entrada institucional recusada');
+      return reply.redirect(code === 'MFA_REQUIRED' ? '/?loginError=mfa' : '/?loginError=1');
     }
   });
 }

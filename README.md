@@ -16,7 +16,7 @@ O gestor entra com sua identidade institucional, usa um vínculo aprovado com o 
 - Renova vínculos com motivo e sucessor, preservando o registro anterior.
 - Permite consultar/encerrar sessões próprias e administrativas e filtrar o histórico por ação, pessoa, período e órgão.
 - Armazena dados e sessões no PostgreSQL e mantém trilha de alterações.
-- Oferece integração OIDC configurável. O próximo login previsto é senha + Authenticator em serviço interno; provedor, MFA e eventual integração LDAP ainda precisam de implementação/configuração e homologação.
+- Exige senha e OTP comprovados por ID token assinado no login OIDC e na reconfirmação. Inclui piloto local isolado com Keycloak e Authenticator; implantação institucional, recuperação e LDAP ainda dependem de configuração e homologação.
 
 ## Tecnologias escolhidas
 
@@ -64,6 +64,9 @@ O modo demonstrativo exige endereço local e é recusado em produção. O servid
 | `npm run db:seed`       | Inclui dados fictícios somente em banco local de desenvolvimento       |
 | `npm run test:wasm`     | Testa regras e permissões com PostgreSQL em WASM, sem servidor externo |
 | `npm run test:postgres` | Executa a suíte em banco PostgreSQL nativo exclusivo de testes         |
+| `npm run identity:start` | Prepara e inicia Keycloak/PostgreSQL do piloto separado; exige Docker |
+| `npm run identity:app` | Abre o PRGD compilado do piloto em 127.0.0.1:3001 |
+| `npm run identity:stop` | Para o piloto preservando os dados |
 | `npm run format`        | Padroniza a formatação do código                                       |
 
 Para visualizar o resultado compilado localmente, mantenha `AUTH_MODE=development`, ajuste `APP_ORIGIN=http://localhost:3000`, execute `npm run build` e `npm start`. Não rode `npm run dev` simultaneamente na mesma porta.
@@ -87,6 +90,7 @@ docs/                   Arquitetura, operação e próximas entregas
 - [Controle de acesso, regras e primeiro lote](docs/controle-de-acesso.md)
 - [Contas de acesso, regras e segundo lote](docs/contas-de-acesso.md)
 - [Renovação, sessões e auditoria — três incrementos seguintes](docs/acesso-lotes-3-5.md)
+- [Piloto local de senha + Authenticator, passo a passo no Windows](docs/piloto-authenticator.md)
 - [Atualizar pelo Git no Windows e aplicar a migração](docs/atualizar-windows.md)
 - [Instalação, atualização e backup na VM](docs/instalacao-vm.md)
 - [Backlog por etapas e responsabilidades](docs/backlog.md)

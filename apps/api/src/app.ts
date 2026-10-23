@@ -77,6 +77,23 @@ export async function buildApp(config: Config, db: Pool) {
         'O acesso institucional ainda não foi configurado.',
         'AUTH_NOT_CONFIGURED',
       );
+    if (
+      req.cookies[SESSION_COOKIE] &&
+      (req.url.startsWith('/api') || req.url.startsWith('/auth'))
+    ) {
+      const session = await viewerFor(db, req.cookies[SESSION_COOKIE]);
+      const compatible =
+        session &&
+        (config.AUTH_MODE === 'development'
+          ? session.issuer === 'urn:prgd:development'
+          : config.AUTH_MODE === 'oidc' &&
+            session.issuer === config.OIDC_ISSUER &&
+            session.assurance === 'pwd_otp');
+      if (!compatible) {
+        delete req.cookies[SESSION_COOKIE];
+        reply.clearCookie(SESSION_COOKIE, { path: '/' });
+      }
+    }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       ensure(
         req.headers.origin === config.APP_ORIGIN,

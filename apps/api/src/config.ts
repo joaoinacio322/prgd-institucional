@@ -9,6 +9,10 @@ const schema = z.object({
   AUTH_MODE: z.enum(['disabled', 'development', 'oidc']).default('disabled'),
   SESSION_TTL_MINUTES: z.coerce.number().int().min(5).max(480).default(30),
   OIDC_ISSUER: z.string().url().optional(),
+  OIDC_LOCAL_PILOT: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   OIDC_CLIENT_ID: z.string().optional(),
   OIDC_CLIENT_SECRET: z.string().optional(),
   TRUST_PROXY: z.enum(['false', 'loopback']).default('false'),
@@ -17,7 +21,14 @@ export type Config = z.infer<typeof schema>;
 export function readConfig(input: NodeJS.ProcessEnv = process.env): Config {
   const c = schema.parse(input);
   const url = new URL(c.APP_ORIGIN);
-  if (url.pathname !== '/' || url.search || url.hash)
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash
+  )
     throw Error('APP_ORIGIN deve conter somente a origem, sem caminho.');
   c.APP_ORIGIN = url.origin;
   if (
@@ -27,10 +38,27 @@ export function readConfig(input: NodeJS.ProcessEnv = process.env): Config {
     throw Error('Autenticação demonstrativa só é permitida fora de produção e em loopback.');
   if (c.NODE_ENV === 'production' && (c.AUTH_MODE !== 'oidc' || url.protocol !== 'https:'))
     throw Error('Produção exige AUTH_MODE=oidc e APP_ORIGIN HTTPS.');
+  const loopback = (host: string) => ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host);
   if (
-    c.AUTH_MODE === 'oidc' &&
-    (!c.OIDC_ISSUER?.startsWith('https://') || !c.OIDC_CLIENT_ID || !c.OIDC_CLIENT_SECRET)
+    c.OIDC_LOCAL_PILOT &&
+    (c.NODE_ENV === 'production' || !loopback(c.HOST) || !loopback(url.hostname))
   )
-    throw Error('OIDC exige emissor HTTPS, identificação e segredo do cliente.');
+    throw Error('O piloto de identidade exige execução local fora de produção.');
+  if (c.AUTH_MODE === 'oidc') {
+    if (!c.OIDC_ISSUER || !c.OIDC_CLIENT_ID || !c.OIDC_CLIENT_SECRET)
+      throw Error('OIDC exige emissor, identificação e segredo do cliente.');
+    const issuer = new URL(c.OIDC_ISSUER);
+    if (issuer.username || issuer.password || issuer.search || issuer.hash)
+      throw Error('O emissor não pode conter credenciais, query ou fragmento.');
+    if (
+      issuer.protocol !== 'https:' &&
+      !(c.OIDC_LOCAL_PILOT && issuer.protocol === 'http:' && loopback(issuer.hostname))
+    )
+      throw Error('OIDC exige HTTPS; HTTP é permitido somente no piloto explícito em loopback.');
+    if (c.OIDC_LOCAL_PILOT && !loopback(issuer.hostname))
+      throw Error('O piloto local não pode usar emissor fora de loopback.');
+    if (url.protocol === 'http:' && (!loopback(c.HOST) || !loopback(url.hostname)))
+      throw Error('Retorno OIDC em HTTP é permitido somente em loopback.');
+  }
   return c;
 }

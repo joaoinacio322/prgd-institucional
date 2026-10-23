@@ -15,7 +15,15 @@ export async function createSession(
   authTime: Date | null,
   previousToken?: string,
   loginStartedAt = new Date(),
+  assurance: 'development' | 'pwd_otp' = 'development',
+  reauthentication = false,
 ) {
+  ensure(
+    config.AUTH_MODE !== 'oidc' || assurance === 'pwd_otp',
+    403,
+    'A sessão institucional exige os dois fatores.',
+    'MFA_REQUIRED',
+  );
   const token = randomBytes(32).toString('base64url'),
     csrf = randomBytes(24).toString('base64url');
   await transaction(db, async (client) => {
@@ -49,11 +57,26 @@ export async function createSession(
       403,
       'Identidade de acesso inativa.',
     );
+    if (reauthentication) {
+      // A sessão ainda deve existir dentro da mesma transação que a substitui.
+      // O bloqueio da linha serializa revogação/logout concorrentes com a reconfirmação.
+      ensure(previousToken, 403, 'Inicie novamente a confirmação.', 'REAUTH_SESSION_ENDED');
+      const existing = await client.query(
+        "SELECT token_hash FROM sessions WHERE token_hash=$1 AND person_id=$2 AND identity_id=$3 AND expires_at>now() AND auth_assurance='pwd_otp' FOR UPDATE",
+        [hashToken(previousToken), personId, identityId],
+      );
+      ensure(
+        existing.rows[0],
+        403,
+        'A sessão original foi encerrada. Entre novamente.',
+        'REAUTH_SESSION_ENDED',
+      );
+    }
     const memberships = await membershipsFor(client, personId);
     if (previousToken)
       await client.query('DELETE FROM sessions WHERE token_hash=$1', [hashToken(previousToken)]);
     await client.query(
-      'INSERT INTO sessions(token_hash,person_id,identity_id,active_membership_id,csrf_token,authenticated_at,expires_at)VALUES($1,$2,$3,$4,$5,$6,$7)',
+      'INSERT INTO sessions(token_hash,person_id,identity_id,active_membership_id,csrf_token,authenticated_at,expires_at,auth_assurance)VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
       [
         hashToken(token),
         personId,
@@ -62,6 +85,7 @@ export async function createSession(
         csrf,
         authTime,
         new Date(Date.now() + config.SESSION_TTL_MINUTES * 60000),
+        assurance,
       ],
     );
   });

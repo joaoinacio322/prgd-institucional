@@ -74,8 +74,21 @@ export default function Access({
           </>
         ) : session.authMode === 'oidc' ? (
           <>
+            {session.identityPilot && (
+              <div className="notice">
+                Piloto local com contas fictícias. Use senha e código do Authenticator.
+              </div>
+            )}
+            {new URLSearchParams(location.search).has('loginError') && (
+              <div className="notice">
+                Não foi possível concluir o login. Após cadastrar o Authenticator, entre novamente
+                com senha e código. Se persistir, procure a administração.
+              </div>
+            )}
             <a className="primary wide" href="/auth/login">
-              Entrar com identidade institucional
+              {session.identityPilot
+                ? 'Entrar no piloto com Authenticator'
+                : 'Entrar com identidade institucional'}
               <ArrowRight size={17} />
             </a>
             <div className="privacy">
