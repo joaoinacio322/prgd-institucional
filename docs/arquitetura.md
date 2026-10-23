@@ -2,7 +2,7 @@
 
 ## Explicação em linguagem simples
 
-O navegador exibe as telas. O servidor confere quem está usando o sistema e executa as regras. O PostgreSQL guarda os registros. O serviço de identidade confirma o login institucional consultando o diretório LDAP da ATI; a PRGD decide quais dados a pessoa pode acessar.
+O navegador exibe as telas. O servidor confere quem está usando o sistema e executa as regras. O PostgreSQL guarda os registros. O serviço de identidade interno confirmará o login com senha e código do Authenticator; a PRGD decide quais dados a pessoa pode acessar. O serviço e o MFA ainda precisam ser configurados e homologados. A integração LDAP é uma possibilidade posterior, sem bloquear o piloto com contas próprias do provedor.
 
 ```mermaid
 flowchart TD
@@ -11,7 +11,7 @@ flowchart TD
   A --> P["PostgreSQL em rede privada"]
   A --> I["Provedor institucional OIDC"]
   U --> I
-  I --> L["LDAP da ATI"]
+  I -. "Integração posterior" .-> L["LDAP da ATI"]
 ```
 
 O desenho prevê aplicação e banco em VMs separadas quando disponíveis. Para um piloto pequeno, podem compartilhar uma VM, com serviços e credenciais separados. Essa escolha depende de capacidade, backup e disponibilidade acordados com a ATI; não há dimensionamento de produção validado nesta entrega.

@@ -7,7 +7,7 @@ Este registro distingue o que foi verificado no desenvolvimento do que ainda dep
 - Build e verificação de tipos aprovados.
 - Suíte local com 32 testes aprovados, usando o adaptador PostgreSQL em WASM. Inclui filtros, situações efetivas, seletores além de cem pessoas, autoaprovação, duplicidade, autenticação recente e revogações cruzadas.
 - Navegador Chromium: fluxo de busca/filtros, aprovação, detalhes e revogação; revisão preserva a validade ao voltar ao formulário; respostas antigas não substituem a busca atual; abrangência global aparece no resumo. Layout exercitado em 1440 e 390 pixels de largura, sem erro JavaScript ou transbordamento horizontal da página.
-- O workflow nativo executa a mesma suíte com PostgreSQL 18. O resultado deste incremento deve ser conferido na execução vinculada ao pull request; o registro aprovado de 22/10 abaixo corresponde à base anterior.
+- Suíte nativa com PostgreSQL 18 aprovada no [GitHub Actions](https://github.com/joaoinacio322/prgd-institucional/actions/runs/39968852164), commit `55a3eaa`: instalação, build e testes nativos passaram, incluindo concessão simultânea e revogações cruzadas entre conexões. O registro de 22/10 abaixo corresponde à base anterior.
 
 Não houve migração ou mudança de dependências neste incremento. [Regras, roteiro e limites](controle-de-acesso.md). O fluxo real OIDC com Authenticator continua pendente e não foi usado nos testes de interface.
 
@@ -49,7 +49,7 @@ O adaptador WASM tem uma conexão e serializa transações. Ele verifica SQL, co
 
 ## Dependências externas ainda não verificadas
 
-- Login OIDC real integrado ao LDAP da ATI, reconfirmação, claims e certificados.
+- Login OIDC real com senha e Authenticator no provedor interno, reconfirmação, claims e certificados; eventual integração LDAP posterior.
 - Instalação real de Nginx/systemd, políticas de rede e acesso ao banco.
 - Backup/restauração, carga, disponibilidade e monitoramento.
 - Testes completos de todos os módulos no navegador, acessibilidade e identidade visual oficial. A tela de vínculos teve o teste específico descrito acima.
@@ -58,4 +58,4 @@ O adaptador WASM tem uma conexão e serializa transações. Ele verifica SQL, co
 
 Não inclui edição/inativação de contas pela interface, presença, certificados, envio de mensagens, agenda externa ou importação do sistema anterior. Os seletores de concessão de vínculos já têm busca e paginação; alguns seletores dos demais módulos ainda carregam os primeiros 100 itens. O provisionamento de identidade é administrativo e não funde pessoas já cadastradas como colaboradores.
 
-Há sessão absoluta, sem renovação automática nem logout federado. A desativação somente no LDAP não revoga imediatamente uma sessão existente na PRGD. A trilha é protegida do papel da aplicação, mas não é um armazenamento imutável contra administradores do banco.
+Há sessão absoluta, sem renovação automática nem logout federado. A desativação somente no provedor de identidade ou LDAP não revoga imediatamente uma sessão existente na PRGD. A trilha é protegida do papel da aplicação, mas não é um armazenamento imutável contra administradores do banco.
