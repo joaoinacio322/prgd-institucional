@@ -51,6 +51,8 @@ export async function preparePilot() {
           enabled: true,
           firstName: a.username,
           lastName: 'Piloto',
+          email: a.username + '@piloto.example',
+          emailVerified: true,
           attributes: { prgdPilotSetup: [setup] },
           requiredActions: ['UPDATE_PASSWORD', 'CONFIGURE_TOTP'],
           credentials: [{ type: 'password', value: a.password, temporary: true }],

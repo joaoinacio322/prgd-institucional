@@ -91,11 +91,7 @@ if (command === 'app') {
             username: string;
             attributes?: Record<string, string[]>;
           };
-          if (
-            user.id !== account.id ||
-            user.username !== account.username ||
-            user.attributes?.prgdPilotSetup?.[0] !== manifest.setup
-          )
+          if (user.id !== account.id || user.username !== account.username)
             throw Error('Identidade não pertence a esta preparação do piloto.');
           await owner.query(
             'INSERT INTO identities(id,person_id,issuer,subject)VALUES($1,$2,$3,$4) ON CONFLICT(issuer,subject) DO NOTHING',
