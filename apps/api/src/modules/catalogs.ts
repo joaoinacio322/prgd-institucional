@@ -2,14 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import {
-  contextFor,
-  viewerFor,
-  isGrgd,
-  assertScope,
-  assertRecent,
-  type AccessContext,
-} from '../auth/access.js';
+import { contextFor, viewerFor, isGrgd, assertScope, type AccessContext } from '../auth/access.js';
 import { SESSION_COOKIE } from '../auth/session.js';
 import { transaction } from '../db/database.js';
 import { ensure } from '../shared/errors.js';
@@ -110,11 +103,19 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
   });
   app.get('/api/setores', async (req) => {
     const ctx = await current(db, req),
-      p = pagination.parse(req.query);
+      p = pagination.extend({ organizationId: z.string().uuid().optional() }).parse(req.query);
     const rows = (
       await db.query(
-        `SELECT s.id,s.organization_id,s.name,o.name AS organization_name FROM sectors s JOIN organizations o ON o.id=s.organization_id WHERE s.active AND o.active AND($1::boolean OR(s.organization_id=$2 AND($3::uuid IS NULL OR s.id=$3)))AND s.name ILIKE $4 ORDER BY o.name,s.name LIMIT $5 OFFSET $6`,
-        [isGrgd(ctx), ctx.organizationId, ctx.sectorId, '%' + p.q + '%', p.limit + 1, p.offset],
+        `SELECT s.id,s.organization_id,s.name,o.name AS organization_name FROM sectors s JOIN organizations o ON o.id=s.organization_id WHERE s.active AND o.active AND($1::boolean OR(s.organization_id=$2 AND($3::uuid IS NULL OR s.id=$3)))AND s.name ILIKE $4 AND($5::uuid IS NULL OR s.organization_id=$5) ORDER BY o.name,s.name,s.id LIMIT $6 OFFSET $7`,
+        [
+          isGrgd(ctx),
+          ctx.organizationId,
+          ctx.sectorId,
+          '%' + p.q + '%',
+          p.organizationId ?? null,
+          p.limit + 1,
+          p.offset,
+        ],
       )
     ).rows;
     return page(rows, p.limit, p.offset);
@@ -202,128 +203,6 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
         sectorId: body.sectorId,
       });
       return { id };
-    });
-  });
-  app.get('/api/vinculos', async (req) => {
-    const ctx = await current(db, req);
-    ensure(ctx.role === 'admin', 403, 'Consulta restrita à administração.');
-    const p = pagination.parse(req.query);
-    const rows = (
-      await db.query(
-        `SELECT m.id,m.person_id,p.full_name,m.organization_id,o.name AS organization_name,m.sector_id,s.name AS sector_name,m.role,m.status,m.valid_from,m.valid_until FROM memberships m JOIN people p ON p.id=m.person_id JOIN organizations o ON o.id=m.organization_id LEFT JOIN sectors s ON s.id=m.sector_id ORDER BY m.created_at DESC LIMIT $1 OFFSET $2`,
-        [p.limit + 1, p.offset],
-      )
-    ).rows;
-    return page(rows, p.limit, p.offset);
-  });
-  app.get('/api/pessoas-acesso', async (req) => {
-    const ctx = await current(db, req);
-    ensure(ctx.role === 'admin', 403, 'Consulta restrita à administração.');
-    const p = pagination.parse(req.query);
-    const rows = (
-      await db.query(
-        'SELECT p.id,p.full_name FROM people p WHERE p.active AND EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active)ORDER BY p.full_name LIMIT $1 OFFSET $2',
-        [p.limit + 1, p.offset],
-      )
-    ).rows;
-    return page(rows, p.limit, p.offset);
-  });
-  app.post('/api/vinculos', async (req) => {
-    const body = z
-      .object({
-        personId: z.string().uuid(),
-        organizationId: z.string().uuid(),
-        sectorId: z.string().uuid().nullable().default(null),
-        role: z.enum(['admin', 'grgd', 'manager']),
-        validUntil: z.string().datetime().nullable().default(null),
-      })
-      .strict()
-      .parse(req.body);
-    return mutate(db, req, async (client, ctx) => {
-      ensure(ctx.role === 'admin', 403, 'Somente administradores podem aprovar vínculos.');
-      assertRecent(ctx);
-      ensure(
-        body.role === 'manager' || !body.sectorId,
-        400,
-        'Vínculos GRGD e administrativos não podem ser limitados a um setor.',
-      );
-      ensure(
-        !body.validUntil || new Date(body.validUntil) > new Date(),
-        400,
-        'A validade deve estar no futuro.',
-      );
-      ensure(
-        (
-          await client.query(
-            'SELECT p.id FROM people p WHERE p.id=$1 AND p.active AND EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active)',
-            [body.personId],
-          )
-        ).rows[0],
-        400,
-        'A pessoa precisa de identidade de acesso provisionada.',
-      );
-      ensure(
-        (
-          await client.query('SELECT id FROM organizations WHERE id=$1 AND active', [
-            body.organizationId,
-          ])
-        ).rows[0],
-        400,
-        'Órgão inexistente ou inativo.',
-      );
-      if (body.sectorId)
-        ensure(
-          (
-            await client.query(
-              'SELECT id FROM sectors WHERE id=$1 AND organization_id=$2 AND active',
-              [body.sectorId, body.organizationId],
-            )
-          ).rows[0],
-          400,
-          'Setor inválido para o órgão.',
-        );
-      const id = randomUUID();
-      await client.query(
-        "INSERT INTO memberships(id,person_id,organization_id,sector_id,role,status,approved_by,valid_until)VALUES($1,$2,$3,$4,$5,'active',$6,$7)",
-        [
-          id,
-          body.personId,
-          body.organizationId,
-          body.sectorId,
-          body.role,
-          ctx.personId,
-          body.validUntil,
-        ],
-      );
-      await audit(client, ctx, 'membership.approved', 'membership', id, {
-        personId: body.personId,
-        role: body.role,
-        organizationId: body.organizationId,
-        sectorId: body.sectorId,
-      });
-      return { id };
-    });
-  });
-  app.post('/api/vinculos/:id/revogar', async (req) => {
-    const id = z
-      .string()
-      .uuid()
-      .parse((req.params as { id: string }).id);
-    return mutate(db, req, async (client, ctx) => {
-      ensure(ctx.role === 'admin', 403, 'Somente administradores podem revogar vínculos.');
-      assertRecent(ctx);
-      const m = (await client.query('SELECT * FROM memberships WHERE id=$1 FOR UPDATE', [id]))
-        .rows[0];
-      ensure(m, 404, 'Vínculo não encontrado.');
-      ensure(
-        m.person_id !== ctx.personId,
-        409,
-        'Outro administrador deve revisar seus próprios vínculos.',
-      );
-      if (m.status === 'revoked') return { ok: true };
-      await client.query("UPDATE memberships SET status='revoked' WHERE id=$1", [id]);
-      await audit(client, ctx, 'membership.revoked', 'membership', id);
-      return { ok: true };
     });
   });
   app.get('/api/auditoria', async (req) => {

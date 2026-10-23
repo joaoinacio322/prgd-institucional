@@ -2,7 +2,7 @@
 
 ## Como ler o código
 
-Comece por `apps/api/src/app.ts`, que registra segurança e rotas. Leia `auth/access.ts` para entender como a sessão vira um contexto autorizado. Depois veja `modules/catalogs.ts` e `modules/events.ts`. As telas correspondentes ficam em `apps/web/src/pages`.
+Comece por `apps/api/src/app.ts`, que registra segurança e rotas. Leia `auth/access.ts` para entender como a sessão vira um contexto autorizado. Depois veja `modules/catalogs.ts`, `modules/memberships.ts` e `modules/events.ts`. As telas correspondentes ficam em `apps/web/src/pages`. As regras e a matriz de acesso estão em [controle de acesso](controle-de-acesso.md).
 
 Os arquivos usam nomes técnicos curtos e comentários em português para as decisões importantes. Evite regras de negócio no componente visual: a API precisa continuar segura mesmo quando alguém envia uma requisição manualmente.
 
@@ -11,7 +11,7 @@ Os arquivos usam nomes técnicos curtos e comentários em português para as dec
 1. Use Node.js 24 e `npm ci`, preservando o lockfile.
 2. Faça alterações em branch e abra pull request com problema, mudança e verificação.
 3. Valide entrada com Zod e consultas com parâmetros; não monte SQL com valores do usuário.
-4. Use `current` para ler o contexto e `mutate` para alterações de negócio. Não confie em órgão, papel ou autor enviados pela tela.
+4. Use `current` para ler o contexto e `mutate` para alterações de negócio. Concessões e revogações usam `changeMembership` em `modules/memberships.ts`, com trava antes de revalidar o administrador. Novos fluxos de bloqueio que afetem a continuidade administrativa devem seguir essa ordem. Não confie em órgão, papel ou autor enviados pela tela.
 5. Registre auditoria na mesma transação da alteração. Não inserir senha, token ou conteúdo pessoal desnecessário em logs/auditoria.
 6. Crie migração numerada para mudar o banco. Nunca reescreva uma migração aplicada.
 7. Rode `npm run format`, `npm run build` e os testes apropriados.
@@ -46,7 +46,11 @@ Os caminhos usam prefixo `/api` e retornam JSON, salvo o CSV. Não há API públ
 
 Mutações exigem `Origin` igual a `APP_ORIGIN`, cookie de sessão e `x-csrf-token` obtido em `/api/session`. A entrada demonstrativa é a única exceção ao token CSRF; continua exigindo origem válida e modo local. O cookie é HttpOnly, e o token CSRF fica somente na memória da tela.
 
-Consultas paginadas retornam `{ items, nextOffset }` e aceitam `limit` (máximo 100) e `offset`. Busca `q` está implementada em órgãos, setores, colaboradores, eventos e inscrições. Vínculos, auditoria e pessoas de acesso usam paginação sem busca nesta versão. Inscrições aceitam `eventId` e `status`.
+Consultas paginadas retornam `{ items, nextOffset }` e aceitam `limit` (máximo 100) e `offset`. Busca `q` está implementada em órgãos, setores, colaboradores, eventos, inscrições, vínculos e pessoas de acesso. Auditoria usa paginação sem busca nesta versão. Inscrições aceitam `eventId` e `status`; setores aceitam `organizationId` mantendo a restrição de escopo.
+
+`GET /api/vinculos` aceita `q`, `role`, `organizationId`, `sectorId` e `effectiveStatus`. Busca e filtros são aplicados antes da paginação. Retorna estado registrado, `effective_status`, validade, aprovador e indicadores de pessoa/identidade ativos. Consulte os estados em [controle de acesso](controle-de-acesso.md). `GET /api/pessoas-acesso` aceita `q` e `excludeSelf=true` para o formulário de concessão.
+
+Autoaprovação e revogação própria retornam 409 (`SELF_APPROVAL_DENIED`/`SELF_REVOCATION_DENIED`). Concessão equivalente com período sobreposto retorna 409 `MEMBERSHIP_DUPLICATE`; em perfis globais, o órgão de referência não cria abrangência distinta. Administrador com prazo final retorna 400 `ADMIN_EXPIRATION_DENIED`, conforme a regra do piloto. A prova de MFA não está implementada neste lote: `assertRecent` continua verificando o horário de autenticação.
 
 ## Inscrição sem duplicar ao tentar novamente
 

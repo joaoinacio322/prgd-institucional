@@ -1,5 +1,7 @@
 # Backlog por etapas
 
+O módulo de acesso tem um [plano de execução e estado do primeiro lote](controle-de-acesso.md): matriz, busca/filtros, detalhes, revisão antes da concessão, autoaprovação e duplicidade. Cadastro completo de contas e Authenticator permanecem pendentes. Para atualizar o código baixado por ZIP, veja o [roteiro Windows](atualizar-windows.md).
+
 O primeiro resultado útil é um gestor autorizado cadastrar colaboradores e inscrevê-los em evento, respeitando órgão, setor e vagas. A base 0.1.0 implementa esse caminho; falta validá-lo no ambiente institucional.
 
 | Etapa | Prioridade | Entrega                                               | Responsável principal            | Critério para concluir                                                     | Situação                                                 |

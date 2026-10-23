@@ -186,6 +186,301 @@ void test('API institucional com PostgreSQL e papel limitado', async (t) => {
         );
       },
     );
+    await t.test(
+      'vínculos têm busca, filtros combinados e paginação estável no servidor',
+      async () => {
+        const filtered = await call(
+          admin,
+          '/api/vinculos?q=Rafael&role=manager&organizationId=' +
+            ids.aurora +
+            '&effectiveStatus=active',
+        );
+        assert.equal(filtered.statusCode, 200, filtered.body);
+        assert.equal(filtered.json().items.length, 1);
+        assert.equal(filtered.json().items[0].person_id, ids.managerA);
+        assert.equal(filtered.json().items[0].approver_name, 'Administração PRGD');
+        const sector = await call(admin, '/api/vinculos?sectorId=' + ids.sectorA);
+        assert.equal(sector.json().items[0].person_id, ids.sectorManager);
+        const first = (await call(admin, '/api/vinculos?limit=2')).json();
+        const second = (
+          await call(admin, '/api/vinculos?limit=2&offset=' + first.nextOffset)
+        ).json();
+        assert.equal(
+          new Set([...first.items, ...second.items].map((x: { id: string }) => x.id)).size,
+          4,
+        );
+        assert.equal(
+          (await call(admin, '/api/vinculos?effectiveStatus=inventado')).statusCode,
+          400,
+        );
+        assert.equal((await call(a, '/api/pessoas-acesso?q=Administração')).statusCode, 403);
+        assert.ok(
+          (await call(a, '/api/setores?organizationId=' + ids.horizonte)).json().items.length === 0,
+        );
+      },
+    );
+    await t.test(
+      'situação efetiva distingue validade, revogação e cadastros inativos',
+      async () => {
+        const id = randomUUID();
+        await owner.query(
+          "INSERT INTO memberships(id,person_id,organization_id,sector_id,role,status,approved_by)VALUES($1,$2,$3,$4,'manager','active',$5)",
+          [id, ids.pending, ids.aurora, ids.sectorA, ids.admin],
+        );
+        async function expectStatus(status: string) {
+          const r = await call(admin, '/api/vinculos?q=Pessoa%20sem&effectiveStatus=' + status);
+          assert.equal(r.statusCode, 200, r.body);
+          assert.equal(
+            r.json().items.find((x: { id: string }) => x.id === id)?.effective_status,
+            status,
+          );
+          if (status !== 'active')
+            assert.ok(
+              !(await call(admin, '/api/vinculos?effectiveStatus=active'))
+                .json()
+                .items.some((x: { id: string }) => x.id === id),
+            );
+        }
+        try {
+          await expectStatus('active');
+          await owner.query("UPDATE memberships SET status='pending' WHERE id=$1", [id]);
+          await expectStatus('pending');
+          await owner.query("UPDATE memberships SET status='revoked' WHERE id=$1", [id]);
+          await expectStatus('revoked');
+          await owner.query(
+            "UPDATE memberships SET status='active',valid_from=now()+interval '1 day' WHERE id=$1",
+            [id],
+          );
+          await expectStatus('scheduled');
+          await owner.query(
+            "UPDATE memberships SET valid_from=now()-interval '2 days',valid_until=now()-interval '1 day' WHERE id=$1",
+            [id],
+          );
+          await expectStatus('expired');
+          await owner.query('UPDATE memberships SET valid_until=NULL WHERE id=$1', [id]);
+          for (const [table, entity, expected] of [
+            ['people', ids.pending, 'person_inactive'],
+            ['identities', '30000000-0000-4000-8000-000000000005', 'identity_inactive'],
+            ['organizations', ids.aurora, 'organization_inactive'],
+            ['sectors', ids.sectorA, 'sector_inactive'],
+          ]) {
+            await owner.query(`UPDATE ${table} SET active=false WHERE id=$1`, [entity]);
+            try {
+              await expectStatus(expected);
+            } finally {
+              await owner.query(`UPDATE ${table} SET active=true WHERE id=$1`, [entity]);
+            }
+          }
+        } finally {
+          await owner.query('DELETE FROM memberships WHERE id=$1', [id]);
+        }
+      },
+    );
+    await t.test(
+      'busca e paginação alcançam identidades depois das primeiras cem opções',
+      async () => {
+        const created = (
+          await owner.query(
+            "INSERT INTO people(id,full_name) SELECT gen_random_uuid(),'Pessoa paginada '||lpad(n::text,3,'0') FROM generate_series(1,105) AS n RETURNING id",
+          )
+        ).rows.map((x) => x.id);
+        try {
+          await owner.query(
+            "INSERT INTO identities(id,person_id,issuer,subject) SELECT gen_random_uuid(),id,'urn:prgd:development','lookup-'||id FROM people WHERE id=ANY($1::uuid[])",
+            [created],
+          );
+          const tail = await call(
+            admin,
+            '/api/pessoas-acesso?q=Pessoa%20paginada&limit=20&offset=100',
+          );
+          assert.equal(tail.json().items.length, 5);
+          assert.equal(tail.json().nextOffset, null);
+          const search = await call(
+            admin,
+            '/api/pessoas-acesso?q=Pessoa%20paginada%20105&excludeSelf=true',
+          );
+          assert.equal(search.json().items[0].full_name, 'Pessoa paginada 105');
+          assert.equal(
+            (await call(admin, '/api/pessoas-acesso?q=Administra&excludeSelf=true')).json().items
+              .length,
+            0,
+          );
+        } finally {
+          await owner.query('DELETE FROM identities WHERE person_id=ANY($1::uuid[])', [created]);
+          await owner.query('DELETE FROM people WHERE id=ANY($1::uuid[])', [created]);
+        }
+      },
+    );
+    await t.test(
+      'concessão recusa autoaprovação, gestor e perfil GRGD sem administração',
+      async () => {
+        const grant = { personId: ids.admin, organizationId: ids.aurora, role: 'manager' };
+        const self = await call(admin, '/api/vinculos', grant);
+        assert.equal(self.statusCode, 409);
+        assert.equal(self.json().code, 'SELF_APPROVAL_DENIED');
+        assert.equal((await call(a, '/api/vinculos', grant)).statusCode, 403);
+        const staff = await login(ids.staff);
+        assert.equal((await call(staff, '/api/vinculos', grant)).statusCode, 403);
+      },
+    );
+    await t.test(
+      'concessões simultâneas não duplicam vínculo e revogação é auditada uma vez',
+      async () => {
+        const grant = {
+          personId: ids.pending,
+          organizationId: ids.aurora,
+          sectorId: ids.sectorA,
+          role: 'manager',
+          validUntil: new Date(Date.now() + 86400000).toISOString(),
+        };
+        const responses = await Promise.all([
+          call(admin, '/api/vinculos', grant),
+          call(admin, '/api/vinculos', grant),
+        ]);
+        assert.deepEqual(responses.map((r) => r.statusCode).sort(), [200, 409]);
+        assert.equal(
+          responses.find((r) => r.statusCode === 409)!.json().code,
+          'MEMBERSHIP_DUPLICATE',
+        );
+        const id = responses.find((r) => r.statusCode === 200)!.json().id;
+        const auditRows = (
+          await owner.query(
+            "SELECT details FROM audit_events WHERE resource_id=$1 AND action='membership.approved'",
+            [id],
+          )
+        ).rows;
+        assert.equal(auditRows.length, 1);
+        assert.equal(auditRows[0].details.validUntil, grant.validUntil);
+        assert.equal((await call(admin, '/api/vinculos/' + id + '/revogar', {})).statusCode, 200);
+        assert.equal((await call(admin, '/api/vinculos/' + id + '/revogar', {})).statusCode, 200);
+        assert.equal(
+          Number(
+            (
+              await owner.query(
+                "SELECT count(*) FROM audit_events WHERE resource_id=$1 AND action='membership.revoked'",
+                [id],
+              )
+            ).rows[0].count,
+          ),
+          1,
+        );
+      },
+    );
+    await t.test('perfis globais não se duplicam por trocar o órgão de referência', async () => {
+      const r = await call(admin, '/api/vinculos', {
+        personId: ids.staff,
+        organizationId: ids.aurora,
+        role: 'grgd',
+      });
+      assert.equal(r.statusCode, 409);
+      assert.equal(r.json().code, 'MEMBERSHIP_DUPLICATE');
+    });
+    await t.test(
+      'concessão valida identidade, setor, validade e continuidade administrativa',
+      async () => {
+        const grant = { personId: ids.pending, organizationId: ids.aurora, role: 'manager' };
+        assert.equal(
+          (await call(admin, '/api/vinculos', { ...grant, personId: randomUUID() })).statusCode,
+          400,
+        );
+        assert.equal(
+          (await call(admin, '/api/vinculos', { ...grant, sectorId: ids.sectorB })).statusCode,
+          400,
+        );
+        assert.equal(
+          (
+            await call(admin, '/api/vinculos', {
+              ...grant,
+              validUntil: new Date(Date.now() - 1000).toISOString(),
+            })
+          ).statusCode,
+          400,
+        );
+        assert.equal(
+          (await call(admin, '/api/vinculos', { ...grant, role: 'grgd', sectorId: ids.sectorA }))
+            .statusCode,
+          400,
+        );
+        const adminExpiry = await call(admin, '/api/vinculos', {
+          ...grant,
+          role: 'admin',
+          validUntil: new Date(Date.now() + 86400000).toISOString(),
+        });
+        assert.equal(adminExpiry.json().code, 'ADMIN_EXPIRATION_DENIED');
+        const own = (
+          await owner.query(
+            "SELECT id FROM memberships WHERE person_id=$1 AND role='admin' AND status='active'",
+            [ids.admin],
+          )
+        ).rows[0].id;
+        const revoke = await call(admin, '/api/vinculos/' + own + '/revogar', {});
+        assert.equal(revoke.statusCode, 409);
+        assert.equal(revoke.json().code, 'SELF_REVOCATION_DENIED');
+      },
+    );
+    await t.test('mudanças de permissão exigem autenticação recente no servidor', async () => {
+      await owner.query(
+        "UPDATE sessions SET authenticated_at=now()-interval '6 minutes' WHERE person_id=$1",
+        [ids.admin],
+      );
+      try {
+        const r = await call(admin, '/api/vinculos', {
+          personId: ids.pending,
+          organizationId: ids.aurora,
+          role: 'manager',
+        });
+        assert.equal(r.statusCode, 428);
+        assert.equal(r.json().code, 'REAUTHENTICATION_REQUIRED');
+      } finally {
+        await owner.query('UPDATE sessions SET authenticated_at=now() WHERE person_id=$1', [
+          ids.admin,
+        ]);
+      }
+    });
+    await t.test(
+      'revogações cruzadas preservam um administrador e revalidam quem esperou',
+      async () => {
+        const own = (
+          await owner.query(
+            "SELECT id FROM memberships WHERE person_id=$1 AND role='admin' AND status='active'",
+            [ids.admin],
+          )
+        ).rows[0].id;
+        const granted = await call(admin, '/api/vinculos', {
+          personId: ids.staff,
+          organizationId: ids.ati,
+          role: 'admin',
+        });
+        assert.equal(granted.statusCode, 200, granted.body);
+        const otherId = granted.json().id;
+        const other = await login(ids.staff);
+        assert.equal(
+          (await call(other, '/api/context', { membershipId: otherId })).statusCode,
+          200,
+        );
+        try {
+          const r = await Promise.all([
+            call(admin, '/api/vinculos/' + otherId + '/revogar', {}),
+            call(other, '/api/vinculos/' + own + '/revogar', {}),
+          ]);
+          assert.deepEqual(r.map((x) => x.statusCode).sort(), [200, 403]);
+          assert.equal(
+            Number(
+              (
+                await owner.query(
+                  "SELECT count(*) FROM memberships WHERE id IN($1,$2) AND status='active'",
+                  [own, otherId],
+                )
+              ).rows[0].count,
+            ),
+            1,
+          );
+        } finally {
+          await owner.query("UPDATE memberships SET status='active' WHERE id=$1", [own]);
+          await owner.query("UPDATE memberships SET status='revoked' WHERE id=$1", [otherId]);
+        }
+      },
+    );
     let eventId: string,
       registrationId: string,
       winner: Login,

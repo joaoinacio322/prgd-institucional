@@ -1269,3 +1269,61 @@ tr:last-child td {
   background: var(--blue);
   border-radius: 4px;
 }
+
+.membership-filters {
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.membership-filter-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 16px;
+}
+.membership-filters summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  margin: 10px 0;
+}
+.lookup-field {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 12px 16px;
+  margin: 0 0 16px;
+  min-width: 0;
+}
+.lookup-field legend {
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0 5px;
+}
+.lookup-field small {
+  display: block;
+  font-size: 0.72rem;
+}
+.lookup-field .text-button {
+  margin-top: 8px;
+}
+.permission-summary {
+  margin: 12px 0 20px;
+  font-size: 0.85rem;
+}
+.permission-summary dt {
+  color: var(--muted);
+  margin-top: 14px;
+  font-weight: 500;
+}
+.permission-summary dd {
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+}
+.membership-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-width: 900px) {
+  .membership-filter-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
