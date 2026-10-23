@@ -70,7 +70,7 @@ try {
       phase = 'troca da senha temporária';
       await page.locator('#password-new').fill(newPassword);
       await page.locator('#password-confirm').fill(newPassword);
-      await page.locator('input[type=submit]').click();
+      await page.locator('[type=submit]').click();
     } else {
       phase = 'cadastro TOTP';
       if (await page.locator('#mode-manual').count()) await page.locator('#mode-manual').click();
@@ -81,7 +81,7 @@ try {
       await page.locator('#totp').fill(lastCode);
       const label = page.locator('#userLabel');
       if (await label.count()) await label.fill('CI fictício');
-      await page.locator('input[type=submit]').click();
+      await page.locator('[type=submit]').click();
     }
   }
   assert.ok(secret, 'Cadastro TOTP precisa ser executado');
@@ -135,7 +135,11 @@ try {
         await page
           .locator('input,button')
           .evaluateAll((elements) =>
-            elements.map((element) => ({ id: element.id, type: element.getAttribute('type') })),
+            elements.map((element) => ({
+              id: element.id,
+              tag: element.tagName,
+              type: element.getAttribute('type'),
+            })),
           ),
       ),
   );
