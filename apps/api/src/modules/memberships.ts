@@ -199,6 +199,100 @@ export async function membershipRoutes(app: FastifyInstance, db: Pool) {
     });
   });
 
+  app.post('/api/vinculos/:id/renovar', async (req) => {
+    const id = z
+      .string()
+      .uuid()
+      .parse((req.params as { id: string }).id);
+    const body = z
+      .object({
+        expectedValidUntil: z.string().datetime(),
+        validUntil: z.string().datetime(),
+        reason: z.string().trim().min(3).max(300),
+      })
+      .strict()
+      .parse(req.body);
+    return changeAccess(db, req, async (client, ctx) => {
+      const m = (await client.query('SELECT * FROM memberships WHERE id=$1 FOR UPDATE', [id]))
+        .rows[0];
+      ensure(m, 404, 'Vínculo não encontrado.');
+      ensure(
+        m.person_id !== ctx.personId,
+        409,
+        'Outro administrador deve renovar seus vínculos.',
+        'SELF_APPROVAL_DENIED',
+      );
+      ensure(
+        m.role !== 'admin' && m.valid_until,
+        409,
+        'A renovação é para vínculos com vencimento. Administradores permanecem sem vencimento.',
+        'RENEWAL_NOT_ALLOWED',
+      );
+      ensure(
+        m.status === 'active' && m.approved_by && new Date(m.valid_from) <= new Date(),
+        409,
+        'Somente vínculos aprovados, iniciados e não revogados podem ser renovados.',
+        'RENEWAL_NOT_ALLOWED',
+      );
+      ensure(
+        new Date(m.valid_until).getTime() === new Date(body.expectedValidUntil).getTime(),
+        409,
+        'A validade mudou. Recarregue o vínculo e revise novamente.',
+        'STALE_MEMBERSHIP',
+      );
+      ensure(
+        new Date(body.validUntil) > new Date() &&
+          new Date(body.validUntil) > new Date(m.valid_until),
+        400,
+        'A nova validade deve ser futura e posterior à validade anterior.',
+      );
+      ensure(
+        (
+          await client.query(
+            `SELECT p.id FROM people p JOIN access_accounts a ON a.person_id=p.id
+        JOIN organizations o ON o.id=$2 LEFT JOIN sectors s ON s.id=$3
+        WHERE p.id=$1 AND p.active AND a.status='active' AND o.active AND(s.id IS NULL OR s.active)
+        AND EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active)`,
+            [m.person_id, m.organization_id, m.sector_id],
+          )
+        ).rows[0],
+        409,
+        'Confira a conta, identidade, órgão e setor antes de renovar.',
+      );
+      const duplicate = await client.query(
+        `SELECT id FROM memberships WHERE id<>$1 AND person_id=$2 AND role=$3
+        AND($3<>'manager' OR(organization_id=$4 AND sector_id IS NOT DISTINCT FROM $5::uuid))
+        AND status='active' AND approved_by IS NOT NULL AND(valid_until IS NULL OR valid_until>now())
+        AND valid_from<$6::timestamptz LIMIT 1`,
+        [id, m.person_id, m.role, m.organization_id, m.sector_id, body.validUntil],
+      );
+      ensure(
+        !duplicate.rows[0],
+        409,
+        'Outro vínculo já cobre este perfil e abrangência no período.',
+        'MEMBERSHIP_DUPLICATE',
+      );
+      const newId = randomUUID();
+      await client.query("UPDATE memberships SET status='revoked' WHERE id=$1", [id]);
+      await client.query(
+        `INSERT INTO memberships(id,person_id,organization_id,sector_id,role,status,approved_by,valid_until)
+        VALUES($1,$2,$3,$4,$5,'active',$6,$7)`,
+        [newId, m.person_id, m.organization_id, m.sector_id, m.role, ctx.personId, body.validUntil],
+      );
+      await audit(client, ctx, 'membership.renewed', 'membership', newId, {
+        personId: m.person_id,
+        role: m.role,
+        organizationId: m.organization_id,
+        sectorId: m.sector_id,
+        previousMembershipId: id,
+        previousValidUntil: new Date(m.valid_until).toISOString(),
+        validUntil: body.validUntil,
+        reason: body.reason,
+      });
+      return { id: newId, previousMembershipId: id };
+    });
+  });
+
   app.post('/api/vinculos/:id/revogar', async (req) => {
     const id = z
       .string()

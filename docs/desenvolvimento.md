@@ -44,6 +44,13 @@ Os caminhos usam prefixo `/api` e retornam JSON, salvo o CSV. Não há API públ
 | `/api/contas/:id` | GET | Detalhes e identificadores técnicos, somente administrador |
 | `/api/pessoas-sem-conta` | GET | Pessoas elegíveis à associação explícita, somente administrador |
 | `/api/contas/:id/bloquear`, `/api/contas/:id/reativar` | POST | Alterar situação com motivo, encerrar sessões, somente administrador |
+| `/api/vinculos/:id/renovar` | POST | Renovação com motivo e validade anterior revisada; somente administrador recente |
+| `/api/sessoes` | GET | Sessões da própria pessoa, inclusive sem vínculo selecionado |
+| `/api/sessoes/:id/encerrar` | POST | Encerrar uma sessão própria |
+| `/api/sessoes/outras/encerrar` | POST | Encerrar outras sessões, preservando a atual; autenticação recente |
+| `/api/contas/:id/sessoes` | GET | Sessões de uma conta, somente administrador |
+| `/api/contas/:id/sessoes/encerrar` | POST | Encerrar todas com motivo, somente outro administrador recente |
+| `/api/auditoria/:id` | GET | Detalhes históricos, somente administrador |
 | `/api/auditoria`                | GET       | Histórico administrativo paginado                               |
 | `/auth/login`, `/auth/callback` | GET       | Entrada e retorno OIDC                                          |
 | `/auth/logout`                  | POST      | Encerrar sessão PRGD                                            |
@@ -51,13 +58,15 @@ Os caminhos usam prefixo `/api` e retornam JSON, salvo o CSV. Não há API públ
 
 Mutações exigem `Origin` igual a `APP_ORIGIN`, cookie de sessão e `x-csrf-token` obtido em `/api/session`. A entrada demonstrativa é a única exceção ao token CSRF; continua exigindo origem válida e modo local. O cookie é HttpOnly, e o token CSRF fica somente na memória da tela.
 
-Consultas paginadas retornam `{ items, nextOffset }` e aceitam `limit` (máximo 100) e `offset`. Busca `q` está implementada em órgãos, setores, colaboradores, eventos, inscrições, vínculos e pessoas de acesso. Contas e pessoas sem conta também aceitam `q`; contas aceitam `status=active|blocked` e `hasMembership=true|false`. Auditoria usa paginação sem busca nesta versão. Inscrições aceitam `eventId` e `status`; setores aceitam `organizationId` mantendo a restrição de escopo.
+Consultas paginadas retornam `{ items, nextOffset }` e aceitam `limit` (máximo 100) e `offset`. Busca `q` está implementada em órgãos, setores, colaboradores, eventos, inscrições, vínculos e pessoas de acesso. Contas e pessoas sem conta também aceitam `q`; contas aceitam `status=active|blocked` e `hasMembership=true|false`. Auditoria aceita `q`, `action`, `organizationId`, `from` e `to` (instantes ISO inclusivos), além da paginação; `q` busca por nome, ação ou identificador. O órgão segue a referência descrita no [roteiro dos três incrementos](acesso-lotes-3-5.md). Inscrições aceitam `eventId` e `status`; setores aceitam `organizationId` mantendo a restrição de escopo.
 
 `GET /api/vinculos` aceita `q`, `role`, `organizationId`, `sectorId` e `effectiveStatus`. Busca e filtros são aplicados antes da paginação. Retorna estado registrado, `effective_status`, validade, aprovador e indicadores de pessoa/identidade ativos. Consulte os estados em [controle de acesso](controle-de-acesso.md). `GET /api/pessoas-acesso` aceita `q` e `excludeSelf=true` para o formulário de concessão.
 
 Autoaprovação e revogação própria retornam 409 (`SELF_APPROVAL_DENIED`/`SELF_REVOCATION_DENIED`). Concessão equivalente com período sobreposto retorna 409 `MEMBERSHIP_DUPLICATE`; em perfis globais, o órgão de referência não cria abrangência distinta. Administrador com prazo final retorna 400 `ADMIN_EXPIRATION_DENIED`, conforme a regra do piloto. A prova de MFA não está implementada neste lote: `assertRecent` continua verificando o horário de autenticação.
 
 O cadastro de conta recebe `{ personMode: "new", name }` ou `{ personMode: "existing", personId }`. No modo OIDC, acrescentar `subject`; o emissor vem do servidor. No modo local, o identificador é gerado pelo servidor. Campos extras, incluindo papel e emissor, são recusados. Bloqueio/reativação recebem `{ reason }`, de 3 a 300 caracteres. Regras e efeitos estão em [contas de acesso](contas-de-acesso.md).
+
+Renovação recebe `{ expectedValidUntil, validUntil, reason }`, preserva o vínculo anterior e retorna o ID do sucessor. Não aceita perfil/órgão/setor novos. Encerramento administrativo de sessões recebe `{ reason }`; as operações próprias recebem `{}`. Todas exigem origem/CSRF. Encerrar a sessão atual não exige reconfirmação; as outras ações de encerramento exigem autenticação recente. Leituras de sessões próprias dispensam vínculo aprovado e são limitadas à própria pessoa.
 
 ## Inscrição sem duplicar ao tentar novamente
 
@@ -101,6 +110,6 @@ O workflow `.github/workflows/ci.yml` prepara PostgreSQL 18 descartável e execu
 
 ## Verificação de interface
 
-O job `navegador` do GitHub Actions instala Playwright 1.64.1 em diretório temporário separado, compila a interface e executa `npm run test:browser`. O roteiro `tests/browser-accounts.mts` cria banco PGlite descartável e cobre criação/revisão, associação sem duplicação, permissão inicial vazia, concessão, bloqueio, reativação, sessão antiga e menu administrativo. Exercita largura de computador e celular e recusa erros JavaScript/transbordamento da página.
+O job `navegador` do GitHub Actions instala Playwright 1.64.1 em diretório temporário separado, compila a interface e executa `npm run test:browser`. O roteiro `tests/browser-accounts.mts` cria banco PGlite descartável e cobre criação/revisão, associação sem duplicação, permissão inicial vazia, concessão, bloqueio, reativação, sessão antiga e menu administrativo. O roteiro também cobre renovação com reseleção, sessão própria sem vínculo, encerramento próprio/administrativo, expiração automática e pesquisa/detalhes da auditoria. Exercita largura de computador e celular e recusa erros JavaScript/transbordamento da página.
 
 Esse comando é opcional no computador do desenvolvedor e exige Playwright/Chromium preparados como no workflow, com `PRGD_BROWSER_PACKAGE` apontando para o pacote. `PRGD_BROWSER_EXECUTABLE` pode apontar para um navegador de QA já instalado. As ferramentas de navegador não são dependência do servidor nem exigência para o usuário testar a aplicação. A suíte nativa continua responsável pela concorrência real.

@@ -1,0 +1,230 @@
+import { useState } from 'react';
+import { api } from '../api';
+import type { Audit, Organization } from '../types';
+import { ErrorNotice, Empty, Modal, formatDate } from '../components/Interface';
+import SearchSelect from '../components/SearchSelect';
+import { usePagedSearch } from '../components/usePagedSearch';
+export const actionLabels: Record<string, string> = {
+  'account.created': 'Conta de acesso cadastrada',
+  'account.blocked': 'Conta de acesso bloqueada',
+  'account.reactivated': 'Conta de acesso reativada',
+  'account.sessions_ended': 'Sessões encerradas pela administração',
+  'session.ended': 'Sessão encerrada pela pessoa',
+  'sessions.others_ended': 'Outras sessões encerradas pela pessoa',
+  'membership.approved': 'Vínculo aprovado',
+  'membership.revoked': 'Vínculo revogado',
+  'membership.renewed': 'Vínculo renovado',
+  'organization.created': 'Órgão cadastrado',
+  'sector.created': 'Setor cadastrado',
+  'participant.created': 'Colaborador cadastrado',
+  'event.created': 'Evento criado',
+  'registration.confirmed': 'Inscrição confirmada',
+  'registration.cancelled': 'Inscrição cancelada',
+  'registrations.exported': 'Lista exportada',
+  'bootstrap.admin': 'Administrador inicial provisionado',
+  'identity.provisioned': 'Identidade provisionada',
+};
+export default function AuditHistory() {
+  const [q, setQ] = useState(''),
+    [action, setAction] = useState(''),
+    [organization, setOrganization] = useState<Organization | null>(null),
+    [from, setFrom] = useState(''),
+    [to, setTo] = useState(''),
+    [revision, setRevision] = useState(0),
+    [detail, setDetail] = useState<Audit | null>(null),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false);
+  const query = new URLSearchParams({ q });
+  if (action) query.set('action', action);
+  if (organization) query.set('organizationId', organization.id);
+  if (from && Number.isFinite(new Date(from).getTime()))
+    query.set('from', new Date(from).toISOString());
+  if (to && Number.isFinite(new Date(to).getTime())) query.set('to', new Date(to).toISOString());
+  const result = usePagedSearch<Audit>('/api/auditoria?' + query.toString(), revision);
+  async function show(a: Audit) {
+    setBusy(true);
+    setError('');
+    try {
+      setDetail(await api<Audit>('/api/auditoria/' + a.id));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
+          <h1>Histórico de ações</h1>
+          <p>Pesquise alterações e confira quem executou, quando e com qual motivo.</p>
+        </div>
+      </div>
+      <section className="panel membership-filters" aria-label="Filtros do histórico">
+        <div className="membership-filter-row">
+          <label>
+            Buscar responsável, pessoa ou registro
+            <input
+              type="search"
+              maxLength={100}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Digite parte do nome"
+            />
+          </label>
+          <label>
+            Ação registrada
+            <select value={action} onChange={(e) => setAction(e.target.value)}>
+              <option value="">Todas as ações</option>
+              {Object.entries(actionLabels).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="secondary" onClick={() => setRevision((v) => v + 1)}>
+            Atualizar histórico
+          </button>
+        </div>
+        <details>
+          <summary>Filtrar por período e órgão</summary>
+          <p className="field-help">
+            Para vínculos e cadastros, o órgão é o registrado na alteração. Nas demais ações, é a
+            referência do vínculo de quem executou. Ações pessoais sem vínculo podem ficar sem
+            órgão.
+          </p>
+          <div className="two-columns">
+            <label>
+              Desde
+              <input type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
+            </label>
+            <label>
+              Até
+              <input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
+            </label>
+          </div>
+          <SearchSelect
+            label="Órgão de referência da ação"
+            endpoint="/api/orgaos"
+            value={organization}
+            getLabel={(o) => o.code + ' · ' + o.name}
+            onChange={setOrganization}
+            emptyLabel="Todos os órgãos"
+          />
+        </details>
+        <button
+          className="text-button"
+          onClick={() => {
+            setQ('');
+            setAction('');
+            setOrganization(null);
+            setFrom('');
+            setTo('');
+          }}
+        >
+          Limpar filtros
+        </button>
+      </section>
+      <ErrorNotice message={error} />
+      <ErrorNotice message={result.error} />
+      <div className="panel table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Ação</th>
+              <th>Responsável</th>
+              <th>Pessoa / registro</th>
+              <th>Data e hora</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.items.map((a) => (
+              <tr key={a.id}>
+                <td>
+                  {actionLabels[a.action] || a.action}
+                  <small>{a.organization_name || 'Sem órgão de referência'}</small>
+                </td>
+                <td>{a.actor_name || 'Operação técnica'}</td>
+                <td>{a.person_name || a.resource_type}</td>
+                <td>{formatDate(a.created_at)}</td>
+                <td>
+                  <button className="text-button" disabled={busy} onClick={() => show(a)}>
+                    Detalhes
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {result.loading && (
+          <p className="empty" role="status">
+            Carregando histórico…
+          </p>
+        )}
+        {!result.loading && !result.error && !result.items.length && (
+          <Empty>Nenhum registro encontrado para estes filtros.</Empty>
+        )}
+        {result.nextOffset !== null && (
+          <button className="secondary more" disabled={result.loading} onClick={result.loadMore}>
+            Carregar mais registros
+          </button>
+        )}
+      </div>
+      {detail && (
+        <Modal title="Detalhes da ação" onClose={() => setDetail(null)}>
+          <dl className="permission-summary">
+            <dt>Ação</dt>
+            <dd>{actionLabels[detail.action] || detail.action}</dd>
+            <dt>Responsável</dt>
+            <dd>{detail.actor_name || 'Operação técnica'}</dd>
+            <dt>Pessoa</dt>
+            <dd>{detail.person_name || 'Não informada neste registro'}</dd>
+            <dt>Data e hora</dt>
+            <dd>{formatDate(detail.created_at)}</dd>
+            <dt>Órgão de referência</dt>
+            <dd>{detail.organization_name || 'Sem órgão de referência'}</dd>
+            {typeof detail.details.reason === 'string' && (
+              <>
+                <dt>Motivo registrado</dt>
+                <dd>{detail.details.reason}</dd>
+              </>
+            )}
+            {typeof detail.details.previousValidUntil === 'string' && (
+              <>
+                <dt>Validade anterior</dt>
+                <dd>{formatDate(detail.details.previousValidUntil)}</dd>
+              </>
+            )}
+            {typeof detail.details.validUntil === 'string' && (
+              <>
+                <dt>Validade concedida</dt>
+                <dd>{formatDate(detail.details.validUntil)}</dd>
+              </>
+            )}
+            {typeof detail.details.closedSessions === 'number' && (
+              <>
+                <dt>Sessões encerradas</dt>
+                <dd>{detail.details.closedSessions}</dd>
+              </>
+            )}
+          </dl>
+          <details className="account-technical">
+            <summary>Dados técnicos do registro</summary>
+            <dl className="permission-summary">
+              <dt>Identificador da ação</dt>
+              <dd>{detail.id}</dd>
+              <dt>Registro afetado</dt>
+              <dd>
+                {detail.resource_type} · {detail.resource_id}
+              </dd>
+            </dl>
+            <pre className="audit-data">{JSON.stringify(detail.details, null, 2)}</pre>
+          </details>
+        </Modal>
+      )}
+    </>
+  );
+}

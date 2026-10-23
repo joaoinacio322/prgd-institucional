@@ -61,7 +61,8 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
   });
   app.get('/api/me', async (req) => {
     const ctx = await current(db, req);
-    return ctx;
+    const { tokenHash, ...publicContext } = ctx;
+    return publicContext;
   });
   app.get('/api/orgaos', async (req) => {
     const ctx = await current(db, req),
@@ -204,17 +205,5 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       });
       return { id };
     });
-  });
-  app.get('/api/auditoria', async (req) => {
-    const ctx = await current(db, req);
-    ensure(ctx.role === 'admin', 403, 'Histórico restrito à administração.');
-    const p = pagination.parse(req.query);
-    const rows = (
-      await db.query(
-        'SELECT a.id,a.action,a.resource_type,a.resource_id,a.details,a.created_at,p.full_name AS actor_name FROM audit_events a LEFT JOIN people p ON p.id=a.actor_id ORDER BY a.created_at DESC,a.id DESC LIMIT $1 OFFSET $2',
-        [p.limit + 1, p.offset],
-      )
-    ).rows;
-    return page(rows, p.limit, p.offset);
   });
 }

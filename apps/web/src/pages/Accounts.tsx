@@ -12,6 +12,7 @@ import {
   inputValue,
 } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
+import Sessions from './Sessions';
 import AccountCreate from './AccountCreate';
 
 function canAccess(account: AccessAccount) {
@@ -71,6 +72,7 @@ export default function Accounts({
   const [hasMembership, setHasMembership] = useState('');
   const [revision, setRevision] = useState(0);
   const [create, setCreate] = useState(false);
+  const [sessionsAccount, setSessionsAccount] = useState<AccessAccount | null>(null);
   const [detail, setDetail] = useState<AccountDetails | null>(null);
   const [action, setAction] = useState<{
     account: AccessAccount;
@@ -264,6 +266,13 @@ export default function Accounts({
                     >
                       Detalhes
                     </button>
+                    <button
+                      className="text-button"
+                      disabled={busy}
+                      onClick={() => setSessionsAccount(account)}
+                    >
+                      Sessões
+                    </button>
                     {account.person_id !== personId && (
                       <button
                         className={'text-button ' + (account.status === 'active' ? 'danger' : '')}
@@ -314,6 +323,24 @@ export default function Accounts({
             );
           }}
         />
+      )}
+      {sessionsAccount && (
+        <Modal
+          title="Sessões da conta"
+          onClose={() => {
+            setSessionsAccount(null);
+            setRevision((v) => v + 1);
+          }}
+        >
+          <Sessions
+            authMode={authMode}
+            account={{
+              id: sessionsAccount.person_id,
+              name: sessionsAccount.full_name,
+              self: sessionsAccount.person_id === personId,
+            }}
+          />
+        </Modal>
       )}
       {detail && (
         <Modal title="Detalhes da conta de acesso" onClose={() => setDetail(null)}>

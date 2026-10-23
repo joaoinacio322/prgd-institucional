@@ -13,6 +13,8 @@ O gestor entra com sua identidade institucional, usa um vínculo aprovado com o 
 - Busca e filtra vínculos por perfil, órgão, setor e situação efetiva; mostra detalhes e resumo antes da concessão.
 - Aprova e revoga vínculos; recusa autoaprovação e concessões duplicadas, inclusive simultâneas; confere permissões no servidor.
 - Cadastra contas sem permissão inicial; associa explicitamente colaboradores sem login; bloqueia/reativa contas com motivo e encerra sessões antigas.
+- Renova vínculos com motivo e sucessor, preservando o registro anterior.
+- Permite consultar/encerrar sessões próprias e administrativas e filtrar o histórico por ação, pessoa, período e órgão.
 - Armazena dados e sessões no PostgreSQL e mantém trilha de alterações.
 - Oferece integração OIDC configurável. O próximo login previsto é senha + Authenticator em serviço interno; provedor, MFA e eventual integração LDAP ainda precisam de implementação/configuração e homologação.
 
@@ -84,6 +86,7 @@ docs/                   Arquitetura, operação e próximas entregas
 - [Login institucional e aprovação de acesso](docs/identidade-e-acesso.md)
 - [Controle de acesso, regras e primeiro lote](docs/controle-de-acesso.md)
 - [Contas de acesso, regras e segundo lote](docs/contas-de-acesso.md)
+- [Renovação, sessões e auditoria — três incrementos seguintes](docs/acesso-lotes-3-5.md)
 - [Atualizar pelo Git no Windows e aplicar a migração](docs/atualizar-windows.md)
 - [Instalação, atualização e backup na VM](docs/instalacao-vm.md)
 - [Backlog por etapas e responsabilidades](docs/backlog.md)

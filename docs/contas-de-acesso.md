@@ -44,6 +44,10 @@ A migração concede as novas permissões quando `prgd_app` já existe. Em insta
 
 `auth/administration.ts` contém `changeAccess`, compartilhado por contas e vínculos. A criação de sessão mantém trava compartilhada na conta até a inserção; bloqueio/reativação usam trava exclusiva, removem sessões e atualizam `login_not_before`. O instante de início da autenticação deve ser posterior a esse limite, inclusive no retorno OIDC.
 
+## Incrementos posteriores
+
+[Renovação, sessões e auditoria](acesso-lotes-3-5.md) já acrescentam renovação controlada de vínculos, consulta/encerramento de sessões e busca/detalhes do histórico. O Authenticator e a recuperação de identidade continuam pendentes.
+
 ## Próximas etapas
 
 1. Validar este roteiro localmente com dados fictícios.

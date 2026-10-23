@@ -101,6 +101,8 @@ O modelo Nginx desliga access log para evitar registrar o código OIDC na URL de
 
 Prepare e compile a próxima versão em outro diretório. Faça backup antes de migrações e teste-as em homologação. Interrompa ou drene o serviço antes de alterar esquema, conforme a janela aprovada. Aplique migrações com o proprietário, confira permissões, altere o apontamento `current` e reinicie o serviço. Teste saúde e login.
 
+Os incrementos de renovação/sessões/auditoria exigem a migração `003_sessions_and_audit.sql`. Ela cria UUID público nas sessões existentes e índices; as permissões de tabelas permanecem as de `db/roles.sql`. O SQL anterior não é alterado.
+
 Não editar migração já aplicada: o checksum detecta alteração. Crie outro arquivo numerado. Não há migração reversa automática. Voltar o código só é seguro se ele for compatível com o esquema novo; caso contrário, execute o plano de restauração previamente ensaiado.
 
 ## Backup e restauração

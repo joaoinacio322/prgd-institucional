@@ -3,7 +3,10 @@ import type { PoolClient } from 'pg';
 import type { AccessContext } from '../auth/access.js';
 export async function audit(
   client: PoolClient,
-  ctx: AccessContext,
+  ctx: Pick<AccessContext, 'personId'> & {
+    membershipId: string | null;
+    organizationId: string | null;
+  },
   action: string,
   resource: string,
   id: string,

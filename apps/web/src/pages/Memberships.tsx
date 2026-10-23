@@ -12,6 +12,7 @@ import {
   formatDate,
   roleLabel,
 } from '../components/Interface';
+import MembershipRenewal from './MembershipRenewal';
 import SearchSelect from '../components/SearchSelect';
 import { usePagedSearch } from '../components/usePagedSearch';
 
@@ -97,6 +98,7 @@ export default function Memberships({
   const [reauth, setReauth] = useState(false);
   const [modal, setModal] = useState(false);
   const [detail, setDetail] = useState<Grant | null>(null);
+  const [renew, setRenew] = useState<Grant | null>(null);
   const [revoke, setRevoke] = useState<Grant | null>(null);
   const [person, setPerson] = useState<Person | null>(null);
   const [organization, setOrganization] = useState<Organization | null>(null);
@@ -338,6 +340,22 @@ export default function Memberships({
                     <button className="text-button" onClick={() => setDetail(r)}>
                       Detalhes
                     </button>
+                    {r.status === 'active' &&
+                      ['active', 'expired'].includes(r.effective_status) &&
+                      r.role !== 'admin' &&
+                      r.valid_until &&
+                      new Date(r.valid_from) <= new Date() &&
+                      r.person_id !== personId && (
+                        <button
+                          className="text-button"
+                          onClick={() => {
+                            clearNotice();
+                            setRenew(r);
+                          }}
+                        >
+                          Renovar
+                        </button>
+                      )}
                     {r.status !== 'revoked' && r.person_id !== personId && (
                       <button
                         className="text-button danger"
@@ -369,6 +387,20 @@ export default function Memberships({
           </button>
         )}
       </div>
+      {renew && (
+        <MembershipRenewal
+          grant={renew}
+          authMode={authMode}
+          onClose={() => setRenew(null)}
+          onRenewed={() => {
+            setRenew(null);
+            setRevision((r) => r + 1);
+            setSuccess(
+              'Vínculo renovado. O anterior permanece encerrado no histórico; a pessoa deve selecionar o novo vínculo.',
+            );
+          }}
+        />
+      )}
       {detail && (
         <Modal title="Detalhes do vínculo" onClose={() => setDetail(null)}>
           <GrantDetails grant={detail} />
