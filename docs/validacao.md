@@ -6,7 +6,9 @@ Este registro distingue o que foi verificado no desenvolvimento do que ainda dep
 
 - Build e verificação de tipos aprovados.
 - Suíte local: 47 testes aprovados em PostgreSQL WASM, incluindo migração da base anterior, autorização/CSRF/autenticação recente, associação sem duplicação, bloqueio e reativação, sessões antigas, vínculo por órgão, preservação das inscrições, rollback e permissões limitadas do banco.
-- Concorrência entre conexões depende da execução nativa no CI; o adaptador local serializa transações. Teste OIDC desta suíte verifica somente o cadastro com emissor configurado e identidade única; não executa login em provedor real nem MFA.
+- Suíte nativa PostgreSQL 18 e build aprovados no [GitHub Actions](https://github.com/joaoinacio322/prgd-institucional/actions/runs/39993125754), commit `1c799e4`. Inclui associação simultânea, login durante bloqueio e bloqueios cruzados entre administradores. O adaptador local serializa transações; a execução nativa verifica conexões distintas.
+- Chromium no mesmo CI: criação/revisão, associação sem duplicação, filtros, conta sem permissão inicial, concessão de vínculo, bloqueio e retorno à entrada na próxima operação, reativação com novo login, sessão antiga inválida e menu administrativo restrito. Larguras de 1440 e 390 pixels, sem erro JavaScript ou transbordamento da página. Roteiro reproduzível em `tests/browser-accounts.mts`.
+- Teste OIDC desta suíte verifica somente o cadastro com emissor configurado e identidade única; não executa login em provedor real nem MFA.
 
 Este lote cria a migração `002_access_accounts.sql`, sem mudança de dependências. Consulte [contas de acesso](contas-de-acesso.md) e [atualização pelo Git](atualizar-windows.md).
 

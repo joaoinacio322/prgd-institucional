@@ -38,6 +38,7 @@ jobs:
 
   navegador:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -56,3 +57,11 @@ jobs:
         env:
           PRGD_BROWSER_PACKAGE: ${{ runner.temp }}/prgd-browser/node_modules/playwright
         run: npm run test:browser
+      - name: Guardar imagens de conferência com dados fictícios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contas-qa
+          path: /tmp/prgd-browser-*/*.png
+          retention-days: 1
+          if-no-files-found: ignore

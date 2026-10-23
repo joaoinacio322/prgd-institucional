@@ -30,7 +30,7 @@ Administradores novos devem ter vínculo **sem vencimento** no piloto. Designar 
 
 Concessões com o mesmo perfil e abrangência não podem se sobrepor no tempo. Para perfis globais, mudar o órgão de referência não permite duplicar o mesmo papel. Um vínculo revogado ou encerrado não impede nova concessão. Delegações de setor e órgão são abrangências distintas.
 
-Concessões e revogações usam uma trava transacional comum antes de revalidar a autorização do administrador. Isso impede duplicidade em solicitações simultâneas e evita que duas revogações cruzadas retirem os dois administradores pela API. A trava não protege alterações manuais feitas por proprietário do banco ou futuros caminhos de bloqueio: novos fluxos administrativos deverão participar da mesma governança.
+Concessões e revogações usam uma trava transacional comum antes de revalidar a autorização do administrador. Isso impede duplicidade em solicitações simultâneas e evita que duas revogações cruzadas retirem os dois administradores pela API. O segundo lote usa a mesma trava nas alterações de conta, incluindo bloqueio. A trava não protege alterações manuais feitas pelo proprietário do banco; novos fluxos administrativos deverão participar da mesma governança.
 
 ## Situação efetiva
 
@@ -48,7 +48,7 @@ O estado registrado no histórico (`pending`, `active`, `revoked`) é diferente 
 | Identidade inativa | Não há identidade de login ativa para a pessoa |
 | Órgão ou setor inativo | A unidade de referência está inativa |
 
-Havendo vários impedimentos, a tela mostra o primeiro na ordem: revogação, pendência, pessoa, conta, identidade, órgão, setor, início futuro e vencimento. A identidade ativa é informada separadamente nos detalhes. Isso não significa que o usuário tenha concluído o login com o provedor atualmente configurado.
+Havendo vários impedimentos, a tela mostra o primeiro na ordem: revogação, pendência, conta, pessoa, identidade, órgão, setor, início futuro e vencimento. A identidade ativa é informada separadamente nos detalhes. Isso não significa que o usuário tenha concluído o login com o provedor atualmente configurado.
 
 ## Busca e seletores
 
