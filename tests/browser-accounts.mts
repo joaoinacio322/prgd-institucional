@@ -8,6 +8,10 @@ import { readConfig } from '../apps/api/src/config.ts';
 import { migrate } from '../apps/api/src/db/migrate.ts';
 import { seedDevelopment, ids } from '../apps/api/src/db/seed.ts';
 import { createTestPools } from './pglite-pool.ts';
+import { googleAccount, GOOGLE_ISSUER } from '../apps/api/src/auth/google.ts';
+import { createSession } from '../apps/api/src/auth/session.ts';
+import type { FastifyReply } from 'fastify';
+import { randomUUID } from 'node:crypto';
 const require = createRequire(import.meta.url);
 // O navegador é ferramenta de QA opcional; não integra as dependências da aplicação.
 const { chromium } = require(process.env.PRGD_BROWSER_PACKAGE || 'playwright');
@@ -286,6 +290,77 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.screenshot({ path: output + '/mobile.png', fullPage: true });
   assert.deepEqual(jsErrors, []);
+  // UI do modo Google, sem conta real nem contato com o provedor.
+  // O protocolo e a assinatura são exercitados em google.test.ts.
+  const googleConfig = readConfig({
+    NODE_ENV: 'test',
+    AUTH_MODE: 'google',
+    APP_ORIGIN: 'http://127.0.0.1:3972',
+    OIDC_CLIENT_ID: 'browser-test',
+    OIDC_CLIENT_SECRET: 'test-only',
+    DATABASE_URL: 'postgresql://unused@localhost/prgd_browser_test',
+  });
+  const googleApp = await buildApp(googleConfig, pools.runtime);
+  await googleApp.register(require('@fastify/static'), {
+    root: root + '/apps/web/dist',
+    prefix: '/',
+  });
+  await googleApp.listen({ host: '127.0.0.1', port: 3972 });
+  const googleContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const googlePage = await googleContext.newPage();
+  googlePage.on('pageerror', (e: Error) => jsErrors.push(e.message));
+  try {
+    await googlePage.goto(googleConfig.APP_ORIGIN);
+    await googlePage.getByRole('link', { name: 'Entrar com Google', exact: true }).waitFor();
+    assert.equal(await googlePage.getByRole('link', { name: /Authenticator/ }).count(), 0);
+    await googlePage.screenshot({ path: output + '/google-login.png', fullPage: true });
+    await googlePage.setViewportSize({ width: 390, height: 844 });
+    assert.ok(
+      await googlePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
+    await googlePage.screenshot({ path: output + '/google-login-mobile.png', fullPage: true });
+    const account = await googleAccount(pools.runtime, {
+      iss: GOOGLE_ISSUER,
+      sub: randomUUID(),
+      email: 'google-ui@example.com',
+      email_verified: true,
+      name: 'Pessoa Google fictícia',
+    });
+    let token = '';
+    await createSession(
+      pools.runtime,
+      {
+        setCookie: (_name: string, value: string) => {
+          token = value;
+        },
+      } as unknown as FastifyReply,
+      googleConfig,
+      account.person_id,
+      account.id,
+      new Date(),
+      undefined,
+      new Date(),
+      'google',
+    );
+    await googleContext.addCookies([
+      {
+        name: 'prgd_session',
+        value: token,
+        url: googleConfig.APP_ORIGIN,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+    await googlePage.goto(googleConfig.APP_ORIGIN);
+    await googlePage.getByRole('heading', { name: 'Seu acesso aguarda aprovação' }).waitFor();
+    await googlePage.screenshot({ path: output + '/google-aguarda-aprovacao.png', fullPage: true });
+    await googlePage.getByRole('button', { name: 'Minhas sessões', exact: true }).click();
+    await googlePage.getByText('Esta sessão', { exact: true }).waitFor();
+    assert.deepEqual(jsErrors, []);
+  } finally {
+    await googleContext.close();
+    await googleApp.close();
+  }
   console.log('Imagens de QA:', output);
   console.log(
     'PASSOU: criação e revisão; associação sem duplicação; filtros; ausência de permissão inicial; concessão; bloqueio na próxima operação; reativação exige login novo; sessão antiga inválida; menu restrito ao administrador; desktop e celular sem transbordamento; renovação com histórico e reseleção; sessões próprias e administrativas; expiração automática; busca e detalhes da auditoria; zero erros JavaScript.',
