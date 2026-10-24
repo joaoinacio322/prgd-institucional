@@ -7,6 +7,7 @@ import * as oidc from 'openid-client';
 import { hashToken, membershipsFor, viewerFor } from './access.js';
 import { createSession, SESSION_COOKIE } from './session.js';
 import { verifiedMfa } from './mfa.js';
+import { googleAccount } from './google.js';
 import { ensure, AppError } from '../shared/errors.js';
 export async function authRoutes(app: FastifyInstance, db: Pool, config: Config) {
   let oidcConfig: Promise<oidc.Configuration> | undefined;
@@ -99,7 +100,11 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
     return { ok: true };
   });
   app.get('/auth/login', async (req, reply) => {
-    ensure(config.AUTH_MODE === 'oidc', 503, 'O login institucional ainda não foi configurado.');
+    ensure(
+      ['oidc', 'google'].includes(config.AUTH_MODE),
+      503,
+      'O login ainda não foi configurado.',
+    );
     const reauth = (req.query as { reauth?: string }).reauth === '1';
     const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
     if (reauth) ensure(viewer, 401, 'Entre antes de confirmar novamente a identidade.');
@@ -144,16 +149,20 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
       nonce,
       code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
       code_challenge_method: 'S256',
-      prompt: 'login',
-      max_age: '0',
-      claims: JSON.stringify({
-        id_token: { amr: { essential: true }, auth_time: { essential: true } },
-      }),
+      ...(config.AUTH_MODE === 'google'
+        ? { prompt: 'select_account' }
+        : {
+            prompt: 'login',
+            max_age: '0',
+            claims: JSON.stringify({
+              id_token: { amr: { essential: true }, auth_time: { essential: true } },
+            }),
+          }),
     });
     return reply.redirect(url.href);
   });
   app.get('/auth/callback', async (req, reply) => {
-    ensure(config.AUTH_MODE === 'oidc', 404, 'Rota não disponível.');
+    ensure(['oidc', 'google'].includes(config.AUTH_MODE), 404, 'Rota não disponível.');
     const token = req.cookies.prgd_login;
     reply.clearCookie('prgd_login', { path: '/auth' });
     ensure(token, 400, 'Solicitação de login ausente ou expirada.');
@@ -174,21 +183,25 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
       });
       const claims = tokens.claims();
       ensure(claims?.sub, 403, 'Identidade não confirmada.');
-      const identity = (
-        await db.query(
-          'SELECT i.id,i.person_id FROM identities i JOIN people p ON p.id=i.person_id WHERE i.issuer=$1 AND i.subject=$2 AND i.active AND p.active',
-          [config.OIDC_ISSUER, claims.sub],
-        )
-      ).rows[0];
+      const google = config.AUTH_MODE === 'google';
+      const identity = google
+        ? await googleAccount(db, claims as Record<string, unknown>, Boolean(flow.target_person_id))
+        : (
+            await db.query(
+              'SELECT i.id,i.person_id FROM identities i JOIN people p ON p.id=i.person_id WHERE i.issuer=$1 AND i.subject=$2 AND i.active AND p.active',
+              [config.OIDC_ISSUER, claims.sub],
+            )
+          ).rows[0];
       ensure(
         identity,
         403,
         'Sua identidade ainda não foi vinculada à PRGD. Solicite o cadastro à administração.',
       );
-      const authTime = verifiedMfa(
-        claims as Record<string, unknown> | undefined,
-        new Date(flow.created_at),
-      );
+      // Google confirma a conta selecionada. Não alegamos senha nova nem MFA.
+      // authenticated_at representa a confirmação da conta neste fluxo concluído.
+      const authTime = google
+        ? new Date()
+        : verifiedMfa(claims as Record<string, unknown> | undefined, new Date(flow.created_at));
       if (flow.target_person_id) {
         const current = await viewerFor(db, req.cookies[SESSION_COOKIE]);
         ensure(
@@ -213,7 +226,7 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
         authTime,
         req.cookies[SESSION_COOKIE],
         flow.created_at,
-        'pwd_otp',
+        google ? 'google' : 'pwd_otp',
         Boolean(flow.target_person_id),
       );
       return reply.redirect('/');

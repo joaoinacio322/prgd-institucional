@@ -72,6 +72,26 @@ export default function Access({
               <ArrowRight size={17} />
             </button>
           </>
+        ) : session.authMode === 'google' ? (
+          <>
+            {new URLSearchParams(location.search).has('loginError') && (
+              <div className="notice">
+                Não foi possível entrar. Use uma conta Google com e-mail verificado. Se persistir,
+                procure a administração.
+              </div>
+            )}
+            <a className="primary wide" href="/auth/login">
+              Entrar com Google <ArrowRight size={17} />
+            </a>
+            <div className="privacy">
+              <ShieldCheck size={18} />
+              <p>
+                Ao continuar, seu nome e e-mail verificado serão registrados no PRGD para
+                identificar sua conta. O acesso aos órgãos depende de aprovação. O PRGD não recebe
+                sua senha nem acessa suas mensagens.
+              </p>
+            </div>
+          </>
         ) : session.authMode === 'oidc' ? (
           <>
             {session.identityPilot && (

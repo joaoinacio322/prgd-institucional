@@ -96,9 +96,11 @@ docs/                   Arquitetura, operação e próximas entregas
 - [Backlog por etapas e responsabilidades](docs/backlog.md)
 - [Guia de desenvolvimento e API](docs/desenvolvimento.md)
 - [Validação e limites da entrega](docs/validacao.md)
+- [Entrada com Google e cadastro de contas no PostgreSQL](docs/login-google.md)
 
 ## Antes de usar com pessoas reais
 
 A equipe precisa homologar o login institucional, executar os testes em PostgreSQL nativo, testar restauração de backup e validar acesso entre órgãos, acessibilidade e privacidade. Não foram recebidos endereços, credenciais ou certificados internos da ATI. Esta entrega não publica o sistema na rede da instituição.
 
 Os componentes utilizados conservam suas próprias licenças. A licença e a titularidade do código da PRGD devem ser definidas pela instituição antes de qualquer distribuição pública.
+

@@ -86,9 +86,12 @@ export async function buildApp(config: Config, db: Pool) {
         session &&
         (config.AUTH_MODE === 'development'
           ? session.issuer === 'urn:prgd:development'
-          : config.AUTH_MODE === 'oidc' &&
-            session.issuer === config.OIDC_ISSUER &&
-            session.assurance === 'pwd_otp');
+          : (config.AUTH_MODE === 'oidc' &&
+              session.issuer === config.OIDC_ISSUER &&
+              session.assurance === 'pwd_otp') ||
+            (config.AUTH_MODE === 'google' &&
+              session.issuer === 'https://accounts.google.com' &&
+              session.assurance === 'google'));
       if (!compatible) {
         delete req.cookies[SESSION_COOKIE];
         reply.clearCookie(SESSION_COOKIE, { path: '/' });
