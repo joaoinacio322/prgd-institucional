@@ -409,7 +409,7 @@ try {
     await googlePage
       .getByRole('button', { name: 'Completar cadastro e acompanhar solicitação' })
       .click();
-    await googlePage.getByLabel('Participação solicitada', { exact: true }).selectOption('manager');
+    await googlePage.getByLabel('Participação solicitada').selectOption('manager');
     await googlePage
       .getByLabel('Justificativa da solicitação', { exact: true })
       .fill('Indicação para gestão do setor no piloto');
@@ -427,7 +427,7 @@ try {
     await review
       .getByLabel('Validade do acesso', { exact: true })
       .fill(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
-    await review.getByLabel('Cadastro do colaborador', { exact: true }).selectOption('existing');
+    await review.getByLabel('Cadastro do colaborador').selectOption('existing');
     const participant = (
       await pools.owner.query('SELECT id FROM participants WHERE person_id=$1', [account.person_id])
     ).rows[0];
@@ -460,6 +460,10 @@ try {
     );
     await googlePage.screenshot({ path: output + '/cadastro-gestor-mobile.png', fullPage: true });
     assert.deepEqual(jsErrors, []);
+  } catch (error) {
+    await googlePage.screenshot({ path: output + '/cadastro-google-erro.png', fullPage: true });
+    console.error('Tela Google fictícia:', await googlePage.locator('body').innerText());
+    throw error;
   } finally {
     await googleContext.close();
     await googleApp.close();
