@@ -6,7 +6,7 @@ export type Viewer = {
   personId: string;
   identityId: string;
   issuer: string;
-  assurance: 'legacy' | 'development' | 'pwd_otp';
+  assurance: 'legacy' | 'development' | 'pwd_otp' | 'google';
   name: string;
   membershipId: string | null;
   csrfToken: string;
@@ -31,7 +31,9 @@ export async function viewerFor(db: Pool | PoolClient, token?: string): Promise<
     `SELECT s.token_hash,s.person_id,s.identity_id,i.issuer,s.auth_assurance,p.full_name,s.active_membership_id,s.csrf_token,s.authenticated_at,s.expires_at
  FROM sessions s JOIN people p ON p.id=s.person_id JOIN identities i ON i.id=s.identity_id AND i.person_id=p.id
  JOIN access_accounts a ON a.person_id=p.id
- WHERE s.token_hash=$1 AND s.expires_at>now() AND p.active AND i.active AND a.status='active' AND(i.issuer='urn:prgd:development' OR s.auth_assurance='pwd_otp')`,
+ WHERE s.token_hash=$1 AND s.expires_at>now() AND p.active AND i.active AND a.status='active'
+ AND(i.issuer='urn:prgd:development' OR s.auth_assurance='pwd_otp'
+ OR (i.issuer='https://accounts.google.com' AND s.auth_assurance='google'))`,
     [hashToken(token)],
   );
   const row = result.rows[0];

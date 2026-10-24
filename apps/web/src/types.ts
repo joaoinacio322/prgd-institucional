@@ -12,7 +12,7 @@ export type Session = {
   expiresInSeconds: number | null;
   mfaVerified: boolean;
   identityPilot: boolean;
-  authMode: 'disabled' | 'development' | 'oidc';
+  authMode: 'disabled' | 'development' | 'oidc' | 'google';
   person: { id: string; name: string } | null;
   csrfToken?: string;
   memberships: Membership[];
@@ -107,6 +107,8 @@ export type Audit = {
 };
 export type Page<T> = { items: T[]; nextOffset: number | null };
 export type AccessAccount = {
+  google_email: string | null;
+  google_last_login_at: string | null;
   person_id: string;
   full_name: string;
   status: 'active' | 'blocked';

@@ -5,8 +5,10 @@ apps/web/dist/
 .env.*
 !.env.example
 !.env.production.example
+!.env.google.example
 coverage/
 *.log
 .local/
 *.tsbuildinfo
 outputs/
+

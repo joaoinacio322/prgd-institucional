@@ -32,6 +32,10 @@ const newAccount = z.discriminatedUnion('personMode', [
 const accountsQuery = `WITH accounts AS (
   SELECT a.*,p.full_name,p.active AS person_active,
     changer.full_name AS changed_by_name,
+    (SELECT g.verified_email FROM google_profiles g JOIN identities i ON i.id=g.identity_id
+      WHERE i.person_id=p.id ORDER BY g.last_login_at DESC LIMIT 1) AS google_email,
+    (SELECT max(g.last_login_at) FROM google_profiles g JOIN identities i ON i.id=g.identity_id
+      WHERE i.person_id=p.id) AS google_last_login_at,
     EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active) AS identity_active,
     (SELECT count(*)::integer FROM memberships m JOIN organizations o ON o.id=m.organization_id
       LEFT JOIN sectors s ON s.id=m.sector_id
@@ -61,7 +65,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       .parse(req.query);
     const rows = (
       await db.query(
-        `${accountsQuery} SELECT * FROM accounts WHERE full_name ILIKE $1
+        `${accountsQuery} SELECT * FROM accounts WHERE (full_name ILIKE $1 OR google_email ILIKE $1)
        AND($2::text IS NULL OR status=$2)
        AND($3::boolean IS NULL OR (valid_memberships>0)=$3)
        ORDER BY created_at DESC,person_id DESC LIMIT $4 OFFSET $5`,
@@ -115,7 +119,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       ensure(
         development || config.AUTH_MODE === 'oidc',
         503,
-        'Configure o serviço de identidade antes de cadastrar contas.',
+        'No modo Google, peça à pessoa para entrar com Google. A conta será criada sem permissões.',
       );
       ensure(
         !development || !body.subject,

@@ -26,7 +26,8 @@
     "identity:start": "node --import tsx scripts/identity/pilot.ts start",
     "identity:stop": "node --import tsx scripts/identity/pilot.ts stop",
     "identity:app": "node --import tsx scripts/identity/pilot.ts app",
-    "test:identity": "node --import tsx tests/browser-identity.mts"
+    "test:identity": "node --import tsx tests/browser-identity.mts",
+    "google:app": "node --env-file-if-exists=.env --env-file-if-exists=.env.google --import tsx scripts/google-app.ts"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.3",

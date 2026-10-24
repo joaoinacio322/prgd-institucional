@@ -151,16 +151,18 @@ export default function Accounts({
             nos vínculos.
           </p>
         </div>
-        <button
-          className="primary"
-          onClick={() => {
-            clearNotice();
-            setCreate(true);
-          }}
-        >
-          <Plus size={17} />
-          Nova conta
-        </button>
+        {authMode !== 'google' && (
+          <button
+            className="primary"
+            onClick={() => {
+              clearNotice();
+              setCreate(true);
+            }}
+          >
+            <Plus size={17} />
+            Nova conta
+          </button>
+        )}
       </div>
       <div className="notice">
         <ShieldCheck size={18} />
@@ -170,16 +172,22 @@ export default function Accounts({
         </span>
       </div>
       <Success message={success} />
+      {authMode === 'google' && (
+        <p className="notice">
+          As contas são cadastradas no primeiro acesso com Google, sem permissões. Revise cada
+          pessoa e aprove seus vínculos.
+        </p>
+      )}
       {!action && notice}
       <section className="panel membership-filters" aria-label="Filtros das contas">
         <div className="membership-filter-row">
           <label>
-            Buscar conta por nome
+            Buscar conta por nome ou e-mail
             <input
               type="search"
               maxLength={100}
               value={q}
-              placeholder="Digite parte do nome"
+              placeholder="Digite parte do nome ou e-mail"
               onChange={(e) => setQ(e.target.value)}
             />
           </label>
@@ -238,6 +246,7 @@ export default function Accounts({
               <tr key={account.person_id}>
                 <td>
                   {account.full_name}
+                  {account.google_email && <small>Google · {account.google_email}</small>}
                   {account.person_id === personId && (
                     <small>Sua conta · revisão por outro administrador</small>
                   )}
@@ -345,6 +354,18 @@ export default function Accounts({
       {detail && (
         <Modal title="Detalhes da conta de acesso" onClose={() => setDetail(null)}>
           <Summary account={detail} />
+          {detail.google_email && (
+            <dl className="permission-summary">
+              <dt>E-mail confirmado pelo Google</dt>
+              <dd>{detail.google_email}</dd>
+              <dt>Última entrada com Google</dt>
+              <dd>
+                {detail.google_last_login_at
+                  ? new Date(detail.google_last_login_at).toLocaleString('pt-BR')
+                  : '—'}
+              </dd>
+            </dl>
+          )}
           <details className="account-technical">
             <summary>Identificação técnica do login</summary>
             <p className="field-help">

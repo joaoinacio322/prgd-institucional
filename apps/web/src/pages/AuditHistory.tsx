@@ -6,6 +6,7 @@ import SearchSelect from '../components/SearchSelect';
 import { usePagedSearch } from '../components/usePagedSearch';
 export const actionLabels: Record<string, string> = {
   'account.created': 'Conta de acesso cadastrada',
+  'account.google_registered': 'Conta cadastrada com Google',
   'account.blocked': 'Conta de acesso bloqueada',
   'account.reactivated': 'Conta de acesso reativada',
   'account.sessions_ended': 'Sessões encerradas pela administração',

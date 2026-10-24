@@ -5,7 +5,9 @@ GRANT USAGE ON SCHEMA public TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON organizations,sectors,people,memberships,participants,events,event_organizations,registrations TO prgd_app;
 GRANT SELECT,INSERT ON identities TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON access_accounts TO prgd_app;
+GRANT SELECT,INSERT,UPDATE ON google_profiles TO prgd_app;
 GRANT SELECT,INSERT,UPDATE,DELETE ON sessions,login_flows TO prgd_app;
 GRANT SELECT,INSERT ON audit_events TO prgd_app;
 REVOKE UPDATE,DELETE,TRUNCATE ON audit_events FROM prgd_app;
 -- Não conceder propriedade do esquema, superusuário, BYPASSRLS ou criação de tabelas ao usuário da aplicação.
+

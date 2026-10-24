@@ -15,7 +15,7 @@ export async function createSession(
   authTime: Date | null,
   previousToken?: string,
   loginStartedAt = new Date(),
-  assurance: 'development' | 'pwd_otp' = 'development',
+  assurance: 'development' | 'pwd_otp' | 'google' = 'development',
   reauthentication = false,
 ) {
   ensure(
@@ -23,6 +23,11 @@ export async function createSession(
     403,
     'A sessão institucional exige os dois fatores.',
     'MFA_REQUIRED',
+  );
+  ensure(
+    config.AUTH_MODE !== 'google' || assurance === 'google',
+    403,
+    'A sessão exige uma identidade confirmada pelo Google.',
   );
   const token = randomBytes(32).toString('base64url'),
     csrf = randomBytes(24).toString('base64url');
@@ -62,8 +67,8 @@ export async function createSession(
       // O bloqueio da linha serializa revogação/logout concorrentes com a reconfirmação.
       ensure(previousToken, 403, 'Inicie novamente a confirmação.', 'REAUTH_SESSION_ENDED');
       const existing = await client.query(
-        "SELECT token_hash FROM sessions WHERE token_hash=$1 AND person_id=$2 AND identity_id=$3 AND expires_at>now() AND auth_assurance='pwd_otp' FOR UPDATE",
-        [hashToken(previousToken), personId, identityId],
+        'SELECT token_hash FROM sessions WHERE token_hash=$1 AND person_id=$2 AND identity_id=$3 AND expires_at>now() AND auth_assurance=$4 FOR UPDATE',
+        [hashToken(previousToken), personId, identityId, assurance],
       );
       ensure(
         existing.rows[0],
