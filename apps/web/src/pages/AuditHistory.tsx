@@ -5,6 +5,10 @@ import { ErrorNotice, Empty, Modal, formatDate } from '../components/Interface';
 import SearchSelect from '../components/SearchSelect';
 import { usePagedSearch } from '../components/usePagedSearch';
 export const actionLabels: Record<string, string> = {
+  'nsi.approved': 'Gestor de NSI ou substituto autorizado',
+  'profile.updated': 'Cadastro profissional atualizado',
+  'registration.self_confirmed': 'Inscrição realizada pela própria pessoa',
+  'registration.self_cancelled': 'Inscrição cancelada pela própria pessoa',
   'registration_request.submitted': 'Solicitação de cadastro enviada',
   'registration_request.cancelled': 'Solicitação de cadastro cancelada',
   'registration_request.rejected': 'Solicitação de cadastro não aprovada',

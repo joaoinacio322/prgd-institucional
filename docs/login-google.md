@@ -6,7 +6,7 @@ Este modo permite entrar com uma conta Google real e guardar o cadastro no Postg
 
 - Nome da pessoa no primeiro acesso, identidade estável do Google (`issuer` + `sub`) e e-mail verificado.
 - Data de criação e última entrada com Google; sessões e registro de criação no histórico.
-- A conta nasce sem permissões. Não recebe órgão, setor, papel administrativo ou inscrição em evento automaticamente.
+- A conta acessa imediatamente eventos públicos. Não recebe papel administrativo, gestão de órgão/setor ou inscrição em evento automaticamente.
 - A mesma identidade retorna à mesma conta; alterar o e-mail não cria outra pessoa. Contas distintas com o mesmo e-mail não são fundidas. Não se associa uma conta Google a uma pessoa existente pelo nome ou e-mail.
 - O PRGD não armazena senha Google, código do Authenticator, ID token, access token ou refresh token. Solicita apenas `openid profile email`, sem permissão de leitura do Gmail.
 
@@ -51,9 +51,11 @@ npm.cmd run google:app
 
 Abra **http://localhost:3002/** e clique **Entrar com Google**. Confirme a conta e o compartilhamento dos dados básicos. A própria conta Google pode solicitar verificações conforme suas políticas; o PRGD não obriga o uso de Authenticator.
 
-No primeiro acesso, a tela deve mostrar **Seu acesso aguarda aprovação**. Entre novamente: a conta deve ser a mesma. Sem vínculo aprovado, os dados de órgãos e eventos continuam protegidos. Minhas sessões e Sair continuam disponíveis.
+No primeiro acesso, a tela mostra **Eventos públicos**, sem aguardar aprovação. Preencha Meu cadastro para realizar sua própria inscrição. Eventos restritos e funções de gestão continuam protegidos. Veja o [guia de perfis e eventos públicos](acesso-e-eventos-publicos.md).
 
-## 4. Revisar e aprovar uma conta no teste local
+## 4. Conceder funções internas no teste local
+
+O usuário comum não precisa desta etapa. Para administrador, equipe GRGD e gestores, siga o [procedimento vigente de concessão de perfis](acesso-e-eventos-publicos.md).
 
 1. Saia da entrada Google e pare `google:app` com Ctrl+C.
 2. Execute `npm.cmd run dev` e abra http://localhost:5173/ usando a conta fictícia **Administração PRGD**. Esse modo local lê o mesmo banco `.env`.

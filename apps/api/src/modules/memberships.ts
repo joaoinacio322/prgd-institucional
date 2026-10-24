@@ -83,9 +83,9 @@ export async function membershipRoutes(app: FastifyInstance, db: Pool) {
       .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT p.id,p.full_name FROM people p JOIN access_accounts a ON a.person_id=p.id WHERE p.active AND a.status='active'
+        `SELECT p.id,p.full_name,(SELECT g.verified_email FROM google_profiles g JOIN identities i ON i.id=g.identity_id WHERE i.person_id=p.id ORDER BY g.last_login_at DESC LIMIT 1) AS google_email FROM people p JOIN access_accounts a ON a.person_id=p.id WHERE p.active AND a.status='active'
        AND EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active)
-       AND p.full_name ILIKE $1 AND($2::uuid IS NULL OR p.id<>$2)
+       AND(p.full_name ILIKE $1 OR EXISTS(SELECT 1 FROM google_profiles g JOIN identities i ON i.id=g.identity_id WHERE i.person_id=p.id AND g.verified_email ILIKE $1)) AND($2::uuid IS NULL OR p.id<>$2)
        ORDER BY p.full_name,p.id LIMIT $3 OFFSET $4`,
         [
           '%' + p.q.trim() + '%',
@@ -188,9 +188,18 @@ export async function membershipRoutes(app: FastifyInstance, db: Pool) {
       const newId = randomUUID();
       await client.query("UPDATE memberships SET status='revoked' WHERE id=$1", [id]);
       await client.query(
-        `INSERT INTO memberships(id,person_id,organization_id,sector_id,role,status,approved_by,valid_until)
-        VALUES($1,$2,$3,$4,$5,'active',$6,$7)`,
-        [newId, m.person_id, m.organization_id, m.sector_id, m.role, ctx.personId, body.validUntil],
+        `INSERT INTO memberships(id,person_id,organization_id,sector_id,role,status,approved_by,valid_until,manager_designation)
+        VALUES($1,$2,$3,$4,$5,'active',$6,$7,$8)`,
+        [
+          newId,
+          m.person_id,
+          m.organization_id,
+          m.sector_id,
+          m.role,
+          ctx.personId,
+          body.validUntil,
+          m.manager_designation,
+        ],
       );
       await audit(client, ctx, 'membership.renewed', 'membership', newId, {
         personId: m.person_id,

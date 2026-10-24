@@ -25,6 +25,8 @@ import Governance from './pages/Governance';
 import Accounts from './pages/Accounts';
 import Sessions from './pages/Sessions';
 import MyRegistration from './pages/MyRegistration';
+import EventArea from './pages/EventArea';
+import NsiManagers from './pages/NsiManagers';
 import RegistrationRequests from './pages/RegistrationRequests';
 const navigation = [
   { id: 'overview', name: 'Visão geral', icon: LayoutDashboard },
@@ -35,8 +37,9 @@ const navigation = [
   { id: 'setores', name: 'Setores', icon: GitBranch },
   { id: 'vinculos', name: 'Vínculos e permissões', icon: ShieldCheck },
   { id: 'contas', name: 'Contas de acesso', icon: Users },
-  { id: 'solicitacoes', name: 'Solicitações de cadastro', icon: ClipboardList },
+  { id: 'solicitacoes', name: 'Solicitações de acesso', icon: ClipboardList },
   { id: 'cadastro', name: 'Meu cadastro', icon: Users },
+  { id: 'gestores-nsi', name: 'Gestores de NSI', icon: ShieldCheck },
   { id: 'auditoria', name: 'Histórico de ações', icon: History },
   { id: 'sessoes', name: 'Minhas sessões', icon: ShieldCheck },
 ];
@@ -215,7 +218,7 @@ export default function App() {
       ) : !ctx && view === 'cadastro' ? (
         <main className="onboarding-page">
           <button className="secondary" onClick={() => setView('overview')}>
-            Voltar ao acesso
+            Voltar aos eventos
           </button>
           <MyRegistration onRefreshAccess={reload} />
           <button className="secondary" onClick={logout}>
@@ -226,57 +229,18 @@ export default function App() {
         <main className="membership-page">
           <Sessions authMode={session.authMode} onCurrentEnded={reload} />
           <button className="secondary" onClick={() => setView('overview')}>
-            Voltar aos vínculos
+            Voltar aos eventos
           </button>
         </main>
       ) : !ctx ? (
-        <main className="membership-page">
-          <div className="logo">
-            P<span>•</span>
-          </div>
-          <h1>
-            {session.memberships.length
-              ? 'Escolha seu vínculo institucional'
-              : session.registrationStatus?.status === 'approved' &&
-                  session.registrationStatus.approved_kind === 'participant'
-                ? 'Cadastro de participante aprovado'
-                : 'Seu acesso aguarda aprovação'}
-          </h1>
-          <p>
-            Olá, {session.person?.name}.{' '}
-            {session.memberships.length
-              ? 'Selecione o órgão e a função para esta sessão.'
-              : session.registrationStatus?.status === 'approved' &&
-                  session.registrationStatus.approved_kind === 'participant'
-                ? 'Seu cadastro de participante foi aprovado. A inscrição em eventos é feita separadamente; este cadastro não concede acesso de gestor.'
-                : 'Sua identidade foi confirmada, mas não há vínculo ativo aprovado para acessar os dados.'}
-          </p>
-          <ErrorNotice message={error} />
-          {session.memberships.map((m) => (
-            <button className="membership-option" key={m.id} onClick={() => choose(m.id)}>
-              <Building2 />
-              <span>
-                <strong>{m.organization_name}</strong>
-                <small>
-                  {roleLabel[m.role]} · {m.sector_name || 'Escopo do órgão'}
-                </small>
-              </span>
-              <ArrowRight size={18} />
-            </button>
-          ))}
-          <button className="secondary" onClick={() => setView('sessoes')}>
-            Minhas sessões
-          </button>
-          <button className="primary" onClick={() => setView('cadastro')}>
-            Completar cadastro e acompanhar solicitação
-          </button>
-          <button className="secondary" onClick={reload}>
-            Atualizar acesso
-          </button>
-          <button className="secondary" onClick={logout}>
-            Sair
-          </button>
-        </main>
+        <EventArea
+          session={session}
+          onProfile={() => setView('cadastro')}
+          onSessions={() => setView('sessoes')}
+          onChoose={choose}
+          onRefresh={reload}
+          onLogout={logout}
+        />
       ) : (
         <div className="app-shell">
           <aside className={'sidebar ' + (mobile ? 'open' : '')}>
@@ -315,7 +279,9 @@ export default function App() {
               {navigation
                 .filter(
                   (n) =>
-                    admin || !['vinculos', 'auditoria', 'contas', 'solicitacoes'].includes(n.id),
+                    (admin ||
+                      !['vinculos', 'auditoria', 'contas', 'solicitacoes'].includes(n.id)) &&
+                    (n.id !== 'gestores-nsi' || ctx.role !== 'manager'),
                 )
                 .map((n) => (
                   <button
@@ -348,7 +314,8 @@ export default function App() {
                 <Menu />
               </button>
               <span className="breadcrumb">
-                PRGD <span>/</span> {navigation.find((n) => n.id === view)?.name}
+                {ctx.role === 'manager' ? 'Painel do Órgão' : 'Painel Gerencial'} <span>/</span>{' '}
+                {navigation.find((n) => n.id === view)?.name}
               </span>
               <div className="user-menu">
                 <span>
@@ -404,6 +371,8 @@ export default function App() {
                 />
               ) : view === 'cadastro' ? (
                 <MyRegistration key={ctx.personId} onRefreshAccess={reload} />
+              ) : view === 'gestores-nsi' ? (
+                <NsiManagers key={ctx.membershipId} authMode={session.authMode} />
               ) : view === 'solicitacoes' ? (
                 <RegistrationRequests
                   key={ctx.membershipId}

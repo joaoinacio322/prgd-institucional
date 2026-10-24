@@ -1,0 +1,444 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { Pool } from 'pg';
+import { buildApp } from '../apps/api/src/app.js';
+import { readConfig } from '../apps/api/src/config.js';
+import { migrate } from '../apps/api/src/db/migrate.js';
+import { seedDevelopment, ids } from '../apps/api/src/db/seed.js';
+import { createTestPools } from './pglite-pool.js';
+const origin = 'http://localhost:5173';
+void test('Acesso comum imediato, eventos públicos e delegação de NSI', async (t) => {
+  const embedded = process.env.PRGD_WASM_TEST === '1' ? await createTestPools() : null;
+  if (!embedded) assert.match(new URL(process.env.DATABASE_URL!).pathname, /_test$/);
+  const owner =
+    embedded?.owner ??
+    new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL });
+  await migrate(owner);
+  await seedDevelopment(owner);
+  await owner.query(
+    "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prgd_app')THEN CREATE ROLE prgd_app NOLOGIN; END IF; END $$;",
+  );
+  await owner.query(await readFile('db/roles.sql', 'utf8'));
+  const db =
+    embedded?.runtime ??
+    new Pool({ connectionString: process.env.DATABASE_URL, options: '-c role=prgd_app' });
+  const app = await buildApp(
+    readConfig({
+      NODE_ENV: 'test',
+      AUTH_MODE: 'development',
+      APP_ORIGIN: origin,
+      DATABASE_URL: 'postgresql://unused@localhost/prgd_test',
+    }),
+    db,
+  );
+  type Login = { id: string; cookie: string; csrf: string };
+  async function login(id: string): Promise<Login> {
+    const r = await app.inject({
+      method: 'POST',
+      url: '/auth/development',
+      headers: { origin },
+      payload: { personId: id },
+    });
+    assert.equal(r.statusCode, 200, r.body);
+    const cookie = (
+      Array.isArray(r.headers['set-cookie']) ? r.headers['set-cookie'][0] : r.headers['set-cookie']
+    )!.split(';')[0];
+    const s = (await app.inject({ url: '/api/session', headers: { cookie } })).json();
+    return { id, cookie, csrf: s.csrfToken };
+  }
+  async function user() {
+    const id = randomUUID();
+    await owner.query("INSERT INTO people(id,full_name)VALUES($1,'Usuário comum de eventos')", [
+      id,
+    ]);
+    await owner.query(
+      "INSERT INTO identities(id,person_id,issuer,subject)VALUES($1,$2,'urn:prgd:development',$3)",
+      [randomUUID(), id, id],
+    );
+    await owner.query('INSERT INTO access_accounts(person_id)VALUES($1)', [id]);
+    return login(id);
+  }
+  const call = (u: Login, url: string, body?: Record<string, unknown>) =>
+    app.inject({
+      method: body === undefined ? 'GET' : 'POST',
+      url,
+      headers: { origin, cookie: u.cookie, 'x-csrf-token': u.csrf },
+      ...(body === undefined ? {} : { payload: body }),
+    });
+  const profile = () => ({
+    name: 'Usuário de eventos',
+    phone: '81999991234',
+    workEmail: randomUUID() + '@teste.example',
+    registrationNumber: '',
+    organizationId: ids.aurora,
+    sectorId: ids.sectorA,
+  });
+  async function save(u: Login) {
+    const b = profile();
+    const r = await call(u, '/api/meu-cadastro/salvar', b);
+    assert.equal(r.statusCode, 200, r.body);
+    return b;
+  }
+  async function event({
+    audience = 'all',
+    status = 'open',
+    capacity = 10,
+    title = 'Evento ' + randomUUID(),
+  } = {}) {
+    const id = randomUUID();
+    await owner.query(
+      "INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by)VALUES($1,$2,'Descrição de evento de teste',now()+interval '2 days',now()-interval '1 hour',now()+interval '1 day','Sala teste',$3,$4,$5,$6,$6)",
+      [id, title, capacity, status, audience, ids.admin],
+    );
+    if (audience === 'restricted')
+      await owner.query('INSERT INTO event_organizations(event_id,organization_id)VALUES($1,$2)', [
+        id,
+        ids.aurora,
+      ]);
+    return id;
+  }
+  const admin = await login(ids.admin),
+    staff = await login(ids.staff),
+    manager = await login(ids.managerA);
+  const reserve = (u: Login, id: string, key = randomUUID()) =>
+    call(u, '/api/area-eventos/' + id + '/inscricao', { requestKey: key });
+  try {
+    await t.test(
+      'login sem vínculo acessa eventos públicos e continua impedido de gerenciar órgãos',
+      async () => {
+        const u = await user();
+        assert.equal((await app.inject({ url: '/api/area-eventos' })).statusCode, 401);
+        assert.equal((await call(u, '/api/area-eventos')).statusCode, 200);
+        for (const path of [
+          '/api/orgaos',
+          '/api/colaboradores',
+          '/api/contas',
+          '/api/gestores-nsi',
+          '/api/gestores-nsi/pessoas',
+          '/api/solicitacoes-cadastro',
+        ])
+          assert.equal((await call(u, path)).statusCode, 403);
+        assert.deepEqual((await call(u, '/api/session')).json().memberships, []);
+      },
+    );
+    await t.test(
+      'cadastro salva diretamente sem participação solicitada ou aprovação',
+      async () => {
+        const u = await user(),
+          b = await save(u);
+        assert.equal((await call(u, '/api/meu-cadastro')).json().profile.work_email, b.workEmail);
+        assert.equal(
+          (await owner.query('SELECT 1 FROM registration_requests WHERE person_id=$1', [u.id])).rows
+            .length,
+          0,
+        );
+        assert.equal(
+          (await owner.query('SELECT 1 FROM memberships WHERE person_id=$1', [u.id])).rows.length,
+          0,
+        );
+        for (const extra of [
+          { role: 'admin' },
+          { requestedKind: 'grgd' },
+          { approvedBy: ids.admin },
+        ])
+          assert.equal(
+            (await call(u, '/api/meu-cadastro/salvar', { ...b, ...extra })).statusCode,
+            400,
+          );
+      },
+    );
+    await t.test('pedido legado pendente não impede cadastro nem acesso comum', async () => {
+      const u = await user(),
+        b = profile();
+      const old = await call(u, '/api/meu-cadastro/solicitacoes', {
+        ...b,
+        requestedKind: 'participant',
+        justification: 'Pedido antigo',
+      });
+      assert.equal(old.statusCode, 200, old.body);
+      assert.equal((await call(u, '/api/meu-cadastro/salvar', b)).statusCode, 200);
+      assert.equal((await call(u, '/api/area-eventos')).statusCode, 200);
+      assert.equal(
+        (await owner.query('SELECT status FROM registration_requests WHERE id=$1', [old.json().id]))
+          .rows[0].status,
+        'pending',
+      );
+    });
+    await t.test('não há fallback para restritos quando não existem públicos', async () => {
+      const u = await user(),
+        name = 'Somente privado ' + randomUUID(),
+        privateId = await event({ audience: 'restricted', title: name });
+      assert.deepEqual(
+        (await call(u, '/api/area-eventos?q=' + encodeURIComponent(name))).json().items,
+        [],
+      );
+      assert.equal((await reserve(u, privateId)).statusCode, 403);
+    });
+    await t.test(
+      'órgão informado ou colaborador validado não revela restritos na área comum',
+      async () => {
+        const u = await user(),
+          b = await save(u),
+          title = 'Privado confirmado ' + randomUUID(),
+          id = await event({ audience: 'restricted', title });
+        await owner.query(
+          'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email,affiliation_verified)VALUES($1,$2,$3,$4,$5,true)',
+          [randomUUID(), u.id, ids.aurora, ids.sectorA, b.workEmail],
+        );
+        assert.deepEqual(
+          (await call(u, '/api/area-eventos?q=' + encodeURIComponent(title))).json().items,
+          [],
+        );
+        assert.equal((await reserve(u, id)).statusCode, 403);
+      },
+    );
+    await t.test('rascunho público não aparece nem permite inscrição pelo endereço', async () => {
+      const u = await user(),
+        title = 'Rascunho ' + randomUUID(),
+        id = await event({ status: 'draft', title });
+      assert.deepEqual(
+        (await call(u, '/api/area-eventos?q=' + encodeURIComponent(title))).json().items,
+        [],
+      );
+      assert.equal((await reserve(u, id)).statusCode, 403);
+    });
+    await t.test('inscrição própria exige cadastro e usa somente a pessoa da sessão', async () => {
+      const u = await user(),
+        id = await event();
+      const missing = await reserve(u, id);
+      assert.equal(missing.statusCode, 400);
+      assert.equal(missing.json().code, 'PROFILE_REQUIRED');
+      await save(u);
+      assert.equal(
+        (
+          await call(u, '/api/area-eventos/' + id + '/inscricao', {
+            requestKey: randomUUID(),
+            participantId: ids.participantA,
+          })
+        ).statusCode,
+        400,
+      );
+      const key = randomUUID(),
+        r = await reserve(u, id, key);
+      assert.equal(r.statusCode, 200, r.body);
+      const row = (
+        await owner.query(
+          'SELECT r.*,t.person_id,t.affiliation_verified FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.id=$1',
+          [r.json().id],
+        )
+      ).rows[0];
+      assert.equal(row.person_id, u.id);
+      assert.equal(row.created_by, u.id);
+      assert.equal(row.membership_id, null);
+      assert.equal(row.source, 'self');
+      assert.equal(row.affiliation_verified, false);
+      assert.equal((await reserve(u, id, key)).json().id, r.json().id);
+      assert.equal((await reserve(u, id)).statusCode, 409);
+      const other = await user();
+      assert.equal((await call(other, '/api/minhas-inscricoes')).json().items.length, 0);
+      assert.equal(
+        (await call(other, '/api/minhas-inscricoes/' + r.json().id + '/cancelar', {})).statusCode,
+        404,
+      );
+      assert.equal((await call(u, '/api/minhas-inscricoes')).json().items[0].id, r.json().id);
+      assert.equal(
+        (await call(u, '/api/minhas-inscricoes/' + r.json().id + '/cancelar', {})).statusCode,
+        200,
+      );
+      assert.equal(
+        (await call(u, '/api/minhas-inscricoes/' + r.json().id + '/cancelar', {})).json().replayed,
+        true,
+      );
+      assert.equal((await reserve(u, id)).statusCode, 200);
+    });
+    await t.test('histórico comum não revela inscrições de eventos restritos', async () => {
+      const u = await user(),
+        b = await save(u),
+        id = await event({ audience: 'restricted' }),
+        part = randomUUID(),
+        reg = randomUUID();
+      await owner.query(
+        'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email)VALUES($1,$2,$3,$4,$5)',
+        [part, u.id, ids.aurora, ids.sectorA, b.workEmail],
+      );
+      await owner.query(
+        'INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key)VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+        [reg, id, part, ids.aurora, ids.sectorA, ids.managerA, ids.membershipA, randomUUID()],
+      );
+      assert.deepEqual((await call(u, '/api/minhas-inscricoes')).json().items, []);
+      assert.equal(
+        (await call(u, '/api/minhas-inscricoes/' + reg + '/cancelar', {})).statusCode,
+        404,
+      );
+    });
+    await t.test('última vaga é compartilhada entre inscrições próprias e gerenciais', async () => {
+      const u = await user();
+      await save(u);
+      const id = await event({ capacity: 1 });
+      const rs = await Promise.all([
+        reserve(u, id),
+        call(manager, '/api/eventos/' + id + '/inscricoes', {
+          participantId: ids.participantA,
+          requestKey: randomUUID(),
+        }),
+      ]);
+      assert.deepEqual(rs.map((r) => r.statusCode).sort(), [200, 409]);
+      assert.equal(
+        Number(
+          (
+            await owner.query(
+              "SELECT count(*) FROM registrations WHERE event_id=$1 AND status='confirmed'",
+              [id],
+            )
+          ).rows[0].count,
+        ),
+        1,
+      );
+    });
+    await t.test('duas inscrições próprias simultâneas respeitam capacidade', async () => {
+      const a = await user(),
+        b = await user();
+      await save(a);
+      await save(b);
+      const id = await event({ capacity: 1 });
+      const rs = await Promise.all([reserve(a, id), reserve(b, id)]);
+      assert.deepEqual(rs.map((r) => r.statusCode).sort(), [200, 409]);
+    });
+    await t.test('conta bloqueada e CSRF ausente não inscrevem', async () => {
+      const u = await user();
+      await save(u);
+      const id = await event();
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/api/area-eventos/' + id + '/inscricao',
+            headers: { cookie: u.cookie, origin },
+            payload: { requestKey: randomUUID() },
+          })
+        ).statusCode,
+        403,
+      );
+      await owner.query(
+        "UPDATE access_accounts SET status='blocked',status_changed_by=$2 WHERE person_id=$1",
+        [u.id, ids.admin],
+      );
+      assert.equal((await call(u, '/api/area-eventos')).statusCode, 401);
+      assert.equal((await reserve(u, id)).statusCode, 401);
+    });
+    await t.test('GRGD concede NSI limitado sem poder conceder administração ou GRGD', async () => {
+      const u = await user();
+      const body = {
+        personId: u.id,
+        organizationId: ids.aurora,
+        sectorId: ids.sectorA,
+        validUntil: new Date(Date.now() + 86400000).toISOString(),
+        designation: 'substituto',
+        reason: 'Indicação formal de substituto',
+      };
+      assert.equal((await call(staff, '/api/gestores-nsi', body)).statusCode, 200);
+      const m = (await owner.query('SELECT * FROM memberships WHERE person_id=$1', [u.id])).rows[0];
+      assert.equal(m.role, 'manager');
+      assert.equal(m.sector_id, ids.sectorA);
+      assert.equal(m.approved_by, ids.staff);
+      assert.equal(m.manager_designation, 'substituto');
+      assert.equal(
+        (
+          await call(staff, '/api/gestores-nsi', {
+            ...body,
+            personId: (await user()).id,
+            role: 'admin',
+          })
+        ).statusCode,
+        400,
+      );
+      assert.equal(
+        (
+          await call(staff, '/api/vinculos', {
+            personId: (await user()).id,
+            organizationId: ids.ati,
+            sectorId: null,
+            role: 'grgd',
+            validUntil: null,
+          })
+        ).statusCode,
+        403,
+      );
+      assert.equal((await call(staff, '/api/contas')).statusCode, 403);
+      assert.equal((await call(staff, '/api/gestores-nsi', body)).statusCode, 409);
+      assert.equal((await call(manager, '/api/gestores-nsi', body)).statusCode, 403);
+      assert.equal(
+        (await call(staff, '/api/gestores-nsi', { ...body, personId: ids.staff })).statusCode,
+        409,
+      );
+      const audit = (
+        await owner.query(
+          "SELECT details FROM audit_events WHERE action='nsi.approved' AND resource_id=$1",
+          [m.id],
+        )
+      ).rows[0];
+      assert.equal(audit.details.designation, 'substituto');
+      const renewed = await call(admin, '/api/vinculos/' + m.id + '/renovar', {
+        expectedValidUntil: new Date(m.valid_until).toISOString(),
+        validUntil: new Date(Date.now() + 172800000).toISOString(),
+        reason: 'Prorrogação da substituição autorizada',
+      });
+      assert.equal(renewed.statusCode, 200, renewed.body);
+      assert.equal(
+        (
+          await owner.query('SELECT manager_designation FROM memberships WHERE id=$1', [
+            renewed.json().id,
+          ])
+        ).rows[0].manager_designation,
+        'substituto',
+      );
+    });
+    await t.test('GRGD opera órgãos e setores sem acesso às configurações de contas', async () => {
+      const org = await call(staff, '/api/orgaos', {
+        code: 'G' + randomUUID().slice(0, 8).toUpperCase(),
+        name: 'Órgão criado pela equipe GRGD',
+      });
+      assert.equal(org.statusCode, 200, org.body);
+      const sector = await call(staff, '/api/setores', {
+        organizationId: org.json().id,
+        name: 'Setor operacional',
+      });
+      assert.equal(sector.statusCode, 200, sector.body);
+      assert.equal((await call(staff, '/api/contas/configuracao')).statusCode, 403);
+      assert.equal(
+        (await call(manager, '/api/orgaos', { code: 'NEGADO', name: 'Órgão indevido' })).statusCode,
+        403,
+      );
+    });
+    await t.test('falha na auditoria de autoinscrição desfaz participante e vaga', async () => {
+      const u = await user();
+      await save(u);
+      const id = await event();
+      await owner.query(
+        "CREATE FUNCTION self_event_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='registration.self_confirmed' THEN RAISE EXCEPTION 'test rollback'; END IF; RETURN NEW; END $$; CREATE TRIGGER self_event_test_fail BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION self_event_test_fail();",
+      );
+      try {
+        assert.equal((await reserve(u, id)).statusCode, 500);
+        assert.equal(
+          (await owner.query('SELECT 1 FROM participants WHERE person_id=$1', [u.id])).rows.length,
+          0,
+        );
+        assert.equal(
+          (await owner.query('SELECT 1 FROM registrations WHERE event_id=$1', [id])).rows.length,
+          0,
+        );
+      } finally {
+        await owner.query(
+          'DROP TRIGGER self_event_test_fail ON audit_events; DROP FUNCTION self_event_test_fail();',
+        );
+      }
+    });
+  } finally {
+    await app.close();
+    await db.end();
+    await owner.end();
+    await embedded?.close();
+  }
+});

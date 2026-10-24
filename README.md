@@ -97,7 +97,8 @@ docs/                   Arquitetura, operação e próximas entregas
 - [Guia de desenvolvimento e API](docs/desenvolvimento.md)
 - [Validação e limites da entrega](docs/validacao.md)
 - [Entrada com Google e cadastro de contas no PostgreSQL](docs/login-google.md)
-- [Cadastro profissional, solicitações e aprovação institucional](docs/cadastro-e-solicitacoes.md)
+- [Login único, perfis e eventos públicos — regra vigente](docs/acesso-e-eventos-publicos.md)
+- [Histórico do lote de cadastro e solicitações](docs/cadastro-e-solicitacoes.md)
 
 ## Antes de usar com pessoas reais
 

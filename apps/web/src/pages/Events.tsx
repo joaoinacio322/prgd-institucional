@@ -323,8 +323,8 @@ export default function Events({ ctx }: { ctx: Context }) {
             <label>
               Público
               <select value={audience} onChange={(e) => setAudience(e.target.value)}>
-                <option value="all">Todos os órgãos</option>
-                <option value="restricted">Órgãos selecionados</option>
+                <option value="all">Público — usuários autenticados</option>
+                <option value="restricted">Restrito a órgãos selecionados</option>
               </select>
             </label>
             {audience === 'restricted' && (

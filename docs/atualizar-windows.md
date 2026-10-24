@@ -2,7 +2,7 @@
 
 Este roteiro é para quem **já clonou o repositório no VS Code** e está com o sistema funcionando. Não é necessário baixar ZIP novamente.
 
-**Lote atual: cadastro e solicitações.** Para quem já configurou o Google, siga [o roteiro da migração 006 e do novo fluxo](cadastro-e-solicitacoes.md). Após `db:migrate`, execute `npm.cmd run build` e `npm.cmd run google:app`. O procedimento abaixo continua disponível para o modo demonstrativo local.
+**Lote atual: acesso comum e eventos públicos.** Para quem já configurou o Google, siga [o roteiro da migração 007 e das concessões de funções](acesso-e-eventos-publicos.md). Após `db:migrate`, execute `npm.cmd run build` e `npm.cmd run google:app`. O procedimento abaixo continua disponível para o modo demonstrativo local.
 
 1. Abra a pasta `prgd-institucional` no VS Code.
 2. No terminal onde o sistema está rodando, pressione **Ctrl+C**. Se perguntar se deseja finalizar, confirme.

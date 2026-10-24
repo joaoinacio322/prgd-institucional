@@ -28,7 +28,7 @@ const statusLabel: Record<EffectiveStatus, string> = {
   organization_inactive: 'Órgão inativo',
   sector_inactive: 'Setor inativo',
 };
-type Person = { id: string; full_name: string };
+type Person = { id: string; full_name: string; google_email?: string | null };
 type Role = Membership['role'];
 type Draft = {
   person: Person;
@@ -37,7 +37,7 @@ type Draft = {
   role: Role;
   validUntil: string | null;
 };
-const personLabel = (p: Person) => p.full_name;
+const personLabel = (p: Person) => p.full_name + (p.google_email ? ' · ' + p.google_email : '');
 const organizationLabel = (o: Organization) => `${o.code} · ${o.name}`;
 const sectorLabel = (s: Sector) => s.name;
 function scope(role: Role, organization: string, sector?: string | null) {

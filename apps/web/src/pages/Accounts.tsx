@@ -23,6 +23,9 @@ function canAccess(account: AccessAccount) {
     account.valid_memberships > 0
   );
 }
+function canLogin(account: AccessAccount) {
+  return account.status === 'active' && account.person_active && account.identity_active;
+}
 function Summary({ account }: { account: AccessAccount }) {
   return (
     <dl className="permission-summary">
@@ -34,7 +37,9 @@ function Summary({ account }: { account: AccessAccount }) {
       <dd>
         {canAccess(account)
           ? 'Há vínculo válido para operar no escopo aprovado'
-          : 'Sem acesso aos dados neste momento'}
+          : canLogin(account)
+            ? 'Área de eventos públicos, sem funções de gestão'
+            : 'Conta sem acesso neste momento'}
       </dd>
       <dt>Vínculos válidos</dt>
       <dd>{account.valid_memberships}</dd>
@@ -167,15 +172,16 @@ export default function Accounts({
       <div className="notice">
         <ShieldCheck size={18} />
         <span>
-          Liberar uma conta permite entrar. Somente um vínculo aprovado libera o acesso aos dados.
-          Bloquear a conta preserva o histórico e encerra suas sessões.
+          Uma conta liberada acessa eventos públicos. Somente vínculos aprovados liberam funções
+          internas ou gestão de órgãos. Bloquear a conta preserva o histórico e encerra suas
+          sessões.
         </span>
       </div>
       <Success message={success} />
       {authMode === 'google' && (
         <p className="notice">
-          As contas são cadastradas no primeiro acesso com Google, sem permissões. Revise cada
-          pessoa e aprove seus vínculos.
+          As contas são cadastradas no primeiro acesso com Google e já acessam eventos públicos.
+          Conceda vínculos apenas para funções internas ou gestão de órgãos.
         </p>
       )}
       {!action && notice}
@@ -263,7 +269,9 @@ export default function Accounts({
                     ? 'Conforme vínculos aprovados'
                     : account.status === 'blocked'
                       ? 'Suspenso pelo bloqueio'
-                      : 'Sem acesso no momento'}
+                      : canLogin(account)
+                        ? 'Área de eventos públicos'
+                        : 'Cadastro ou identidade inativo'}
                 </td>
                 <td>{account.valid_memberships}</td>
                 <td>
@@ -328,7 +336,7 @@ export default function Accounts({
             setCreate(false);
             setRevision((r) => r + 1);
             setSuccess(
-              'Conta cadastrada sem permissões. Aprove o vínculo em Vínculos e permissões quando a designação estiver validada.',
+              'Conta cadastrada com acesso aos eventos públicos. Funções internas ou gestão dependem de vínculo aprovado.',
             );
           }}
         />

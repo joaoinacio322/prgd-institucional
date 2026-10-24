@@ -66,11 +66,13 @@ try {
   assert.equal(await dialog.getByLabel('Nome completo').inputValue(), 'Operador piloto fictício');
   await dialog.getByRole('button', { name: 'Revisar cadastro' }).click();
   await dialog.getByRole('button', { name: 'Confirmar cadastro', exact: true }).click();
-  await page.getByText('Conta cadastrada sem permissões.', { exact: false }).waitFor();
+  await page
+    .getByText('Conta cadastrada com acesso aos eventos públicos.', { exact: false })
+    .waitFor();
   await rows(7);
   let operator = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
   await operator.getByRole('button', { name: 'Detalhes' }).click();
-  assert.match(await page.getByRole('dialog').innerText(), /Sem acesso aos dados neste momento/);
+  assert.match(await page.getByRole('dialog').innerText(), /Área de eventos públicos/);
   await page.getByRole('button', { name: 'Fechar', exact: true }).click();
   // Associação explícita de uma colaboradora, sem duplicar a pessoa.
   await page.getByRole('button', { name: 'Nova conta', exact: true }).click();
@@ -101,7 +103,7 @@ try {
   const operatorPage = await operatorContext.newPage();
   operatorPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
   await enter(operatorPage, 'Operador piloto fictício');
-  await operatorPage.getByRole('heading', { name: 'Seu acesso aguarda aprovação' }).waitFor();
+  await operatorPage.getByRole('heading', { name: 'Eventos públicos' }).waitFor();
   assert.equal(
     await operatorPage.getByRole('button', { name: 'Contas de acesso', exact: true }).count(),
     0,
@@ -109,7 +111,7 @@ try {
   await operatorPage.getByRole('button', { name: 'Minhas sessões', exact: true }).click();
   await operatorPage.getByRole('heading', { name: 'Minhas sessões', exact: true }).waitFor();
   await operatorPage.getByText('Esta sessão', { exact: true }).waitFor();
-  await operatorPage.getByRole('button', { name: 'Voltar aos vínculos' }).click();
+  await operatorPage.getByRole('button', { name: 'Voltar aos eventos' }).click();
   await operatorPage.getByRole('button', { name: 'Sair', exact: true }).click();
   await page.getByRole('button', { name: 'Gerenciar vínculos e permissões' }).click();
   await page.getByRole('button', { name: 'Aprovar vínculo', exact: true }).click();
@@ -199,7 +201,7 @@ try {
   assert.equal(await grants.getByText('Revogado', { exact: true }).count(), 1);
   assert.equal(await grants.getByText('Ativo', { exact: true }).count(), 1);
   await operatorPage.getByRole('button', { name: 'Colaboradores', exact: true }).click();
-  await operatorPage.getByRole('heading', { name: 'Escolha seu vínculo institucional' }).waitFor();
+  await operatorPage.getByRole('heading', { name: 'Acessos institucionais aprovados' }).waitFor();
   await operatorPage.locator('.membership-option').click();
   await operatorPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
   // Encerrar outras entradas preserva a atual.
@@ -311,56 +313,15 @@ try {
   googlePage.on('pageerror', (e: Error) => jsErrors.push(e.message));
   try {
     await googlePage.goto(googleConfig.APP_ORIGIN);
-    await googlePage.getByRole('link', { name: 'Entrar com Google', exact: true }).waitFor();
-    assert.equal(await googlePage.getByRole('link', { name: /Authenticator/ }).count(), 0);
-    await googlePage.screenshot({ path: output + '/google-login.png', fullPage: true });
-    await googlePage.setViewportSize({ width: 390, height: 844 });
-    assert.ok(
-      await googlePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    await googlePage.getByRole('heading', { name: 'Eventos públicos', exact: true }).waitFor();
+    assert.equal(
+      await googlePage.getByText('Oficina de jornadas — Órgão Aurora', { exact: true }).count(),
+      0,
     );
-    await googlePage.screenshot({ path: output + '/google-login-mobile.png', fullPage: true });
-    const account = await googleAccount(pools.runtime, {
-      iss: GOOGLE_ISSUER,
-      sub: randomUUID(),
-      email: 'google-ui@example.com',
-      email_verified: true,
-      name: 'Pessoa Google fictícia',
-    });
-    let token = '';
-    await createSession(
-      pools.runtime,
-      {
-        setCookie: (_name: string, value: string) => {
-          token = value;
-        },
-      } as unknown as FastifyReply,
-      googleConfig,
-      account.person_id,
-      account.id,
-      new Date(),
-      undefined,
-      new Date(),
-      'google',
-    );
-    await googleContext.addCookies([
-      {
-        name: 'prgd_session',
-        value: token,
-        url: googleConfig.APP_ORIGIN,
-        httpOnly: true,
-        sameSite: 'Lax',
-      },
-    ]);
-    await googlePage.goto(googleConfig.APP_ORIGIN);
-    await googlePage.getByRole('heading', { name: 'Seu acesso aguarda aprovação' }).waitFor();
-    await googlePage.screenshot({ path: output + '/google-aguarda-aprovacao.png', fullPage: true });
     await googlePage.getByRole('button', { name: 'Minhas sessões', exact: true }).click();
     await googlePage.getByText('Esta sessão', { exact: true }).waitFor();
-    await googlePage.getByRole('button', { name: 'Voltar aos vínculos' }).click();
-    await googlePage
-      .getByRole('button', { name: 'Completar cadastro e acompanhar solicitação' })
-      .click();
-    await googlePage.getByRole('heading', { name: 'Meu cadastro', exact: true }).waitFor();
+    await googlePage.getByRole('button', { name: 'Voltar aos eventos' }).click();
+    await googlePage.getByRole('button', { name: 'Meu cadastro', exact: true }).click();
     await googlePage.getByLabel('Nome completo', { exact: true }).fill('Pessoa Google do cadastro');
     await googlePage.getByLabel('Telefone profissional', { exact: true }).fill('(81) 99999-1234');
     await googlePage
@@ -373,81 +334,87 @@ try {
     await googlePage
       .getByLabel('Selecionar setor de atuação', { exact: true })
       .selectOption(ids.sectorA);
-    await googlePage
-      .getByLabel('Justificativa da solicitação', { exact: true })
-      .fill('Participação nos eventos do órgão fictício');
-    assert.ok(
-      await googlePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    assert.equal(await googlePage.getByLabel('Participação solicitada').count(), 0);
+    await googlePage.screenshot({ path: output + '/cadastro-direto-mobile.png', fullPage: true });
+    await googlePage.getByRole('button', { name: 'Salvar cadastro', exact: true }).click();
+    await googlePage.getByText('Cadastro salvo.', { exact: false }).waitFor();
+    assert.equal(
+      (
+        await pools.owner.query('SELECT id FROM registration_requests WHERE person_id=$1', [
+          account.person_id,
+        ])
+      ).rows.length,
+      0,
     );
-    await googlePage.screenshot({ path: output + '/cadastro-mobile.png', fullPage: true });
-    await googlePage.getByRole('button', { name: 'Enviar solicitação', exact: true }).click();
+    await googlePage.getByRole('button', { name: 'Voltar aos eventos', exact: true }).click();
     await googlePage
-      .getByRole('heading', { name: 'Solicitação em análise', exact: true })
-      .waitFor();
-    // Administrador revisa a mesma pessoa, sem usar credenciais reais do Google.
-    await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.getByRole('button', { name: 'Solicitações de cadastro', exact: true }).click();
-    await page
-      .locator('tbody tr')
-      .filter({ hasText: 'Pessoa Google do cadastro' })
-      .getByRole('button', { name: 'Ver e revisar' })
+      .locator('article')
+      .filter({ hasText: 'Encontro de Governo Digital' })
+      .getByRole('button', { name: 'Ver evento' })
       .click();
-    let review = page.getByRole('dialog');
-    await review
-      .getByLabel('Motivo da decisão', { exact: true })
-      .fill('Dados profissionais conferidos no piloto');
-    await review.getByRole('button', { name: 'Revisar decisão', exact: true }).click();
-    await page.screenshot({ path: output + '/cadastro-confirmacao.png', fullPage: true });
-    await review.getByRole('button', { name: 'Confirmar aprovação', exact: true }).click();
-    await page.getByText('Decisão registrada.', { exact: false }).waitFor();
-    await googlePage.getByRole('button', { name: 'Voltar ao acesso', exact: true }).click();
+    await googlePage
+      .getByRole('button', { name: 'Confirmar minha inscrição', exact: true })
+      .click();
+    await googlePage.getByText('Sua inscrição foi confirmada.', { exact: false }).waitFor();
+    await googlePage.getByRole('button', { name: 'Minhas inscrições', exact: true }).click();
+    await googlePage.getByText('Inscrição confirmada', { exact: true }).waitFor();
+    await googlePage.screenshot({ path: output + '/minhas-inscricoes-mobile.png', fullPage: true });
+    await googlePage.getByRole('button', { name: 'Cancelar minha inscrição', exact: true }).click();
+    await googlePage.getByRole('button', { name: 'Confirmar cancelamento', exact: true }).click();
+    await googlePage.getByText('Inscrição cancelada', { exact: true }).waitFor();
+    // Mesmo existindo eventos privados, a ausência de públicos exibe uma lista vazia.
+    await pools.owner.query("UPDATE events SET audience='restricted' WHERE id=$1", [ids.event]);
     await googlePage.getByRole('button', { name: 'Atualizar acesso', exact: true }).click();
-    await googlePage
-      .getByRole('heading', { name: 'Cadastro de participante aprovado', exact: true })
-      .waitFor();
-    // Nova solicitação de gestão: associação explícita ao participante que já existe.
-    await googlePage
-      .getByRole('button', { name: 'Completar cadastro e acompanhar solicitação' })
-      .click();
-    await googlePage.getByLabel('Participação solicitada').selectOption('manager');
-    await googlePage
-      .getByLabel('Justificativa da solicitação', { exact: true })
-      .fill('Indicação para gestão do setor no piloto');
-    await googlePage.getByRole('button', { name: 'Enviar solicitação', exact: true }).click();
-    await googlePage
-      .getByRole('heading', { name: 'Solicitação em análise', exact: true })
-      .waitFor();
-    await page.getByRole('button', { name: 'Atualizar lista', exact: true }).click();
-    await page
-      .locator('tbody tr')
-      .filter({ hasText: 'Pessoa Google do cadastro' })
-      .getByRole('button', { name: 'Ver e revisar' })
-      .click();
-    review = page.getByRole('dialog');
-    await review
-      .getByLabel('Validade do acesso', { exact: true })
-      .fill(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
-    await review.getByLabel('Cadastro do colaborador').selectOption('existing');
-    const participant = (
-      await pools.owner.query('SELECT id FROM participants WHERE person_id=$1', [account.person_id])
-    ).rows[0];
-    await review
-      .getByLabel('Selecionar colaborador existente', { exact: true })
-      .selectOption(participant.id);
-    await review
-      .getByLabel('Motivo da decisão', { exact: true })
-      .fill('Indicação e associação ao participante conferidas');
-    await review.getByRole('button', { name: 'Revisar decisão', exact: true }).click();
-    await review.getByRole('button', { name: 'Confirmar aprovação', exact: true }).click();
-    await page.getByText('Decisão registrada.', { exact: false }).waitFor();
-    await googlePage.getByRole('button', { name: 'Voltar ao acesso', exact: true }).click();
+    await googlePage.getByText('Nenhum evento público disponível.', { exact: true }).waitFor();
+    assert.equal(
+      await googlePage.getByText('Oficina de jornadas — Órgão Aurora', { exact: true }).count(),
+      0,
+    );
+    await googlePage.screenshot({ path: output + '/sem-eventos-publicos.png', fullPage: true });
+    await pools.owner.query("UPDATE events SET audience='all' WHERE id=$1", [ids.event]);
+    // GRGD concede somente gestor/substituto, sem telas de contas e configuração.
+    const staffContext = await browser.newContext();
+    const staffPage = await staffContext.newPage();
+    staffPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
+    try {
+      await enter(staffPage, 'Marina — equipe GRGD');
+      await staffPage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+      assert.equal(
+        await staffPage.getByRole('button', { name: 'Contas de acesso', exact: true }).count(),
+        0,
+      );
+      await staffPage.getByRole('button', { name: 'Gestores de NSI', exact: true }).click();
+      await staffPage.getByRole('button', { name: 'Conceder acesso de NSI', exact: true }).click();
+      const review = staffPage.getByRole('dialog');
+      await review
+        .getByLabel('Selecionar pessoa indicada', { exact: true })
+        .selectOption(account.person_id);
+      await review
+        .getByLabel('Selecionar órgão autorizado', { exact: true })
+        .selectOption(ids.aurora);
+      await review.getByLabel('Abrangência').selectOption('sector');
+      await review
+        .getByLabel('Selecionar setor autorizado', { exact: true })
+        .selectOption(ids.sectorA);
+      await review.getByLabel('Indicação').selectOption('substituto');
+      await review
+        .getByLabel('Validade do acesso', { exact: true })
+        .fill(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
+      await review
+        .getByLabel('Motivo e referência da indicação', { exact: true })
+        .fill('Substituição indicada pelo órgão no piloto');
+      await review.getByRole('button', { name: 'Revisar concessão', exact: true }).click();
+      await staffPage.screenshot({ path: output + '/conceder-substituto-nsi.png', fullPage: true });
+      await review.getByRole('button', { name: 'Confirmar concessão de NSI', exact: true }).click();
+      await staffPage.getByText('Acesso de gestor de NSI concedido.', { exact: false }).waitFor();
+    } finally {
+      await staffContext.close();
+    }
     await googlePage.getByRole('button', { name: 'Atualizar acesso', exact: true }).click();
     await googlePage.getByRole('button', { name: /Órgão Aurora.*Gestor do órgão/ }).click();
     await googlePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
     assert.equal(
-      await googlePage
-        .getByRole('button', { name: 'Solicitações de cadastro', exact: true })
-        .count(),
+      await googlePage.getByRole('button', { name: 'Gestores de NSI', exact: true }).count(),
       0,
     );
     assert.equal(
@@ -458,7 +425,7 @@ try {
       ).rows.length,
       1,
     );
-    await googlePage.screenshot({ path: output + '/cadastro-gestor-mobile.png', fullPage: true });
+    await googlePage.screenshot({ path: output + '/painel-orgao-mobile.png', fullPage: true });
     assert.deepEqual(jsErrors, []);
   } catch (error) {
     await googlePage.screenshot({ path: output + '/cadastro-google-erro.png', fullPage: true });
