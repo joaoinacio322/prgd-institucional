@@ -1,3 +1,7 @@
+# Histórico do lote de cadastro e solicitações
+
+**Regra substituída:** o cadastro comum agora é imediato e não exige aprovação. Consulte [Login único, funções e eventos públicos](acesso-e-eventos-publicos.md) para o fluxo vigente. Os pedidos e decisões anteriores foram preservados.
+
 # Cadastro profissional e solicitações de vínculo
 
 ## Atualizar no Windows

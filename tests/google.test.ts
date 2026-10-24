@@ -354,6 +354,13 @@ void test('Google: cadastro, protocolo e permissões com provedor assinado simul
           })
         ).json();
         assert.ok(list.items.some((a: any) => a.google_email === email));
+        const options = (
+          await dev.inject({
+            url: '/api/pessoas-acesso?q=' + encodeURIComponent(email),
+            headers: { cookie },
+          })
+        ).json();
+        assert.ok(options.items.some((p: any) => p.google_email === email));
         const id = list.items[0].person_id;
         const details = (
           await dev.inject({ url: '/api/contas/' + id, headers: { cookie } })

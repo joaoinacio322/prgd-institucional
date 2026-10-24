@@ -9,6 +9,7 @@ export type GrantInput = {
   sectorId: string | null;
   role: 'admin' | 'grgd' | 'manager';
   validUntil: string | null;
+  managerDesignation?: 'titular' | 'substituto';
 };
 /** Reutilizado pelas concessões diretas e pela aprovação de cadastro, na mesma transação. */
 export async function approveMembership(client: PoolClient, ctx: AccessContext, body: GrantInput) {
@@ -80,7 +81,7 @@ export async function approveMembership(client: PoolClient, ctx: AccessContext, 
   );
   const id = randomUUID();
   await client.query(
-    "INSERT INTO memberships(id,person_id,organization_id,sector_id,role,status,approved_by,valid_until)VALUES($1,$2,$3,$4,$5,'active',$6,$7)",
+    "INSERT INTO memberships(id,person_id,organization_id,sector_id,role,status,approved_by,valid_until,manager_designation)VALUES($1,$2,$3,$4,$5,'active',$6,$7,$8)",
     [
       id,
       body.personId,
@@ -89,6 +90,7 @@ export async function approveMembership(client: PoolClient, ctx: AccessContext, 
       body.role,
       ctx.personId,
       body.validUntil,
+      body.managerDesignation ?? null,
     ],
   );
   await audit(client, ctx, 'membership.approved', 'membership', id, {

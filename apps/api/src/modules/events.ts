@@ -171,8 +171,8 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
       );
       const existing = (
         await client.query(
-          "SELECT id FROM registrations WHERE event_id=$1 AND participant_id=$2 AND status='confirmed'",
-          [eventId, body.participantId],
+          "SELECT r.id FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=$1 AND t.person_id=$2 AND r.status='confirmed'",
+          [eventId, participant.person_id],
         )
       ).rows[0];
       ensure(

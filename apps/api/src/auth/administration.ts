@@ -24,3 +24,26 @@ export async function changeAccess<T>(
     return work(client, ctx);
   });
 }
+
+/** Delegação operacional limitada ao papel de gestor de NSI. */
+export async function changeNsiAccess<T>(
+  db: Pool,
+  req: FastifyRequest,
+  work: (client: PoolClient, ctx: AccessContext) => Promise<T>,
+) {
+  return transaction(db, async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(1347569476, 1)');
+    const ctx = await contextFor(
+      client,
+      await viewerFor(client, req.cookies[SESSION_COOKIE]),
+      true,
+    );
+    ensure(
+      ctx.role === 'admin' || ctx.role === 'grgd',
+      403,
+      'Concessão restrita à administração e GRGD.',
+    );
+    assertRecent(ctx);
+    return work(client, ctx);
+  });
+}

@@ -127,7 +127,9 @@ export default function AccountCreate({
               </>
             )}
             <dt>Permissões iniciais</dt>
-            <dd>Nenhuma. O acesso aos dados depende de um vínculo aprovado separadamente.</dd>
+            <dd>
+              Eventos públicos. Funções internas e gestão de órgãos dependem de vínculo aprovado.
+            </dd>
           </dl>
           <p className="field-help">
             Confira a pessoa e a identidade antes de confirmar. O cadastro não cria usuário no

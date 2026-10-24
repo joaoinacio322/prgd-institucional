@@ -89,7 +89,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       .strict()
       .parse(req.body);
     return mutate(db, req, async (client, ctx) => {
-      ensure(ctx.role === 'admin', 403, 'Somente administradores podem cadastrar órgãos.');
+      ensure(isGrgd(ctx), 403, 'Cadastro de órgãos restrito à administração e GRGD.');
       const id = randomUUID();
       await client.query('INSERT INTO organizations(id,code,name)VALUES($1,$2,$3)', [
         id,
@@ -127,7 +127,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       .strict()
       .parse(req.body);
     return mutate(db, req, async (client, ctx) => {
-      ensure(ctx.role === 'admin', 403, 'Somente administradores podem cadastrar setores.');
+      ensure(isGrgd(ctx), 403, 'Cadastro de setores restrito à administração e GRGD.');
       ensure(
         (
           await client.query('SELECT id FROM organizations WHERE id=$1 AND active', [
@@ -164,7 +164,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       p = pagination.parse(req.query);
     const rows = (
       await db.query(
-        `SELECT t.id,t.person_id,p.full_name,t.work_email,t.organization_id,t.sector_id,o.name AS organization_name,s.name AS sector_name FROM participants t JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=t.organization_id JOIN sectors s ON s.id=t.sector_id WHERE t.active AND p.active AND o.active AND s.active AND($1::boolean OR(t.organization_id=$2 AND($3::uuid IS NULL OR t.sector_id=$3)))AND(p.full_name ILIKE $4 OR t.work_email ILIKE $4) ORDER BY p.full_name LIMIT $5 OFFSET $6`,
+        `SELECT t.id,t.person_id,p.full_name,t.work_email,t.affiliation_verified,t.organization_id,t.sector_id,o.name AS organization_name,s.name AS sector_name FROM participants t JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=t.organization_id JOIN sectors s ON s.id=t.sector_id WHERE t.active AND p.active AND o.active AND s.active AND($1::boolean OR(t.organization_id=$2 AND($3::uuid IS NULL OR t.sector_id=$3)))AND(p.full_name ILIKE $4 OR t.work_email ILIKE $4) ORDER BY p.full_name LIMIT $5 OFFSET $6`,
         [isGrgd(ctx), ctx.organizationId, ctx.sectorId, '%' + p.q + '%', p.limit + 1, p.offset],
       )
     ).rows;

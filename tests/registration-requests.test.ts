@@ -581,7 +581,7 @@ void test('Cadastro profissional: solicitação, revisão e associação sem her
     });
     await t.test('busca, filtros e paginação são aplicados no servidor', async () => {
       const u = await user(),
-        b = data({ name: 'Filtro exclusivo ' + randomUUID() }),
+        b = data({ name: 'Filtro exclusivo ' + randomUUID(), requestedKind: 'manager' }),
         id = await submit(u, b);
       const list = (
         await call(

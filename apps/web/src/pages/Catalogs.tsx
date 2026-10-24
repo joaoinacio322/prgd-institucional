@@ -3,6 +3,7 @@ import { Plus, Users, Building2, GitBranch } from 'lucide-react';
 import { api } from '../api';
 import type { Context, Organization, Sector, Participant, Page } from '../types';
 import { Modal, Form, inputValue, ErrorNotice, Success, Empty } from '../components/Interface';
+type CatalogRow = Record<string, string> & { affiliation_verified?: boolean };
 export default function Catalogs({
   kind,
   ctx,
@@ -10,7 +11,7 @@ export default function Catalogs({
   kind: 'orgaos' | 'setores' | 'colaboradores';
   ctx: Context;
 }) {
-  const [rows, setRows] = useState<Record<string, string>[]>([]),
+  const [rows, setRows] = useState<CatalogRow[]>([]),
     [next, setNext] = useState<number | null>(null),
     [search, setSearch] = useState(''),
     [error, setError] = useState(''),
@@ -20,11 +21,11 @@ export default function Catalogs({
     [organizations, setOrganizations] = useState<Organization[]>([]),
     [sectors, setSectors] = useState<Sector[]>([]),
     [org, setOrg] = useState(ctx.organizationId);
-  const canCreate = kind === 'colaboradores' || ctx.role === 'admin';
+  const canCreate = kind === 'colaboradores' || ctx.role !== 'manager';
   async function load(offset = 0) {
     setError('');
     try {
-      const data = await api<Page<Record<string, string>>>(
+      const data = await api<Page<CatalogRow>>(
         `/api/${kind}?limit=50&offset=${offset}&q=${encodeURIComponent(search)}`,
       );
       setRows((old) => (offset ? [...old, ...data.items] : data.items));
@@ -140,6 +141,9 @@ export default function Catalogs({
                         {(r.full_name || r.name).slice(0, 2).toUpperCase()}
                       </span>
                       <strong>{r.full_name || r.name}</strong>
+                      {kind === 'colaboradores' && r.affiliation_verified === false && (
+                        <small>Órgão declarado pela própria pessoa</small>
+                      )}
                     </div>
                   </td>
                   <td>{kind === 'orgaos' ? r.code : r.organization_name}</td>

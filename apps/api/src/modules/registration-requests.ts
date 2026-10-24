@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
-import { viewerFor } from '../auth/access.js';
+import { signedIn as personal } from '../auth/signed-in.js';
 import { SESSION_COOKIE } from '../auth/session.js';
 import { adminContext, changeAccess } from '../auth/administration.js';
 import { transaction } from '../db/database.js';
@@ -52,20 +52,6 @@ const selection = `SELECT r.*,o.name AS organization_name,s.name AS sector_name,
  JOIN sectors s ON s.id=r.sector_id LEFT JOIN people reviewer ON reviewer.id=r.reviewed_by
  LEFT JOIN memberships m ON m.id=r.membership_id LEFT JOIN participants participant ON participant.id=r.participant_id`;
 
-async function personal(db: Pool | PoolClient, token?: string, lock = false) {
-  const v = await viewerFor(db, token);
-  ensure(v, 401, 'Entre no sistema para completar seu cadastro.', 'AUTH_REQUIRED');
-  if (lock) {
-    const active = (
-      await db.query(
-        "SELECT a.person_id FROM access_accounts a JOIN people p ON p.id=a.person_id WHERE a.person_id=$1 AND a.status='active' AND p.active FOR SHARE OF a,p",
-        [v.personId],
-      )
-    ).rows[0];
-    ensure(active, 403, 'Conta bloqueada ou inativa.');
-  }
-  return v;
-}
 async function activeSector(client: PoolClient, organizationId: string, sectorId: string) {
   ensure(
     (
@@ -128,6 +114,48 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
       )
     ).rows;
     return page(rows, f.limit, f.offset);
+  });
+  app.post('/api/meu-cadastro/salvar', async (req) => {
+    const b = registration
+      .omit({ requestedKind: true, justification: true })
+      .strict()
+      .parse(req.body);
+    return transaction(db, async (client) => {
+      const v = await personal(client, req.cookies[SESSION_COOKIE], true);
+      await activeSector(client, b.organizationId, b.sectorId);
+      await client.query(
+        `INSERT INTO professional_profiles(person_id,full_name,phone,work_email,registration_number,organization_id,sector_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(person_id) DO UPDATE SET full_name=EXCLUDED.full_name,phone=EXCLUDED.phone,work_email=EXCLUDED.work_email,registration_number=EXCLUDED.registration_number,organization_id=EXCLUDED.organization_id,sector_id=EXCLUDED.sector_id,updated_at=clock_timestamp()`,
+        [
+          v.personId,
+          b.name,
+          b.phone,
+          b.workEmail.toLowerCase(),
+          b.registrationNumber,
+          b.organizationId,
+          b.sectorId,
+        ],
+      );
+      await client.query('UPDATE people SET full_name=$2 WHERE id=$1', [v.personId, b.name]);
+      await audit(
+        client,
+        { personId: v.personId, membershipId: null, organizationId: b.organizationId },
+        'profile.updated',
+        'account',
+        v.personId,
+        {
+          fields: [
+            'name',
+            'phone',
+            'workEmail',
+            'registrationNumber',
+            'organizationId',
+            'sectorId',
+          ],
+        },
+      );
+      return { ok: true };
+    });
   });
   app.post('/api/meu-cadastro/solicitacoes', async (req) => {
     const b = registration.parse(req.body);
@@ -232,7 +260,7 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
       await db.query(
         selection +
           ` WHERE(r.full_name ILIKE $1 OR r.work_email ILIKE $1 OR o.name ILIKE $1)
-      AND($2='all' OR r.status=$2) AND($3::uuid IS NULL OR r.organization_id=$3)
+      AND($2='all' OR r.status=$2) AND($2<>'pending' OR r.requested_kind<>'participant') AND($3::uuid IS NULL OR r.organization_id=$3)
       ORDER BY r.created_at DESC,r.id DESC LIMIT $4 OFFSET $5`,
         ['%' + f.q.trim() + '%', f.status, f.organizationId ?? null, f.limit + 1, f.offset],
       )
@@ -413,6 +441,9 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
           ],
         );
       }
+      await client.query('UPDATE participants SET affiliation_verified=true WHERE id=$1', [
+        participantId,
+      ]);
       let membershipId: string | null = null;
       if (b.kind !== 'participant') {
         const grant = await approveMembership(client, ctx, {

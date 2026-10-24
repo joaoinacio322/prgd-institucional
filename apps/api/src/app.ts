@@ -19,6 +19,8 @@ import { accountRoutes } from './modules/accounts.js';
 import { catalogRoutes } from './modules/catalogs.js';
 import { eventRoutes } from './modules/events.js';
 import { registrationRequestRoutes } from './modules/registration-requests.js';
+import { selfEventRoutes } from './modules/self-events.js';
+import { nsiManagerRoutes } from './modules/nsi-managers.js';
 export async function buildApp(config: Config, db: Pool) {
   if (config.NODE_ENV === 'production') {
     const demo = await db.query(
@@ -129,6 +131,8 @@ export async function buildApp(config: Config, db: Pool) {
   await auditHistoryRoutes(app, db);
   await eventRoutes(app, db);
   await registrationRequestRoutes(app, db);
+  await selfEventRoutes(app, db);
+  await nsiManagerRoutes(app, db);
   app.setErrorHandler((error, req, reply) => {
     if (error instanceof AppError) {
       if (error.status === 403)

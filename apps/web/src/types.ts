@@ -37,6 +37,7 @@ export type Sector = {
   organization_name: string;
 };
 export type Participant = {
+  affiliation_verified?: boolean;
   id: string;
   person_id: string;
   full_name: string;
