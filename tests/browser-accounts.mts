@@ -61,7 +61,7 @@ try {
   let dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nome completo').fill('Operador piloto fictício');
   await dialog.getByRole('button', { name: 'Revisar cadastro' }).click();
-  assert.match(await dialog.innerText(), /Nenhuma. O acesso aos dados depende/);
+  assert.match(await dialog.innerText(), /Eventos públicos. Funções internas e gestão de órgãos dependem/);
   await dialog.getByRole('button', { name: 'Voltar e ajustar' }).click();
   assert.equal(await dialog.getByLabel('Nome completo').inputValue(), 'Operador piloto fictício');
   await dialog.getByRole('button', { name: 'Revisar cadastro' }).click();
