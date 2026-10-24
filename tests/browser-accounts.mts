@@ -44,7 +44,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 const jsErrors: string[] = [];
 page.on('pageerror', (e: Error) => jsErrors.push(e.message));
 async function rows(n: number) {
-  await page.waitForFunction((n) => document.querySelectorAll('tbody tr').length === n, n);
+  await page.waitForFunction((n: number) => document.querySelectorAll('tbody tr').length === n, n);
 }
 async function enter(p: any, label: string) {
   await p.goto(base);
@@ -61,7 +61,10 @@ try {
   let dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nome completo').fill('Operador piloto fictício');
   await dialog.getByRole('button', { name: 'Revisar cadastro' }).click();
-  assert.match(await dialog.innerText(), /Eventos públicos. Funções internas e gestão de órgãos dependem/);
+  assert.match(
+    await dialog.innerText(),
+    /Eventos públicos. Funções internas e gestão de órgãos dependem/,
+  );
   await dialog.getByRole('button', { name: 'Voltar e ajustar' }).click();
   assert.equal(await dialog.getByLabel('Nome completo').inputValue(), 'Operador piloto fictício');
   await dialog.getByRole('button', { name: 'Revisar cadastro' }).click();
@@ -291,7 +294,7 @@ try {
   );
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.screenshot({ path: output + '/mobile.png', fullPage: true });
-  assert.deepEqual(jsErrors, []);
+  assert.equal(jsErrors.length, 0, JSON.stringify(jsErrors));
   // UI do modo Google, sem conta real nem contato com o provedor.
   // O protocolo e a assinatura são exercitados em google.test.ts.
   const googleConfig = readConfig({
@@ -312,6 +315,47 @@ try {
   const googlePage = await googleContext.newPage();
   googlePage.on('pageerror', (e: Error) => jsErrors.push(e.message));
   try {
+    await googlePage.goto(googleConfig.APP_ORIGIN);
+    await googlePage.getByRole('link', { name: 'Entrar com Google', exact: true }).waitFor();
+    assert.equal(await googlePage.getByRole('link', { name: /Authenticator/ }).count(), 0);
+    await googlePage.screenshot({ path: output + '/google-login.png', fullPage: true });
+    await googlePage.setViewportSize({ width: 390, height: 844 });
+    assert.ok(
+      await googlePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
+    await googlePage.screenshot({ path: output + '/google-login-mobile.png', fullPage: true });
+    const account = await googleAccount(pools.runtime, {
+      iss: GOOGLE_ISSUER,
+      sub: randomUUID(),
+      email: 'google-ui@example.com',
+      email_verified: true,
+      name: 'Pessoa Google fictícia',
+    });
+    let token = '';
+    await createSession(
+      pools.runtime,
+      {
+        setCookie: (_name: string, value: string) => {
+          token = value;
+        },
+      } as unknown as FastifyReply,
+      googleConfig,
+      account.person_id,
+      account.id,
+      new Date(),
+      undefined,
+      new Date(),
+      'google',
+    );
+    await googleContext.addCookies([
+      {
+        name: 'prgd_session',
+        value: token,
+        url: googleConfig.APP_ORIGIN,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
     await googlePage.goto(googleConfig.APP_ORIGIN);
     await googlePage.getByRole('heading', { name: 'Eventos públicos', exact: true }).waitFor();
     assert.equal(
@@ -426,7 +470,7 @@ try {
       1,
     );
     await googlePage.screenshot({ path: output + '/painel-orgao-mobile.png', fullPage: true });
-    assert.deepEqual(jsErrors, []);
+    assert.equal(jsErrors.length, 0, JSON.stringify(jsErrors));
   } catch (error) {
     await googlePage.screenshot({ path: output + '/cadastro-google-erro.png', fullPage: true });
     console.error('Tela Google fictícia:', await googlePage.locator('body').innerText());
