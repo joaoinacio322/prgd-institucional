@@ -5,6 +5,10 @@ import { ErrorNotice, Empty, Modal, formatDate } from '../components/Interface';
 import SearchSelect from '../components/SearchSelect';
 import { usePagedSearch } from '../components/usePagedSearch';
 export const actionLabels: Record<string, string> = {
+  'registration_request.submitted': 'Solicitação de cadastro enviada',
+  'registration_request.cancelled': 'Solicitação de cadastro cancelada',
+  'registration_request.rejected': 'Solicitação de cadastro não aprovada',
+  'registration_request.approved': 'Solicitação de cadastro aprovada',
   'account.created': 'Conta de acesso cadastrada',
   'account.google_registered': 'Conta cadastrada com Google',
   'account.blocked': 'Conta de acesso bloqueada',

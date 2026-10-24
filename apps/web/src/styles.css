@@ -1340,3 +1340,49 @@ tr:last-child td {
   overflow-wrap: anywhere;
   font-size: 0.8rem;
 }
+.onboarding-page {
+  max-width: 1100px;
+  margin: 32px auto;
+  padding: 0 20px 40px;
+}
+.onboarding-page > button {
+  margin-bottom: 24px;
+}
+.onboarding-page .notice {
+  overflow-wrap: anywhere;
+}
+.registration-panel {
+  padding: 24px;
+  margin: 20px 0;
+}
+.registration-panel h2 {
+  margin: 0 0 16px;
+}
+.registration-panel .form-actions {
+  margin-top: 20px;
+}
+.registration-panel label {
+  margin: 12px 0;
+}
+.request-card {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.request-card summary {
+  cursor: pointer;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.form-grid > * {
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}

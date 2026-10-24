@@ -40,7 +40,16 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
             )
           ).rows
         : [];
+    const registrationStatus = viewer
+      ? ((
+          await db.query(
+            'SELECT status,approved_kind FROM registration_requests WHERE person_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1',
+            [viewer.personId],
+          )
+        ).rows[0] ?? null)
+      : null;
     return {
+      registrationStatus,
       authenticated: !!viewer,
       mfaVerified: viewer?.assurance === 'pwd_otp',
       identityPilot: config.OIDC_LOCAL_PILOT,

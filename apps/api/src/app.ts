@@ -18,6 +18,7 @@ import { auditHistoryRoutes } from './modules/audit-history.js';
 import { accountRoutes } from './modules/accounts.js';
 import { catalogRoutes } from './modules/catalogs.js';
 import { eventRoutes } from './modules/events.js';
+import { registrationRequestRoutes } from './modules/registration-requests.js';
 export async function buildApp(config: Config, db: Pool) {
   if (config.NODE_ENV === 'production') {
     const demo = await db.query(
@@ -127,6 +128,7 @@ export async function buildApp(config: Config, db: Pool) {
   await sessionRoutes(app, db);
   await auditHistoryRoutes(app, db);
   await eventRoutes(app, db);
+  await registrationRequestRoutes(app, db);
   app.setErrorHandler((error, req, reply) => {
     if (error instanceof AppError) {
       if (error.status === 403)

@@ -24,6 +24,8 @@ import Registrations from './pages/Registrations';
 import Governance from './pages/Governance';
 import Accounts from './pages/Accounts';
 import Sessions from './pages/Sessions';
+import MyRegistration from './pages/MyRegistration';
+import RegistrationRequests from './pages/RegistrationRequests';
 const navigation = [
   { id: 'overview', name: 'Visão geral', icon: LayoutDashboard },
   { id: 'eventos', name: 'Eventos', icon: CalendarDays },
@@ -33,6 +35,8 @@ const navigation = [
   { id: 'setores', name: 'Setores', icon: GitBranch },
   { id: 'vinculos', name: 'Vínculos e permissões', icon: ShieldCheck },
   { id: 'contas', name: 'Contas de acesso', icon: Users },
+  { id: 'solicitacoes', name: 'Solicitações de cadastro', icon: ClipboardList },
+  { id: 'cadastro', name: 'Meu cadastro', icon: Users },
   { id: 'auditoria', name: 'Histórico de ações', icon: History },
   { id: 'sessoes', name: 'Minhas sessões', icon: ShieldCheck },
 ];
@@ -208,6 +212,16 @@ export default function App() {
             </div>
           )}
         </>
+      ) : !ctx && view === 'cadastro' ? (
+        <main className="onboarding-page">
+          <button className="secondary" onClick={() => setView('overview')}>
+            Voltar ao acesso
+          </button>
+          <MyRegistration onRefreshAccess={reload} />
+          <button className="secondary" onClick={logout}>
+            Sair
+          </button>
+        </main>
       ) : !ctx && view === 'sessoes' ? (
         <main className="membership-page">
           <Sessions authMode={session.authMode} onCurrentEnded={reload} />
@@ -223,13 +237,19 @@ export default function App() {
           <h1>
             {session.memberships.length
               ? 'Escolha seu vínculo institucional'
-              : 'Seu acesso aguarda aprovação'}
+              : session.registrationStatus?.status === 'approved' &&
+                  session.registrationStatus.approved_kind === 'participant'
+                ? 'Cadastro de participante aprovado'
+                : 'Seu acesso aguarda aprovação'}
           </h1>
           <p>
             Olá, {session.person?.name}.{' '}
             {session.memberships.length
               ? 'Selecione o órgão e a função para esta sessão.'
-              : 'Sua identidade foi confirmada, mas não há vínculo ativo aprovado para acessar os dados.'}
+              : session.registrationStatus?.status === 'approved' &&
+                  session.registrationStatus.approved_kind === 'participant'
+                ? 'Seu cadastro de participante foi aprovado. A inscrição em eventos é feita separadamente; este cadastro não concede acesso de gestor.'
+                : 'Sua identidade foi confirmada, mas não há vínculo ativo aprovado para acessar os dados.'}
           </p>
           <ErrorNotice message={error} />
           {session.memberships.map((m) => (
@@ -246,6 +266,12 @@ export default function App() {
           ))}
           <button className="secondary" onClick={() => setView('sessoes')}>
             Minhas sessões
+          </button>
+          <button className="primary" onClick={() => setView('cadastro')}>
+            Completar cadastro e acompanhar solicitação
+          </button>
+          <button className="secondary" onClick={reload}>
+            Atualizar acesso
           </button>
           <button className="secondary" onClick={logout}>
             Sair
@@ -287,7 +313,10 @@ export default function App() {
             <div className="nav-label">ESPAÇO DE TRABALHO</div>
             <nav aria-label="Navegação principal">
               {navigation
-                .filter((n) => admin || !['vinculos', 'auditoria', 'contas'].includes(n.id))
+                .filter(
+                  (n) =>
+                    admin || !['vinculos', 'auditoria', 'contas', 'solicitacoes'].includes(n.id),
+                )
                 .map((n) => (
                   <button
                     className={view === n.id ? 'active' : ''}
@@ -372,6 +401,14 @@ export default function App() {
                   personId={ctx.personId}
                   authMode={session.authMode}
                   onMemberships={() => navigate('vinculos')}
+                />
+              ) : view === 'cadastro' ? (
+                <MyRegistration key={ctx.personId} onRefreshAccess={reload} />
+              ) : view === 'solicitacoes' ? (
+                <RegistrationRequests
+                  key={ctx.membershipId}
+                  personId={ctx.personId}
+                  authMode={session.authMode}
                 />
               ) : view === 'sessoes' ? (
                 <Sessions
