@@ -440,7 +440,7 @@ try {
       await review
         .getByLabel('Selecionar setor autorizado', { exact: true })
         .selectOption(ids.sectorA);
-      await review.getByLabel('Indicação').selectOption('substituto');
+      await review.getByRole('combobox', { name: /^Indicação/ }).selectOption('substituto');
       await review
         .getByLabel('Validade do acesso', { exact: true })
         .fill(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
