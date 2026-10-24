@@ -6,6 +6,7 @@ GRANT SELECT,INSERT,UPDATE ON organizations,sectors,people,memberships,participa
 GRANT SELECT,INSERT ON identities TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON access_accounts TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON google_profiles TO prgd_app;
+GRANT SELECT,INSERT,UPDATE ON professional_profiles,registration_requests TO prgd_app;
 GRANT SELECT,INSERT,UPDATE,DELETE ON sessions,login_flows TO prgd_app;
 GRANT SELECT,INSERT ON audit_events TO prgd_app;
 REVOKE UPDATE,DELETE,TRUNCATE ON audit_events FROM prgd_app;

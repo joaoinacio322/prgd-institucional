@@ -2,6 +2,8 @@
 
 Este roteiro é para quem **já clonou o repositório no VS Code** e está com o sistema funcionando. Não é necessário baixar ZIP novamente.
 
+**Lote atual: cadastro e solicitações.** Para quem já configurou o Google, siga [o roteiro da migração 006 e do novo fluxo](cadastro-e-solicitacoes.md). Após `db:migrate`, execute `npm.cmd run build` e `npm.cmd run google:app`. O procedimento abaixo continua disponível para o modo demonstrativo local.
+
 1. Abra a pasta `prgd-institucional` no VS Code.
 2. No terminal onde o sistema está rodando, pressione **Ctrl+C**. Se perguntar se deseja finalizar, confirme.
 3. No terminal dessa mesma pasta, execute cada comando abaixo e espere terminar antes de executar o próximo:
@@ -18,7 +20,7 @@ npm.cmd run dev
 
 **Os incrementos de renovação, sessões e auditoria exigem a migração 003 do banco.** `db:migrate` cria as estruturas de contas e preserva os cadastros existentes; migrações anteriores não são repetidas. Espere o comando terminar sem erro antes de iniciar o sistema. Mantenha o PostgreSQL ligado, como nos testes anteriores.
 
-Não houve mudança de dependências. Para estes incrementos, não precisa instalar pacotes, executar `db:seed` ou recriar o banco. Mantenha seu arquivo `.env` atual. O Authenticator real será configurado em uma próxima etapa; o seletor de contas continua fictício e local.
+Não houve mudança de dependências. Não precisa instalar pacotes, executar `db:seed` ou recriar o banco. Mantenha seus arquivos `.env` e `.env.google`. O seletor de contas do modo demonstrativo continua fictício e local; Google e piloto com Authenticator têm comandos próprios.
 
 Se `git pull` indicar alterações locais ou conflito, pare e envie apenas a mensagem por texto. Não use `reset --hard`, não apague arquivos e não substitua o `.env`. Se qualquer comando mostrar erro, não execute os próximos: envie a mensagem para ajustarmos. Imagem só é necessária quando o problema for difícil de explicar; mantenha o `.env` fechado.
 

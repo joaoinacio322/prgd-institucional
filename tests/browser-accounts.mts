@@ -356,6 +356,109 @@ try {
     await googlePage.screenshot({ path: output + '/google-aguarda-aprovacao.png', fullPage: true });
     await googlePage.getByRole('button', { name: 'Minhas sessões', exact: true }).click();
     await googlePage.getByText('Esta sessão', { exact: true }).waitFor();
+    await googlePage.getByRole('button', { name: 'Voltar aos vínculos' }).click();
+    await googlePage
+      .getByRole('button', { name: 'Completar cadastro e acompanhar solicitação' })
+      .click();
+    await googlePage.getByRole('heading', { name: 'Meu cadastro', exact: true }).waitFor();
+    await googlePage.getByLabel('Nome completo', { exact: true }).fill('Pessoa Google do cadastro');
+    await googlePage.getByLabel('Telefone profissional', { exact: true }).fill('(81) 99999-1234');
+    await googlePage
+      .getByLabel('E-mail profissional', { exact: true })
+      .fill('google-ui@example.com');
+    await googlePage.getByLabel('Matrícula (se houver)', { exact: true }).fill('CAD-123');
+    await googlePage
+      .getByLabel('Selecionar órgão de atuação', { exact: true })
+      .selectOption(ids.aurora);
+    await googlePage
+      .getByLabel('Selecionar setor de atuação', { exact: true })
+      .selectOption(ids.sectorA);
+    await googlePage
+      .getByLabel('Justificativa da solicitação', { exact: true })
+      .fill('Participação nos eventos do órgão fictício');
+    assert.ok(
+      await googlePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
+    await googlePage.screenshot({ path: output + '/cadastro-mobile.png', fullPage: true });
+    await googlePage.getByRole('button', { name: 'Enviar solicitação', exact: true }).click();
+    await googlePage
+      .getByRole('heading', { name: 'Solicitação em análise', exact: true })
+      .waitFor();
+    // Administrador revisa a mesma pessoa, sem usar credenciais reais do Google.
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.getByRole('button', { name: 'Solicitações de cadastro', exact: true }).click();
+    await page
+      .locator('tbody tr')
+      .filter({ hasText: 'Pessoa Google do cadastro' })
+      .getByRole('button', { name: 'Ver e revisar' })
+      .click();
+    let review = page.getByRole('dialog');
+    await review
+      .getByLabel('Motivo da decisão', { exact: true })
+      .fill('Dados profissionais conferidos no piloto');
+    await review.getByRole('button', { name: 'Revisar decisão', exact: true }).click();
+    await page.screenshot({ path: output + '/cadastro-confirmacao.png', fullPage: true });
+    await review.getByRole('button', { name: 'Confirmar aprovação', exact: true }).click();
+    await page.getByText('Decisão registrada.', { exact: false }).waitFor();
+    await googlePage.getByRole('button', { name: 'Voltar ao acesso', exact: true }).click();
+    await googlePage.getByRole('button', { name: 'Atualizar acesso', exact: true }).click();
+    await googlePage
+      .getByRole('heading', { name: 'Cadastro de participante aprovado', exact: true })
+      .waitFor();
+    // Nova solicitação de gestão: associação explícita ao participante que já existe.
+    await googlePage
+      .getByRole('button', { name: 'Completar cadastro e acompanhar solicitação' })
+      .click();
+    await googlePage.getByLabel('Participação solicitada', { exact: true }).selectOption('manager');
+    await googlePage
+      .getByLabel('Justificativa da solicitação', { exact: true })
+      .fill('Indicação para gestão do setor no piloto');
+    await googlePage.getByRole('button', { name: 'Enviar solicitação', exact: true }).click();
+    await googlePage
+      .getByRole('heading', { name: 'Solicitação em análise', exact: true })
+      .waitFor();
+    await page.getByRole('button', { name: 'Atualizar lista', exact: true }).click();
+    await page
+      .locator('tbody tr')
+      .filter({ hasText: 'Pessoa Google do cadastro' })
+      .getByRole('button', { name: 'Ver e revisar' })
+      .click();
+    review = page.getByRole('dialog');
+    await review
+      .getByLabel('Validade do acesso', { exact: true })
+      .fill(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
+    await review.getByLabel('Cadastro do colaborador', { exact: true }).selectOption('existing');
+    const participant = (
+      await pools.owner.query('SELECT id FROM participants WHERE person_id=$1', [account.person_id])
+    ).rows[0];
+    await review
+      .getByLabel('Selecionar colaborador existente', { exact: true })
+      .selectOption(participant.id);
+    await review
+      .getByLabel('Motivo da decisão', { exact: true })
+      .fill('Indicação e associação ao participante conferidas');
+    await review.getByRole('button', { name: 'Revisar decisão', exact: true }).click();
+    await review.getByRole('button', { name: 'Confirmar aprovação', exact: true }).click();
+    await page.getByText('Decisão registrada.', { exact: false }).waitFor();
+    await googlePage.getByRole('button', { name: 'Voltar ao acesso', exact: true }).click();
+    await googlePage.getByRole('button', { name: 'Atualizar acesso', exact: true }).click();
+    await googlePage.getByRole('button', { name: /Órgão Aurora.*Gestor do órgão/ }).click();
+    await googlePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+    assert.equal(
+      await googlePage
+        .getByRole('button', { name: 'Solicitações de cadastro', exact: true })
+        .count(),
+      0,
+    );
+    assert.equal(
+      (
+        await pools.owner.query('SELECT id FROM participants WHERE person_id=$1', [
+          account.person_id,
+        ])
+      ).rows.length,
+      1,
+    );
+    await googlePage.screenshot({ path: output + '/cadastro-gestor-mobile.png', fullPage: true });
     assert.deepEqual(jsErrors, []);
   } finally {
     await googleContext.close();
