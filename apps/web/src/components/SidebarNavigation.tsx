@@ -1,0 +1,109 @@
+import { useId } from 'react';
+import {
+  Building2,
+  CalendarDays,
+  ChevronDown,
+  ClipboardList,
+  GitBranch,
+  History,
+  LayoutDashboard,
+  ShieldCheck,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import type { Context } from '../types';
+
+type NavigationItem = {
+  id: string;
+  name: string;
+  icon: LucideIcon;
+  roles?: Context['role'][];
+};
+const workspace: NavigationItem[] = [
+  { id: 'overview', name: 'Visão geral', icon: LayoutDashboard },
+  { id: 'eventos', name: 'Eventos', icon: CalendarDays },
+  { id: 'colaboradores', name: 'Colaboradores', icon: Users },
+  { id: 'inscricoes', name: 'Inscrições', icon: ClipboardList },
+  { id: 'orgaos', name: 'Órgãos', icon: Building2 },
+  { id: 'setores', name: 'Setores', icon: GitBranch },
+];
+const administration: NavigationItem[] = [
+  { id: 'contas', name: 'Contas de acesso', icon: Users, roles: ['admin'] },
+  { id: 'vinculos', name: 'Vínculos e permissões', icon: ShieldCheck, roles: ['admin'] },
+  { id: 'gestores-nsi', name: 'Gestores de NSI', icon: Users, roles: ['admin', 'grgd'] },
+  { id: 'auditoria', name: 'Histórico de ações', icon: History, roles: ['admin'] },
+];
+const personal: NavigationItem[] = [
+  { id: 'cadastro', name: 'Meu cadastro', icon: Users },
+  { id: 'sessoes', name: 'Minhas sessões', icon: ShieldCheck },
+];
+export function navigationLocation(view: string) {
+  const item = [...workspace, ...administration, ...personal].find((item) => item.id === view);
+  return {
+    name: item?.name ?? '',
+    group: [...administration, ...personal].some((item) => item.id === view)
+      ? 'Acessos e segurança'
+      : null,
+  };
+}
+
+export default function SidebarNavigation({
+  role,
+  view,
+  expanded,
+  onToggle,
+  onNavigate,
+}: {
+  role: Context['role'];
+  view: string;
+  expanded: boolean;
+  onToggle: () => void;
+  onNavigate: (view: string) => void;
+}) {
+  const location = navigationLocation(view);
+  const submenuId = useId();
+  const allowed = administration.filter((item) => item.roles?.includes(role));
+
+  function itemButton(item: NavigationItem, nested = false) {
+    return (
+      <button
+        type="button"
+        key={item.id}
+        className={view === item.id ? 'active' : ''}
+        aria-current={view === item.id ? 'page' : undefined}
+        onClick={() => onNavigate(item.id)}
+      >
+        <item.icon size={nested ? 16 : 19} aria-hidden="true" />
+        <span>{item.name}</span>
+      </button>
+    );
+  }
+  return (
+    <nav aria-label="Navegação principal">
+      {workspace.map((item) => itemButton(item))}
+      <div className="nav-group">
+        <button
+          type="button"
+          className={'nav-group-toggle' + (location.group ? ' group-active' : '')}
+          aria-expanded={expanded}
+          aria-controls={submenuId}
+          onClick={onToggle}
+        >
+          <ShieldCheck size={19} aria-hidden="true" />
+          <span>Acessos e segurança</span>
+          <ChevronDown size={15} className="nav-chevron" aria-hidden="true" />
+        </button>
+        <div id={submenuId} className="nav-submenu" hidden={!expanded}>
+          {allowed.length > 0 && (
+            <>
+              <span className="nav-subsection">Administração</span>
+              {allowed.map((item) => itemButton(item, true))}
+            </>
+          )}
+          <span className="nav-subsection">Minha conta</span>
+          {personal.map((item) => itemButton(item, true))}
+        </div>
+      </div>
+    </nav>
+  );
+}

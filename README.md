@@ -108,3 +108,5 @@ Os componentes utilizados conservam suas próprias licenças. A licença e a tit
 
 
 - [Órgãos reais, retirada dos fictícios e público dos eventos (migrações 008–010)](docs/orgaos-e-publico-eventos.md)
+
+- [Navegação agrupada e alinhamento do menu ao rolar](docs/navegacao-e-layout.md)
