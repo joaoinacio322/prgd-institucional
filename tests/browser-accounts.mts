@@ -53,6 +53,88 @@ async function enter(p: any, label: string) {
 }
 try {
   await enter(page, 'Administração PRGD');
+  // Menu completo alcançável com roda do mouse e teclado, em janela baixa.
+  await page.setViewportSize({ width: 1366, height: 600 });
+  const sidebar = page.getByLabel('Menu lateral', { exact: true });
+  await sidebar.waitFor();
+  assert.ok(await sidebar.evaluate((el: HTMLElement) => el.scrollHeight > el.clientHeight));
+  await page.mouse.move(125, 350);
+  await page.mouse.wheel(0, 700);
+  await page.waitForFunction(() => document.querySelector('.sidebar')!.scrollTop > 100);
+  await page.screenshot({ path: output + '/menu-rolagem-desktop.png', fullPage: true });
+  await sidebar.focus();
+  await page.keyboard.press('Home');
+  await page.mouse.wheel(0, -1500);
+  await page.waitForFunction(() => document.querySelector('.sidebar')!.scrollTop === 0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 580 });
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await page.mouse.move(125, 350);
+  await page.mouse.wheel(0, 1200);
+  await page.waitForFunction(() => document.querySelector('.sidebar')!.scrollTop > 100);
+  await page.screenshot({ path: output + '/menu-rolagem-mobile.png', fullPage: true });
+  await sidebar.getByRole('button', { name: 'Minhas sessões', exact: true }).click();
+  await page.getByRole('heading', { name: 'Minhas sessões', exact: true }).waitFor();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await sidebar.getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  let anaRow = page.locator('tbody tr').filter({ hasText: 'Ana Martins' });
+  await anaRow.getByRole('button', { name: 'Definir cargo' }).click();
+  let audienceDialog = page.getByRole('dialog');
+  await audienceDialog.getByLabel('Cargo', { exact: true }).fill('Analista de TIC');
+  await audienceDialog.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await anaRow.getByText('Analista de TIC', { exact: true }).waitFor();
+  await sidebar.getByRole('button', { name: 'Eventos', exact: true }).click();
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  audienceDialog = page.getByRole('dialog');
+  await audienceDialog
+    .getByLabel('Título', { exact: true })
+    .fill('Oficina restrita por setor e cargo');
+  await audienceDialog
+    .getByLabel('Descrição', { exact: true })
+    .fill('Oficina de teste para analistas do setor de TI.');
+  function localDate(days: number) {
+    const d = new Date(Date.now() + days * 86400000);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+  await audienceDialog.getByLabel('Início do evento', { exact: true }).fill(localDate(10));
+  await audienceDialog.getByLabel('Abertura das inscrições', { exact: true }).fill(localDate(-1));
+  await audienceDialog
+    .getByLabel('Encerramento das inscrições', { exact: true })
+    .fill(localDate(9));
+  await audienceDialog
+    .getByLabel('Local ou modalidade', { exact: true })
+    .fill('Auditório de teste');
+  await audienceDialog.getByLabel('Público', { exact: true }).selectOption('restricted');
+  await audienceDialog.getByLabel('Buscar órgãos do público').fill('AURORA');
+  await audienceDialog.getByRole('checkbox', { name: /AURORA.*Órgão Aurora/ }).check();
+  await audienceDialog
+    .getByRole('checkbox', { name: /Tecnologia da Informação.*Órgão Aurora/ })
+    .check();
+  await audienceDialog
+    .getByLabel('Cargos elegíveis (opcional)', { exact: true })
+    .fill('Analista de TIC');
+  await audienceDialog.screenshot({ path: output + '/publico-evento-restrito.png' });
+  await audienceDialog.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  await page.getByText('Evento criado.', { exact: true }).waitFor();
+  const restrictedCard = page
+    .locator('.event-card')
+    .filter({ hasText: 'Oficina restrita por setor e cargo' });
+  await restrictedCard.getByRole('button', { name: 'Ver evento' }).click();
+  audienceDialog = page.getByRole('dialog');
+  await audienceDialog
+    .getByLabel('Colaborador', { exact: true })
+    .locator('option')
+    .filter({ hasText: 'Ana Martins' })
+    .waitFor({ state: 'attached' });
+  assert.equal(
+    await audienceDialog
+      .getByLabel('Colaborador', { exact: true })
+      .locator('option')
+      .filter({ hasText: 'Bruno Costa' })
+      .count(),
+    0,
+  );
+  await audienceDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
   await page.getByRole('button', { name: 'Contas de acesso', exact: true }).click();
   await rows(6);
   const own = page.locator('tbody tr').filter({ hasText: 'Administração PRGD' });
@@ -479,6 +561,23 @@ try {
     await googleContext.close();
     await googleApp.close();
   }
+  await pools.owner.query(
+    await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await enter(page, 'Administração PRGD');
+  await page.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Órgãos', exact: true }).click();
+  await page.getByLabel('Buscar cadastros').fill('fictício');
+  await page.getByText('Nenhum registro encontrado.', { exact: true }).waitFor();
+  await page.getByLabel('Buscar cadastros').fill('ATI');
+  await page
+    .locator('tbody tr')
+    .filter({ hasText: 'Agência Estadual de Tecnologia da Informação' })
+    .waitFor();
+  assert.equal(await page.locator('tbody tr').filter({ hasText: 'ATI-DEMO' }).count(), 0);
+  await page.screenshot({ path: output + '/orgaos-reais.png', fullPage: true });
+  assert.equal(jsErrors.length, 0, JSON.stringify(jsErrors));
   console.log('Imagens de QA:', output);
   console.log(
     'PASSOU: criação e revisão; associação sem duplicação; filtros; ausência de permissão inicial; concessão; bloqueio na próxima operação; reativação exige login novo; sessão antiga inválida; menu restrito ao administrador; desktop e celular sem transbordamento; renovação com histórico e reseleção; sessões próprias e administrativas; expiração automática; busca e detalhes da auditoria; zero erros JavaScript.',

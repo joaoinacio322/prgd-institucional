@@ -380,6 +380,14 @@ select[multiple] {
   z-index: 20;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #7491ad #132742;
+}
+.sidebar > * {
+  flex-shrink: 0;
 }
 .brand {
   display: flex;
@@ -1385,4 +1393,31 @@ tr:last-child td {
   .form-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.audience-options {
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  margin: 12px 0;
+}
+.audience-options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 4px;
+  line-height: 1.6;
+}
+.audience-options input[type='checkbox'] {
+  width: 18px;
+  min-height: 18px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+}
+.event-audience-label {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+  margin-top: 12px;
 }

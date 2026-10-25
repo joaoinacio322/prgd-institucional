@@ -6,6 +6,7 @@ import { isGrgd, assertScope } from '../auth/access.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
 import { current, mutate, pagination, page } from './catalogs.js';
+import { managerAudience, participantAudience } from './event-audience.js';
 const eventBody = z
   .object({
     title: z.string().trim().min(5).max(180),
@@ -17,18 +18,20 @@ const eventBody = z
     capacity: z.number().int().min(1).max(10000),
     audience: z.enum(['all', 'restricted']),
     organizationIds: z.array(z.string().uuid()).max(100).default([]),
+    sectorIds: z.array(z.string().uuid()).max(500).default([]),
+    jobTitles: z.array(z.string().trim().min(2).max(120)).max(50).default([]),
     responsibleId: z.string().uuid(),
     status: z.enum(['open', 'draft']).default('open'),
   })
   .strict();
-async function eligible(client: PoolClient, eventId: string, organizationId: string) {
-  return (
+async function eligible(client: PoolClient, eventId: string, participantId: string) {
+  return Boolean(
     (
       await client.query(
-        "SELECT e.id FROM events e WHERE e.id=$1 AND(e.audience='all' OR EXISTS(SELECT 1 FROM event_organizations a WHERE a.event_id=e.id AND a.organization_id=$2))",
-        [eventId, organizationId],
+        `SELECT e.id FROM events e JOIN participants t ON t.id=$2 WHERE e.id=$1 AND ${participantAudience}`,
+        [eventId, participantId],
       )
-    ).rows.length > 0
+    ).rows[0],
   );
 }
 const registrationBody = z
@@ -45,9 +48,9 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
       p = pagination.parse(req.query);
     const rows = (
       await db.query(
-        `SELECT e.*,p.full_name AS responsible_name,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
- FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR(e.status<>'draft'AND(e.audience='all'OR EXISTS(SELECT 1 FROM event_organizations a WHERE a.event_id=e.id AND a.organization_id=$2))))AND e.title ILIKE $3 ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
-        [isGrgd(ctx), ctx.organizationId, '%' + p.q + '%', p.limit + 1, p.offset],
+        `SELECT e.*,p.full_name AS responsible_name,ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,ARRAY(SELECT j.job_title FROM event_job_titles j WHERE j.event_id=e.id ORDER BY j.job_title) AS audience_job_titles,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
+ FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6')})AND e.title ILIKE $3 ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
+        [isGrgd(ctx), ctx.organizationId, '%' + p.q + '%', p.limit + 1, p.offset, ctx.sectorId],
       )
     ).rows;
     return page(rows, p.limit, p.offset);
@@ -78,7 +81,30 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
         400,
         'O responsável precisa de um vínculo GRGD ativo.',
       );
+      ensure(
+        body.audience === 'restricted' ||
+          (!body.organizationIds.length && !body.sectorIds.length && !body.jobTitles.length),
+        400,
+        'Eventos públicos não recebem filtros de público.',
+      );
       const organizations = [...new Set(body.organizationIds)];
+      const sectors = [...new Set(body.sectorIds)];
+      const jobs = [
+        ...new Map(
+          body.jobTitles.map((title) => [title.toLocaleLowerCase('pt-BR'), title]),
+        ).values(),
+      ];
+      if (sectors.length)
+        ensure(
+          (
+            await client.query(
+              'SELECT s.id FROM sectors s JOIN organizations o ON o.id=s.organization_id WHERE s.id=ANY($1::uuid[]) AND s.organization_id=ANY($2::uuid[]) AND s.active AND o.active FOR SHARE OF s,o',
+              [sectors, organizations],
+            )
+          ).rows.length === sectors.length,
+          400,
+          'Os setores precisam estar ativos e pertencer aos órgãos selecionados.',
+        );
       if (body.audience === 'restricted')
         ensure(
           (
@@ -113,9 +139,22 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
             'INSERT INTO event_organizations(event_id,organization_id)VALUES($1,$2)',
             [id, org],
           );
+      for (const sector of sectors)
+        await client.query(
+          'INSERT INTO event_sectors(event_id,organization_id,sector_id)SELECT $1,organization_id,id FROM sectors WHERE id=$2',
+          [id, sector],
+        );
+      for (const title of jobs)
+        await client.query('INSERT INTO event_job_titles(event_id,job_title)VALUES($1,$2)', [
+          id,
+          title,
+        ]);
       await audit(client, ctx, 'event.created', 'event', id, {
         audience: body.audience,
         capacity: body.capacity,
+        organizationIds: organizations,
+        sectorIds: sectors,
+        jobTitles: jobs,
         responsibleId: body.responsibleId,
       });
       return { id };
@@ -132,6 +171,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
       const event = (await client.query('SELECT * FROM events WHERE id=$1 FOR UPDATE', [eventId]))
         .rows[0];
       ensure(event, 404, 'Evento não encontrado.');
+      ensure(isGrgd(ctx) || event.status !== 'draft', 403, 'Evento fora do público autorizado.');
       const participant = (
         await client.query(
           `SELECT t.* FROM participants t JOIN people p ON p.id=t.person_id JOIN sectors s ON s.id=t.sector_id JOIN organizations o ON o.id=t.organization_id WHERE t.id=$1 AND t.active AND p.active AND s.active AND o.active FOR SHARE OF t,p,s,o`,
@@ -141,7 +181,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
       ensure(participant, 404, 'Colaborador não encontrado ou inativo.');
       assertScope(ctx, participant.organization_id, participant.sector_id);
       ensure(
-        await eligible(client, eventId, participant.organization_id),
+        await eligible(client, eventId, body.participantId),
         403,
         'O colaborador não pertence ao público deste evento.',
       );

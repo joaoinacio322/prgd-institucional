@@ -1,0 +1,574 @@
+{
+  "source": "Lista de orgaos_e_entidades_PE.xlsx",
+  "sheet": "ATUAL",
+  "sha256": "037528751c94d6cff83314ad6a1e468fde015aacb2a00634b726016dc6844a3c",
+  "organizations": [
+    {
+      "row": 2,
+      "code": "ADAGRO",
+      "name": "Agência de Defesa e Fiscalização Agropecuária do Estado de Pernambuco",
+      "source": "ADAGRO – Agência de Defesa e Fiscalização Agropecuária do Estado de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 3,
+      "code": "ADEPE",
+      "name": "Agência de Desenvolvimento Econômico de Pernambuco",
+      "source": "ADEPE – Agência de Desenvolvimento Econômico de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 4,
+      "code": "AGE",
+      "name": "Agência de Empreendedorismo de Pernambuco",
+      "source": "AGE – Agência de Empreendedorismo de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 5,
+      "code": "APAC",
+      "name": "Agência Pernambucana de Águas e Clima",
+      "source": "APAC – Agência Pernambucana de Águas e Clima",
+      "technicalCode": false
+    },
+    {
+      "row": 6,
+      "code": "ARPE",
+      "name": "Agência de Regulação de Pernambuco",
+      "source": "ARPE – Agência de Regulação de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 7,
+      "code": "ATI",
+      "name": "Agência Estadual de Tecnologia da Informação",
+      "source": "ATI – Agência Estadual de Tecnologia da Informação",
+      "technicalCode": false
+    },
+    {
+      "row": 8,
+      "code": "PE-ORG-008",
+      "name": "Autarquia Territorial Distrito Estadual de Fernando de Noronha",
+      "source": "Autarquia Territorial Distrito Estadual de Fernando de Noronha",
+      "technicalCode": true
+    },
+    {
+      "row": 9,
+      "code": "CAMIL",
+      "name": "Casa Militar",
+      "source": "Casa Militar - CAMIL",
+      "technicalCode": false
+    },
+    {
+      "row": 10,
+      "code": "CEASA-PE",
+      "name": "Centro de Abastecimento e Logística de Pernambuco",
+      "source": "CEASA/PE – Centro de Abastecimento e Logística de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 11,
+      "code": "CEHAB",
+      "name": "Companhia Estadual de Habitação e Obras",
+      "source": "CEHAB – Companhia Estadual de Habitação e Obras",
+      "technicalCode": false
+    },
+    {
+      "row": 12,
+      "code": "CEPE",
+      "name": "Companhia Editora de Pernambuco",
+      "source": "CEPE – Companhia Editora de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 13,
+      "code": "CISAM-UPE",
+      "name": "Centro Integrado de Saúde Amaury de Medeiros",
+      "source": "CISAM/UPE - Centro Integrado de Saúde Amaury de Medeiros",
+      "technicalCode": false
+    },
+    {
+      "row": 14,
+      "code": "COMPESA",
+      "name": "Companhia Pernambucana de Saneamento",
+      "source": "COMPESA - Companhia Pernambucana de Saneamento",
+      "technicalCode": false
+    },
+    {
+      "row": 15,
+      "code": "CONDEPE-FIDEM",
+      "name": "Agência Estadual de Planejamento e Pesquisa de Pernambuco",
+      "source": "CONDEPE / FIDEM – Agência Estadual de Planejamento e Pesquisa de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 16,
+      "code": "COPERG-S",
+      "name": "Companhia Pernambucana de Gás",
+      "source": "COPERGÁS – Companhia Pernambucana de Gás",
+      "technicalCode": false
+    },
+    {
+      "row": 17,
+      "code": "CBMPE",
+      "name": "Corpo de Bombeiros Militar de Pernambuco",
+      "source": "CBMPE - Corpo de Bombeiros Militar de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 18,
+      "code": "CPRH",
+      "name": "Agência Estadual de Meio Ambiente",
+      "source": "CPRH – Agência Estadual de Meio Ambiente",
+      "technicalCode": false
+    },
+    {
+      "row": 19,
+      "code": "DER",
+      "name": "Departamento de Estradas de Rodagem do Estado de Pernambuco",
+      "source": "DER – Departamento de Estradas de Rodagem do Estado de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 20,
+      "code": "DETRAN",
+      "name": "Departamento Estadual de Trânsito de Pernambuco",
+      "source": "DETRAN – Departamento Estadual de Trânsito de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 21,
+      "code": "EGAPE",
+      "name": "Escola de Governo de Administração Pública",
+      "source": "EGAPE - Escola de Governo de Administração Pública",
+      "technicalCode": false
+    },
+    {
+      "row": 22,
+      "code": "EMPETUR",
+      "name": "Empresa de Turismo de Pernambuco Governador Eduardo Campos",
+      "source": "EMPETUR - Empresa de Turismo de Pernambuco Governador Eduardo Campos",
+      "technicalCode": false
+    },
+    {
+      "row": 23,
+      "code": "EPC",
+      "name": "Empresa Pernambucana de Comunicação / TV Pernambuco",
+      "source": "EPC – Empresa Pernambucana de Comunicação / TV Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 24,
+      "code": "EPTI",
+      "name": "Empresa Pernambucana de Transporte Intermunicipal",
+      "source": "EPTI – Empresa Pernambucana de Transporte Intermunicipal",
+      "technicalCode": false
+    },
+    {
+      "row": 25,
+      "code": "PE-ORG-025",
+      "name": "Escritório de Representação do Estado de Pernambuco em Brasília",
+      "source": "Escritório de Representação do Estado de Pernambuco em Brasília",
+      "technicalCode": true
+    },
+    {
+      "row": 26,
+      "code": "FACEPE",
+      "name": "Fundação de Amparo à Ciência e Tecnologia",
+      "source": "FACEPE - Fundação de Amparo à Ciência e Tecnologia",
+      "technicalCode": false
+    },
+    {
+      "row": 27,
+      "code": "FUNAPE",
+      "name": "Fundação de Aposentadorias e Pensões dos Servidores do Estado de Pernambuco",
+      "source": "FUNAPE – Fundação de Aposentadorias e Pensões dos Servidores do Estado de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 28,
+      "code": "FUNASE",
+      "name": "Fundação de Atendimento Socioeducativo",
+      "source": "FUNASE – Fundação de Atendimento Socioeducativo",
+      "technicalCode": false
+    },
+    {
+      "row": 29,
+      "code": "FUNDARPE",
+      "name": "Fundação do Patrimônio Histórico e Artístico de Pernambuco",
+      "source": "FUNDARPE – Fundação do Patrimônio Histórico e Artístico de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 30,
+      "code": "PE-ORG-030",
+      "name": "Gabinete da Governadora",
+      "source": "Gabinete da Governadora",
+      "technicalCode": true
+    },
+    {
+      "row": 31,
+      "code": "CTM",
+      "name": "Grande Recife Consórcio de Transporte",
+      "source": "Grande Recife Consórcio de Transporte - CTM",
+      "technicalCode": false
+    },
+    {
+      "row": 32,
+      "code": "HEMOPE",
+      "name": "Fundação de Hematologia e Hemoterapia de Pernambuco",
+      "source": "HEMOPE – Fundação de Hematologia e Hemoterapia de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 33,
+      "code": "DASIS",
+      "name": "Hospital da Polícia Militar",
+      "source": "Hospital da Polícia Militar - DASIS",
+      "technicalCode": false
+    },
+    {
+      "row": 34,
+      "code": "HUOC",
+      "name": "Hospital Universitário Oswaldo Cruz",
+      "source": "Hospital Universitário Oswaldo Cruz - HUOC",
+      "technicalCode": false
+    },
+    {
+      "row": 35,
+      "code": "IASSEPE",
+      "name": "Instituto de Atenção à Saúde e Bem-estar dos Servidores do Estado de Pernambuco",
+      "source": "IASSEPE – Instituto de Atenção à Saúde e Bem-estar dos Servidores do Estado de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 36,
+      "code": "IITB",
+      "name": "Instituto de Identificação Tavares Buril",
+      "source": "IITB – Instituto de Identificação Tavares Buril",
+      "technicalCode": false
+    },
+    {
+      "row": 37,
+      "code": "IPA",
+      "name": "Instituto Agronômico de Pernambuco",
+      "source": "IPA - Instituto Agronômico de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 38,
+      "code": "IPEM",
+      "name": "Instituto de Pesos e Medidas de Pernambuco",
+      "source": "IPEM - Instituto de Pesos e Medidas de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 39,
+      "code": "IRH",
+      "name": "Instituto de Recursos Humanos do Estado de Pernambuco",
+      "source": "IRH - Instituto de Recursos Humanos do Estado de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 40,
+      "code": "ITERPE",
+      "name": "Instituto de Terras e Reforma Agrária do Estado de Pernambuco",
+      "source": "ITERPE – Instituto de Terras e Reforma Agrária do Estado de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 41,
+      "code": "JUCEPE",
+      "name": "Junta Comercial de Pernambuco",
+      "source": "JUCEPE - Junta Comercial de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 42,
+      "code": "LAFEPE",
+      "name": "Laboratório Farmacêutico de Pernambuco",
+      "source": "LAFEPE – Laboratório Farmacêutico de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 43,
+      "code": "PERPART",
+      "name": "Pernambuco Participações e Investimentos S/A",
+      "source": "PERPART – Pernambuco Participações e Investimentos S/A",
+      "technicalCode": false
+    },
+    {
+      "row": 44,
+      "code": "PGE",
+      "name": "Procuradoria-Geral do Estado",
+      "source": "PGE - Procuradoria-Geral do Estado",
+      "technicalCode": false
+    },
+    {
+      "row": 45,
+      "code": "PCPE",
+      "name": "Polícia Civil de Pernambuco",
+      "source": "Polícia Civil de Pernambuco - PCPE",
+      "technicalCode": false
+    },
+    {
+      "row": 46,
+      "code": "PMPE",
+      "name": "Polícia Militar de Pernambuco",
+      "source": "Polícia Militar de Pernambuco - PMPE",
+      "technicalCode": false
+    },
+    {
+      "row": 47,
+      "code": "PE-ORG-047",
+      "name": "Porto do Recife",
+      "source": "Porto do Recife",
+      "technicalCode": true
+    },
+    {
+      "row": 48,
+      "code": "PROCON",
+      "name": "Procon Pernambuco – Serviço de Proteção ao Consumidor",
+      "source": "Procon Pernambuco – Serviço de Proteção ao Consumidor",
+      "technicalCode": false
+    },
+    {
+      "row": 49,
+      "code": "PRORURAL",
+      "name": "Programa Estadual de Apoio ao Pequeno Produtor Rural",
+      "source": "Programa Estadual de Apoio ao Pequeno Produtor Rural - PRORURAL",
+      "technicalCode": false
+    },
+    {
+      "row": 50,
+      "code": "PROCAPE-UPE",
+      "name": "Pronto-Socorro Cardiológico Universitário de Pernambuco",
+      "source": "Pronto-Socorro Cardiológico Universitário de Pernambuco - PROCAPE/UPE",
+      "technicalCode": false
+    },
+    {
+      "row": 51,
+      "code": "PE-ORG-051",
+      "name": "Secretaria da Assessoria Especial à Governadora",
+      "source": "Secretaria da Assessoria Especial à Governadora",
+      "technicalCode": true
+    },
+    {
+      "row": 52,
+      "code": "PE-ORG-052",
+      "name": "Secretaria da Casa Civil",
+      "source": "Secretaria da Casa Civil",
+      "technicalCode": true
+    },
+    {
+      "row": 53,
+      "code": "SCGE",
+      "name": "Secretaria da Controladoria Geral do Estado",
+      "source": "Secretaria da Controladoria Geral do Estado - SCGE",
+      "technicalCode": false
+    },
+    {
+      "row": 54,
+      "code": "SCJ",
+      "name": "Secretaria da Criança e Juventude",
+      "source": "Secretaria da Criança e Juventude - SCJ",
+      "technicalCode": false
+    },
+    {
+      "row": 55,
+      "code": "SEFAZ",
+      "name": "Secretaria da Fazenda",
+      "source": "Secretaria da Fazenda - SEFAZ",
+      "technicalCode": false
+    },
+    {
+      "row": 56,
+      "code": "SECMULHER",
+      "name": "Secretaria da Mulher",
+      "source": "Secretaria da Mulher - SECMULHER",
+      "technicalCode": false
+    },
+    {
+      "row": 57,
+      "code": "SES",
+      "name": "Secretaria da Saúde",
+      "source": "Secretaria da Saúde - SES",
+      "technicalCode": false
+    },
+    {
+      "row": 58,
+      "code": "SAD",
+      "name": "Secretaria de Administração",
+      "source": "Secretaria de Administração - SAD",
+      "technicalCode": false
+    },
+    {
+      "row": 59,
+      "code": "PE-ORG-059",
+      "name": "Secretaria de Administração Penitenciária e Ressocialização",
+      "source": "Secretaria de Administração Penitenciária e Ressocialização",
+      "technicalCode": true
+    },
+    {
+      "row": 60,
+      "code": "SAS",
+      "name": "Secretaria de Assistência Social, Combate à Fome e Políticas sobre Drogas",
+      "source": "Secretaria de Assistência Social, Combate à Fome e Políticas sobre Drogas - SAS",
+      "technicalCode": false
+    },
+    {
+      "row": 61,
+      "code": "SECTI",
+      "name": "Secretaria de Ciência, Tecnologia e Inovação",
+      "source": "Secretaria de Ciência, Tecnologia e Inovação - SECTI",
+      "technicalCode": false
+    },
+    {
+      "row": 62,
+      "code": "SECOM",
+      "name": "Secretaria de Comunicação",
+      "source": "Secretaria de Comunicação - SECOM",
+      "technicalCode": false
+    },
+    {
+      "row": 63,
+      "code": "SECULT",
+      "name": "Secretaria de Cultura",
+      "source": "Secretaria de Cultura - SECULT",
+      "technicalCode": false
+    },
+    {
+      "row": 64,
+      "code": "SDS",
+      "name": "Secretaria de Defesa Social",
+      "source": "Secretaria de Defesa Social - SDS",
+      "technicalCode": false
+    },
+    {
+      "row": 65,
+      "code": "SDA",
+      "name": "Secretaria de Desenvolvimento Agrário, Agricultura, Pecuária e Pesca",
+      "source": "Secretaria de Desenvolvimento Agrário, Agricultura, Pecuária e Pesca - SDA",
+      "technicalCode": false
+    },
+    {
+      "row": 66,
+      "code": "SDEC",
+      "name": "Secretaria de Desenvolvimento Econômico",
+      "source": "Secretaria de Desenvolvimento Econômico - SDEC",
+      "technicalCode": false
+    },
+    {
+      "row": 67,
+      "code": "SEDEPE",
+      "name": "Secretaria de Desenvolvimento Profissional e Empreendedorismo",
+      "source": "Secretaria de Desenvolvimento Profissional e Empreendedorismo - SEDEPE",
+      "technicalCode": false
+    },
+    {
+      "row": 68,
+      "code": "SEDUH",
+      "name": "Secretaria de Desenvolvimento Urbano e Habitação",
+      "source": "Secretaria de Desenvolvimento Urbano e Habitação - SEDUH",
+      "technicalCode": false
+    },
+    {
+      "row": 69,
+      "code": "SEE",
+      "name": "Secretaria de Educação e Esportes",
+      "source": "Secretaria de Educação e Esportes - SEE",
+      "technicalCode": false
+    },
+    {
+      "row": 70,
+      "code": "SECESPORTES",
+      "name": "Secretaria de Esportes",
+      "source": "Secretaria de Esportes - SecEsportes",
+      "technicalCode": false
+    },
+    {
+      "row": 71,
+      "code": "SJDHPV",
+      "name": "Secretaria de Justiça, Direitos Humanos e Prevenção à Violência",
+      "source": "Secretaria de Justiça, Direitos Humanos e Prevenção à Violência - SJDHPV",
+      "technicalCode": false
+    },
+    {
+      "row": 72,
+      "code": "SEMAS",
+      "name": "Secretaria de Meio Ambiente, Sustentabilidade e Fernando de Noronha",
+      "source": "Secretaria de Meio Ambiente, Sustentabilidade e Fernando de Noronha - SEMAS",
+      "technicalCode": false
+    },
+    {
+      "row": 73,
+      "code": "SEM",
+      "name": "Secretaria de Mobilidade e Infraestrutura",
+      "source": "Secretaria de Mobilidade e Infraestrutura - SEM",
+      "technicalCode": false
+    },
+    {
+      "row": 74,
+      "code": "SEPLAG",
+      "name": "Secretaria de Planejamento, Gestão e Desenvolvimento Regional",
+      "source": "Secretaria de Planejamento, Gestão e Desenvolvimento Regional - SEPLAG",
+      "technicalCode": false
+    },
+    {
+      "row": 75,
+      "code": "SEPE",
+      "name": "Secretaria de Projetos Estratégicos",
+      "source": "Secretaria de Projetos Estratégicos - SEPE",
+      "technicalCode": false
+    },
+    {
+      "row": 76,
+      "code": "SRHS",
+      "name": "Secretaria de Recursos Hídricos e Saneamento",
+      "source": "Secretaria de Recursos Hídricos e Saneamento - SRHS",
+      "technicalCode": false
+    },
+    {
+      "row": 77,
+      "code": "SETUREL",
+      "name": "Secretaria de Turismo e Lazer",
+      "source": "Secretaria de Turismo e Lazer - SETUREL",
+      "technicalCode": false
+    },
+    {
+      "row": 78,
+      "code": "PE-ORG-078",
+      "name": "Secretaria Executiva de Defesa Civil de Pernambuco",
+      "source": "Secretaria Executiva de Defesa Civil de Pernambuco",
+      "technicalCode": true
+    },
+    {
+      "row": 79,
+      "code": "SETD",
+      "name": "Secretaria Executiva de Transformação Digital",
+      "source": "Secretaria Executiva de Transformação Digital - SETD",
+      "technicalCode": false
+    },
+    {
+      "row": 80,
+      "code": "SUAPE",
+      "name": "Complexo Industrial Portuário Governador Eraldo Gueiros",
+      "source": "SUAPE– Complexo Industrial Portuário Governador Eraldo Gueiros",
+      "technicalCode": false
+    },
+    {
+      "row": 81,
+      "code": "UPE",
+      "name": "Universidade de Pernambuco",
+      "source": "UPE - Universidade de Pernambuco",
+      "technicalCode": false
+    },
+    {
+      "row": 82,
+      "code": "PE-ORG-082",
+      "name": "Vice-governadoria",
+      "source": "Vice-governadoria",
+      "technicalCode": true
+    }
+  ]
+}

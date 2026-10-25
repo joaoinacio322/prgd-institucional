@@ -7,6 +7,7 @@ import { SESSION_COOKIE } from '../auth/session.js';
 import { transaction } from '../db/database.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
+import { managerAudience, participantAudience } from './event-audience.js';
 export const pagination = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
@@ -44,8 +45,8 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
     const events = Number(
       (
         await db.query(
-          "SELECT count(*)FROM events e WHERE($1::boolean OR(e.status<>'draft'AND(e.audience='all'OR EXISTS(SELECT 1 FROM event_organizations a WHERE a.event_id=e.id AND a.organization_id=$2))))",
-          [staff, ctx.organizationId],
+          `SELECT count(*)FROM events e WHERE($1::boolean OR ${managerAudience('$2', '$3')})`,
+          [staff, ctx.organizationId, ctx.sectorId],
         )
       ).rows[0].count,
     );
@@ -161,11 +162,19 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
   });
   app.get('/api/colaboradores', async (req) => {
     const ctx = await current(db, req),
-      p = pagination.parse(req.query);
+      p = pagination.extend({ eventId: z.string().uuid().optional() }).parse(req.query);
     const rows = (
       await db.query(
-        `SELECT t.id,t.person_id,p.full_name,t.work_email,t.affiliation_verified,t.organization_id,t.sector_id,o.name AS organization_name,s.name AS sector_name FROM participants t JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=t.organization_id JOIN sectors s ON s.id=t.sector_id WHERE t.active AND p.active AND o.active AND s.active AND($1::boolean OR(t.organization_id=$2 AND($3::uuid IS NULL OR t.sector_id=$3)))AND(p.full_name ILIKE $4 OR t.work_email ILIKE $4) ORDER BY p.full_name LIMIT $5 OFFSET $6`,
-        [isGrgd(ctx), ctx.organizationId, ctx.sectorId, '%' + p.q + '%', p.limit + 1, p.offset],
+        `SELECT t.id,t.person_id,p.full_name,t.work_email,t.job_title,t.affiliation_verified,t.organization_id,t.sector_id,o.name AS organization_name,s.name AS sector_name FROM participants t JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=t.organization_id JOIN sectors s ON s.id=t.sector_id WHERE t.active AND p.active AND o.active AND s.active AND($1::boolean OR(t.organization_id=$2 AND($3::uuid IS NULL OR t.sector_id=$3)))AND(p.full_name ILIKE $4 OR t.work_email ILIKE $4) AND ($7::uuid IS NULL OR EXISTS(SELECT 1 FROM events e WHERE e.id=$7 AND ($1::boolean OR ${managerAudience('$2', '$3')}) AND ${participantAudience})) ORDER BY p.full_name,t.id LIMIT $5 OFFSET $6`,
+        [
+          isGrgd(ctx),
+          ctx.organizationId,
+          ctx.sectorId,
+          '%' + p.q + '%',
+          p.limit + 1,
+          p.offset,
+          p.eventId ?? null,
+        ],
       )
     ).rows;
     return page(rows, p.limit, p.offset);
@@ -177,6 +186,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
         email: z.string().trim().email().max(200),
         organizationId: z.string().uuid(),
         sectorId: z.string().uuid(),
+        jobTitle: z.string().trim().max(120).default(''),
       })
       .strict()
       .parse(req.body);
@@ -196,14 +206,40 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
         id = randomUUID();
       await client.query('INSERT INTO people(id,full_name)VALUES($1,$2)', [personId, body.name]);
       await client.query(
-        'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email)VALUES($1,$2,$3,$4,$5)',
-        [id, personId, body.organizationId, body.sectorId, body.email.toLowerCase()],
+        'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email,job_title)VALUES($1,$2,$3,$4,$5,$6)',
+        [id, personId, body.organizationId, body.sectorId, body.email.toLowerCase(), body.jobTitle],
       );
       await audit(client, ctx, 'participant.created', 'participant', id, {
         organizationId: body.organizationId,
         sectorId: body.sectorId,
       });
       return { id };
+    });
+  });
+  app.post('/api/colaboradores/:id/cargo', async (req) => {
+    const id = z
+      .string()
+      .uuid()
+      .parse((req.params as { id: string }).id);
+    const body = z
+      .object({ jobTitle: z.string().trim().max(120) })
+      .strict()
+      .parse(req.body);
+    return mutate(db, req, async (client, ctx) => {
+      const person = (
+        await client.query(
+          `SELECT t.* FROM participants t JOIN sectors s ON s.id=t.sector_id JOIN organizations o ON o.id=t.organization_id WHERE t.id=$1 AND t.active AND s.active AND o.active FOR UPDATE OF t`,
+          [id],
+        )
+      ).rows[0];
+      ensure(person, 404, 'Colaborador não encontrado.');
+      assertScope(ctx, person.organization_id, person.sector_id);
+      await client.query('UPDATE participants SET job_title=$1 WHERE id=$2', [body.jobTitle, id]);
+      await audit(client, ctx, 'participant.job_updated', 'participant', id, {
+        previousJobTitle: person.job_title,
+        jobTitle: body.jobTitle,
+      });
+      return { ok: true };
     });
   });
 }
