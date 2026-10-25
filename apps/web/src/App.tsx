@@ -108,6 +108,7 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
     [view, setView] = useState('overview'),
+    [accessExpanded, setAccessExpanded] = useState(false),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true),
     [mobile, setMobile] = useState(false);
@@ -134,6 +135,7 @@ export default function App() {
     function accessChanged() {
       setCtx(null);
       setView('overview');
+      setAccessExpanded(false);
       void reload();
     }
     window.addEventListener('prgd:access-changed', accessChanged);
@@ -152,6 +154,7 @@ export default function App() {
     try {
       await api('/auth/logout', {});
       setView('overview');
+      setAccessExpanded(false);
       await reload();
     } catch (e) {
       setError((e as Error).message);
@@ -161,12 +164,14 @@ export default function App() {
     try {
       await api('/api/context', { membershipId });
       setView('overview');
+      setAccessExpanded(false);
       await reload();
     } catch (e) {
       setError((e as Error).message);
     }
   }
   function navigate(value: string) {
+    if (navigationLocation(value).group) setAccessExpanded(true);
     setView(value);
     setMobile(false);
   }
@@ -262,7 +267,13 @@ export default function App() {
               </span>
             </div>
             <div className="nav-label">ESPAÇO DE TRABALHO</div>
-            <SidebarNavigation role={ctx.role} view={view} onNavigate={navigate} />
+            <SidebarNavigation
+              role={ctx.role}
+              view={view}
+              expanded={accessExpanded}
+              onToggle={() => setAccessExpanded((value) => !value)}
+              onNavigate={navigate}
+            />
             <div className="sidebar-footer">
               <ShieldCheck size={20} />
               <span>

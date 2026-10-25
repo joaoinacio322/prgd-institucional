@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId } from 'react';
 import {
   Building2,
   CalendarDays,
@@ -50,20 +50,19 @@ export function navigationLocation(view: string) {
 export default function SidebarNavigation({
   role,
   view,
+  expanded,
+  onToggle,
   onNavigate,
 }: {
   role: Context['role'];
   view: string;
+  expanded: boolean;
+  onToggle: () => void;
   onNavigate: (view: string) => void;
 }) {
   const location = navigationLocation(view);
-  const [expanded, setExpanded] = useState(Boolean(location.group));
   const submenuId = useId();
   const allowed = administration.filter((item) => item.roles?.includes(role));
-  useEffect(() => {
-    // Também abre o grupo ao chegar por um atalho dentro de outra tela.
-    if (navigationLocation(view).group) setExpanded(true);
-  }, [view]);
 
   function itemButton(item: NavigationItem, nested = false) {
     return (
@@ -88,7 +87,7 @@ export default function SidebarNavigation({
           className={'nav-group-toggle' + (location.group ? ' group-active' : '')}
           aria-expanded={expanded}
           aria-controls={submenuId}
-          onClick={() => setExpanded((value) => !value)}
+          onClick={onToggle}
         >
           <ShieldCheck size={19} aria-hidden="true" />
           <span>Acessos e segurança</span>
