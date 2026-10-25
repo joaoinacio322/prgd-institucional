@@ -25,6 +25,7 @@ export const actionLabels: Record<string, string> = {
   'membership.renewed': 'Vínculo renovado',
   'organization.created': 'Órgão cadastrado',
   'sector.created': 'Setor cadastrado',
+  'sectors.created_all': 'Setor cadastrado em todos os órgãos',
   'participant.created': 'Colaborador cadastrado',
   'participant.job_updated': 'Cargo do colaborador atualizado',
   'event.created': 'Evento criado',

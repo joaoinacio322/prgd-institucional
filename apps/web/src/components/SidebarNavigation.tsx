@@ -24,7 +24,9 @@ const workspace: NavigationItem[] = [
   { id: 'eventos', name: 'Eventos', icon: CalendarDays },
   { id: 'colaboradores', name: 'Colaboradores', icon: Users },
   { id: 'inscricoes', name: 'Inscrições', icon: ClipboardList },
-  { id: 'orgaos', name: 'Órgãos', icon: Building2 },
+];
+const organizations: NavigationItem[] = [
+  { id: 'orgaos', name: 'Cadastro de órgãos', icon: Building2 },
   { id: 'setores', name: 'Setores', icon: GitBranch },
 ];
 const administration: NavigationItem[] = [
@@ -38,12 +40,16 @@ const personal: NavigationItem[] = [
   { id: 'sessoes', name: 'Minhas sessões', icon: ShieldCheck },
 ];
 export function navigationLocation(view: string) {
-  const item = [...workspace, ...administration, ...personal].find((item) => item.id === view);
+  const item = [...workspace, ...organizations, ...administration, ...personal].find(
+    (item) => item.id === view,
+  );
   return {
     name: item?.name ?? '',
-    group: [...administration, ...personal].some((item) => item.id === view)
-      ? 'Acessos e segurança'
-      : null,
+    group: organizations.some((item) => item.id === view)
+      ? 'Órgãos'
+      : [...administration, ...personal].some((item) => item.id === view)
+        ? 'Acessos e segurança'
+        : null,
   };
 }
 
@@ -52,16 +58,21 @@ export default function SidebarNavigation({
   view,
   expanded,
   onToggle,
+  organizationsExpanded,
+  onToggleOrganizations,
   onNavigate,
 }: {
   role: Context['role'];
   view: string;
   expanded: boolean;
   onToggle: () => void;
+  organizationsExpanded: boolean;
+  onToggleOrganizations: () => void;
   onNavigate: (view: string) => void;
 }) {
   const location = navigationLocation(view);
   const submenuId = useId();
+  const organizationsId = useId();
   const allowed = administration.filter((item) => item.roles?.includes(role));
 
   function itemButton(item: NavigationItem, nested = false) {
@@ -84,7 +95,25 @@ export default function SidebarNavigation({
       <div className="nav-group">
         <button
           type="button"
-          className={'nav-group-toggle' + (location.group ? ' group-active' : '')}
+          className={'nav-group-toggle' + (location.group === 'Órgãos' ? ' group-active' : '')}
+          aria-expanded={organizationsExpanded}
+          aria-controls={organizationsId}
+          onClick={onToggleOrganizations}
+        >
+          <Building2 size={19} aria-hidden="true" />
+          <span>Órgãos</span>
+          <ChevronDown size={15} className="nav-chevron" aria-hidden="true" />
+        </button>
+        <div id={organizationsId} className="nav-submenu" hidden={!organizationsExpanded}>
+          {organizations.map((item) => itemButton(item, true))}
+        </div>
+      </div>
+      <div className="nav-group">
+        <button
+          type="button"
+          className={
+            'nav-group-toggle' + (location.group === 'Acessos e segurança' ? ' group-active' : '')
+          }
           aria-expanded={expanded}
           aria-controls={submenuId}
           onClick={onToggle}

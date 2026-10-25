@@ -109,6 +109,7 @@ export default function App() {
     [ctx, setCtx] = useState<Context | null>(null),
     [view, setView] = useState('overview'),
     [accessExpanded, setAccessExpanded] = useState(false),
+    [organizationsExpanded, setOrganizationsExpanded] = useState(false),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true),
     [mobile, setMobile] = useState(false);
@@ -136,6 +137,7 @@ export default function App() {
       setCtx(null);
       setView('overview');
       setAccessExpanded(false);
+      setOrganizationsExpanded(false);
       void reload();
     }
     window.addEventListener('prgd:access-changed', accessChanged);
@@ -155,6 +157,7 @@ export default function App() {
       await api('/auth/logout', {});
       setView('overview');
       setAccessExpanded(false);
+      setOrganizationsExpanded(false);
       await reload();
     } catch (e) {
       setError((e as Error).message);
@@ -165,13 +168,15 @@ export default function App() {
       await api('/api/context', { membershipId });
       setView('overview');
       setAccessExpanded(false);
+      setOrganizationsExpanded(false);
       await reload();
     } catch (e) {
       setError((e as Error).message);
     }
   }
   function navigate(value: string) {
-    if (navigationLocation(value).group) setAccessExpanded(true);
+    if (navigationLocation(value).group === 'Acessos e segurança') setAccessExpanded(true);
+    if (navigationLocation(value).group === 'Órgãos') setOrganizationsExpanded(true);
     setView(value);
     setMobile(false);
   }
@@ -272,6 +277,8 @@ export default function App() {
               view={view}
               expanded={accessExpanded}
               onToggle={() => setAccessExpanded((value) => !value)}
+              organizationsExpanded={organizationsExpanded}
+              onToggleOrganizations={() => setOrganizationsExpanded((value) => !value)}
               onNavigate={navigate}
             />
             <div className="sidebar-footer">

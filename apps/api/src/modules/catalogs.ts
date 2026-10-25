@@ -8,6 +8,7 @@ import { transaction } from '../db/database.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
 import { managerAudience, participantAudience } from './event-audience.js';
+import { saveSector, sectorBody } from './sector-catalog.js';
 export const pagination = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
@@ -123,32 +124,8 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
     return page(rows, p.limit, p.offset);
   });
   app.post('/api/setores', async (req) => {
-    const body = z
-      .object({ organizationId: z.string().uuid(), name: z.string().trim().min(2).max(120) })
-      .strict()
-      .parse(req.body);
-    return mutate(db, req, async (client, ctx) => {
-      ensure(isGrgd(ctx), 403, 'Cadastro de setores restrito à administração e GRGD.');
-      ensure(
-        (
-          await client.query('SELECT id FROM organizations WHERE id=$1 AND active', [
-            body.organizationId,
-          ])
-        ).rows[0],
-        400,
-        'Órgão inexistente ou inativo.',
-      );
-      const id = randomUUID();
-      await client.query('INSERT INTO sectors(id,organization_id,name)VALUES($1,$2,$3)', [
-        id,
-        body.organizationId,
-        body.name,
-      ]);
-      await audit(client, ctx, 'sector.created', 'sector', id, {
-        organizationId: body.organizationId,
-      });
-      return { id };
-    });
+    const body = sectorBody.parse(req.body);
+    return mutate(db, req, (client, ctx) => saveSector(client, ctx, body));
   });
   app.get('/api/responsaveis', async (req) => {
     const ctx = await current(db, req);
