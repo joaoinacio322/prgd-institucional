@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { CalendarDays, MapPin, Users, Plus, ArrowRight, Clock } from 'lucide-react';
-import { api } from '../api';
-import type { Context, Event, Participant, Organization, Page } from '../types';
+import { api, catalogItems } from '../api';
+import type { Context, Event, Participant, Organization, Sector, Page } from '../types';
 import {
   Modal,
   Form,
@@ -24,6 +24,11 @@ export default function Events({ ctx }: { ctx: Context }) {
     [responsibles, setResponsibles] = useState<{ id: string; full_name: string }[]>([]),
     [audience, setAudience] = useState('all');
   const [participantSearch, setParticipantSearch] = useState('');
+  const [sectors, setSectors] = useState<Sector[]>([]);
+  const [orgIds, setOrgIds] = useState<string[]>([]);
+  const [sectorIds, setSectorIds] = useState<string[]>([]);
+  const [orgSearch, setOrgSearch] = useState('');
+  const [jobs, setJobs] = useState('');
   const requestKeys = useRef(new Map<string, string>());
   const staff = ctx.role !== 'manager';
   useEffect(() => {
@@ -31,7 +36,10 @@ export default function Events({ ctx }: { ctx: Context }) {
     let active = true;
     const timer = setTimeout(() => {
       api<Page<Participant>>(
-        '/api/colaboradores?limit=100&q=' + encodeURIComponent(participantSearch),
+        '/api/colaboradores?limit=100&eventId=' +
+          selected.id +
+          '&q=' +
+          encodeURIComponent(participantSearch),
       )
         .then((d) => {
           if (active) setParticipants(d.items);
@@ -67,7 +75,16 @@ export default function Events({ ctx }: { ctx: Context }) {
   async function newEvent() {
     setError('');
     try {
-      setOrganizations((await api<Page<Organization>>('/api/orgaos?limit=100')).items);
+      const [orgs, availableSectors] = await Promise.all([
+        catalogItems<Organization>('/api/orgaos'),
+        catalogItems<Sector>('/api/setores'),
+      ]);
+      setOrganizations(orgs);
+      setSectors(availableSectors);
+      setOrgIds([]);
+      setSectorIds([]);
+      setOrgSearch('');
+      setJobs('');
       setResponsibles(
         (await api<{ items: { id: string; full_name: string }[] }>('/api/responsaveis')).items,
       );
@@ -91,8 +108,15 @@ export default function Events({ ctx }: { ctx: Context }) {
         capacity: Number(inputValue(data, 'capacity')),
         responsibleId: inputValue(data, 'responsibleId'),
         audience,
-        organizationIds:
-          audience === 'restricted' ? data.getAll('organizationIds').map(String) : [],
+        organizationIds: audience === 'restricted' ? orgIds : [],
+        sectorIds: audience === 'restricted' ? sectorIds : [],
+        jobTitles:
+          audience === 'restricted'
+            ? jobs
+                .split('\n')
+                .map((j) => j.trim())
+                .filter(Boolean)
+            : [],
         status: 'open',
       });
       setCreate(false);
@@ -176,6 +200,9 @@ export default function Events({ ctx }: { ctx: Context }) {
                     : 'Inscrições abertas'
                   : 'Inscrições indisponíveis'}
               </span>
+              <small className="event-audience-label">
+                {e.audience === 'all' ? 'Evento público' : 'Evento restrito'}
+              </small>
               <h2>{e.title}</h2>
               <p>{e.description}</p>
               <div className="event-details">
@@ -218,6 +245,17 @@ export default function Events({ ctx }: { ctx: Context }) {
           <div className="detail-box">
             <span>{formatDate(selected.starts_at)} · Horário de Brasília</span>
             <span>{selected.location}</span>
+            <span>
+              {selected.audience === 'all'
+                ? 'Público: usuários autenticados'
+                : 'Órgãos: ' + selected.audience_organizations?.join(', ')}
+            </span>
+            {Boolean(selected.audience_sectors?.length) && (
+              <span>Setores: {selected.audience_sectors!.join(', ')}</span>
+            )}
+            {Boolean(selected.audience_job_titles?.length) && (
+              <span>Cargos: {selected.audience_job_titles!.join(', ')}</span>
+            )}
             <span>Responsável GRGD: {selected.responsible_name}</span>
             <span>Inscrições até {formatDate(selected.registration_closes_at)}</span>
             <span>{Math.max(0, selected.capacity - selected.occupied)} vagas disponíveis</span>
@@ -236,13 +274,14 @@ export default function Events({ ctx }: { ctx: Context }) {
               </label>
               <label>
                 Colaborador
-                <select name="participantId" required defaultValue="">
+                <select aria-label="Colaborador" name="participantId" required defaultValue="">
                   <option value="" disabled>
                     Selecione quem vai participar
                   </option>
                   {participants.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.full_name} · {p.organization_name}
+                      {p.full_name} · {p.organization_name} · {p.sector_name}
+                      {p.job_title ? ' · ' + p.job_title : ''}
                     </option>
                   ))}
                 </select>
@@ -322,23 +361,109 @@ export default function Events({ ctx }: { ctx: Context }) {
             </div>
             <label>
               Público
-              <select value={audience} onChange={(e) => setAudience(e.target.value)}>
+              <select
+                aria-label="Público"
+                value={audience}
+                onChange={(e) => setAudience(e.target.value)}
+              >
                 <option value="all">Público — usuários autenticados</option>
-                <option value="restricted">Restrito a órgãos selecionados</option>
+                <option value="restricted">Restrito por órgão, setor ou cargo</option>
               </select>
             </label>
             {audience === 'restricted' && (
-              <label>
-                Órgãos elegíveis
-                <select multiple name="organizationIds" required size={4}>
-                  {organizations.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
-                <small>Use Ctrl ou Command para selecionar mais de um.</small>
-              </label>
+              <>
+                <fieldset className="lookup-field">
+                  <legend>Órgãos elegíveis</legend>
+                  <input
+                    type="search"
+                    aria-label="Buscar órgãos do público"
+                    placeholder="Buscar por sigla ou nome"
+                    value={orgSearch}
+                    onChange={(e) => setOrgSearch(e.target.value)}
+                  />
+                  <div className="audience-options">
+                    {organizations
+                      .filter((o) =>
+                        (o.code + ' ' + o.name)
+                          .toLocaleLowerCase()
+                          .includes(orgSearch.toLocaleLowerCase()),
+                      )
+                      .map((o) => (
+                        <label key={o.id}>
+                          <input
+                            type="checkbox"
+                            checked={orgIds.includes(o.id)}
+                            onChange={(e) => {
+                              const updated = e.target.checked
+                                ? [...orgIds, o.id]
+                                : orgIds.filter((id) => id !== o.id);
+                              setOrgIds(updated);
+                              setSectorIds((old) =>
+                                old.filter((id) =>
+                                  sectors.some(
+                                    (s) => s.id === id && updated.includes(s.organization_id),
+                                  ),
+                                ),
+                              );
+                            }}
+                          />
+                          <span>
+                            <strong>{o.code}</strong> · {o.name}
+                          </span>
+                        </label>
+                      ))}
+                  </div>
+                  <small>{orgIds.length} órgão(s) selecionado(s). Selecione ao menos um.</small>
+                </fieldset>
+                <fieldset className="lookup-field">
+                  <legend>Setores elegíveis (opcional)</legend>
+                  <p className="field-help">
+                    Sem seleção, todos os setores dos órgãos escolhidos. Ao selecionar, somente os
+                    setores marcados poderão participar.
+                  </p>
+                  <div className="audience-options">
+                    {sectors
+                      .filter((s) => orgIds.includes(s.organization_id))
+                      .map((s) => (
+                        <label key={s.id}>
+                          <input
+                            type="checkbox"
+                            checked={sectorIds.includes(s.id)}
+                            onChange={(e) =>
+                              setSectorIds((old) =>
+                                e.target.checked ? [...old, s.id] : old.filter((id) => id !== s.id),
+                              )
+                            }
+                          />
+                          <span>
+                            {s.name} · {s.organization_name}
+                          </span>
+                        </label>
+                      ))}
+                    {!sectors.some((s) => orgIds.includes(s.organization_id)) && (
+                      <p className="field-help">
+                        Selecione os órgãos. Os setores precisam estar cadastrados.
+                      </p>
+                    )}
+                  </div>
+                </fieldset>
+                <label>
+                  Cargos elegíveis (opcional)
+                  <textarea
+                    aria-label="Cargos elegíveis (opcional)"
+                    value={jobs}
+                    onChange={(e) => setJobs(e.target.value)}
+                    placeholder={'Um cargo por linha. Ex.: Analista de TIC'}
+                    maxLength={6050}
+                  />
+                </label>
+                <p className="field-help">
+                  Os critérios se acumulam: órgão, setor selecionado e cargo informado. O cargo deve
+                  corresponder ao cadastro do colaborador, sem diferenciar maiúsculas e minúsculas.
+                  Em branco permite todos os cargos. A inscrição restrita é feita pela gestão para
+                  colaboradores com órgão validado.
+                </p>
+              </>
             )}
           </Form>
         </Modal>

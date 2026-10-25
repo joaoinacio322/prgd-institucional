@@ -29,7 +29,7 @@ Pedidos antigos e decisões do lote 006 são preservados. Um pedido legado pende
 - Vagas, período, duplicação por pessoa e cancelamento são conferidos no banco. Inscrições pessoais e gerenciais disputam o mesmo limite de vagas.
 - O formulário de evento identifica a opção **Público — usuários autenticados**. Público aqui significa disponível aos usuários autenticados do sistema, não inscrição anônima na internet.
 
-O público restrito por órgão já existente continua no painel de gestão. A configuração detalhada de públicos por setor/cargo pertence à evolução do módulo de eventos; nenhum evento marcado como restrito é mostrado na área comum.
+O painel de gestão permite definir público restrito por órgão, setor e cargo. Consulte [o roteiro do módulo de eventos e dos órgãos reais](orgaos-e-publico-eventos.md). Nenhum evento marcado como restrito é mostrado na área comum.
 
 ## Como os administradores vão logar
 

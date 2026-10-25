@@ -243,7 +243,11 @@ export default function App() {
         />
       ) : (
         <div className="app-shell">
-          <aside className={'sidebar ' + (mobile ? 'open' : '')}>
+          <aside
+            className={'sidebar ' + (mobile ? 'open' : '')}
+            aria-label="Menu lateral"
+            tabIndex={0}
+          >
             <a
               href="#"
               onClick={(e) => {

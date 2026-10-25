@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Users, Building2, GitBranch } from 'lucide-react';
-import { api } from '../api';
+import { api, catalogItems } from '../api';
 import type { Context, Organization, Sector, Participant, Page } from '../types';
 import { Modal, Form, inputValue, ErrorNotice, Success, Empty } from '../components/Interface';
 type CatalogRow = Record<string, string> & { affiliation_verified?: boolean };
@@ -21,6 +21,7 @@ export default function Catalogs({
     [organizations, setOrganizations] = useState<Organization[]>([]),
     [sectors, setSectors] = useState<Sector[]>([]),
     [org, setOrg] = useState(ctx.organizationId);
+  const [jobPerson, setJobPerson] = useState<CatalogRow | null>(null);
   const canCreate = kind === 'colaboradores' || ctx.role !== 'manager';
   async function load(offset = 0) {
     setError('');
@@ -46,12 +47,11 @@ export default function Catalogs({
     setError('');
     try {
       if (kind !== 'orgaos') {
-        const data = await api<Page<Organization>>('/api/orgaos?limit=100');
-        setOrganizations(data.items);
-        setOrg(ctx.role === 'manager' ? ctx.organizationId : data.items[0]?.id || '');
+        const items = await catalogItems<Organization>('/api/orgaos');
+        setOrganizations(items);
+        setOrg(ctx.role === 'manager' ? ctx.organizationId : items[0]?.id || '');
       }
-      if (kind === 'colaboradores')
-        setSectors((await api<Page<Sector>>('/api/setores?limit=100')).items);
+      if (kind === 'colaboradores') setSectors(await catalogItems<Sector>('/api/setores'));
       setModal(true);
     } catch (e) {
       setError((e as Error).message);
@@ -72,6 +72,7 @@ export default function Catalogs({
                 sectorId: inputValue(data, 'sectorId'),
                 name: inputValue(data, 'name'),
                 email: inputValue(data, 'email'),
+                jobTitle: inputValue(data, 'jobTitle'),
               },
       );
       setModal(false);
@@ -106,7 +107,7 @@ export default function Catalogs({
           </button>
         )}
       </div>
-      <ErrorNotice message={!modal ? error : ''} />
+      <ErrorNotice message={!modal && !jobPerson ? error : ''} />
       <Success message={success} />
       <div className="panel">
         <div className="toolbar">
@@ -128,6 +129,8 @@ export default function Catalogs({
                   <>
                     <th>Setor</th>
                     <th>E-mail de trabalho</th>
+                    <th>Cargo</th>
+                    <th>Ações</th>
                   </>
                 )}
               </tr>
@@ -151,6 +154,18 @@ export default function Catalogs({
                     <>
                       <td>{r.sector_name}</td>
                       <td>{r.work_email}</td>
+                      <td>{r.job_title || 'Não informado'}</td>
+                      <td>
+                        <button
+                          className="text-button"
+                          onClick={() => {
+                            setError('');
+                            setJobPerson(r);
+                          }}
+                        >
+                          Definir cargo
+                        </button>
+                      </td>
                     </>
                   )}
                 </tr>
@@ -165,6 +180,42 @@ export default function Catalogs({
           </button>
         )}
       </div>
+      {jobPerson && (
+        <Modal title="Definir cargo do colaborador" onClose={() => setJobPerson(null)}>
+          <p className="modal-description">
+            {jobPerson.full_name} · {jobPerson.organization_name}
+          </p>
+          <ErrorNotice message={error} />
+          <Form
+            busy={busy}
+            onSubmit={async (data) => {
+              setBusy(true);
+              setError('');
+              try {
+                await api('/api/colaboradores/' + jobPerson.id + '/cargo', {
+                  jobTitle: inputValue(data, 'jobTitle'),
+                });
+                setJobPerson(null);
+                setSuccess('Cargo atualizado.');
+                await load();
+              } catch (e) {
+                setError((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <label>
+              Cargo
+              <input name="jobTitle" maxLength={120} defaultValue={jobPerson.job_title || ''} />
+            </label>
+            <p className="field-help">
+              O cargo será usado nas próximas inscrições em eventos restritos. Deixe em branco para
+              remover.
+            </p>
+          </Form>
+        </Modal>
+      )}
       {modal && (
         <Modal
           title={
@@ -223,6 +274,10 @@ export default function Catalogs({
                         </option>
                       ))}
                   </select>
+                </label>
+                <label>
+                  Cargo (opcional)
+                  <input name="jobTitle" maxLength={120} />
                 </label>
                 <label>
                   E-mail de trabalho

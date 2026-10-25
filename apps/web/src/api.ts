@@ -54,3 +54,17 @@ export async function exportRegistrations(body: Record<string, string>) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** Carrega todas as páginas de um catálogo usado em seletores, sem cortar em 100 itens. */
+export async function catalogItems<T>(path: string): Promise<T[]> {
+  const items: T[] = [];
+  let offset: number | null = 0;
+  while (offset !== null) {
+    const result: { items: T[]; nextOffset: number | null } = await api(
+      path + (path.includes('?') ? '&' : '?') + 'limit=100&offset=' + offset,
+    );
+    items.push(...result.items);
+    offset = result.nextOffset;
+  }
+  return items;
+}

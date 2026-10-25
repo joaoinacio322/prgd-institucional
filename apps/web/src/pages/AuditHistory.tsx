@@ -26,6 +26,7 @@ export const actionLabels: Record<string, string> = {
   'organization.created': 'Órgão cadastrado',
   'sector.created': 'Setor cadastrado',
   'participant.created': 'Colaborador cadastrado',
+  'participant.job_updated': 'Cargo do colaborador atualizado',
   'event.created': 'Evento criado',
   'registration.confirmed': 'Inscrição confirmada',
   'registration.cancelled': 'Inscrição cancelada',

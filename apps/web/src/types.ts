@@ -38,6 +38,7 @@ export type Sector = {
 };
 export type Participant = {
   affiliation_verified?: boolean;
+  job_title: string;
   id: string;
   person_id: string;
   full_name: string;
@@ -60,6 +61,9 @@ export type Event = {
   status: string;
   audience: string;
   responsible_name: string;
+  audience_organizations?: string[];
+  audience_sectors?: string[];
+  audience_job_titles?: string[];
 };
 export type Registration = {
   id: string;

@@ -106,3 +106,5 @@ A equipe precisa homologar o login institucional, executar os testes em PostgreS
 
 Os componentes utilizados conservam suas próprias licenças. A licença e a titularidade do código da PRGD devem ser definidas pela instituição antes de qualquer distribuição pública.
 
+
+- [Órgãos reais, retirada dos fictícios e público dos eventos (migrações 008–010)](docs/orgaos-e-publico-eventos.md)
