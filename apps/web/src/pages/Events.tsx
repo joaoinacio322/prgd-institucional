@@ -274,7 +274,7 @@ export default function Events({ ctx }: { ctx: Context }) {
               </label>
               <label>
                 Colaborador
-                <select name="participantId" required defaultValue="">
+                <select aria-label="Colaborador" name="participantId" required defaultValue="">
                   <option value="" disabled>
                     Selecione quem vai participar
                   </option>
