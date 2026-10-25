@@ -204,6 +204,10 @@ try {
   await dialog
     .getByLabel('Selecionar pessoa com identidade de login', { exact: true })
     .selectOption({ label: 'Operador piloto fictício' });
+  await dialog
+    .getByRole('group', { name: 'Órgão autorizado', exact: true })
+    .getByLabel('Buscar por nome')
+    .fill('AURORA');
   const org = dialog.getByLabel('Selecionar órgão autorizado', { exact: true });
   await org.locator('option').filter({ hasText: 'AURORA' }).waitFor({ state: 'attached' });
   await org.selectOption(ids.aurora);
@@ -455,6 +459,10 @@ try {
       .fill('google-ui@example.com');
     await googlePage.getByLabel('Matrícula (se houver)', { exact: true }).fill('CAD-123');
     await googlePage
+      .getByRole('group', { name: 'Órgão de atuação', exact: true })
+      .getByLabel('Buscar por nome')
+      .fill('AURORA');
+    await googlePage
       .getByLabel('Selecionar órgão de atuação', { exact: true })
       .selectOption(ids.aurora);
     await googlePage
@@ -515,6 +523,10 @@ try {
       await review
         .getByLabel('Selecionar pessoa indicada', { exact: true })
         .selectOption(account.person_id);
+      await review
+        .getByRole('group', { name: 'Órgão autorizado', exact: true })
+        .getByLabel('Buscar por nome')
+        .fill('AURORA');
       await review
         .getByLabel('Selecionar órgão autorizado', { exact: true })
         .selectOption(ids.aurora);
