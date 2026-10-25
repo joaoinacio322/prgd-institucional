@@ -849,6 +849,12 @@ try {
     await sectorPage.getByLabel('Buscar cadastros').fill(sectorName);
     await sectorPage.waitForFunction(() => document.querySelectorAll('tbody tr').length === 1);
     assert.match(await sectorPage.locator('tbody').innerText(), /Órgão Aurora/);
+    await sectorPage.waitForFunction(
+      () => document.querySelector('.sidebar')!.getBoundingClientRect().right <= 1,
+    );
+    assert.ok(
+      await sectorPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
     await sectorPage.screenshot({ path: output + '/setores-gestor-mobile.png', fullPage: true });
   } finally {
     await sectorContext.close();
