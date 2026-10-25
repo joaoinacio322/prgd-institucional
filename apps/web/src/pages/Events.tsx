@@ -361,7 +361,11 @@ export default function Events({ ctx }: { ctx: Context }) {
             </div>
             <label>
               Público
-              <select value={audience} onChange={(e) => setAudience(e.target.value)}>
+              <select
+                aria-label="Público"
+                value={audience}
+                onChange={(e) => setAudience(e.target.value)}
+              >
                 <option value="all">Público — usuários autenticados</option>
                 <option value="restricted">Restrito por órgão, setor ou cargo</option>
               </select>
