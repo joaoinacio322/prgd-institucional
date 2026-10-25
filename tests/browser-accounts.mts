@@ -577,7 +577,12 @@ try {
     await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await enter(page, 'Administração PRGD');
+  // A sessão administrativa deve continuar válida após a transferência para a ATI.
+  await page.goto(base);
+  await page
+    .locator('.workspace')
+    .getByText('Agência Estadual de Tecnologia da Informação', { exact: true })
+    .waitFor();
   await page.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Órgãos', exact: true }).click();
   await page.getByLabel('Buscar cadastros').fill('fictício');
