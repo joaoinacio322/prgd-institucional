@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Plus, Users, Building2, GitBranch } from 'lucide-react';
+import { useEffect, useState, useRef } from 'react';
+import { Plus } from 'lucide-react';
 import { api, catalogItems } from '../api';
-import type { Context, Organization, Sector, Participant, Page } from '../types';
+import type { Context, Organization, Sector, Page } from '../types';
 import { Modal, Form, inputValue, ErrorNotice, Success, Empty } from '../components/Interface';
+import SectorCreate from '../components/SectorCreate';
 type CatalogRow = Record<string, string> & { affiliation_verified?: boolean };
 export default function Catalogs({
   kind,
@@ -21,18 +22,26 @@ export default function Catalogs({
     [organizations, setOrganizations] = useState<Organization[]>([]),
     [sectors, setSectors] = useState<Sector[]>([]),
     [org, setOrg] = useState(ctx.organizationId);
+  const [organizationFilter, setOrganizationFilter] = useState('');
+  const [revision, setRevision] = useState(0);
   const [jobPerson, setJobPerson] = useState<CatalogRow | null>(null);
+  const generation = useRef(0);
   const canCreate = kind === 'colaboradores' || ctx.role !== 'manager';
   async function load(offset = 0) {
+    const ticket = ++generation.current;
     setError('');
     try {
       const data = await api<Page<CatalogRow>>(
-        `/api/${kind}?limit=50&offset=${offset}&q=${encodeURIComponent(search)}`,
+        `/api/${kind}?limit=50&offset=${offset}&q=${encodeURIComponent(search)}` +
+          (kind === 'setores' && organizationFilter
+            ? '&organizationId=' + encodeURIComponent(organizationFilter)
+            : ''),
       );
+      if (ticket !== generation.current) return;
       setRows((old) => (offset ? [...old, ...data.items] : data.items));
       setNext(data.nextOffset);
     } catch (e) {
-      setError((e as Error).message);
+      if (ticket === generation.current) setError((e as Error).message);
     }
   }
   useEffect(() => {
@@ -42,9 +51,28 @@ export default function Catalogs({
   }, [kind]);
   useEffect(() => {
     void load();
-  }, [kind, search]);
+    return () => {
+      generation.current++;
+    };
+  }, [kind, search, organizationFilter, revision]);
+  useEffect(() => {
+    if (kind !== 'setores') return;
+    let active = true;
+    catalogItems<Organization>('/api/orgaos')
+      .then((items) => {
+        if (active) setOrganizations(items);
+      })
+      .catch((e) => active && setError((e as Error).message));
+    return () => {
+      active = false;
+    };
+  }, [kind]);
   async function open() {
     setError('');
+    if (kind === 'setores') {
+      setModal(true);
+      return;
+    }
     try {
       if (kind !== 'orgaos') {
         const items = await catalogItems<Organization>('/api/orgaos');
@@ -65,15 +93,13 @@ export default function Catalogs({
         `/api/${kind}`,
         kind === 'orgaos'
           ? { code: inputValue(data, 'code'), name: inputValue(data, 'name') }
-          : kind === 'setores'
-            ? { organizationId: org, name: inputValue(data, 'name') }
-            : {
-                organizationId: org,
-                sectorId: inputValue(data, 'sectorId'),
-                name: inputValue(data, 'name'),
-                email: inputValue(data, 'email'),
-                jobTitle: inputValue(data, 'jobTitle'),
-              },
+          : {
+              organizationId: org,
+              sectorId: inputValue(data, 'sectorId'),
+              name: inputValue(data, 'name'),
+              email: inputValue(data, 'email'),
+              jobTitle: inputValue(data, 'jobTitle'),
+            },
       );
       setModal(false);
       setSuccess('Cadastro salvo.');
@@ -117,6 +143,22 @@ export default function Catalogs({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          {kind === 'setores' && (
+            <select
+              aria-label="Filtrar setores por órgão"
+              value={organizationFilter}
+              onChange={(e) => setOrganizationFilter(e.target.value)}
+            >
+              <option value="">
+                {ctx.role === 'manager' ? 'Todos os setores do meu acesso' : 'Todos os órgãos'}
+              </option>
+              {organizations.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.code} · {o.name}
+                </option>
+              ))}
+            </select>
+          )}
           <span>Até 50 registros por página</span>
         </div>
         <div className="table-scroll">
@@ -216,15 +258,21 @@ export default function Catalogs({
           </Form>
         </Modal>
       )}
-      {modal && (
+      {modal && kind === 'setores' && (
+        <SectorCreate
+          initialOrganizationId={organizationFilter}
+          onClose={() => setModal(false)}
+          onSaved={(message, organizationId) => {
+            setModal(false);
+            setSuccess(message);
+            setOrganizationFilter(organizationId);
+            setRevision((old) => old + 1);
+          }}
+        />
+      )}
+      {modal && kind !== 'setores' && (
         <Modal
-          title={
-            kind === 'orgaos'
-              ? 'Novo órgão'
-              : kind === 'setores'
-                ? 'Novo setor'
-                : 'Novo colaborador'
-          }
+          title={kind === 'orgaos' ? 'Novo órgão' : 'Novo colaborador'}
           onClose={() => setModal(false)}
         >
           <ErrorNotice message={error} />
@@ -256,7 +304,7 @@ export default function Catalogs({
             )}
             <label>
               {kind === 'colaboradores' ? 'Nome completo' : 'Nome'}
-              <input name="name" required minLength={kind === 'setores' ? 2 : 3} maxLength={150} />
+              <input name="name" required minLength={3} maxLength={150} />
             </label>
             {kind === 'colaboradores' && (
               <>

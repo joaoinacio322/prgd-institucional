@@ -71,6 +71,17 @@ async function navigateAccess(p: any, name: string) {
   const sidebar = await accessMenu(p);
   await sidebar.getByRole('button', { name, exact: true }).click();
 }
+async function navigateOrganization(p: any, name: string) {
+  const sidebar = p.getByLabel('Menu lateral', { exact: true });
+  if (
+    !(await sidebar.getAttribute('class'))!.includes('open') &&
+    (await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible())
+  )
+    await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+  const toggle = sidebar.getByRole('button', { name: 'Órgãos', exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await sidebar.getByRole('button', { name, exact: true }).click();
+}
 async function alignedChrome(p: any, mobile = false) {
   const bounds = await p.evaluate(() => {
     const bar = document.querySelector('.government-bar')!.getBoundingClientRect();
@@ -100,7 +111,16 @@ try {
   const nav = sidebar.getByRole('navigation', { name: 'Navegação principal' });
   const accessToggle = nav.getByRole('button', { name: 'Acessos e segurança', exact: true });
   assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
-  assert.equal(await nav.getByRole('button').count(), 7);
+  assert.equal(await nav.getByRole('button').count(), 6);
+  const organizationToggle = nav.getByRole('button', { name: 'Órgãos', exact: true });
+  assert.equal(await organizationToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await nav.getByRole('button', { name: 'Setores', exact: true }).count(), 0);
+  await organizationToggle.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await organizationToggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(await nav.getByRole('button', { name: 'Setores', exact: true }).count(), 1);
+  assert.equal(await nav.locator(':scope > button').filter({ hasText: 'Setores' }).count(), 0);
+  await organizationToggle.click();
   assert.equal(
     await nav
       .getByRole('button', { name: 'Solicitações de acesso', exact: true, includeHidden: true })
@@ -108,7 +128,7 @@ try {
     0,
   );
   // Reproduz a imagem enviada: rolagem da página de órgãos, não somente do menu.
-  await nav.getByRole('button', { name: 'Órgãos', exact: true }).click();
+  await navigateOrganization(page, 'Cadastro de órgãos');
   await page.locator('tbody tr').first().waitFor();
   await page.mouse.move(1000, 450);
   await page.mouse.wheel(0, 1000);
@@ -726,6 +746,113 @@ try {
     await googleContext.close();
     await googleApp.close();
   }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await navigateOrganization(page, 'Setores');
+  await page.getByRole('heading', { name: 'Setores', exact: true }).waitFor();
+  assert.equal(
+    await page.getByRole('button', { name: 'Setores', exact: true }).getAttribute('aria-current'),
+    'page',
+  );
+  assert.match(await page.getByLabel('Localização atual').innerText(), /Órgãos/);
+  await page.getByLabel('Filtrar setores por órgão').selectOption(ids.aurora);
+  await page.getByRole('button', { name: 'Novo setor', exact: true }).click();
+  let sectorDialog = page.getByRole('dialog');
+  await sectorDialog
+    .getByLabel('Órgão de destino', { exact: true })
+    .locator('option[value="' + ids.aurora + '"]')
+    .waitFor({ state: 'attached' });
+  assert.equal(
+    await sectorDialog.getByLabel('Órgão de destino', { exact: true }).inputValue(),
+    ids.aurora,
+  );
+  const sectorName = 'Relacionamento institucional de QA';
+  await sectorDialog.getByLabel('Nome do setor', { exact: true }).fill(sectorName);
+  await sectorDialog.getByRole('button', { name: 'Salvar setor', exact: true }).click();
+  await page.getByText('Setor cadastrado no órgão selecionado.', { exact: true }).waitFor();
+  const one = (
+    await pools.owner.query('SELECT id,organization_id FROM sectors WHERE name=$1', [sectorName])
+  ).rows;
+  assert.equal(one.length, 1);
+  assert.equal(one[0].organization_id, ids.aurora);
+  await page.getByRole('button', { name: 'Novo setor', exact: true }).click();
+  sectorDialog = page.getByRole('dialog');
+  await sectorDialog.getByLabel('Órgão de destino', { exact: true }).selectOption('all');
+  await sectorDialog.getByLabel('Nome do setor', { exact: true }).fill(sectorName);
+  await sectorDialog
+    .getByRole('button', { name: 'Revisar cadastro em todos', exact: true })
+    .click();
+  await page
+    .getByRole('heading', { name: 'Confirmar cadastro em todos os órgãos', exact: true })
+    .waitFor();
+  assert.equal(
+    (await pools.owner.query('SELECT id FROM sectors WHERE name=$1', [sectorName])).rows.length,
+    1,
+  );
+  await sectorDialog.getByRole('button', { name: 'Voltar e ajustar', exact: true }).click();
+  assert.equal(
+    await sectorDialog.getByLabel('Nome do setor', { exact: true }).inputValue(),
+    sectorName,
+  );
+  assert.equal(
+    await sectorDialog.getByLabel('Órgão de destino', { exact: true }).inputValue(),
+    'all',
+  );
+  await sectorDialog
+    .getByRole('button', { name: 'Revisar cadastro em todos', exact: true })
+    .click();
+  await sectorDialog.screenshot({ path: output + '/revisao-setor-todos.png' });
+  const totalOrganizations = Number(
+    (await pools.owner.query('SELECT count(*) FROM organizations WHERE active')).rows[0].count,
+  );
+  await sectorDialog
+    .getByRole('button', { name: 'Confirmar cadastro em todos', exact: true })
+    .click();
+  await page
+    .getByText('Setores criados: ' + (totalOrganizations - 1) + '. Cadastros já existentes: 1.', {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(
+    (await pools.owner.query('SELECT id FROM sectors WHERE name=$1', [sectorName])).rows.length,
+    totalOrganizations,
+  );
+  assert.equal(
+    (
+      await pools.owner.query('SELECT id FROM sectors WHERE name=$1 AND organization_id=$2', [
+        sectorName,
+        ids.aurora,
+      ])
+    ).rows[0].id,
+    one[0].id,
+  );
+  await page.getByLabel('Filtrar setores por órgão').selectOption(ids.horizonte);
+  await page.getByLabel('Buscar cadastros').fill(sectorName);
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('tbody tr').length === 1 &&
+      document.querySelector('tbody')!.textContent!.includes('Horizonte'),
+  );
+  await page.screenshot({ path: output + '/setores-por-orgao.png', fullPage: true });
+  // O gestor continua vendo apenas os setores autorizados e não recebe ação de cadastro.
+  const sectorContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const sectorPage = await sectorContext.newPage();
+  sectorPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
+  try {
+    await enter(sectorPage, 'Rafael — gestor Aurora');
+    await sectorPage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+    await navigateOrganization(sectorPage, 'Setores');
+    await sectorPage.getByRole('heading', { name: 'Setores', exact: true }).waitFor();
+    assert.equal(
+      await sectorPage.getByRole('button', { name: 'Novo setor', exact: true }).count(),
+      0,
+    );
+    await sectorPage.getByLabel('Buscar cadastros').fill(sectorName);
+    await sectorPage.waitForFunction(() => document.querySelectorAll('tbody tr').length === 1);
+    assert.match(await sectorPage.locator('tbody').innerText(), /Órgão Aurora/);
+    await sectorPage.screenshot({ path: output + '/setores-gestor-mobile.png', fullPage: true });
+  } finally {
+    await sectorContext.close();
+  }
   await pools.owner.query(
     await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),
   );
@@ -737,7 +864,7 @@ try {
     .getByText('Agência Estadual de Tecnologia da Informação', { exact: true })
     .waitFor();
   await page.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Órgãos', exact: true }).click();
+  await navigateOrganization(page, 'Cadastro de órgãos');
   await page.getByLabel('Buscar cadastros').fill('fictício');
   await page.getByText('Nenhum registro encontrado.', { exact: true }).waitFor();
   await page.getByLabel('Buscar cadastros').fill('ATI');
