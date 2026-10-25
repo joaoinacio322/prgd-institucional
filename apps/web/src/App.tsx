@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
-  LayoutDashboard,
   CalendarDays,
   Users,
   Building2,
-  GitBranch,
   ClipboardList,
   ShieldCheck,
-  History,
   LogOut,
   Menu,
   X,
@@ -27,22 +24,7 @@ import Sessions from './pages/Sessions';
 import MyRegistration from './pages/MyRegistration';
 import EventArea from './pages/EventArea';
 import NsiManagers from './pages/NsiManagers';
-import RegistrationRequests from './pages/RegistrationRequests';
-const navigation = [
-  { id: 'overview', name: 'Visão geral', icon: LayoutDashboard },
-  { id: 'eventos', name: 'Eventos', icon: CalendarDays },
-  { id: 'colaboradores', name: 'Colaboradores', icon: Users },
-  { id: 'inscricoes', name: 'Inscrições', icon: ClipboardList },
-  { id: 'orgaos', name: 'Órgãos', icon: Building2 },
-  { id: 'setores', name: 'Setores', icon: GitBranch },
-  { id: 'vinculos', name: 'Vínculos e permissões', icon: ShieldCheck },
-  { id: 'contas', name: 'Contas de acesso', icon: Users },
-  { id: 'solicitacoes', name: 'Solicitações de acesso', icon: ClipboardList },
-  { id: 'cadastro', name: 'Meu cadastro', icon: Users },
-  { id: 'gestores-nsi', name: 'Gestores de NSI', icon: ShieldCheck },
-  { id: 'auditoria', name: 'Histórico de ações', icon: History },
-  { id: 'sessoes', name: 'Minhas sessões', icon: ShieldCheck },
-];
+import SidebarNavigation, { navigationLocation } from './components/SidebarNavigation';
 function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) => void }) {
   const [summary, setSummary] = useState<{
       participants: number;
@@ -188,7 +170,7 @@ export default function App() {
     setView(value);
     setMobile(false);
   }
-  const admin = ctx?.role === 'admin';
+  const currentLocation = navigationLocation(view);
   return (
     <>
       <GovernmentBar />
@@ -244,6 +226,7 @@ export default function App() {
       ) : (
         <div className="app-shell">
           <aside
+            id="workspace-sidebar"
             className={'sidebar ' + (mobile ? 'open' : '')}
             aria-label="Menu lateral"
             tabIndex={0}
@@ -279,25 +262,7 @@ export default function App() {
               </span>
             </div>
             <div className="nav-label">ESPAÇO DE TRABALHO</div>
-            <nav aria-label="Navegação principal">
-              {navigation
-                .filter(
-                  (n) =>
-                    (admin ||
-                      !['vinculos', 'auditoria', 'contas', 'solicitacoes'].includes(n.id)) &&
-                    (n.id !== 'gestores-nsi' || ctx.role !== 'manager'),
-                )
-                .map((n) => (
-                  <button
-                    className={view === n.id ? 'active' : ''}
-                    key={n.id}
-                    onClick={() => navigate(n.id)}
-                  >
-                    <n.icon size={19} />
-                    {n.name}
-                  </button>
-                ))}
-            </nav>
+            <SidebarNavigation role={ctx.role} view={view} onNavigate={navigate} />
             <div className="sidebar-footer">
               <ShieldCheck size={20} />
               <span>
@@ -313,13 +278,30 @@ export default function App() {
               <button
                 className="menu-toggle icon"
                 aria-label="Abrir menu"
+                aria-expanded={mobile}
+                aria-controls="workspace-sidebar"
                 onClick={() => setMobile(true)}
               >
                 <Menu />
               </button>
-              <span className="breadcrumb">
-                {ctx.role === 'manager' ? 'Painel do Órgão' : 'Painel Gerencial'} <span>/</span>{' '}
-                {navigation.find((n) => n.id === view)?.name}
+              <span className="breadcrumb" aria-label="Localização atual">
+                <span className="breadcrumb-path">
+                  {ctx.role === 'manager' ? 'Painel do Órgão' : 'Painel Gerencial'}
+                  <span aria-hidden="true">/</span>
+                  {currentLocation.group && (
+                    <>
+                      {currentLocation.group}
+                      <span aria-hidden="true">/</span>
+                    </>
+                  )}
+                </span>
+                <span
+                  className="breadcrumb-current"
+                  aria-current="page"
+                  title={currentLocation.name}
+                >
+                  {currentLocation.name}
+                </span>
               </span>
               <div className="user-menu">
                 <span>
@@ -377,12 +359,6 @@ export default function App() {
                 <MyRegistration key={ctx.personId} onRefreshAccess={reload} />
               ) : view === 'gestores-nsi' ? (
                 <NsiManagers key={ctx.membershipId} authMode={session.authMode} />
-              ) : view === 'solicitacoes' ? (
-                <RegistrationRequests
-                  key={ctx.membershipId}
-                  personId={ctx.personId}
-                  authMode={session.authMode}
-                />
               ) : view === 'sessoes' ? (
                 <Sessions
                   key={ctx.membershipId}
