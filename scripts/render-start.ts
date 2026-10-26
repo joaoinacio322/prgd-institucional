@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { Pool } from 'pg';
 import { readConfig } from '../apps/api/src/config.js';
 import { migrate } from '../apps/api/src/db/migrate.js';
+import { bootstrapRenderAdmin } from './bootstrap-render-admin.js';
 
 if (process.env.RENDER !== 'true') throw Error('Inicialização exclusiva do Render.');
 const ownerUrl = process.env.MIGRATION_DATABASE_URL;
@@ -48,6 +49,23 @@ try {
   if (owned.length) throw Error('O runtime não pode ser proprietário de tabelas.');
   await db.query(await readFile('db/roles.sql', 'utf8'));
   console.log('Migrações aplicadas e permissões limitadas conferidas.');
+  // Opt-in de uma única operação, nunca por e-mail público de cadastro ou primeiro login.
+  const bootstrapKeys = [
+    'PRGD_BOOTSTRAP_ADMIN_EMAIL',
+    'PRGD_BOOTSTRAP_ADMIN_ORG_CODE',
+    'PRGD_BOOTSTRAP_ADMIN_CONFIRM',
+  ] as const;
+  if (bootstrapKeys.some((key) => process.env[key] !== undefined && process.env[key] !== '')) {
+    const [email, orgCode, confirmation] = bootstrapKeys.map((key) => process.env[key]);
+    if (!email || !orgCode || confirmation !== 'CONFIRMAR_BOOTSTRAP_UNICO')
+      throw Error('Bootstrap administrativo incompleto ou não confirmado no Environment.');
+    const result = await bootstrapRenderAdmin(db, email, orgCode);
+    console.log(
+      result === 'created'
+        ? 'Primeiro administrador habilitado com auditoria.'
+        : 'Bootstrap administrativo já registrado; nenhum acesso foi alterado.',
+    );
+  }
 } finally {
   await db.query('SELECT pg_advisory_unlock(73002102)').catch(() => {});
   await db.end();
@@ -63,6 +81,9 @@ const env: NodeJS.ProcessEnv = {
   DATABASE_URL: connection.toString(),
 };
 delete env.MIGRATION_DATABASE_URL;
+delete env.PRGD_BOOTSTRAP_ADMIN_EMAIL;
+delete env.PRGD_BOOTSTRAP_ADMIN_ORG_CODE;
+delete env.PRGD_BOOTSTRAP_ADMIN_CONFIRM;
 const child = spawn(process.execPath, ['dist/api/server.js'], { env, stdio: 'inherit' });
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => child.kill(signal));
 child.once('error', () => {
