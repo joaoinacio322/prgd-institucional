@@ -65,6 +65,7 @@ async function accessMenu(p: any) {
 }
 async function navigateAccess(p: any, name: string) {
   if ((await p.getByLabel('Menu lateral', { exact: true }).count()) === 0) {
+    await p.locator('.common-settings summary').click();
     await p.getByRole('button', { name, exact: true }).click();
     return;
   }
@@ -339,8 +340,8 @@ try {
   await navigateAccess(operatorPage, 'Minhas sessões');
   await operatorPage.getByRole('heading', { name: 'Minhas sessões', exact: true }).waitFor();
   await operatorPage.getByText('Esta sessão', { exact: true }).waitFor();
-  await operatorPage.getByRole('button', { name: 'Voltar aos eventos' }).click();
-  await operatorPage.getByRole('button', { name: 'Sair', exact: true }).click();
+  await operatorPage.getByRole('button', { name: 'Eventos públicos' }).click();
+  await operatorPage.getByRole('button', { name: 'Sair do sistema', exact: true }).click();
   await accessToggle.click();
   assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
   await page.getByRole('button', { name: 'Gerenciar vínculos e permissões' }).click();
@@ -621,10 +622,20 @@ try {
       await googlePage.getByText('Oficina de jornadas — Órgão Aurora', { exact: true }).count(),
       0,
     );
-    await googlePage.getByRole('button', { name: 'Minhas sessões', exact: true }).click();
+    assert.equal(
+      await googlePage.getByRole('button', { name: 'Atualizar acesso', exact: true }).count(),
+      0,
+    );
+    await googlePage.locator('.common-settings summary').click();
+    await googlePage
+      .getByRole('navigation', { name: 'Configurações da minha conta', exact: true })
+      .waitFor();
+    await googlePage.keyboard.press('Escape');
+    assert.equal(await googlePage.locator('.common-settings').getAttribute('open'), null);
+    await navigateAccess(googlePage, 'Minhas sessões');
     await googlePage.getByText('Esta sessão', { exact: true }).waitFor();
-    await googlePage.getByRole('button', { name: 'Voltar aos eventos' }).click();
-    await googlePage.getByRole('button', { name: 'Meu cadastro', exact: true }).click();
+    await googlePage.getByRole('button', { name: 'Eventos públicos' }).click();
+    await navigateAccess(googlePage, 'Meu cadastro');
     await googlePage.getByLabel('Nome completo', { exact: true }).fill('Pessoa Google do cadastro');
     await googlePage.getByLabel('Telefone profissional', { exact: true }).fill('(81) 99999-1234');
     await googlePage
@@ -653,7 +664,7 @@ try {
       ).rows.length,
       0,
     );
-    await googlePage.getByRole('button', { name: 'Voltar aos eventos', exact: true }).click();
+    await googlePage.getByRole('button', { name: 'Eventos públicos', exact: true }).click();
     await googlePage
       .locator('article')
       .filter({ hasText: 'Encontro de Governo Digital' })
@@ -678,7 +689,7 @@ try {
     assert.equal(registrationsBeforeProfileChange.length, 1);
     // Mesmo existindo eventos privados, a ausência de públicos exibe uma lista vazia.
     await pools.owner.query("UPDATE events SET audience='restricted' WHERE id=$1", [ids.event]);
-    await googlePage.getByRole('button', { name: 'Atualizar acesso', exact: true }).click();
+    await googlePage.reload();
     await googlePage.getByText('Nenhum evento público disponível.', { exact: true }).waitFor();
     assert.equal(
       await googlePage.getByText('Oficina de jornadas — Órgão Aurora', { exact: true }).count(),
@@ -840,7 +851,7 @@ try {
     } finally {
       await staffContext.close();
     }
-    await googlePage.getByRole('button', { name: 'Atualizar acesso', exact: true }).click();
+    await googlePage.reload();
     await googlePage.getByRole('button', { name: /Órgão Aurora.*Gestor do órgão/ }).click();
     await googlePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
     assert.equal(
