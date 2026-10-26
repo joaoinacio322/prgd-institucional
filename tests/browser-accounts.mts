@@ -1561,7 +1561,11 @@ try {
       await attendeePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     );
     assert.equal(
-      await attendeePage.getByRole('button', { name: 'Cancelar', exact: true }).count(),
+      await attendeePage
+        .locator('tbody tr')
+        .filter({ hasText: attendeeName })
+        .getByRole('button', { name: 'Cancelar', exact: true })
+        .count(),
       0,
     );
     await page

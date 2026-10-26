@@ -177,7 +177,7 @@ export default function AttendanceManager({
                     name="code"
                     minLength={6}
                     maxLength={32}
-                    pattern="[A-Za-z0-9-]{6,32}"
+                    pattern={'[A-Za-z0-9\\-]{6,32}'}
                     autoComplete="off"
                     placeholder="Deixe vazio para gerar automaticamente"
                   />

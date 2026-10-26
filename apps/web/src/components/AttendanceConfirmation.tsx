@@ -91,7 +91,7 @@ export default function AttendanceConfirmation({
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
                   minLength={6}
                   maxLength={32}
-                  pattern="[A-Za-z0-9-]{6,32}"
+                  pattern={'[A-Za-z0-9\\-]{6,32}'}
                   autoComplete="off"
                   autoCapitalize="characters"
                   spellCheck={false}
