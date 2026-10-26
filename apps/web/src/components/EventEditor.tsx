@@ -210,6 +210,7 @@ export default function EventEditor({
               <input
                 type="datetime-local"
                 name="endsAt"
+                aria-label="Término do evento"
                 required={!id}
                 defaultValue={dateInput(record?.ends_at ?? undefined)}
               />
