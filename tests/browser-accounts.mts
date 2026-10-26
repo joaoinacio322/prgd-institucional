@@ -1530,25 +1530,49 @@ try {
       .getByLabel('Encerramento da presença', { exact: true })
       .fill(new Date(Date.now() + 7200000).toISOString().slice(0, 16));
     await presenceManager
-      .getByLabel('Código personalizado (opcional)', { exact: true })
-      .fill('EVENTO-QA-2026');
-    await presenceManager
       .getByLabel('Motivo da configuração', { exact: true })
       .fill('Credenciamento do encontro de gestores NSI');
     await presenceManager
-      .getByRole('button', { name: 'Gerar código e liberar presença', exact: true })
+      .getByRole('button', { name: 'Gerar código do evento', exact: true })
       .click();
-    await presenceManager.getByText('EVENTO-QA-2026', { exact: true }).waitFor();
-    await presenceManager.screenshot({ path: output + '/presenca-codigo-grgd.png' });
+    await presenceManager.getByText('Código rotativo gerado.', { exact: false }).waitFor();
+    const projectorPopup = page.waitForEvent('popup');
+    await presenceManager
+      .getByRole('link', { name: 'Abrir tela de projeção', exact: true })
+      .click();
+    const projector = await projectorPopup;
+    projector.on('pageerror', (e: Error) => jsErrors.push(e.message));
+    await projector.setViewportSize({ width: 1920, height: 1080 });
+    await projector.waitForFunction(() =>
+      /^\d{6}$/.test(document.querySelector('.projection-code')?.textContent ?? ''),
+    );
+    const projectedPin = (
+      await projector.getByLabel('Código atual de presença', { exact: true }).innerText()
+    ).trim();
+    const firstWindow = await projector
+      .getByLabel('Código atual de presença', { exact: true })
+      .getAttribute('data-valid-from');
+    const qrSource = await projector
+      .getByAltText('QR Code para acessar a presença deste evento', { exact: true })
+      .getAttribute('src');
+    await projector.screenshot({ path: output + '/presenca-projecao-grgd.png', fullPage: true });
+    assert.ok(
+      await projector.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
+
     await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
     await attendeePage.getByRole('button', { name: 'Atualizar presença', exact: true }).click();
     await attendeePage.getByRole('button', { name: 'Confirmar presença', exact: true }).click();
-    await attendeePage.getByLabel('Código de presença', { exact: true }).fill('ERRADO-2026');
+    await attendeePage
+      .getByLabel('Código de presença', { exact: true })
+      .fill(String((Number(projectedPin) + 1) % 1000000).padStart(6, '0'));
     await attendeePage
       .getByRole('button', { name: 'Validar código e confirmar presença', exact: true })
       .click();
-    await attendeePage.getByText('Código de presença inválido.', { exact: false }).waitFor();
-    await attendeePage.getByLabel('Código de presença', { exact: true }).fill('evento-qa-2026');
+    await attendeePage
+      .getByText('Código de presença inválido ou expirado.', { exact: false })
+      .waitFor();
+    await attendeePage.getByLabel('Código de presença', { exact: true }).fill(projectedPin);
     await attendeePage
       .getByRole('button', { name: 'Validar código e confirmar presença', exact: true })
       .click();
@@ -1568,6 +1592,32 @@ try {
         .count(),
       0,
     );
+    await projector.waitForFunction(
+      (first: string) => {
+        const code = document.querySelector('.projection-code');
+        return (
+          code?.getAttribute('data-valid-from') !== first && /^\d{6}$/.test(code?.textContent ?? '')
+        );
+      },
+      firstWindow,
+      { timeout: 70000 },
+    );
+    assert.equal(
+      await projector
+        .getByAltText('QR Code para acessar a presença deste evento', { exact: true })
+        .getAttribute('src'),
+      qrSource,
+    );
+    assert.ok(
+      await projector
+        .getByLabel('Tempo restante do código', { exact: true })
+        .evaluate((el: HTMLProgressElement) => el.value > 45000),
+    );
+    await projector.screenshot({
+      path: output + '/presenca-projecao-minuto-renovado.png',
+      fullPage: true,
+    });
+    await projector.close();
     await page
       .locator('.event-card')
       .filter({ hasText: 'Encontro NSI revisado QA' })
@@ -1661,15 +1711,16 @@ try {
     .getByLabel('Encerramento da presença', { exact: true })
     .fill(new Date(Date.now() + 7200000).toISOString().slice(0, 16));
   await publicManager
-    .getByLabel('Código personalizado (opcional)', { exact: true })
-    .fill('PUBLICO-QA-26');
-  await publicManager
     .getByLabel('Motivo da configuração', { exact: true })
     .fill('Presença do encontro público de QA');
-  await publicManager
-    .getByRole('button', { name: 'Gerar código e liberar presença', exact: true })
-    .click();
-  await publicManager.getByText('PUBLICO-QA-26', { exact: true }).waitFor();
+  await publicManager.getByRole('button', { name: 'Gerar código do evento', exact: true }).click();
+  await publicManager.getByText('Código rotativo gerado.', { exact: false }).waitFor();
+  const publicPinResult = await page.evaluate(
+    async (eventId: string) =>
+      (await fetch('/api/eventos/' + eventId + '/presenca/projecao')).json(),
+    publicPresenceId,
+  );
+  assert.match(publicPinResult.code, /^\d{6}$/);
   await publicManager.getByRole('button', { name: 'Fechar', exact: true }).click();
   const publicPresenceContext = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -1678,15 +1729,27 @@ try {
   const publicPresencePage = await publicPresenceContext.newPage();
   publicPresencePage.on('pageerror', (e: Error) => jsErrors.push(e.message));
   try {
-    await enter(publicPresencePage, 'Pessoa sem vínculo aprovado');
+    // O destino do QR é mantido mesmo após o retorno do login para a raiz.
+    await publicPresencePage.goto(publicPinResult.attendanceUrl);
     await publicPresencePage
-      .getByRole('button', { name: 'Minhas inscrições', exact: true })
+      .getByLabel('Conta de desenvolvimento')
+      .selectOption({ label: 'Pessoa sem vínculo aprovado' });
+    await publicPresencePage
+      .getByRole('button', { name: 'Entrar no ambiente de testes', exact: true })
       .click();
-    const ownPublicCard = publicPresencePage
-      .locator('.request-card')
-      .filter({ hasText: 'Encontro público presença QA' });
+    await publicPresencePage
+      .getByRole('heading', { name: 'Confirme sua participação', exact: true })
+      .waitFor();
+    await publicPresencePage.goto(base);
+    await publicPresencePage
+      .getByRole('heading', { name: 'Confirme sua participação', exact: true })
+      .waitFor();
+    const ownPublicCard = publicPresencePage.locator('.attendance-landing');
     await ownPublicCard.getByRole('button', { name: 'Confirmar presença', exact: true }).click();
-    await ownPublicCard.getByLabel('Código de presença', { exact: true }).fill('PUBLICO-QA-26');
+    const publicCodeInput = ownPublicCard.getByLabel('Código de presença', { exact: true });
+    assert.equal(await publicCodeInput.getAttribute('inputmode'), 'numeric');
+    assert.equal(await publicCodeInput.getAttribute('maxlength'), '6');
+    await publicCodeInput.fill(publicPinResult.code);
     await ownPublicCard
       .getByRole('button', { name: 'Validar código e confirmar presença', exact: true })
       .click();
@@ -1713,9 +1776,6 @@ try {
       0,
     );
     await publicPresencePage.reload();
-    await publicPresencePage
-      .getByRole('button', { name: 'Minhas inscrições', exact: true })
-      .click();
     await ownPublicCard.getByText('Presença confirmada em', { exact: false }).waitFor();
   } finally {
     await publicPresenceContext.close();

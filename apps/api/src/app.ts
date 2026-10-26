@@ -137,7 +137,7 @@ export async function buildApp(config: Config, db: Pool) {
   await auditHistoryRoutes(app, db);
   await eventRoutes(app, db);
   await eventEditorRoutes(app, db);
-  await attendanceRoutes(app, db);
+  await attendanceRoutes(app, db, config);
   await registrationRequestRoutes(app, db);
   await selfEventRoutes(app, db);
   await nsiManagerRoutes(app, db);

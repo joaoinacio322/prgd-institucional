@@ -6,6 +6,7 @@ type State = {
   confirmedAt: string | null;
   opensAt: string | null;
   closesAt: string | null;
+  codeMode: 'static' | 'rotating';
 };
 export default function AttendanceConfirmation({
   registrationId,
@@ -54,6 +55,7 @@ export default function AttendanceConfirmation({
         confirmedAt: r.confirmedAt,
         opensAt: s?.opensAt ?? null,
         closesAt: s?.closesAt ?? null,
+        codeMode: s?.codeMode ?? 'rotating',
       }));
       setCode('');
       setEnter(false);
@@ -88,10 +90,17 @@ export default function AttendanceConfirmation({
                 <input
                   aria-label="Código de presença"
                   value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  onChange={(e) =>
+                    setCode(
+                      state.codeMode === 'rotating'
+                        ? e.target.value.replace(/\D/g, '').slice(0, 6)
+                        : e.target.value.toUpperCase(),
+                    )
+                  }
                   minLength={6}
-                  maxLength={32}
-                  pattern={'[A-Za-z0-9\\-]{6,32}'}
+                  maxLength={state.codeMode === 'rotating' ? 6 : 32}
+                  inputMode={state.codeMode === 'rotating' ? 'numeric' : 'text'}
+                  pattern={state.codeMode === 'rotating' ? '[0-9]{6}' : '[A-Za-z0-9\\-]{6,32}'}
                   autoComplete="off"
                   autoCapitalize="characters"
                   spellCheck={false}
@@ -99,8 +108,10 @@ export default function AttendanceConfirmation({
                 />
               </label>
               <p className="field-help">
-                Informe o código divulgado pela organização deste evento. A confirmação será feita
-                somente para você.
+                {state.codeMode === 'rotating'
+                  ? 'Informe os seis dígitos exibidos na apresentação. O código muda a cada minuto.'
+                  : 'Informe o código divulgado pela organização deste evento.'}{' '}
+                A confirmação será feita somente para você.
               </p>
               <div className="form-actions">
                 <button

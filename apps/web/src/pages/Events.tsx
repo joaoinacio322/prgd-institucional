@@ -224,6 +224,16 @@ export default function Events({ ctx }: { ctx: Context }) {
                 <ArrowRight size={15} />
               </button>
               {staff && (
+                <a
+                  className="secondary wide attendance-project-link"
+                  href={'/?projetarPresenca=' + e.id}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Gerar código do evento
+                </a>
+              )}
+              {staff && (
                 <button className="text-button event-edit" onClick={() => setAttendanceId(e.id)}>
                   Gerenciar presença
                 </button>

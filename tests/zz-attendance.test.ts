@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
 import { buildApp } from '../apps/api/src/app.js';
@@ -92,6 +92,7 @@ void test('Presença por código, encerramento e relatório com escopo', async (
     );
     return { ...(await login(id)), id, participantId };
   }
+  const registrationEvents = new Map<string, string>();
   async function event(users: Awaited<ReturnType<typeof user>>[], restricted = false, past = true) {
     const created = await call(staff, '/api/eventos', {
       title: 'Presença do evento ' + randomUUID(),
@@ -115,6 +116,7 @@ void test('Presença por código, encerramento e relatório com escopo', async (
       });
       assert.equal(r.statusCode, 200, r.body);
       registrations.push(r.json().id);
+      registrationEvents.set(r.json().id, id);
     }
     if (past)
       await owner.query(
@@ -128,12 +130,19 @@ void test('Presença por código, encerramento e relatório com escopo', async (
       expectedVersion: 0,
       opensAt: new Date(Date.now() - hour).toISOString(),
       closesAt: new Date(Date.now() + hour).toISOString(),
-      code: 'PRGD-2026',
       reason: 'Confirmação durante o encontro',
       ...extra,
     });
-  const confirm = (u: Login, id: string, code = 'PRGD-2026') =>
-    call(u, '/api/minhas-inscricoes/' + id + '/presenca', { code });
+  async function projectedCode(eventId: string) {
+    const r = await call(staff, '/api/eventos/' + eventId + '/presenca/projecao');
+    assert.equal(r.statusCode, 200, r.body);
+    return r.json().code ?? '000000';
+  }
+  async function confirm(u: Login, id: string, code?: string) {
+    return call(u, '/api/minhas-inscricoes/' + id + '/presenca', {
+      code: code ?? (await projectedCode(registrationEvents.get(id)!)),
+    });
+  }
   const state = (u: Login, id: string) => call(u, '/api/minhas-inscricoes/' + id + '/presenca');
   const report = (e: string, u = admin, more = '') =>
     call(u, '/api/presencas/relatorio?eventId=' + e + more);
@@ -178,27 +187,26 @@ void test('Presença por código, encerramento e relatório com escopo', async (
           { confirmedBy: ids.admin },
         ])
           assert.equal((await configure(e.id, patch)).statusCode, 400, JSON.stringify(patch));
-        const ok = await configure(e.id, { code: '  prgd-2026  ' }, admin);
+        const ok = await configure(e.id, {}, admin);
         assert.equal(ok.statusCode, 200, ok.body);
-        assert.equal(ok.json().code, 'PRGD-2026');
+        assert.equal(ok.json().codeMode, 'rotating');
+        assert.equal(ok.json().code, undefined);
         assert.equal((await configure(e.id)).statusCode, 409);
       },
     );
     await t.test(
-      'código somente na geração; hash e sal ausentes de listagens e auditoria',
+      'código de seis dígitos somente na projeção; chave ausente de listagens e auditoria',
       async () => {
         const u = await user(),
-          e = await event([u]),
-          secret = 'CODIGO-' + randomUUID().slice(0, 8).toUpperCase();
-        assert.equal((await configure(e.id, { code: secret })).statusCode, 200);
+          e = await event([u]);
+        assert.equal((await configure(e.id)).statusCode, 200);
         const saved = (
-          await owner.query(
-            'SELECT code_hash,code_salt FROM event_attendance_settings WHERE event_id=$1',
-            [e.id],
-          )
+          await owner.query('SELECT * FROM event_attendance_settings WHERE event_id=$1', [e.id])
         ).rows[0];
-        assert.notEqual(saved.code_hash, secret);
-        assert.equal(saved.code_hash.length, 64);
+        assert.equal(saved.code_mode, 'rotating');
+        assert.equal(saved.code_hash, null);
+        assert.equal(saved.code_salt, null);
+        assert.match(saved.rotation_secret, /^[0-9a-f]{64}$/);
         for (const url of [
           '/api/eventos/' + e.id + '/presenca',
           '/api/eventos',
@@ -209,19 +217,25 @@ void test('Presença por código, encerramento e relatório com escopo', async (
           const r = await call(admin, url);
           assert.equal(r.statusCode, 200, r.body);
           assert.ok(
-            !r.body.includes(secret) &&
-              !r.body.includes(saved.code_hash) &&
-              !r.body.includes(saved.code_salt),
+            !r.body.includes(saved.rotation_secret) && !r.body.includes('rotation_secret'),
             url,
           );
         }
+        const projection = await call(staff, '/api/eventos/' + e.id + '/presenca/projecao');
+        assert.equal(projection.statusCode, 200, projection.body);
+        assert.match(projection.json().code, /^\d{6}$/);
+        assert.equal(projection.headers['cache-control'], 'no-store');
+        assert.equal(projection.json().attendanceUrl, origin + '/?presenca=' + e.id);
+        assert.ok(!projection.body.includes(saved.rotation_secret));
+        for (const actor of [manager, sectorManager, common])
+          assert.equal(
+            (await call(actor, '/api/eventos/' + e.id + '/presenca/projecao')).statusCode,
+            403,
+          );
         const logs = JSON.stringify(
           (await owner.query('SELECT details FROM audit_events WHERE resource_id=$1', [e.id])).rows,
         );
-        assert.ok(!logs.includes(secret) && !logs.includes(saved.code_hash));
-        const generated = await configure(e.id, { expectedVersion: 1, code: undefined });
-        assert.equal(generated.statusCode, 200, generated.body);
-        assert.match(generated.json().code, /^[A-Z2-9]{8}$/);
+        assert.ok(!logs.includes(saved.rotation_secret) && !logs.includes('rotation_secret'));
       },
     );
     await t.test(
@@ -239,38 +253,77 @@ void test('Presença por código, encerramento e relatório com escopo', async (
         assert.equal(
           (
             await call(u, '/api/minhas-inscricoes/' + e.registrations[0] + '/presenca', {
-              code: 'PRGD-2026',
               personId: other.id,
             })
           ).statusCode,
           400,
         );
-        const ok = await confirm(u, e.registrations[0], 'prgd-2026');
+        const ok = await confirm(u, e.registrations[0]);
         assert.equal(ok.statusCode, 200, ok.body);
         assert.equal(ok.json().replayed, false);
         assert.equal((await state(u, e.registrations[0])).json().state, 'present');
         assert.equal((await report(e.id)).json().totals.present, 1);
       },
     );
-    await t.test('código de outro evento não confirma e mudança invalida o anterior', async () => {
-      const u = await user(),
-        e = await event([u]),
-        other = await event([u]);
-      await configure(e.id, { code: 'AURORA-001' });
-      await configure(other.id, { code: 'HORIZ-002' });
-      assert.equal((await confirm(u, e.registrations[0], 'HORIZ-002')).statusCode, 400);
-      assert.equal(
-        (await configure(e.id, { expectedVersion: 1, code: 'NOVO-003' })).statusCode,
-        200,
-      );
-      assert.equal((await confirm(u, e.registrations[0], 'AURORA-001')).statusCode, 400);
-      assert.equal((await confirm(u, e.registrations[0], 'NOVO-003')).statusCode, 200);
-      assert.equal(
-        (await configure(e.id, { expectedVersion: 2, code: 'NOVO-004' })).statusCode,
-        200,
-      );
-      assert.equal((await confirm(u, e.registrations[0], 'NOVO-004')).json().replayed, true);
-    });
+    await t.test(
+      'código vencido é recusado exatamente na virada do minuto; QR permanece igual',
+      async (t) => {
+        const u = await user(),
+          e = await event([u]);
+        await configure(e.id);
+        const settings = (
+          await owner.query('SELECT * FROM event_attendance_settings WHERE event_id=$1', [e.id])
+        ).rows[0];
+        const started = new Date(settings.rotation_started_at).getTime();
+        // Chave determinística do teste para conferir a fronteira e evitar colisão aleatória de PIN.
+        const secret = '11'.repeat(32);
+        await owner.query(
+          'UPDATE event_attendance_settings SET rotation_secret=$2 WHERE event_id=$1',
+          [e.id, secret],
+        );
+        let now = started + 59999;
+        t.mock.method(Date, 'now', () => now);
+        const before = (await call(staff, '/api/eventos/' + e.id + '/presenca/projecao')).json();
+        assert.equal(before.expiresAt, started + 60000);
+        assert.match(before.code, /^\d{6}$/);
+        now = started + 60000;
+        const after = (await call(staff, '/api/eventos/' + e.id + '/presenca/projecao')).json();
+        assert.notEqual(after.code, before.code);
+        assert.equal(after.expiresAt, started + 120000);
+        assert.equal(after.attendanceUrl, before.attendanceUrl);
+        assert.equal((await confirm(u, e.registrations[0], before.code)).statusCode, 400);
+        assert.equal((await confirm(u, e.registrations[0], after.code)).statusCode, 200);
+        t.mock.restoreAll();
+      },
+    );
+    await t.test(
+      'chaves exclusivas por evento; reiniciar não apaga presença e invalida a configuração anterior',
+      async () => {
+        const u = await user(),
+          e = await event([u]),
+          other = await event([u]);
+        await configure(e.id);
+        await configure(other.id);
+        const rows = (
+          await owner.query(
+            'SELECT rotation_secret FROM event_attendance_settings WHERE event_id=ANY($1::uuid[])',
+            [[e.id, other.id]],
+          )
+        ).rows;
+        assert.notEqual(rows[0].rotation_secret, rows[1].rotation_secret);
+        assert.equal((await confirm(u, e.registrations[0])).statusCode, 200);
+        assert.equal((await configure(e.id, { expectedVersion: 1 })).statusCode, 200);
+        const changed = (
+          await owner.query(
+            'SELECT rotation_secret,version FROM event_attendance_settings WHERE event_id=$1',
+            [e.id],
+          )
+        ).rows[0];
+        assert.ok(!rows.some((r) => r.rotation_secret === changed.rotation_secret));
+        assert.equal(changed.version, 2);
+        assert.equal((await confirm(u, e.registrations[0])).json().replayed, true);
+      },
+    );
     await t.test(
       'limite de cinco códigos incorretos persiste entre transações e reinício de sessão',
       async () => {
@@ -594,6 +647,76 @@ void test('Presença por código, encerramento e relatório com escopo', async (
       assert.ok(csv.body.includes('Confirmada em (UTC)'));
       assert.ok(!csv.body.includes('PRGD-2026') && !csv.body.includes('code_hash'));
     });
+    await t.test(
+      'código fixo legado continua válido até a conversão explícita, preservando a presença',
+      async () => {
+        const u = await user(),
+          e = await event([u]),
+          salt = 'ab'.repeat(16),
+          code = 'PRGD-2026';
+        await owner.query(
+          `INSERT INTO event_attendance_settings(event_id,code_hash,code_salt,version,opens_at,closes_at,updated_by)
+        VALUES($1,$2,$3,1,now()-interval '1 hour',now()+interval '1 hour',$4)`,
+          [
+            e.id,
+            createHash('sha256')
+              .update(salt + ':' + code)
+              .digest('hex'),
+            salt,
+            ids.staff,
+          ],
+        );
+        assert.equal((await state(u, e.registrations[0])).json().codeMode, 'static');
+        assert.equal(
+          (await call(staff, '/api/eventos/' + e.id + '/presenca/projecao')).json().state,
+          'legacy',
+        );
+        assert.equal((await confirm(u, e.registrations[0], code)).statusCode, 200);
+        assert.equal((await configure(e.id, { expectedVersion: 1 })).statusCode, 200);
+        assert.equal((await state(u, e.registrations[0])).json().state, 'present');
+        assert.match(await projectedCode(e.id), /^\d{6}$/);
+      },
+    );
+    await t.test(
+      'destino do QR só resolve a própria inscrição e aceita vínculo aprovado sem contexto selecionado',
+      async () => {
+        const u = await user(ids.aurora, ids.sectorA, 'manager'),
+          other = await user(),
+          e = await event([u], true);
+        await configure(e.id);
+        assert.equal(
+          (await call(other, '/api/presenca/' + e.id + '/minha-inscricao')).statusCode,
+          404,
+        );
+        assert.equal(
+          (await app.inject({ url: '/api/presenca/' + e.id + '/minha-inscricao' })).statusCode,
+          401,
+        );
+        const grant = await call(admin, '/api/vinculos', {
+          personId: u.id,
+          organizationId: ids.horizonte,
+          sectorId: null,
+          role: 'manager',
+          validUntil: null,
+        });
+        assert.equal(grant.statusCode, 200, grant.body);
+        await owner.query('UPDATE sessions SET active_membership_id=NULL WHERE person_id=$1', [
+          u.id,
+        ]);
+        const landing = await call(u, '/api/presenca/' + e.id + '/minha-inscricao');
+        assert.equal(landing.statusCode, 200, landing.body);
+        assert.equal(landing.json().registrationId, e.registrations[0]);
+        assert.equal((await confirm(u, e.registrations[0])).statusCode, 200);
+        assert.equal(
+          (
+            await owner.query('SELECT active_membership_id FROM sessions WHERE person_id=$1', [
+              u.id,
+            ])
+          ).rows[0].active_membership_id,
+          null,
+        );
+      },
+    );
   } finally {
     await app.close();
     await db.end();
