@@ -14,6 +14,7 @@ import { catalogWrite } from './catalog-write.js';
 import { current, mutate, pagination, page } from './catalogs.js';
 import { eventLifecycle } from './event-lifecycle.js';
 import { csvCell } from './events.js';
+import { institutionalAttendanceReport, attendancePrintCss } from './attendance-report.js';
 
 const idOf = (params: unknown) => z.object({ id: z.string().uuid() }).parse(params).id;
 const codeInput = z
@@ -59,7 +60,7 @@ function reportParams(ctx: AccessContext, f: z.infer<typeof reportFilters>) {
     '%' + f.q.trim() + '%',
   ];
 }
-const reportSelect = `SELECT r.id,r.event_id,r.status,p.full_name AS participant_name,t.work_email,t.job_title,
+const reportSelect = `SELECT r.id,r.event_id,r.organization_id,r.sector_id,r.status,p.full_name AS participant_name,t.work_email,t.job_title,
  e.title AS event_title,o.name AS organization_name,s.name AS sector_name,
  a.confirmed_at,${attendanceStatusSql} AS attendance_status,
  (ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR e.ends_at<=now()) IS TRUE AS consolidated`;
@@ -468,11 +469,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
   });
   app.get('/api/presencas/impressao.css', async (req, reply) => {
     await current(db, req);
-    return reply
-      .type('text/css')
-      .send(
-        'body{font:12px Arial,sans-serif;color:#16253c;margin:30px}h1{font-size:22px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbc4d0;padding:7px;text-align:left;overflow-wrap:anywhere}th{background:#eef2f8}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}a{color:inherit}}',
-      );
+    return reply.type('text/css').send(attendancePrintCss);
   });
   app.get('/api/presencas/acompanhamento', async (req) => {
     const ctx = await current(db, req),
@@ -532,7 +529,32 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
           params,
         )
       ).rows[0];
-      return { ...page(rows, f.limit, f.offset), totals };
+      const groups = (
+        await client.query(
+          `SELECT
+        CASE WHEN GROUPING(e.id)=0 THEN 'events' WHEN GROUPING(o.id)=0 THEN 'organizations' ELSE 'sectors' END AS dimension,
+        CASE WHEN GROUPING(e.id)=0 THEN e.id WHEN GROUPING(o.id)=0 THEN o.id ELSE s.id END AS id,
+        CASE WHEN GROUPING(e.id)=0 THEN e.title WHEN GROUPING(o.id)=0 THEN o.name ELSE s.name || ' · ' || o.name END AS label,
+        count(*) FILTER(WHERE r.status='confirmed')::int AS registered,
+        count(*) FILTER(WHERE (${attendanceStatusSql})='present')::int AS present,
+        count(*) FILTER(WHERE (${attendanceStatusSql})='absent')::int AS absent,
+        count(*) FILTER(WHERE (${attendanceStatusSql})='pending')::int AS pending,
+        count(*) FILTER(WHERE r.status='cancelled')::int AS cancelled
+        ${reportFrom} ${reportWhere}
+        GROUP BY GROUPING SETS ((e.id,e.title),(o.id,o.name),(s.id,s.name,o.name))
+        ORDER BY registered DESC,label,id`,
+          params,
+        )
+      ).rows;
+      return {
+        ...page(rows, f.limit, f.offset),
+        totals,
+        charts: {
+          events: groups.filter((g) => g.dimension === 'events'),
+          organizations: groups.filter((g) => g.dimension === 'organizations'),
+          sectors: groups.filter((g) => g.dimension === 'sectors'),
+        },
+      };
     });
   });
   for (const [path, print] of [
@@ -549,12 +571,13 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
           )
         ).rows;
         ensure(rows.length <= 5000, 422, 'A exportação supera 5.000 registros. Refine os filtros.');
+        const emissionId = randomUUID();
         await audit(
           client,
           ctx,
           print ? 'attendance.printed' : 'attendance.exported',
           'export',
-          randomUUID(),
+          emissionId,
           {
             filters: f,
             rows: rows.length,
@@ -567,111 +590,53 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
           cancelled: 'Inscrição cancelada',
         };
         if (print) {
-          const escape = (v: unknown) =>
-            String(v ?? '').replace(
-              /[&<>"']/g,
-              (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-            );
           const metadata = f.eventId
             ? (
                 await client.query(
-                  `SELECT e.* FROM events e WHERE e.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$3 AND ($4::uuid IS NULL OR r.sector_id=$4)))`,
+                  `SELECT e.*,p.full_name AS responsible_name FROM events e
+              JOIN people p ON p.id=e.responsible_id WHERE e.id=$1 AND ($2::boolean OR EXISTS(
+                SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$3 AND ($4::uuid IS NULL OR r.sector_id=$4)))`,
                   [f.eventId, isGrgd(ctx), ctx.organizationId, ctx.sectorId],
                 )
               ).rows[0]
             : null;
-          const present = rows.filter((r) => r.attendance_status === 'present').length;
-          return (
-            '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>PRGD — Relatório de participação</title><link rel="stylesheet" href="/api/presencas/impressao.css"></head><body><h1>PRGD — Relatório de participação</h1>' +
-            (metadata
-              ? '<h2>' +
-                escape(metadata.title) +
-                '</h2><p>' +
-                escape(metadata.location) +
-                ' · Início: ' +
-                escape(
-                  new Date(metadata.starts_at).toLocaleString('pt-BR', {
-                    timeZone: 'America/Recife',
-                  }),
-                ) +
-                ' · Término: ' +
-                escape(
-                  metadata.ends_at
-                    ? new Date(metadata.ends_at).toLocaleString('pt-BR', {
-                        timeZone: 'America/Recife',
-                      })
-                    : 'Não informado',
-                ) +
-                '</p>'
-              : '') +
-            '<p>Emitido em ' +
-            escape(new Date().toLocaleString('pt-BR', { timeZone: 'America/Recife' })) +
-            ' · Escopo: ' +
-            escape(isGrgd(ctx) ? 'Gestão PRGD/GRGD' : ctx.organizationName) +
-            ' · Filtros: ' +
-            escape(
-              [
-                f.eventId ? 'Evento: ' + (metadata?.title ?? 'selecionado') : 'Todos os eventos',
-                f.organizationId
-                  ? 'Órgão: ' + (rows[0]?.organization_name ?? 'selecionado')
-                  : 'Todos os órgãos do acesso',
-                f.sectorId
-                  ? 'Setor: ' + (rows[0]?.sector_name ?? 'selecionado')
-                  : 'Todos os setores do acesso',
-                f.attendance ? labels[f.attendance] : 'Todas as situações',
-                f.q ? 'Busca: ' + f.q : '',
-              ]
-                .filter(Boolean)
-                .join(' · '),
-            ) +
-            '</p><p>' +
-            rows.length +
-            ' registros · ' +
-            present +
-            ' presentes · ' +
-            rows.filter((r) => r.attendance_status === 'absent').length +
-            ' ausentes · ' +
-            rows.filter((r) => r.attendance_status === 'pending').length +
-            ' aguardando · ' +
-            rows.filter((r) => r.attendance_status === 'cancelled').length +
-            ' canceladas</p>' +
-            '<table><thead><tr>' +
-            [
-              'Evento',
-              'Participante',
-              'E-mail',
-              'Órgão',
-              'Setor',
-              'Cargo',
-              'Presença',
-              'Confirmada em',
-              'Relatório',
-            ]
-              .map((h) => '<th>' + h + '</th>')
-              .join('') +
-            '</tr></thead><tbody>' +
-            rows
-              .map(
-                (r) =>
-                  '<tr>' +
-                  [
-                    r.event_title,
-                    r.participant_name,
-                    r.work_email,
-                    r.organization_name,
-                    r.sector_name,
-                    r.job_title,
-                    labels[r.attendance_status],
-                    r.confirmed_at?.toISOString() ?? '',
-                    r.consolidated ? 'Consolidado' : 'Parcial',
-                  ]
-                    .map((v) => '<td>' + escape(v) + '</td>')
-                    .join('') +
-                  '</tr>',
-              )
-              .join('') +
-            '</tbody></table><p>Os dados e totais correspondem aos filtros e ao acesso de quem emitiu o relatório. Versão parcial enquanto a confirmação estiver aberta.</p></body></html>'
-          );
+          if (f.eventId) ensure(metadata, 404, 'Evento não encontrado no seu acesso.');
+          const organization = f.organizationId
+            ? (
+                await client.query(
+                  'SELECT name FROM organizations WHERE id=$1 AND ($2::boolean OR id=$3)',
+                  [f.organizationId, isGrgd(ctx), ctx.organizationId],
+                )
+              ).rows[0]
+            : null;
+          const sector = f.sectorId
+            ? (
+                await client.query(
+                  'SELECT name FROM sectors WHERE id=$1 AND ($2::boolean OR (organization_id=$3 AND ($4::uuid IS NULL OR id=$4)))',
+                  [f.sectorId, isGrgd(ctx), ctx.organizationId, ctx.sectorId],
+                )
+              ).rows[0]
+            : null;
+          return institutionalAttendanceReport({
+            rows,
+            metadata,
+            emissionId,
+            scope: isGrgd(ctx)
+              ? 'Gestão PRGD/GRGD'
+              : ctx.organizationName + (ctx.sectorId ? ' · Setor autorizado' : ''),
+            filters: [
+              f.eventId ? 'Evento: ' + metadata.title : 'Todos os eventos',
+              f.organizationId
+                ? 'Órgão: ' +
+                  (organization?.name ?? f.organizationId + ' (sem registros no acesso)')
+                : 'Todos os órgãos do acesso',
+              f.sectorId
+                ? 'Setor: ' + (sector?.name ?? f.sectorId + ' (sem registros no acesso)')
+                : 'Todos os setores do acesso',
+              f.attendance ? labels[f.attendance] : 'Todas as situações',
+              f.q ? 'Busca: ' + f.q : '',
+            ],
+          });
         }
         return (
           '\ufeff' +
