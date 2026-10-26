@@ -28,6 +28,7 @@ const workspace: NavigationItem[] = [
 const organizations: NavigationItem[] = [
   { id: 'orgaos', name: 'Cadastro de órgãos', icon: Building2 },
   { id: 'setores', name: 'Setores', icon: GitBranch },
+  { id: 'revisoes', name: 'Revisões cadastrais', icon: History, roles: ['admin', 'grgd'] },
 ];
 const administration: NavigationItem[] = [
   { id: 'contas', name: 'Contas de acesso', icon: Users, roles: ['admin'] },
@@ -105,7 +106,9 @@ export default function SidebarNavigation({
           <ChevronDown size={15} className="nav-chevron" aria-hidden="true" />
         </button>
         <div id={organizationsId} className="nav-submenu" hidden={!organizationsExpanded}>
-          {organizations.map((item) => itemButton(item, true))}
+          {organizations
+            .filter((item) => !item.roles || item.roles.includes(role))
+            .map((item) => itemButton(item, true))}
         </div>
       </div>
       <div className="nav-group">

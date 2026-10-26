@@ -112,3 +112,5 @@ Os componentes utilizados conservam suas próprias licenças. A licença e a tit
 - [Navegação agrupada e alinhamento do menu ao rolar](docs/navegacao-e-layout.md)
 
 - [Setores por órgão ou em todos os órgãos](docs/setores-por-orgao.md)
+
+- [Fichas de órgãos e setores, edição, exclusão e revisão do administrador](docs/fichas-e-revisoes-cadastrais.md)

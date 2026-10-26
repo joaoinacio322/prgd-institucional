@@ -4,16 +4,11 @@ import { z } from 'zod';
 import { isGrgd, type AccessContext } from '../auth/access.js';
 import { audit } from '../shared/audit.js';
 import { ensure } from '../shared/errors.js';
+import { sectorData } from './catalog-validation.js';
 
-const name = z
-  .string()
-  .trim()
-  .min(2)
-  .max(120)
-  .transform((value) => value.replace(/\s+/g, ' '));
 export const sectorBody = z.union([
-  z.object({ organizationId: z.string().uuid(), name }).strict(),
-  z.object({ allOrganizations: z.literal(true), name }).strict(),
+  sectorData.extend({ organizationId: z.string().uuid() }).strict(),
+  sectorData.extend({ allOrganizations: z.literal(true) }).strict(),
 ]);
 
 export async function saveSector(
@@ -59,12 +54,22 @@ export async function saveSector(
       if (!previous.active) inactiveCount++;
       continue;
     }
+    if (body.code)
+      ensure(
+        !(
+          await client.query(
+            'SELECT id FROM sectors WHERE organization_id=$1 AND lower(code)=lower($2)',
+            [org.id, body.code],
+          )
+        ).rows[0],
+        409,
+        'Já existe outro setor com esta sigla no órgão.',
+      );
     const id = randomUUID();
-    await client.query('INSERT INTO sectors(id,organization_id,name)VALUES($1,$2,$3)', [
-      id,
-      org.id,
-      body.name,
-    ]);
+    await client.query(
+      'INSERT INTO sectors(id,organization_id,name,code,phone,email,type)VALUES($1,$2,$3,$4,$5,$6,$7)',
+      [id, org.id, body.name, body.code, body.phone, body.email, body.type],
+    );
     await audit(client, ctx, 'sector.created', 'sector', id, {
       organizationId: org.id,
       ...(batchId ? { batchId } : {}),

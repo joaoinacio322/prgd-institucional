@@ -1495,3 +1495,23 @@ tr:last-child td {
   font-size: 0.72rem;
   margin-top: 12px;
 }
+
+.catalog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 150px;
+}
+.catalog-delete-form .primary {
+  background: #a43636;
+  border-color: #a43636;
+}
+.catalog-comparison table {
+  min-width: 420px;
+}
+.catalog-comparison td {
+  overflow-wrap: anywhere;
+}
+.catalog-comparison .changed-field td {
+  background: var(--soft);
+}

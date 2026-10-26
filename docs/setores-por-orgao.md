@@ -1,5 +1,7 @@
 # Setores por órgão ou em todos os órgãos
 
+**Lote seguinte:** consulte [as fichas completas e revisões cadastrais](fichas-e-revisoes-cadastrais.md). A migração 011 acrescenta contatos, sigla e tipo aos setores, além do fluxo de edição/exclusão aprovado pelo administrador.
+
 ## Atualizar no Windows
 
 Se as migrações do lote dos órgãos reais já estiverem aplicadas, pare o servidor com Ctrl+C e execute:

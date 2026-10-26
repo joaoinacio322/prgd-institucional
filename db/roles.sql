@@ -4,6 +4,8 @@
 GRANT USAGE ON SCHEMA public TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON organizations,sectors,people,memberships,participants,events,event_organizations,registrations TO prgd_app;
 GRANT SELECT,INSERT ON event_sectors,event_job_titles TO prgd_app;
+GRANT SELECT,INSERT ON catalog_change_requests TO prgd_app;
+GRANT UPDATE(status,reviewed_by,review_reason,reviewed_at) ON catalog_change_requests TO prgd_app;
 GRANT SELECT,INSERT ON identities TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON access_accounts TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON google_profiles TO prgd_app;

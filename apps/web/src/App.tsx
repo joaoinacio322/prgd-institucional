@@ -16,6 +16,7 @@ import type { Session, Context, Page, Event } from './types';
 import { GovernmentBar, ErrorNotice, roleLabel } from './components/Interface';
 import Access from './pages/Access';
 import Catalogs from './pages/Catalogs';
+import CatalogRevisions from './pages/CatalogRevisions';
 import Events from './pages/Events';
 import Registrations from './pages/Registrations';
 import Governance from './pages/Governance';
@@ -364,6 +365,8 @@ export default function App() {
                 <Overview key={ctx.membershipId} ctx={ctx} navigate={navigate} />
               ) : view === 'eventos' ? (
                 <Events key={ctx.membershipId} ctx={ctx} />
+              ) : view === 'revisoes' ? (
+                <CatalogRevisions key={ctx.membershipId} ctx={ctx} />
               ) : view === 'inscricoes' ? (
                 <Registrations key={ctx.membershipId} />
               ) : view === 'contas' ? (

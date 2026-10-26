@@ -14,7 +14,7 @@ Atualize http://localhost:3002. Não há migração ou dependência nova neste l
 
 ## Um grupo para acessos
 
-O menu principal mostra **Visão geral, Eventos, Colaboradores, Inscrições**, o grupo **Órgãos** e o grupo **Acessos e segurança**. Órgãos reúne **Cadastro de órgãos** e **Setores** como submenus. Os dois grupos podem ser abertos e recolhidos de forma independente. Consulte também [o cadastro de setores por órgão ou em todos](setores-por-orgao.md).
+O menu principal mostra **Visão geral, Eventos, Colaboradores, Inscrições**, o grupo **Órgãos** e o grupo **Acessos e segurança**. Órgãos reúne **Cadastro de órgãos** e **Setores**, além de **Revisões cadastrais** para administração e GRGD, como submenus. Os dois grupos podem ser abertos e recolhidos de forma independente. Consulte também [o cadastro de setores por órgão ou em todos](setores-por-orgao.md).
 
 | Dentro de Acessos e segurança | Administrador | Equipe GRGD | Gestor NSI / substituto |
 | --- | --- | --- | --- |

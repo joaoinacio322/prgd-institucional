@@ -859,6 +859,258 @@ try {
   } finally {
     await sectorContext.close();
   }
+  // Fichas completas e propostas da GRGD: nada muda antes da decisão do admin.
+  await navigateOrganization(page, 'Cadastro de órgãos');
+  await page.getByRole('button', { name: 'Novo órgão', exact: true }).click();
+  let recordDialog = page.getByRole('dialog');
+  const originalOrgName = 'Órgão de governança QA';
+  const approvedOrgName = 'Órgão governança aprovado QA';
+  await recordDialog.getByLabel('Nome do órgão', { exact: true }).fill(originalOrgName);
+  await recordDialog.getByLabel('Sigla', { exact: true }).fill('ORG-QA-GOV');
+  await recordDialog.getByLabel('CNPJ (opcional)', { exact: true }).fill('12.345.678/0001-95');
+  await recordDialog.getByLabel('Telefone fixo (opcional)', { exact: true }).fill('(81) 3000-1234');
+  await recordDialog
+    .getByLabel('Endereço / referência (opcional)', { exact: true })
+    .fill('Recife, Pernambuco');
+  await recordDialog.getByLabel('Latitude (opcional)', { exact: true }).fill('-8.05');
+  await recordDialog.getByLabel('Longitude (opcional)', { exact: true }).fill('-34.9');
+  const maps = new URL(
+    await recordDialog
+      .getByRole('link', { name: 'Abrir no Google Maps', exact: true })
+      .getAttribute('href'),
+  );
+  assert.equal(maps.hostname, 'www.google.com');
+  assert.equal(maps.searchParams.get('query'), '-8.05,-34.9');
+  await recordDialog.screenshot({ path: output + '/ficha-orgao-completa.png' });
+  await recordDialog.getByRole('button', { name: 'Salvar cadastro', exact: true }).click();
+  await page.getByText('Cadastro salvo.', { exact: true }).waitFor();
+  await page.getByLabel('Buscar cadastros').fill(originalOrgName);
+  let governedOrg = page.locator('tbody tr').filter({ hasText: originalOrgName });
+  await governedOrg.getByRole('button', { name: 'Editar', exact: true }).click();
+  recordDialog = page.getByRole('dialog');
+  await recordDialog.getByLabel('Telefone fixo (opcional)', { exact: true }).fill('8130005678');
+  await recordDialog
+    .getByLabel('Motivo da alteração', { exact: true })
+    .fill('Contato conferido para o cadastro de QA');
+  await recordDialog.getByRole('button', { name: 'Salvar alteração', exact: true }).click();
+  await page.getByText('Cadastro atualizado.', { exact: true }).waitFor();
+  const governedOrgId = (
+    await pools.owner.query("SELECT id FROM organizations WHERE code='ORG-QA-GOV'")
+  ).rows[0].id;
+  await navigateOrganization(page, 'Setores');
+  await page.getByLabel('Filtrar setores por órgão').selectOption(governedOrgId);
+  await page.getByRole('button', { name: 'Novo setor', exact: true }).click();
+  recordDialog = page.getByRole('dialog');
+  const governedSectorName = 'Gerência de relacionamento QA';
+  await recordDialog.getByLabel('Nome do setor', { exact: true }).fill(governedSectorName);
+  await recordDialog.getByLabel('Sigla (opcional)', { exact: true }).fill('GR-QA');
+  await recordDialog.getByLabel('Tipo do setor', { exact: true }).selectOption('gerencia');
+  await recordDialog.getByLabel('Telefone (opcional)', { exact: true }).fill('(81) 99999-1234');
+  await recordDialog.getByLabel('E-mail (opcional)', { exact: true }).fill('nsi-qa@example.com');
+  await recordDialog.screenshot({ path: output + '/ficha-setor-completa.png' });
+  await recordDialog.getByRole('button', { name: 'Salvar setor', exact: true }).click();
+  await page.getByText('Setor cadastrado no órgão selecionado.', { exact: true }).waitFor();
+  const governedSectorId = (
+    await pools.owner.query('SELECT id FROM sectors WHERE organization_id=$1 AND name=$2', [
+      governedOrgId,
+      governedSectorName,
+    ])
+  ).rows[0].id;
+  const reviewContext = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    reducedMotion: 'reduce',
+  });
+  const reviewPage = await reviewContext.newPage();
+  reviewPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
+  try {
+    await enter(reviewPage, 'Marina — equipe GRGD');
+    await reviewPage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+    await navigateOrganization(reviewPage, 'Cadastro de órgãos');
+    await reviewPage.getByLabel('Buscar cadastros').fill(originalOrgName);
+    let staffOrg = reviewPage.locator('tbody tr').filter({ hasText: originalOrgName });
+    assert.equal(await staffOrg.getByRole('button', { name: 'Excluir', exact: true }).count(), 0);
+    await staffOrg.getByRole('button', { name: 'Solicitar edição', exact: true }).click();
+    let requestDialog = reviewPage.getByRole('dialog');
+    await requestDialog.getByLabel('Nome do órgão', { exact: true }).fill(approvedOrgName);
+    await requestDialog
+      .getByLabel('Justificativa da solicitação', { exact: true })
+      .fill('Nome atualizado solicitado pela equipe GRGD');
+    await requestDialog.getByRole('button', { name: 'Enviar para aprovação', exact: true }).click();
+    await reviewPage
+      .getByText('Solicitação enviada para aprovação do administrador PRGD.', { exact: true })
+      .waitFor();
+    assert.equal(
+      (await pools.owner.query('SELECT name FROM organizations WHERE id=$1', [governedOrgId]))
+        .rows[0].name,
+      originalOrgName,
+    );
+    await navigateOrganization(reviewPage, 'Revisões cadastrais');
+    let staffRequest = reviewPage.locator('tbody tr').filter({ hasText: originalOrgName });
+    await staffRequest.getByRole('button', { name: 'Ver revisão', exact: true }).click();
+    await reviewPage
+      .getByText('Aguardando decisão do administrador PRGD.', { exact: true })
+      .waitFor();
+    assert.equal(
+      await reviewPage.getByRole('button', { name: 'Aprovar solicitação', exact: true }).count(),
+      0,
+    );
+    await reviewPage.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await navigateOrganization(page, 'Revisões cadastrais');
+    let adminRequest = page.locator('tbody tr').filter({ hasText: originalOrgName });
+    await adminRequest.getByRole('button', { name: 'Ver revisão', exact: true }).click();
+    let decisionDialog = page.getByRole('dialog');
+    await decisionDialog
+      .getByLabel('Motivo da decisão', { exact: true })
+      .fill('Nome conferido e aprovado pela administração');
+    assert.match(await decisionDialog.innerText(), new RegExp(approvedOrgName));
+    await decisionDialog.screenshot({ path: output + '/comparacao-revisao-cadastral.png' });
+    await decisionDialog.getByRole('button', { name: 'Aprovar solicitação', exact: true }).click();
+    await page.getByText('Solicitação aprovada. Cadastro atualizado.', { exact: true }).waitFor();
+    assert.equal(
+      (await pools.owner.query('SELECT name FROM organizations WHERE id=$1', [governedOrgId]))
+        .rows[0].name,
+      approvedOrgName,
+    );
+    // Reprovação da exclusão de órgão mantém o cadastro ativo.
+    await navigateOrganization(reviewPage, 'Cadastro de órgãos');
+    await reviewPage.getByLabel('Buscar cadastros').fill(approvedOrgName);
+    staffOrg = reviewPage.locator('tbody tr').filter({ hasText: approvedOrgName });
+    await staffOrg.getByRole('button', { name: 'Solicitar exclusão', exact: true }).click();
+    requestDialog = reviewPage.getByRole('dialog');
+    await requestDialog
+      .getByLabel('Justificativa da solicitação', { exact: true })
+      .fill('Pedido de exclusão a ser reprovado no teste');
+    await requestDialog
+      .getByRole('button', { name: 'Enviar solicitação de exclusão', exact: true })
+      .click();
+    await reviewPage
+      .getByText('Solicitação enviada para aprovação do administrador PRGD.', { exact: true })
+      .waitFor();
+    assert.equal(
+      (await pools.owner.query('SELECT active FROM organizations WHERE id=$1', [governedOrgId]))
+        .rows[0].active,
+      true,
+    );
+    await page.getByRole('button', { name: 'Atualizar revisões', exact: true }).click();
+    await page
+      .locator('tbody tr')
+      .filter({ hasText: approvedOrgName })
+      .getByRole('button', { name: 'Ver revisão', exact: true })
+      .click();
+    decisionDialog = page.getByRole('dialog');
+    await decisionDialog
+      .getByLabel('Motivo da decisão', { exact: true })
+      .fill('Cadastro permanece necessário para a operação');
+    await decisionDialog.getByRole('button', { name: 'Reprovar solicitação', exact: true }).click();
+    await page
+      .getByText('Solicitação reprovada. O cadastro foi preservado.', { exact: true })
+      .waitFor();
+    assert.equal(
+      (await pools.owner.query('SELECT active FROM organizations WHERE id=$1', [governedOrgId]))
+        .rows[0].active,
+      true,
+    );
+    // Exclusão de setor aprovada pelo admin; o registro continua disponível para histórico.
+    await navigateOrganization(reviewPage, 'Setores');
+    await reviewPage.getByLabel('Filtrar setores por órgão').selectOption(governedOrgId);
+    await reviewPage.getByLabel('Buscar cadastros').fill(governedSectorName);
+    await reviewPage
+      .locator('tbody tr')
+      .filter({ hasText: governedSectorName })
+      .getByRole('button', { name: 'Solicitar exclusão', exact: true })
+      .click();
+    requestDialog = reviewPage.getByRole('dialog');
+    await requestDialog
+      .getByLabel('Justificativa da solicitação', { exact: true })
+      .fill('Setor formalmente encerrado para o teste');
+    await requestDialog
+      .getByRole('button', { name: 'Enviar solicitação de exclusão', exact: true })
+      .click();
+    await reviewPage
+      .getByText('Solicitação enviada para aprovação do administrador PRGD.', { exact: true })
+      .waitFor();
+    assert.equal(
+      (await pools.owner.query('SELECT active FROM sectors WHERE id=$1', [governedSectorId]))
+        .rows[0].active,
+      true,
+    );
+    await page.getByRole('button', { name: 'Atualizar revisões', exact: true }).click();
+    await page
+      .locator('tbody tr')
+      .filter({ hasText: governedSectorName })
+      .getByRole('button', { name: 'Ver revisão', exact: true })
+      .click();
+    decisionDialog = page.getByRole('dialog');
+    await decisionDialog
+      .getByLabel('Motivo da decisão', { exact: true })
+      .fill('Encerramento do setor aprovado');
+    await decisionDialog.getByRole('button', { name: 'Aprovar solicitação', exact: true }).click();
+    await page
+      .getByText('Solicitação aprovada. Cadastro excluído dos ativos.', { exact: true })
+      .waitFor();
+    assert.equal(
+      (await pools.owner.query('SELECT active FROM sectors WHERE id=$1', [governedSectorId]))
+        .rows[0].active,
+      false,
+    );
+  } finally {
+    await reviewContext.close();
+  }
+  await navigateOrganization(page, 'Cadastro de órgãos');
+  await page.getByLabel('Buscar cadastros').fill(approvedOrgName);
+  await page
+    .locator('tbody tr')
+    .filter({ hasText: approvedOrgName })
+    .getByRole('button', { name: 'Excluir', exact: true })
+    .click();
+  recordDialog = page.getByRole('dialog');
+  await recordDialog
+    .getByLabel('Motivo da exclusão', { exact: true })
+    .fill('Encerramento do cadastro de QA autorizado pelo administrador');
+  await recordDialog.screenshot({ path: output + '/exclusao-orgao-administrador.png' });
+  await recordDialog.getByRole('button', { name: 'Confirmar exclusão', exact: true }).click();
+  await page
+    .getByText('Cadastro excluído dos ativos. Histórico preservado.', { exact: true })
+    .waitFor();
+  assert.equal(
+    (await pools.owner.query('SELECT active FROM organizations WHERE id=$1', [governedOrgId]))
+      .rows[0].active,
+    false,
+  );
+  assert.equal(
+    (await pools.owner.query('SELECT id FROM sectors WHERE id=$1', [governedSectorId])).rows.length,
+    1,
+  );
+  const ficheContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+  });
+  const fichePage = await ficheContext.newPage();
+  fichePage.on('pageerror', (e: Error) => jsErrors.push(e.message));
+  try {
+    await enter(fichePage, 'Rafael — gestor Aurora');
+    await fichePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+    await navigateOrganization(fichePage, 'Cadastro de órgãos');
+    assert.equal(
+      await fichePage
+        .getByRole('button', { name: 'Revisões cadastrais', exact: true, includeHidden: true })
+        .count(),
+      0,
+    );
+    await fichePage
+      .locator('tbody tr')
+      .first()
+      .getByRole('button', { name: 'Ver ficha', exact: true })
+      .click();
+    await fichePage.getByLabel('Nome do órgão', { exact: true }).waitFor();
+    assert.equal(await fichePage.getByLabel('Nome do órgão', { exact: true }).isEditable(), false);
+    await fichePage.screenshot({
+      path: output + '/ficha-consulta-gestor-mobile.png',
+      fullPage: true,
+    });
+  } finally {
+    await ficheContext.close();
+  }
   await pools.owner.query(
     await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),
   );
@@ -880,6 +1132,16 @@ try {
     .waitFor();
   assert.equal(await page.locator('tbody tr').filter({ hasText: 'ATI-DEMO' }).count(), 0);
   await page.screenshot({ path: output + '/orgaos-reais.png', fullPage: true });
+  await page
+    .locator('tbody tr')
+    .filter({ hasText: 'Agência Estadual de Tecnologia da Informação' })
+    .getByRole('button', { name: 'Excluir', exact: true })
+    .click();
+  assert.equal(
+    await page.getByRole('button', { name: 'Confirmar exclusão', exact: true }).isDisabled(),
+    true,
+  );
+  await page.getByRole('button', { name: 'Fechar', exact: true }).click();
   assert.equal(jsErrors.length, 0, JSON.stringify(jsErrors));
   console.log('Imagens de QA:', output);
   console.log(
