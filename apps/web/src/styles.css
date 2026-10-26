@@ -1515,3 +1515,89 @@ tr:last-child td {
 .catalog-comparison .changed-field td {
   background: var(--soft);
 }
+.collaborator-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.collaborator-filters > label,
+.membership-filter-row > label {
+  min-width: 0;
+}
+.access-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.access-tabs button {
+  padding: 12px 16px;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+}
+.access-tabs button[aria-selected='true'] {
+  color: var(--blue);
+  border-bottom-color: var(--blue);
+  font-weight: 600;
+}
+.access-badges {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 5px;
+}
+.access-badges small {
+  display: block;
+}
+.access-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+.access-comparison section {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.permission-current ul {
+  padding-left: 18px;
+  margin: 14px 0;
+}
+.permission-current li {
+  margin: 12px 0;
+  font-size: 0.82rem;
+}
+.permission-current li > * {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}
+.permission-current small {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.modal h4 {
+  margin: 18px 0 12px;
+}
+@media (max-width: 900px) {
+  .collaborator-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .collaborator-filters,
+  .access-comparison {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .modal .form-actions {
+    flex-wrap: wrap;
+  }
+  .access-tabs button {
+    padding: 12px 10px;
+    font-size: 0.8rem;
+    white-space: normal;
+  }
+}

@@ -22,16 +22,16 @@ type NavigationItem = {
 const workspace: NavigationItem[] = [
   { id: 'overview', name: 'Visão geral', icon: LayoutDashboard },
   { id: 'eventos', name: 'Eventos', icon: CalendarDays },
-  { id: 'colaboradores', name: 'Colaboradores', icon: Users },
   { id: 'inscricoes', name: 'Inscrições', icon: ClipboardList },
 ];
 const organizations: NavigationItem[] = [
   { id: 'orgaos', name: 'Cadastro de órgãos', icon: Building2 },
   { id: 'setores', name: 'Setores', icon: GitBranch },
+  { id: 'colaboradores', name: 'Colaboradores', icon: Users },
   { id: 'revisoes', name: 'Revisões cadastrais', icon: History, roles: ['admin', 'grgd'] },
 ];
 const administration: NavigationItem[] = [
-  { id: 'contas', name: 'Contas de acesso', icon: Users, roles: ['admin'] },
+  { id: 'contas', name: 'Contas de acesso', icon: Users, roles: ['admin', 'grgd'] },
   { id: 'vinculos', name: 'Vínculos e permissões', icon: ShieldCheck, roles: ['admin'] },
   { id: 'gestores-nsi', name: 'Gestores de NSI', icon: Users, roles: ['admin', 'grgd'] },
   { id: 'auditoria', name: 'Histórico de ações', icon: History, roles: ['admin'] },

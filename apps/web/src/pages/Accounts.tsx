@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, Users, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '../api';
-import type { AccessAccount, AccountDetails, Session } from '../types';
+import type { AccessAccount, AccountDetails, Context, Session } from '../types';
 import {
   Modal,
   Form,
@@ -14,6 +14,9 @@ import {
 import { usePagedSearch } from '../components/usePagedSearch';
 import Sessions from './Sessions';
 import AccountCreate from './AccountCreate';
+import AccessReviews from './AccessReviews';
+import PermissionChangeModal from '../components/PermissionChangeModal';
+import { AccessBadges, profileLabels } from '../components/AccessProfiles';
 
 function canAccess(account: AccessAccount) {
   return (
@@ -64,10 +67,12 @@ function Summary({ account }: { account: AccessAccount }) {
   );
 }
 export default function Accounts({
+  ctx,
   personId,
   authMode,
   onMemberships,
 }: {
+  ctx: Context;
   personId: string;
   authMode: Session['authMode'];
   onMemberships: () => void;
@@ -87,9 +92,13 @@ export default function Accounts({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [reauth, setReauth] = useState(false);
+  const [tab, setTab] = useState('accounts');
+  const [accessProfile, setAccessProfile] = useState('');
+  const [permissionPerson, setPermissionPerson] = useState('');
   const query = new URLSearchParams({ q });
   if (status) query.set('status', status);
   if (hasMembership) query.set('hasMembership', hasMembership);
+  if (accessProfile) query.set('accessProfile', accessProfile);
   const result = usePagedSearch<AccessAccount>('/api/contas?' + query.toString(), revision);
   function clearNotice() {
     setError('');
@@ -145,6 +154,42 @@ export default function Accounts({
         ))}
     </>
   );
+  const tabs = (
+    <div className="access-tabs" role="tablist" aria-label="Gestão das contas">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === 'accounts'}
+        onClick={() => {
+          setTab('accounts');
+          setRevision((v) => v + 1);
+        }}
+      >
+        Contas
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === 'reviews'}
+        onClick={() => setTab('reviews')}
+      >
+        Revisões de acesso
+      </button>
+    </div>
+  );
+  if (tab === 'reviews')
+    return (
+      <>
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">ACESSOS E SEGURANÇA</span>
+            <h1>Contas de acesso</h1>
+          </div>
+        </div>
+        {tabs}
+        <AccessReviews ctx={ctx} authMode={authMode} />
+      </>
+    );
   return (
     <>
       <div className="section-heading">
@@ -152,11 +197,11 @@ export default function Accounts({
           <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
           <h1>Contas de acesso</h1>
           <p>
-            Cadastre operadores e controle quem pode entrar. As permissões por órgão e setor ficam
-            nos vínculos.
+            Consulte as contas e altere o perfil de acesso. As propostas da GRGD são revisadas pelo
+            administrador PRGD.
           </p>
         </div>
-        {authMode !== 'google' && (
+        {ctx.role === 'admin' && authMode !== 'google' && (
           <button
             className="primary"
             onClick={() => {
@@ -169,6 +214,7 @@ export default function Accounts({
           </button>
         )}
       </div>
+      {tabs}
       <div className="notice">
         <ShieldCheck size={18} />
         <span>
@@ -213,6 +259,21 @@ export default function Accounts({
               <option value="false">Sem vínculos válidos</option>
             </select>
           </label>
+          <label>
+            Tipo de acesso
+            <select
+              aria-label="Tipo de acesso"
+              value={accessProfile}
+              onChange={(e) => setAccessProfile(e.target.value)}
+            >
+              <option value="">Todos os perfis válidos</option>
+              {Object.entries(profileLabels).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <div className="membership-actions">
           <button
@@ -221,13 +282,16 @@ export default function Accounts({
               setQ('');
               setStatus('');
               setHasMembership('');
+              setAccessProfile('');
             }}
           >
             Limpar filtros
           </button>
-          <button className="text-button" onClick={onMemberships}>
-            Gerenciar vínculos e permissões
-          </button>
+          {ctx.role === 'admin' && (
+            <button className="text-button" onClick={onMemberships}>
+              Gerenciar vínculos e permissões
+            </button>
+          )}
         </div>
       </section>
       <ErrorNotice message={result.error} />
@@ -265,45 +329,63 @@ export default function Accounts({
                   {!account.identity_active && <small>Identidade inativa</small>}
                 </td>
                 <td>
-                  {canAccess(account)
-                    ? 'Conforme vínculos aprovados'
-                    : account.status === 'blocked'
-                      ? 'Suspenso pelo bloqueio'
-                      : canLogin(account)
-                        ? 'Área de eventos públicos'
-                        : 'Cadastro ou identidade inativo'}
+                  <AccessBadges status={account.access_status} profiles={account.access_profiles} />
+                  <small>
+                    {canAccess(account)
+                      ? 'Conforme vínculos aprovados'
+                      : account.status === 'blocked'
+                        ? 'Suspenso pelo bloqueio'
+                        : canLogin(account)
+                          ? 'Área de eventos públicos'
+                          : 'Cadastro ou identidade inativo'}
+                  </small>
                 </td>
                 <td>{account.valid_memberships}</td>
                 <td>
                   <div className="membership-actions">
-                    <button
-                      className="text-button"
-                      disabled={busy}
-                      onClick={() => showDetails(account)}
-                    >
-                      Detalhes
-                    </button>
-                    <button
-                      className="text-button"
-                      disabled={busy}
-                      onClick={() => setSessionsAccount(account)}
-                    >
-                      Sessões
-                    </button>
                     {account.person_id !== personId && (
                       <button
-                        className={'text-button ' + (account.status === 'active' ? 'danger' : '')}
+                        className="text-button"
                         disabled={busy}
-                        onClick={() => {
-                          clearNotice();
-                          setAction({
-                            account,
-                            operation: account.status === 'active' ? 'bloquear' : 'reativar',
-                          });
-                        }}
+                        onClick={() => setPermissionPerson(account.person_id)}
                       >
-                        {account.status === 'active' ? 'Bloquear' : 'Reativar'}
+                        {ctx.role === 'admin' ? 'Alterar perfil' : 'Solicitar alteração de perfil'}
                       </button>
+                    )}
+                    {ctx.role === 'admin' && (
+                      <>
+                        <button
+                          className="text-button"
+                          disabled={busy}
+                          onClick={() => showDetails(account)}
+                        >
+                          Detalhes
+                        </button>
+                        <button
+                          className="text-button"
+                          disabled={busy}
+                          onClick={() => setSessionsAccount(account)}
+                        >
+                          Sessões
+                        </button>
+                        {account.person_id !== personId && (
+                          <button
+                            className={
+                              'text-button ' + (account.status === 'active' ? 'danger' : '')
+                            }
+                            disabled={busy}
+                            onClick={() => {
+                              clearNotice();
+                              setAction({
+                                account,
+                                operation: account.status === 'active' ? 'bloquear' : 'reativar',
+                              });
+                            }}
+                          >
+                            {account.status === 'active' ? 'Bloquear' : 'Reativar'}
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </td>
@@ -328,6 +410,19 @@ export default function Accounts({
           </button>
         )}
       </div>
+      {permissionPerson && (
+        <PermissionChangeModal
+          personId={permissionPerson}
+          ctx={ctx}
+          authMode={authMode}
+          onClose={() => setPermissionPerson('')}
+          onSaved={(s) => {
+            setPermissionPerson('');
+            setSuccess(s);
+            setRevision((v) => v + 1);
+          }}
+        />
+      )}
       {create && (
         <AccountCreate
           authMode={authMode}

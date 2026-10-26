@@ -328,73 +328,78 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
       assert.equal((await call(u, '/api/area-eventos')).statusCode, 401);
       assert.equal((await reserve(u, id)).statusCode, 401);
     });
-    await t.test('GRGD concede NSI limitado sem poder conceder administração ou GRGD', async () => {
-      const u = await user();
-      const body = {
-        personId: u.id,
-        organizationId: ids.aurora,
-        sectorId: ids.sectorA,
-        validUntil: new Date(Date.now() + 86400000).toISOString(),
-        designation: 'substituto',
-        reason: 'Indicação formal de substituto',
-      };
-      assert.equal((await call(staff, '/api/gestores-nsi', body)).statusCode, 200);
-      const m = (await owner.query('SELECT * FROM memberships WHERE person_id=$1', [u.id])).rows[0];
-      assert.equal(m.role, 'manager');
-      assert.equal(m.sector_id, ids.sectorA);
-      assert.equal(m.approved_by, ids.staff);
-      assert.equal(m.manager_designation, 'substituto');
-      assert.equal(
-        (
-          await call(staff, '/api/gestores-nsi', {
-            ...body,
-            personId: (await user()).id,
-            role: 'admin',
-          })
-        ).statusCode,
-        400,
-      );
-      assert.equal(
-        (
-          await call(staff, '/api/vinculos', {
-            personId: (await user()).id,
-            organizationId: ids.ati,
-            sectorId: null,
-            role: 'grgd',
-            validUntil: null,
-          })
-        ).statusCode,
-        403,
-      );
-      assert.equal((await call(staff, '/api/contas')).statusCode, 403);
-      assert.equal((await call(staff, '/api/gestores-nsi', body)).statusCode, 409);
-      assert.equal((await call(manager, '/api/gestores-nsi', body)).statusCode, 403);
-      assert.equal(
-        (await call(staff, '/api/gestores-nsi', { ...body, personId: ids.staff })).statusCode,
-        409,
-      );
-      const audit = (
-        await owner.query(
-          "SELECT details FROM audit_events WHERE action='nsi.approved' AND resource_id=$1",
-          [m.id],
-        )
-      ).rows[0];
-      assert.equal(audit.details.designation, 'substituto');
-      const renewed = await call(admin, '/api/vinculos/' + m.id + '/renovar', {
-        expectedValidUntil: new Date(m.valid_until).toISOString(),
-        validUntil: new Date(Date.now() + 172800000).toISOString(),
-        reason: 'Prorrogação da substituição autorizada',
-      });
-      assert.equal(renewed.statusCode, 200, renewed.body);
-      assert.equal(
-        (
-          await owner.query('SELECT manager_designation FROM memberships WHERE id=$1', [
-            renewed.json().id,
-          ])
-        ).rows[0].manager_designation,
-        'substituto',
-      );
-    });
+    await t.test(
+      'concessão direta de NSI exige administrador; GRGD usa revisão de perfil',
+      async () => {
+        const u = await user();
+        const body = {
+          personId: u.id,
+          organizationId: ids.aurora,
+          sectorId: ids.sectorA,
+          validUntil: new Date(Date.now() + 86400000).toISOString(),
+          designation: 'substituto',
+          reason: 'Indicação formal de substituto',
+        };
+        assert.equal((await call(staff, '/api/gestores-nsi', body)).statusCode, 403);
+        assert.equal((await call(admin, '/api/gestores-nsi', body)).statusCode, 200);
+        const m = (await owner.query('SELECT * FROM memberships WHERE person_id=$1', [u.id]))
+          .rows[0];
+        assert.equal(m.role, 'manager');
+        assert.equal(m.sector_id, ids.sectorA);
+        assert.equal(m.approved_by, ids.admin);
+        assert.equal(m.manager_designation, 'substituto');
+        assert.equal(
+          (
+            await call(staff, '/api/gestores-nsi', {
+              ...body,
+              personId: (await user()).id,
+              role: 'admin',
+            })
+          ).statusCode,
+          400,
+        );
+        assert.equal(
+          (
+            await call(staff, '/api/vinculos', {
+              personId: (await user()).id,
+              organizationId: ids.ati,
+              sectorId: null,
+              role: 'grgd',
+              validUntil: null,
+            })
+          ).statusCode,
+          403,
+        );
+        assert.equal((await call(staff, '/api/contas')).statusCode, 200);
+        assert.equal((await call(admin, '/api/gestores-nsi', body)).statusCode, 409);
+        assert.equal((await call(manager, '/api/gestores-nsi', body)).statusCode, 403);
+        assert.equal(
+          (await call(staff, '/api/gestores-nsi', { ...body, personId: ids.staff })).statusCode,
+          403,
+        );
+        const audit = (
+          await owner.query(
+            "SELECT details FROM audit_events WHERE action='nsi.approved' AND resource_id=$1",
+            [m.id],
+          )
+        ).rows[0];
+        assert.equal(audit.details.designation, 'substituto');
+        const renewed = await call(admin, '/api/vinculos/' + m.id + '/renovar', {
+          expectedValidUntil: new Date(m.valid_until).toISOString(),
+          validUntil: new Date(Date.now() + 172800000).toISOString(),
+          reason: 'Prorrogação da substituição autorizada',
+        });
+        assert.equal(renewed.statusCode, 200, renewed.body);
+        assert.equal(
+          (
+            await owner.query('SELECT manager_designation FROM memberships WHERE id=$1', [
+              renewed.json().id,
+            ])
+          ).rows[0].manager_designation,
+          'substituto',
+        );
+      },
+    );
     await t.test('GRGD opera órgãos e setores sem acesso às configurações de contas', async () => {
       const org = await call(staff, '/api/orgaos', {
         code: 'G' + randomUUID().slice(0, 8).toUpperCase(),

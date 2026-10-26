@@ -117,16 +117,15 @@ void test('Contas de acesso e preservação dos dados institucionais', async (t)
       await migrate(owner);
       assert.equal(
         Number((await owner.query('SELECT count(*) FROM schema_migrations')).rows[0].count),
-        11,
+        12,
       );
     });
     await t.test(
-      'somente administrador consulta e altera contas, com CSRF e reconfirmação',
+      'GRGD consulta contas; configurações e alterações diretas continuam administrativas',
       async () => {
         const manager = await login(ids.managerA),
           staff = await login(ids.staff);
         for (const path of [
-          '/api/contas',
           '/api/contas/configuracao',
           '/api/contas/' + ids.admin,
           '/api/pessoas-sem-conta',
@@ -134,6 +133,8 @@ void test('Contas de acesso e preservação dos dados institucionais', async (t)
           assert.equal((await call(manager, path)).statusCode, 403);
           assert.equal((await call(staff, path)).statusCode, 403);
         }
+        assert.equal((await call(manager, '/api/contas')).statusCode, 403);
+        assert.equal((await call(staff, '/api/contas')).statusCode, 200);
         assert.equal(
           (await call(manager, '/api/contas', { personMode: 'new', name: 'Negado' })).statusCode,
           403,
@@ -688,4 +689,3 @@ void test('Contas de acesso e preservação dos dados institucionais', async (t)
     await embedded?.close();
   }
 });
-

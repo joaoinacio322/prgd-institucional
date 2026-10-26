@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { current, pagination, page } from './catalogs.js';
 import { ensure } from '../shared/errors.js';
-import { changeNsiAccess } from '../auth/administration.js';
+import { changeAccess } from '../auth/administration.js';
 import { approveMembership } from './membership-grants.js';
 import { audit } from '../shared/audit.js';
 export async function nsiManagerRoutes(app: FastifyInstance, db: Pool) {
@@ -53,7 +53,7 @@ export async function nsiManagerRoutes(app: FastifyInstance, db: Pool) {
       })
       .strict()
       .parse(req.body);
-    return changeNsiAccess(db, req, async (client, ctx) => {
+    return changeAccess(db, req, async (client, ctx) => {
       const grant = await approveMembership(client, ctx, {
         personId: b.personId,
         organizationId: b.organizationId,

@@ -25,24 +25,25 @@ export async function changeAccess<T>(
   });
 }
 
-/** Delegação operacional limitada ao papel de gestor de NSI. */
-export async function changeNsiAccess<T>(
+export async function staffContext(db: Pool | PoolClient, req: FastifyRequest, lock = false) {
+  const ctx = await contextFor(db, await viewerFor(db, req.cookies[SESSION_COOKIE]), lock);
+  ensure(
+    ctx.role === 'admin' || ctx.role === 'grgd',
+    403,
+    'Operação restrita à administração PRGD e equipe GRGD.',
+  );
+  return ctx;
+}
+
+/** A GRGD prepara solicitações; somente o administrador aplica mudanças de perfil. */
+export async function changeProfileAccess<T>(
   db: Pool,
   req: FastifyRequest,
   work: (client: PoolClient, ctx: AccessContext) => Promise<T>,
 ) {
   return transaction(db, async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(1347569476, 1)');
-    const ctx = await contextFor(
-      client,
-      await viewerFor(client, req.cookies[SESSION_COOKIE]),
-      true,
-    );
-    ensure(
-      ctx.role === 'admin' || ctx.role === 'grgd',
-      403,
-      'Concessão restrita à administração e GRGD.',
-    );
+    const ctx = await staffContext(client, req, true);
     assertRecent(ctx);
     return work(client, ctx);
   });

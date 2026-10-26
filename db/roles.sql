@@ -6,6 +6,8 @@ GRANT SELECT,INSERT,UPDATE ON organizations,sectors,people,memberships,participa
 GRANT SELECT,INSERT ON event_sectors,event_job_titles TO prgd_app;
 GRANT SELECT,INSERT ON catalog_change_requests TO prgd_app;
 GRANT UPDATE(status,reviewed_by,review_reason,reviewed_at) ON catalog_change_requests TO prgd_app;
+GRANT SELECT,INSERT ON access_change_requests TO prgd_app;
+GRANT UPDATE(status,reviewed_by,review_reason,reviewed_at,applied_data) ON access_change_requests TO prgd_app;
 GRANT SELECT,INSERT ON identities TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON access_accounts TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON google_profiles TO prgd_app;

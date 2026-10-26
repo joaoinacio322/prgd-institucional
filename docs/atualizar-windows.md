@@ -2,7 +2,7 @@
 
 Este roteiro é para quem **já clonou o repositório no VS Code** e está com o sistema funcionando. Não é necessário baixar ZIP novamente.
 
-**Lote atual: fichas completas e revisões cadastrais.** Siga [o roteiro da migração 011](fichas-e-revisoes-cadastrais.md). Este lote exige `db:migrate` antes de compilar e reiniciar o Google. Os cadastros e históricos existentes são preservados. A organização de [setores por órgão ou em todos](setores-por-orgao.md) continua disponível.
+**Lote atual: colaboradores e revisão de perfis.** Siga [o roteiro da migração 012](colaboradores-e-perfis.md). Execute `db:migrate` antes de compilar e reiniciar o Google. Colaboradores fica dentro de Órgãos; trocas de perfil e solicitações da GRGD ficam em Contas de acesso. Os cadastros e históricos existentes são preservados.
 
 1. Abra a pasta `prgd-institucional` no VS Code.
 2. No terminal onde o sistema está rodando, pressione **Ctrl+C**. Se perguntar se deseja finalizar, confirme.
