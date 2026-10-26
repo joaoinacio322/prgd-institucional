@@ -69,6 +69,9 @@ export type Event = {
   audience_job_titles?: string[];
 };
 export type Registration = {
+  person_id: string;
+  attended_at: string | null;
+  attendance_closed: boolean;
   id: string;
   event_id: string;
   event_title: string;

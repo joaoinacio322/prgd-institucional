@@ -5,6 +5,10 @@ import { ErrorNotice, Empty, Modal, formatDate } from '../components/Interface';
 import SearchSelect from '../components/SearchSelect';
 import { usePagedSearch } from '../components/usePagedSearch';
 export const actionLabels: Record<string, string> = {
+  'attendance.configured': 'Código e período de presença configurados',
+  'attendance.confirmed': 'Presença confirmada pelo participante',
+  'attendance.finalized': 'Presença encerrada',
+  'attendance.exported': 'Relatório de presença exportado',
   'account.profile_changed': 'Perfil de acesso alterado',
   'access_change.submitted': 'Alteração de acesso solicitada',
   'access_change.approved': 'Alteração de acesso aprovada',
