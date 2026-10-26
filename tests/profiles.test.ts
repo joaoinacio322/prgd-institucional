@@ -10,6 +10,7 @@ import { migrate } from '../apps/api/src/db/migrate.js';
 import { seedDevelopment, ids } from '../apps/api/src/db/seed.js';
 import { createTestPools } from './pglite-pool.js';
 const origin = 'http://localhost:5173';
+// accounts.test.ts precisa executar primeiro: exercita a migração legada no banco nativo compartilhado.
 void test('Filtros de colaboradores e troca de perfil com revisão administrativa', async (t) => {
   const embedded = process.env.PRGD_WASM_TEST === '1' ? await createTestPools() : null;
   if (!embedded) {

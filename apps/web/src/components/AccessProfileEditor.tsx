@@ -47,6 +47,7 @@ export default function AccessProfileEditor({
       <label>
         {label}
         <select
+          aria-label={label}
           value={value.profile}
           onChange={(e) => {
             const profile = e.target.value as AccessProfile;
@@ -80,6 +81,7 @@ export default function AccessProfileEditor({
           <label>
             Órgão autorizado
             <select
+              aria-label="Órgão autorizado"
               required
               value={value.organizationId || ''}
               onChange={(e) =>
@@ -98,6 +100,7 @@ export default function AccessProfileEditor({
             <label>
               Setor autorizado
               <select
+                aria-label="Setor autorizado"
                 required
                 value={value.sectorId || ''}
                 onChange={(e) => onChange({ ...value, sectorId: e.target.value || null })}
@@ -115,6 +118,7 @@ export default function AccessProfileEditor({
             <label>
               Indicação
               <select
+                aria-label="Indicação"
                 value={value.designation || 'titular'}
                 onChange={(e) =>
                   onChange({ ...value, designation: e.target.value as 'titular' | 'substituto' })

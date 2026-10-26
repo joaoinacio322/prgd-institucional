@@ -709,6 +709,9 @@ try {
         .getByRole('button', { name: 'Solicitar alteração de perfil', exact: true })
         .click();
       let review = staffPage.getByRole('dialog');
+      await review
+        .getByRole('heading', { name: 'Solicitar alteração de perfil', exact: true })
+        .waitFor();
       await review.getByLabel('Novo perfil', { exact: true }).selectOption('nsi_manager');
       await review.getByLabel('Órgão autorizado', { exact: true }).selectOption(ids.aurora);
       await review.getByLabel('Indicação', { exact: true }).selectOption('titular');
@@ -810,6 +813,11 @@ try {
         ).rows.length,
         1,
       );
+    } catch (error) {
+      await staffPage.screenshot({ path: output + '/perfis-grgd-erro.png', fullPage: true });
+      console.error('Tela GRGD:', await staffPage.locator('body').innerText());
+      console.error('Erros JavaScript:', jsErrors);
+      throw error;
     } finally {
       await staffContext.close();
     }

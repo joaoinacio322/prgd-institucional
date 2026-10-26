@@ -261,7 +261,11 @@ export default function Accounts({
           </label>
           <label>
             Tipo de acesso
-            <select value={accessProfile} onChange={(e) => setAccessProfile(e.target.value)}>
+            <select
+              aria-label="Tipo de acesso"
+              value={accessProfile}
+              onChange={(e) => setAccessProfile(e.target.value)}
+            >
               <option value="">Todos os perfis válidos</option>
               {Object.entries(profileLabels).map(([id, label]) => (
                 <option key={id} value={id}>

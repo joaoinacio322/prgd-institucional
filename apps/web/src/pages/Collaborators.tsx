@@ -150,7 +150,11 @@ export default function Collaborators({
           </label>
           <label>
             Acesso ao sistema
-            <select value={access} onChange={(e) => setAccess(e.target.value)}>
+            <select
+              aria-label="Acesso ao sistema"
+              value={access}
+              onChange={(e) => setAccess(e.target.value)}
+            >
               <option value="">Todas as situações</option>
               <option value="enabled">Com acesso ao sistema</option>
               <option value="no_access">Sem acesso ao sistema</option>
@@ -161,7 +165,11 @@ export default function Collaborators({
           </label>
           <label>
             Tipo de acesso
-            <select value={profile} onChange={(e) => setProfile(e.target.value)}>
+            <select
+              aria-label="Tipo de acesso"
+              value={profile}
+              onChange={(e) => setProfile(e.target.value)}
+            >
               <option value="">Todos os perfis válidos</option>
               {Object.entries(profileLabels).map(([id, label]) => (
                 <option key={id} value={id}>
