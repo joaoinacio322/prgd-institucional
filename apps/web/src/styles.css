@@ -1862,8 +1862,13 @@ tr:last-child td {
 
 .attendance-analytics {
   margin: 24px 0;
+  padding: 0 20px;
+}
+.attendance-analytics > h2 {
+  margin-bottom: 8px;
 }
 .attendance-analytics > p {
+  margin-bottom: 18px;
   color: var(--muted);
   max-width: 90ch;
 }
@@ -1874,6 +1879,7 @@ tr:last-child td {
   align-items: start;
 }
 .attendance-chart {
+  padding: 18px;
   min-width: 0;
   border: 1px solid var(--line);
   box-shadow: none;
