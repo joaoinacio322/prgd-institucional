@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { api, catalogItems } from '../api';
 import type { Organization } from '../types';
 import { ErrorNotice, Form, Modal } from './Interface';
+import InstitutionFields, {
+  institutionForm,
+  institutionPayload,
+  sectorTypes,
+} from './InstitutionFields';
 
 type Result = {
   id?: string;
@@ -22,7 +27,8 @@ export default function SectorCreate({
 }) {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [target, setTarget] = useState(initialOrganizationId);
-  const [name, setName] = useState('');
+  const [fields, setFields] = useState(institutionForm());
+  const name = fields.name;
   const [review, setReview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -52,7 +58,9 @@ export default function SectorCreate({
     try {
       const result = await api<Result>(
         '/api/setores',
-        target === 'all' ? { allOrganizations: true, name } : { organizationId: target, name },
+        target === 'all'
+          ? { allOrganizations: true, ...institutionPayload('setores', fields) }
+          : { organizationId: target, ...institutionPayload('setores', fields) },
       );
       let message =
         target === 'all'
@@ -80,6 +88,14 @@ export default function SectorCreate({
           <dl className="permission-summary">
             <dt>Setor</dt>
             <dd>{name.trim()}</dd>
+            <dt>Sigla</dt>
+            <dd>{fields.code || 'Não informada'}</dd>
+            <dt>Tipo</dt>
+            <dd>{sectorTypes[fields.type] || 'Não informado'}</dd>
+            <dt>Telefone</dt>
+            <dd>{fields.phone || 'Não informado'}</dd>
+            <dt>E-mail</dt>
+            <dd>{fields.email || 'Não informado'}</dd>
             <dt>Destino</dt>
             <dd>Todos os órgãos ativos</dd>
             <dt>Órgãos consultados</dt>
@@ -108,7 +124,8 @@ export default function SectorCreate({
         </>
       ) : (
         <Form
-          busy={busy || loading || !organizations.length}
+          busy={busy}
+          disabled={loading || !organizations.length}
           submitLabel={target === 'all' ? 'Revisar cadastro em todos' : 'Salvar setor'}
           onSubmit={async () => {
             if (target === 'all') {
@@ -137,18 +154,12 @@ export default function SectorCreate({
               ))}
             </select>
           </label>
-          <label>
-            Nome do setor
-            <input
-              name="name"
-              disabled={loading || busy}
-              required
-              minLength={2}
-              maxLength={120}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
+          <InstitutionFields
+            kind="setores"
+            value={fields}
+            onChange={setFields}
+            disabled={loading || busy}
+          />
           <p className="field-help">
             Escolha um órgão específico ou Todos os órgãos para cadastrar o mesmo nome em cada órgão
             ativo. Órgãos cadastrados depois não são incluídos automaticamente.

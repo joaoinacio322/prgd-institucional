@@ -4,6 +4,8 @@ import { api, catalogItems } from '../api';
 import type { Context, Organization, Sector, Page } from '../types';
 import { Modal, Form, inputValue, ErrorNotice, Success, Empty } from '../components/Interface';
 import SectorCreate from '../components/SectorCreate';
+import InstitutionRecordModal, { type InstitutionMode } from '../components/InstitutionRecordModal';
+import { sectorTypes } from '../components/InstitutionFields';
 type CatalogRow = Record<string, string> & { affiliation_verified?: boolean };
 export default function Catalogs({
   kind,
@@ -26,6 +28,9 @@ export default function Catalogs({
   const [revision, setRevision] = useState(0);
   const [jobPerson, setJobPerson] = useState<CatalogRow | null>(null);
   const generation = useRef(0);
+  const [recordAction, setRecordAction] = useState<{ id?: string; mode: InstitutionMode } | null>(
+    null,
+  );
   const canCreate = kind === 'colaboradores' || ctx.role !== 'manager';
   async function load(offset = 0) {
     const ticket = ++generation.current;
@@ -69,16 +74,18 @@ export default function Catalogs({
   }, [kind]);
   async function open() {
     setError('');
+    if (kind === 'orgaos') {
+      setRecordAction({ mode: 'create' });
+      return;
+    }
     if (kind === 'setores') {
       setModal(true);
       return;
     }
     try {
-      if (kind !== 'orgaos') {
-        const items = await catalogItems<Organization>('/api/orgaos');
-        setOrganizations(items);
-        setOrg(ctx.role === 'manager' ? ctx.organizationId : items[0]?.id || '');
-      }
+      const items = await catalogItems<Organization>('/api/orgaos');
+      setOrganizations(items);
+      setOrg(ctx.role === 'manager' ? ctx.organizationId : items[0]?.id || '');
       if (kind === 'colaboradores') setSectors(await catalogItems<Sector>('/api/setores'));
       setModal(true);
     } catch (e) {
@@ -89,18 +96,13 @@ export default function Catalogs({
     setBusy(true);
     setError('');
     try {
-      await api(
-        `/api/${kind}`,
-        kind === 'orgaos'
-          ? { code: inputValue(data, 'code'), name: inputValue(data, 'name') }
-          : {
-              organizationId: org,
-              sectorId: inputValue(data, 'sectorId'),
-              name: inputValue(data, 'name'),
-              email: inputValue(data, 'email'),
-              jobTitle: inputValue(data, 'jobTitle'),
-            },
-      );
+      await api('/api/colaboradores', {
+        organizationId: org,
+        sectorId: inputValue(data, 'sectorId'),
+        name: inputValue(data, 'name'),
+        email: inputValue(data, 'email'),
+        jobTitle: inputValue(data, 'jobTitle'),
+      });
       setModal(false);
       setSuccess('Cadastro salvo.');
       await load();
@@ -133,7 +135,7 @@ export default function Catalogs({
           </button>
         )}
       </div>
-      <ErrorNotice message={!modal && !jobPerson ? error : ''} />
+      <ErrorNotice message={!modal && !jobPerson && !recordAction ? error : ''} />
       <Success message={success} />
       <div className="panel">
         <div className="toolbar">
@@ -167,6 +169,20 @@ export default function Catalogs({
               <tr>
                 <th>{kind === 'colaboradores' ? 'Pessoa' : 'Nome'}</th>
                 {kind === 'orgaos' ? <th>Sigla ou código</th> : <th>Órgão</th>}
+                {kind === 'orgaos' && (
+                  <>
+                    <th>CNPJ</th>
+                    <th>Telefone fixo</th>
+                    <th>Ações</th>
+                  </>
+                )}
+                {kind === 'setores' && (
+                  <>
+                    <th>Sigla</th>
+                    <th>Tipo</th>
+                    <th>Ações</th>
+                  </>
+                )}
                 {kind === 'colaboradores' && (
                   <>
                     <th>Setor</th>
@@ -192,6 +208,46 @@ export default function Catalogs({
                     </div>
                   </td>
                   <td>{kind === 'orgaos' ? r.code : r.organization_name}</td>
+                  {kind === 'orgaos' && (
+                    <>
+                      <td>{r.cnpj || 'Não informado'}</td>
+                      <td>{r.phone || 'Não informado'}</td>
+                    </>
+                  )}
+                  {kind === 'setores' && (
+                    <>
+                      <td>{r.code || 'Não informada'}</td>
+                      <td>{sectorTypes[r.type] || 'Não informado'}</td>
+                    </>
+                  )}
+                  {kind !== 'colaboradores' && (
+                    <td>
+                      <div className="catalog-actions">
+                        <button
+                          className="text-button"
+                          onClick={() => setRecordAction({ id: r.id, mode: 'view' })}
+                        >
+                          Ver ficha
+                        </button>
+                        {ctx.role !== 'manager' && (
+                          <>
+                            <button
+                              className="text-button"
+                              onClick={() => setRecordAction({ id: r.id, mode: 'edit' })}
+                            >
+                              {ctx.role === 'admin' ? 'Editar' : 'Solicitar edição'}
+                            </button>
+                            <button
+                              className="text-button danger"
+                              onClick={() => setRecordAction({ id: r.id, mode: 'delete' })}
+                            >
+                              {ctx.role === 'admin' ? 'Excluir' : 'Solicitar exclusão'}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  )}
                   {kind === 'colaboradores' && (
                     <>
                       <td>{r.sector_name}</td>
@@ -222,6 +278,21 @@ export default function Catalogs({
           </button>
         )}
       </div>
+      {recordAction && kind !== 'colaboradores' && (
+        <InstitutionRecordModal
+          key={recordAction.mode + (recordAction.id || 'new')}
+          kind={kind}
+          id={recordAction.id}
+          mode={recordAction.mode}
+          ctx={ctx}
+          onClose={() => setRecordAction(null)}
+          onSaved={(message) => {
+            setRecordAction(null);
+            setSuccess(message);
+            setRevision((old) => old + 1);
+          }}
+        />
+      )}
       {jobPerson && (
         <Modal title="Definir cargo do colaborador" onClose={() => setJobPerson(null)}>
           <p className="modal-description">
@@ -270,27 +341,11 @@ export default function Catalogs({
           }}
         />
       )}
-      {modal && kind !== 'setores' && (
-        <Modal
-          title={kind === 'orgaos' ? 'Novo órgão' : 'Novo colaborador'}
-          onClose={() => setModal(false)}
-        >
+      {modal && kind === 'colaboradores' && (
+        <Modal title="Novo colaborador" onClose={() => setModal(false)}>
           <ErrorNotice message={error} />
           <Form busy={busy} onSubmit={save}>
-            {kind === 'orgaos' && (
-              <label>
-                Sigla ou código
-                <input
-                  name="code"
-                  required
-                  minLength={2}
-                  maxLength={30}
-                  pattern="[A-Z0-9_-]+"
-                  placeholder="Ex.: ORGAO-DEMO"
-                />
-              </label>
-            )}
-            {kind !== 'orgaos' && (
+            {
               <label>
                 Órgão
                 <select required value={org} onChange={(e) => setOrg(e.target.value)}>
@@ -301,9 +356,9 @@ export default function Catalogs({
                   ))}
                 </select>
               </label>
-            )}
+            }
             <label>
-              {kind === 'colaboradores' ? 'Nome completo' : 'Nome'}
+              Nome completo
               <input name="name" required minLength={3} maxLength={150} />
             </label>
             {kind === 'colaboradores' && (

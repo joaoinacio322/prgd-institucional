@@ -2,7 +2,7 @@
 
 Este roteiro é para quem **já clonou o repositório no VS Code** e está com o sistema funcionando. Não é necessário baixar ZIP novamente.
 
-**Lote atual: setores dentro de Órgãos e cadastro por órgão ou em todos.** Siga [o roteiro de setores](setores-por-orgao.md). Se as migrações 008–010 já foram aplicadas, este lote exige apenas receber o código, compilar e reiniciar o Google. Para quem ainda precisa importar órgãos reais e retirar os fictícios, permanece [o roteiro das migrações 008 a 010](orgaos-e-publico-eventos.md).
+**Lote atual: fichas completas e revisões cadastrais.** Siga [o roteiro da migração 011](fichas-e-revisoes-cadastrais.md). Este lote exige `db:migrate` antes de compilar e reiniciar o Google. Os cadastros e históricos existentes são preservados. A organização de [setores por órgão ou em todos](setores-por-orgao.md) continua disponível.
 
 1. Abra a pasta `prgd-institucional` no VS Code.
 2. No terminal onde o sistema está rodando, pressione **Ctrl+C**. Se perguntar se deseja finalizar, confirme.

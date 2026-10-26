@@ -17,6 +17,7 @@ import { sessionRoutes } from './modules/sessions.js';
 import { auditHistoryRoutes } from './modules/audit-history.js';
 import { accountRoutes } from './modules/accounts.js';
 import { catalogRoutes } from './modules/catalogs.js';
+import { catalogChangeRoutes } from './modules/catalog-changes.js';
 import { eventRoutes } from './modules/events.js';
 import { registrationRequestRoutes } from './modules/registration-requests.js';
 import { selfEventRoutes } from './modules/self-events.js';
@@ -125,6 +126,7 @@ export async function buildApp(config: Config, db: Pool) {
   });
   await authRoutes(app, db, config);
   await catalogRoutes(app, db);
+  await catalogChangeRoutes(app, db);
   await membershipRoutes(app, db);
   await accountRoutes(app, db, config);
   await sessionRoutes(app, db);

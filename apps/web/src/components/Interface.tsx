@@ -105,11 +105,13 @@ export function Form({
   onSubmit,
   busy,
   submitLabel = 'Salvar',
+  disabled = false,
 }: {
   children: ReactNode;
   onSubmit: (data: FormData) => Promise<void>;
   busy: boolean;
   submitLabel?: string;
+  disabled?: boolean;
 }) {
   return (
     <form
@@ -120,7 +122,7 @@ export function Form({
     >
       {children}
       <div className="form-actions">
-        <button className="primary" disabled={busy}>
+        <button className="primary" disabled={busy || disabled}>
           {busy ? 'Salvando…' : submitLabel}
         </button>
       </div>

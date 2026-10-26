@@ -9,6 +9,8 @@ import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
 import { managerAudience, participantAudience } from './event-audience.js';
 import { saveSector, sectorBody } from './sector-catalog.js';
+import { organizationData } from './catalog-validation.js';
+import { catalogWrite } from './catalog-write.js';
 export const pagination = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
@@ -71,35 +73,40 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       p = pagination.parse(req.query);
     const rows = (
       await db.query(
-        `SELECT id,code,name FROM organizations WHERE active AND($1::boolean OR id=$2) AND(name ILIKE $3 OR code ILIKE $3)ORDER BY name LIMIT $4 OFFSET $5`,
+        `SELECT id,code,name,cnpj,phone,address,latitude,longitude,version,active FROM organizations WHERE active AND($1::boolean OR id=$2) AND(name ILIKE $3 OR code ILIKE $3)ORDER BY name LIMIT $4 OFFSET $5`,
         [isGrgd(ctx), ctx.organizationId, '%' + p.q + '%', p.limit + 1, p.offset],
       )
     ).rows;
     return page(rows, p.limit, p.offset);
   });
   app.post('/api/orgaos', async (req) => {
-    const body = z
-      .object({
-        code: z
-          .string()
-          .trim()
-          .min(2)
-          .max(30)
-          .regex(/^[A-Z0-9_-]+$/),
-        name: z.string().trim().min(3).max(160),
-      })
-      .strict()
-      .parse(req.body);
-    return mutate(db, req, async (client, ctx) => {
-      ensure(isGrgd(ctx), 403, 'Cadastro de órgãos restrito à administração e GRGD.');
+    const body = organizationData.parse(req.body);
+    return catalogWrite(db, req, async (client, ctx) => {
+      ensure(
+        !(
+          await client.query('SELECT id FROM organizations WHERE lower(code)=lower($1)', [
+            body.code,
+          ])
+        ).rows[0],
+        409,
+        'A sigla já está reservada para outro órgão.',
+      );
       const id = randomUUID();
-      await client.query('INSERT INTO organizations(id,code,name)VALUES($1,$2,$3)', [
-        id,
-        body.code,
-        body.name,
-      ]);
+      await client.query(
+        'INSERT INTO organizations(id,code,name,cnpj,phone,address,latitude,longitude)VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+        [
+          id,
+          body.code,
+          body.name,
+          body.cnpj,
+          body.phone,
+          body.address,
+          body.latitude,
+          body.longitude,
+        ],
+      );
       await audit(client, ctx, 'organization.created', 'organization', id, {
-        fields: ['code', 'name'],
+        fields: Object.keys(body),
       });
       return { id };
     });
@@ -109,7 +116,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       p = pagination.extend({ organizationId: z.string().uuid().optional() }).parse(req.query);
     const rows = (
       await db.query(
-        `SELECT s.id,s.organization_id,s.name,o.name AS organization_name FROM sectors s JOIN organizations o ON o.id=s.organization_id WHERE s.active AND o.active AND($1::boolean OR(s.organization_id=$2 AND($3::uuid IS NULL OR s.id=$3)))AND s.name ILIKE $4 AND($5::uuid IS NULL OR s.organization_id=$5) ORDER BY o.name,s.name,s.id LIMIT $6 OFFSET $7`,
+        `SELECT s.id,s.organization_id,s.name,s.code,s.phone,s.email,s.type,s.version,s.active,o.name AS organization_name FROM sectors s JOIN organizations o ON o.id=s.organization_id WHERE s.active AND o.active AND($1::boolean OR(s.organization_id=$2 AND($3::uuid IS NULL OR s.id=$3)))AND s.name ILIKE $4 AND($5::uuid IS NULL OR s.organization_id=$5) ORDER BY o.name,s.name,s.id LIMIT $6 OFFSET $7`,
         [
           isGrgd(ctx),
           ctx.organizationId,
@@ -125,7 +132,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
   });
   app.post('/api/setores', async (req) => {
     const body = sectorBody.parse(req.body);
-    return mutate(db, req, (client, ctx) => saveSector(client, ctx, body));
+    return catalogWrite(db, req, (client, ctx) => saveSector(client, ctx, body));
   });
   app.get('/api/responsaveis', async (req) => {
     const ctx = await current(db, req);
@@ -172,7 +179,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       ensure(
         (
           await client.query(
-            'SELECT s.id FROM sectors s JOIN organizations o ON o.id=s.organization_id WHERE s.id=$1 AND s.organization_id=$2 AND s.active AND o.active',
+            'SELECT s.id FROM sectors s JOIN organizations o ON o.id=s.organization_id WHERE s.id=$1 AND s.organization_id=$2 AND s.active AND o.active FOR SHARE OF s,o',
             [body.sectorId, body.organizationId],
           )
         ).rows[0],
