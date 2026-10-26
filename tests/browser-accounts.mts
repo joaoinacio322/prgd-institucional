@@ -1479,8 +1479,246 @@ try {
     assert.ok(
       await attendeePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     );
+    // O relógio do evento avança nos dados descartáveis; o código é criado pela tela administrativa.
+    const absenteeId = randomUUID(),
+      absenteeParticipant = randomUUID();
+    await pools.owner.query('INSERT INTO people(id,full_name)VALUES($1,$2)', [
+      absenteeId,
+      'NSI ausente do encontro QA',
+    ]);
+    await pools.owner.query(
+      "INSERT INTO identities(id,person_id,issuer,subject)VALUES($1,$2,'urn:prgd:development',$3)",
+      [randomUUID(), absenteeId, randomUUID()],
+    );
+    await pools.owner.query('INSERT INTO access_accounts(person_id)VALUES($1)', [absenteeId]);
+    await pools.owner.query(
+      "INSERT INTO memberships(id,person_id,organization_id,role,status,approved_by)VALUES($1,$2,$3,'manager','active',$4)",
+      [randomUUID(), absenteeId, ids.aurora, ids.admin],
+    );
+    await pools.owner.query(
+      'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email)VALUES($1,$2,$3,$4,$5)',
+      [absenteeParticipant, absenteeId, ids.aurora, one[0].id, 'ausente-qa@example.com'],
+    );
+    await pools.owner.query(
+      `INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key)
+      SELECT $1,$2,$3,$4,$5,$6,m.id,$7 FROM memberships m WHERE m.person_id=$6 AND m.role='admin' AND m.status='active' LIMIT 1`,
+      [
+        randomUUID(),
+        profileEvent.id,
+        absenteeParticipant,
+        ids.aurora,
+        one[0].id,
+        ids.admin,
+        randomUUID(),
+      ],
+    );
+    await pools.owner.query(
+      "UPDATE events SET starts_at=now()-interval '1 hour',registration_closes_at=now()-interval '2 hours',registration_opens_at=now()-interval '3 hours',status='closed' WHERE id=$1",
+      [profileEvent.id],
+    );
+    await navigateEvents(page);
+    await page
+      .locator('.event-card')
+      .filter({ hasText: 'Encontro NSI revisado QA' })
+      .getByRole('button', { name: 'Gerenciar presença', exact: true })
+      .click();
+    const presenceManager = page.getByRole('dialog');
+    await presenceManager
+      .getByLabel('Abertura da presença', { exact: true })
+      .fill(new Date(Date.now() - 1800000).toISOString().slice(0, 16));
+    await presenceManager
+      .getByLabel('Encerramento da presença', { exact: true })
+      .fill(new Date(Date.now() + 7200000).toISOString().slice(0, 16));
+    await presenceManager
+      .getByLabel('Código personalizado (opcional)', { exact: true })
+      .fill('EVENTO-QA-2026');
+    await presenceManager
+      .getByLabel('Motivo da configuração', { exact: true })
+      .fill('Credenciamento do encontro de gestores NSI');
+    await presenceManager
+      .getByRole('button', { name: 'Gerar código e liberar presença', exact: true })
+      .click();
+    await presenceManager.getByText('EVENTO-QA-2026', { exact: true }).waitFor();
+    await presenceManager.screenshot({ path: output + '/presenca-codigo-grgd.png' });
+    await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await attendeePage.getByRole('button', { name: 'Atualizar presença', exact: true }).click();
+    await attendeePage.getByRole('button', { name: 'Confirmar presença', exact: true }).click();
+    await attendeePage.getByLabel('Código de presença', { exact: true }).fill('ERRADO-2026');
+    await attendeePage
+      .getByRole('button', { name: 'Validar código e confirmar presença', exact: true })
+      .click();
+    await attendeePage.getByText('Código de presença inválido.', { exact: false }).waitFor();
+    await attendeePage.getByLabel('Código de presença', { exact: true }).fill('evento-qa-2026');
+    await attendeePage
+      .getByRole('button', { name: 'Validar código e confirmar presença', exact: true })
+      .click();
+    await attendeePage.getByText('Presença confirmada em', { exact: false }).waitFor();
+    await attendeePage.screenshot({
+      path: output + '/presenca-confirmada-mobile.png',
+      fullPage: true,
+    });
+    assert.ok(
+      await attendeePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
+    assert.equal(
+      await attendeePage
+        .locator('tbody tr')
+        .filter({ hasText: attendeeName })
+        .getByRole('button', { name: 'Cancelar', exact: true })
+        .count(),
+      0,
+    );
+    await page
+      .locator('.event-card')
+      .filter({ hasText: 'Encontro NSI revisado QA' })
+      .getByRole('button', { name: 'Gerenciar presença', exact: true })
+      .click();
+    await presenceManager
+      .getByRole('button', { name: 'Encerrar presença antecipadamente', exact: true })
+      .click();
+    await presenceManager
+      .getByLabel('Motivo do encerramento', { exact: true })
+      .fill('Encontro finalizado, consolidar presença');
+    await presenceManager
+      .getByRole('button', { name: 'Encerrar e consolidar relatório', exact: true })
+      .click();
+    await presenceManager.getByText('Período de presença encerrado.', { exact: false }).waitFor();
+    await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await navigateEvents(page, 'Inscrições');
+    await page.getByRole('button', { name: 'Relatório de presença', exact: true }).click();
+    await page.getByLabel('Evento do relatório', { exact: true }).selectOption(profileEvent.id);
+    await page.getByLabel('Órgão do relatório', { exact: true }).selectOption(ids.aurora);
+    await page.getByLabel('Setor do relatório', { exact: true }).selectOption(one[0].id);
+    await page.getByLabel('Situação de presença', { exact: true }).selectOption('present');
+    const presenceRow = page.locator('tbody tr').filter({ hasText: attendeeName });
+    await presenceRow.getByText('Presente', { exact: true }).waitFor();
+    await presenceRow.getByText('Consolidado', { exact: true }).waitFor();
+    await page.screenshot({ path: output + '/relatorio-presenca-consolidado.png', fullPage: true });
+    await page.getByLabel('Situação de presença', { exact: true }).selectOption('absent');
+    await page
+      .locator('tbody tr')
+      .filter({ hasText: 'NSI ausente do encontro QA' })
+      .getByText('Ausente', { exact: true })
+      .waitFor();
+    assert.equal(await page.locator('tbody tr').count(), 1);
+    await page.screenshot({ path: output + '/relatorio-ausentes.png', fullPage: true });
+    await page.getByLabel('Situação de presença', { exact: true }).selectOption('present');
+    await presenceRow.waitFor();
+    const attendanceDownload = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Exportar presenças CSV', exact: true }).click();
+    assert.equal((await attendanceDownload).suggestedFilename(), 'prgd-presencas.csv');
+    await attendeePage.getByRole('button', { name: 'Relatório de presença', exact: true }).click();
+    await attendeePage
+      .getByLabel('Evento do relatório', { exact: true })
+      .selectOption(profileEvent.id);
+    await attendeePage.locator('tbody tr').filter({ hasText: attendeeName }).waitFor();
+    await attendeePage.screenshot({
+      path: output + '/relatorio-presenca-mobile.png',
+      fullPage: true,
+    });
+    assert.ok(
+      await attendeePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
   } finally {
     await eventContext.close();
+  }
+  // Conta comum confirma uma inscrição pública feita pela equipe, sem vínculo de gestão.
+  const publicPresenceId = randomUUID(),
+    publicParticipant = randomUUID();
+  await pools.owner.query(
+    `INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by)
+    SELECT $1,$2,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,'closed','all',responsible_id,created_by FROM events WHERE id=$3`,
+    [publicPresenceId, 'Encontro público presença QA', profileEvent.id],
+  );
+  await pools.owner.query(
+    'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email)VALUES($1,$2,$3,$4,$5)',
+    [publicParticipant, ids.pending, ids.aurora, one[0].id, 'presenca-publico-qa@example.com'],
+  );
+  await pools.owner.query(
+    `INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key)
+    SELECT $1,$2,$3,$4,$5,$6,m.id,$7 FROM memberships m WHERE m.person_id=$6 AND m.role='admin' AND m.status='active' LIMIT 1`,
+    [
+      randomUUID(),
+      publicPresenceId,
+      publicParticipant,
+      ids.aurora,
+      one[0].id,
+      ids.admin,
+      randomUUID(),
+    ],
+  );
+  await navigateEvents(page);
+  await page
+    .locator('.event-card')
+    .filter({ hasText: 'Encontro público presença QA' })
+    .getByRole('button', { name: 'Gerenciar presença', exact: true })
+    .click();
+  const publicManager = page.getByRole('dialog');
+  await publicManager
+    .getByLabel('Abertura da presença', { exact: true })
+    .fill(new Date(Date.now() - 1800000).toISOString().slice(0, 16));
+  await publicManager
+    .getByLabel('Encerramento da presença', { exact: true })
+    .fill(new Date(Date.now() + 7200000).toISOString().slice(0, 16));
+  await publicManager
+    .getByLabel('Código personalizado (opcional)', { exact: true })
+    .fill('PUBLICO-QA-26');
+  await publicManager
+    .getByLabel('Motivo da configuração', { exact: true })
+    .fill('Presença do encontro público de QA');
+  await publicManager
+    .getByRole('button', { name: 'Gerar código e liberar presença', exact: true })
+    .click();
+  await publicManager.getByText('PUBLICO-QA-26', { exact: true }).waitFor();
+  await publicManager.getByRole('button', { name: 'Fechar', exact: true }).click();
+  const publicPresenceContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+  });
+  const publicPresencePage = await publicPresenceContext.newPage();
+  publicPresencePage.on('pageerror', (e: Error) => jsErrors.push(e.message));
+  try {
+    await enter(publicPresencePage, 'Pessoa sem vínculo aprovado');
+    await publicPresencePage
+      .getByRole('button', { name: 'Minhas inscrições', exact: true })
+      .click();
+    const ownPublicCard = publicPresencePage
+      .locator('.request-card')
+      .filter({ hasText: 'Encontro público presença QA' });
+    await ownPublicCard.getByRole('button', { name: 'Confirmar presença', exact: true }).click();
+    await ownPublicCard.getByLabel('Código de presença', { exact: true }).fill('PUBLICO-QA-26');
+    await ownPublicCard
+      .getByRole('button', { name: 'Validar código e confirmar presença', exact: true })
+      .click();
+    await ownPublicCard.getByText('Presença confirmada em', { exact: false }).waitFor();
+    await publicPresencePage.screenshot({
+      path: output + '/presenca-usuario-comum-mobile.png',
+      fullPage: true,
+    });
+    assert.ok(
+      await publicPresencePage.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    );
+    assert.equal(
+      await publicPresencePage
+        .getByRole('button', { name: 'Gerenciar presença', exact: true })
+        .count(),
+      0,
+    );
+    assert.equal(
+      await ownPublicCard
+        .getByRole('button', { name: 'Cancelar minha inscrição', exact: true })
+        .count(),
+      0,
+    );
+    await publicPresencePage.reload();
+    await publicPresencePage
+      .getByRole('button', { name: 'Minhas inscrições', exact: true })
+      .click();
+    await ownPublicCard.getByText('Presença confirmada em', { exact: false }).waitFor();
+  } finally {
+    await publicPresenceContext.close();
   }
   const wrongEventContext = await browser.newContext({
     viewport: { width: 1440, height: 1000 },

@@ -119,6 +119,25 @@ async function save(
       'Os setores precisam estar ativos e pertencer aos órgãos selecionados.',
     );
   if (before) {
+    if (new Date(data.startsAt).getTime() !== new Date(before.starts_at).getTime()) {
+      const attendance = (
+        await client.query(
+          `SELECT ats.closes_at,ats.finalized_at,
+        EXISTS(SELECT 1 FROM event_attendances a WHERE a.event_id=ats.event_id) AS has_presence
+        FROM event_attendance_settings ats WHERE ats.event_id=$1`,
+          [id],
+        )
+      ).rows[0];
+      ensure(
+        !attendance ||
+          (!attendance.has_presence &&
+            !attendance.finalized_at &&
+            attendance.closes_at > new Date() &&
+            attendance.closes_at > new Date(data.startsAt)),
+        409,
+        'O início do evento não pode ser alterado com presenças registradas ou relatório consolidado. Confira também o período de presença configurado.',
+      );
+    }
     await client.query(
       `UPDATE events SET title=$1,description=$2,starts_at=$3,registration_opens_at=$4,registration_closes_at=$5,
       location=$6,capacity=$7,status=$8,audience=$9,responsible_id=$10,version=version+1 WHERE id=$11`,

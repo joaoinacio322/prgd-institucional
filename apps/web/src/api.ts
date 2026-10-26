@@ -54,6 +54,15 @@ export async function exportRegistrations(body: Record<string, string>) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+export async function exportAttendance(body: Record<string, string>) {
+  const response = await request('/api/presencas/exportar', body);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'prgd-presencas.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 /** Carrega todas as páginas de um catálogo usado em seletores, sem cortar em 100 itens. */
 export async function catalogItems<T>(path: string): Promise<T[]> {

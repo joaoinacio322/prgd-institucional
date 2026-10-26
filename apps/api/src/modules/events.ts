@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { assertAttendanceCancellation } from './attendance-rules.js';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
@@ -160,8 +161,8 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
         .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT r.id,r.event_id,r.participant_id,r.organization_id,r.sector_id,r.status,r.created_at,r.cancelled_at,p.full_name AS participant_name,t.work_email,o.name AS organization_name,s.name AS sector_name,e.title AS event_title,actor.full_name AS operator_name
- FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id JOIN people actor ON actor.id=r.created_by
+        `SELECT r.id,r.event_id,r.participant_id,r.organization_id,r.sector_id,r.status,r.created_at,r.cancelled_at,p.id AS person_id,p.full_name AS participant_name,t.work_email,o.name AS organization_name,s.name AS sector_name,e.title AS event_title,actor.full_name AS operator_name,a.confirmed_at AS attended_at,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now()) IS TRUE AS attendance_closed
+ FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id JOIN people actor ON actor.id=r.created_by LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
  WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))AND($4::uuid IS NULL OR r.event_id=$4)AND($5::text IS NULL OR r.status=$5)AND(p.full_name ILIKE $6 OR e.title ILIKE $6)ORDER BY r.created_at DESC,r.id DESC LIMIT $7 OFFSET $8`,
         [
           isGrgd(ctx),
@@ -192,6 +193,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
       ).rows[0];
       assertScope(ctx, registration.organization_id, registration.sector_id);
       if (registration.status === 'cancelled') return { ok: true, replayed: true };
+      await assertAttendanceCancellation(client, id);
       await client.query(
         "UPDATE registrations SET status='cancelled',cancelled_at=now(),cancelled_by=$1 WHERE id=$2",
         [ctx.personId, id],

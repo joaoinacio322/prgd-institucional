@@ -4,7 +4,10 @@ import { api, ApiError } from '../api';
 import type { Session, Event } from '../types';
 import { ErrorNotice, Success, Empty, Modal, formatDate, roleLabel } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
+import AttendanceConfirmation from '../components/AttendanceConfirmation';
 type MyRegistration = {
+  attended_at: string | null;
+  attendance_closed: boolean;
   id: string;
   event_id: string;
   event_title: string;
@@ -200,6 +203,12 @@ export default function EventArea({
               </p>
               <p>{r.status === 'confirmed' ? 'Inscrição confirmada' : 'Inscrição cancelada'}</p>
               {r.status === 'confirmed' && (
+                <AttendanceConfirmation
+                  registrationId={r.id}
+                  onConfirmed={() => setRevision((v) => v + 1)}
+                />
+              )}
+              {r.status === 'confirmed' && !r.attended_at && !r.attendance_closed && (
                 <button
                   className="text-button danger"
                   onClick={() => {

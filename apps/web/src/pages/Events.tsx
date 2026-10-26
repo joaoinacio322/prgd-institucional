@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef } from 'react';
 import { CalendarDays, MapPin, Users, Plus, ArrowRight, Clock } from 'lucide-react';
 import EventEditor from '../components/EventEditor';
+import AttendanceManager from '../components/AttendanceManager';
+import AttendanceConfirmation from '../components/AttendanceConfirmation';
 import { profileLabels } from '../components/AccessProfiles';
 import { api } from '../api';
 import type { Context, Event, Participant, Page } from '../types';
@@ -29,6 +31,7 @@ export default function Events({ ctx }: { ctx: Context }) {
     } | null>(null);
   const [participantSearch, setParticipantSearch] = useState('');
   const [editId, setEditId] = useState('');
+  const [attendanceId, setAttendanceId] = useState('');
   const requestKeys = useRef(new Map<string, string>());
   const staff = ctx.role !== 'manager';
   useEffect(() => {
@@ -221,6 +224,11 @@ export default function Events({ ctx }: { ctx: Context }) {
                 <ArrowRight size={15} />
               </button>
               {staff && (
+                <button className="text-button event-edit" onClick={() => setAttendanceId(e.id)}>
+                  Gerenciar presença
+                </button>
+              )}
+              {staff && (
                 <button
                   className="text-button event-edit"
                   onClick={() => {
@@ -275,7 +283,10 @@ export default function Events({ ctx }: { ctx: Context }) {
             {!personal ? (
               <p role="status">Conferindo sua elegibilidade…</p>
             ) : personal.registration?.status === 'confirmed' ? (
-              <p className="notice success">Sua inscrição está confirmada neste evento.</p>
+              <>
+                <p className="notice success">Sua inscrição está confirmada neste evento.</p>
+                <AttendanceConfirmation registrationId={personal.registration.id} />
+              </>
             ) : (
               <>
                 {!personal.eligible && <p className="field-help">{personal.reason}</p>}
@@ -347,6 +358,9 @@ export default function Events({ ctx }: { ctx: Context }) {
             void load();
           }}
         />
+      )}
+      {attendanceId && (
+        <AttendanceManager eventId={attendanceId} onClose={() => setAttendanceId('')} />
       )}
     </>
   );

@@ -376,7 +376,7 @@ export default function App() {
               ) : view === 'revisoes' ? (
                 <CatalogRevisions key={ctx.membershipId} ctx={ctx} />
               ) : view === 'inscricoes' ? (
-                <Registrations key={ctx.membershipId} />
+                <Registrations key={ctx.membershipId} ctx={ctx} />
               ) : view === 'contas' ? (
                 <Accounts
                   key={ctx.membershipId}

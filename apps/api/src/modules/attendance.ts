@@ -1,0 +1,449 @@
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import type { Pool, PoolClient } from 'pg';
+import { z } from 'zod';
+import { contextFor, isGrgd, assertScope, type AccessContext } from '../auth/access.js';
+import { signedIn } from '../auth/signed-in.js';
+import { SESSION_COOKIE } from '../auth/session.js';
+import { transaction } from '../db/database.js';
+import { ensure } from '../shared/errors.js';
+import { audit } from '../shared/audit.js';
+import { catalogWrite } from './catalog-write.js';
+import { current, mutate, pagination, page } from './catalogs.js';
+import { csvCell } from './events.js';
+
+const idOf = (params: unknown) => z.object({ id: z.string().uuid() }).parse(params).id;
+const codeInput = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9-]{6,32}$/);
+const digest = (salt: string, code: string) =>
+  createHash('sha256')
+    .update(salt + ':' + code)
+    .digest('hex');
+const settingsFields = 'event_id,version,opens_at,closes_at,finalized_at,updated_at';
+export const attendanceStatusSql = `CASE WHEN r.status='cancelled' THEN 'cancelled'
+  WHEN a.registration_id IS NOT NULL THEN 'present'
+  WHEN ats.finalized_at IS NOT NULL OR ats.closes_at<=now() THEN 'absent'
+  ELSE 'pending' END`;
+const reportFilters = z.object({
+  eventId: z.string().uuid().optional(),
+  organizationId: z.string().uuid().optional(),
+  sectorId: z.string().uuid().optional(),
+  attendance: z.enum(['present', 'absent', 'pending', 'cancelled']).optional(),
+  q: z.string().max(100).default(''),
+});
+const reportFrom = `FROM registrations r JOIN participants t ON t.id=r.participant_id
+ JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id
+ JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id
+ LEFT JOIN event_attendances a ON a.registration_id=r.id
+ LEFT JOIN event_attendance_settings ats ON ats.event_id=e.id`;
+const reportWhere = `WHERE ($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))
+ AND($4::uuid IS NULL OR r.event_id=$4) AND($5::uuid IS NULL OR r.organization_id=$5)
+ AND($6::uuid IS NULL OR r.sector_id=$6)
+ AND($7::text IS NULL OR (${attendanceStatusSql})=$7)
+ AND(p.full_name ILIKE $8 OR t.work_email ILIKE $8 OR e.title ILIKE $8 OR t.job_title ILIKE $8)`;
+function reportParams(ctx: AccessContext, f: z.infer<typeof reportFilters>) {
+  return [
+    isGrgd(ctx),
+    ctx.organizationId,
+    ctx.sectorId,
+    f.eventId ?? null,
+    f.organizationId ?? null,
+    f.sectorId ?? null,
+    f.attendance ?? null,
+    '%' + f.q.trim() + '%',
+  ];
+}
+const reportSelect = `SELECT r.id,r.event_id,r.status,p.full_name AS participant_name,t.work_email,t.job_title,
+ e.title AS event_title,o.name AS organization_name,s.name AS sector_name,
+ a.confirmed_at,${attendanceStatusSql} AS attendance_status,
+ (ats.finalized_at IS NOT NULL OR ats.closes_at<=now()) IS TRUE AS consolidated`;
+
+/** Usa a inscrição histórica para identificar o titular; e-mail e órgão declarados não identificam login. */
+async function ownRegistration(
+  client: Pool | PoolClient,
+  token: string | undefined,
+  id: string,
+  lock = false,
+) {
+  let viewer = await signedIn(client, token);
+  const ref = (
+    await client.query(
+      'SELECT r.event_id FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.id=$1 AND t.person_id=$2',
+      [id, viewer.personId],
+    )
+  ).rows[0];
+  ensure(ref, 404, 'Inscrição não encontrada.');
+  if (lock) {
+    await client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [ref.event_id]);
+    viewer = await signedIn(client, token, true);
+  }
+  const r = (
+    await client.query(
+      `SELECT r.*,e.title,e.status AS event_status,e.audience,a.confirmed_at
+     FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN events e ON e.id=r.event_id
+     LEFT JOIN event_attendances a ON a.registration_id=r.id
+     WHERE r.id=$1 AND t.person_id=$2 ${lock ? 'FOR UPDATE OF r' : ''}`,
+      [id, viewer.personId],
+    )
+  ).rows[0];
+  ensure(r && r.event_status !== 'draft', 404, 'Inscrição não encontrada.');
+  if (r.audience !== 'all') {
+    const ctx = await contextFor(client, viewer, lock);
+    assertScope(ctx, r.organization_id, r.sector_id);
+  }
+  return { r, viewer };
+}
+function ownState(r: any, s: any) {
+  const now = Date.now();
+  const state = r.confirmed_at
+    ? 'present'
+    : r.status !== 'confirmed' || r.event_status === 'cancelled'
+      ? 'unavailable'
+      : !s
+        ? 'unconfigured'
+        : s.finalized_at || new Date(s.closes_at).getTime() <= now
+          ? 'closed'
+          : new Date(s.opens_at).getTime() > now
+            ? 'waiting'
+            : 'available';
+  return {
+    state,
+    confirmedAt: r.confirmed_at,
+    opensAt: s?.opens_at ?? null,
+    closesAt: s?.closes_at ?? null,
+  };
+}
+
+export async function attendanceRoutes(app: FastifyInstance, db: Pool) {
+  app.get('/api/eventos/:id/presenca', async (req) => {
+    ensure(
+      isGrgd(await current(db, req)),
+      403,
+      'Gestão da presença restrita à equipe GRGD e administração PRGD.',
+    );
+    const id = idOf(req.params);
+    const event = (await db.query('SELECT id,title,starts_at,status FROM events WHERE id=$1', [id]))
+      .rows[0];
+    ensure(event, 404, 'Evento não encontrado.');
+    const settings =
+      (
+        await db.query(
+          `SELECT ${settingsFields} FROM event_attendance_settings WHERE event_id=$1`,
+          [id],
+        )
+      ).rows[0] ?? null;
+    const present = Number(
+      (await db.query('SELECT count(*) FROM event_attendances WHERE event_id=$1', [id])).rows[0]
+        .count,
+    );
+    return { event, settings, present };
+  });
+  app.post('/api/eventos/:id/presenca/configurar', async (req) => {
+    const id = idOf(req.params);
+    const b = z
+      .object({
+        expectedVersion: z.number().int().min(0),
+        opensAt: z.string().datetime(),
+        closesAt: z.string().datetime(),
+        code: codeInput.optional(),
+        reason: z.string().trim().min(5).max(500),
+      })
+      .strict()
+      .parse(req.body);
+    return catalogWrite(
+      db,
+      req,
+      async (client, ctx) => {
+        const e = (await client.query('SELECT * FROM events WHERE id=$1', [id])).rows[0];
+        ensure(e, 404, 'Evento não encontrado.');
+        ensure(
+          !['draft', 'cancelled'].includes(e.status),
+          409,
+          'Publique um evento válido antes de configurar a presença.',
+        );
+        const previous = (
+          await client.query('SELECT * FROM event_attendance_settings WHERE event_id=$1', [id])
+        ).rows[0];
+        ensure(
+          !previous?.finalized_at,
+          409,
+          'A presença deste evento já foi encerrada definitivamente.',
+        );
+        ensure(
+          (previous?.version ?? 0) === b.expectedVersion,
+          409,
+          'A configuração mudou. Reabra a gestão da presença.',
+          'ATTENDANCE_CHANGED',
+        );
+        const opens = new Date(b.opensAt),
+          closes = new Date(b.closesAt);
+        ensure(
+          opens < closes && closes > new Date() && closes > e.starts_at,
+          400,
+          'O encerramento deve ser posterior à abertura, ao início do evento e ao horário atual.',
+        );
+        ensure(
+          !previous || previous.closes_at > new Date(),
+          409,
+          'O período de presença já terminou. O relatório está consolidado.',
+        );
+        const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        const code =
+          b.code ?? Array.from({ length: 8 }, () => alphabet[randomInt(alphabet.length)]).join('');
+        const salt = randomBytes(16).toString('hex');
+        const version = b.expectedVersion + 1;
+        await client.query(
+          `INSERT INTO event_attendance_settings(event_id,code_hash,code_salt,version,opens_at,closes_at,updated_by)
+        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(event_id) DO UPDATE SET
+        code_hash=excluded.code_hash,code_salt=excluded.code_salt,version=excluded.version,
+        opens_at=excluded.opens_at,closes_at=excluded.closes_at,updated_by=excluded.updated_by,updated_at=now()`,
+          [id, digest(salt, code), salt, version, opens, closes, ctx.personId],
+        );
+        await audit(client, ctx, 'attendance.configured', 'event', id, {
+          version,
+          opensAt: b.opensAt,
+          closesAt: b.closesAt,
+          reason: b.reason,
+        });
+        return { code, version, opensAt: b.opensAt, closesAt: b.closesAt };
+      },
+      (client) => client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [id]),
+    );
+  });
+  app.post('/api/eventos/:id/presenca/encerrar', async (req) => {
+    const id = idOf(req.params);
+    const b = z
+      .object({
+        expectedVersion: z.number().int().positive(),
+        reason: z.string().trim().min(5).max(500),
+      })
+      .strict()
+      .parse(req.body);
+    return catalogWrite(
+      db,
+      req,
+      async (client, ctx) => {
+        const s = (
+          await client.query(
+            'SELECT ats.*,e.starts_at FROM event_attendance_settings ats JOIN events e ON e.id=ats.event_id WHERE ats.event_id=$1',
+            [id],
+          )
+        ).rows[0];
+        ensure(s, 404, 'Configure a presença deste evento primeiro.');
+        if (s.finalized_at) return { ok: true, replayed: true };
+        ensure(
+          s.version === b.expectedVersion,
+          409,
+          'A configuração mudou. Reabra a gestão da presença.',
+          'ATTENDANCE_CHANGED',
+        );
+        ensure(
+          s.starts_at <= new Date() && s.opens_at <= new Date(),
+          409,
+          'Aguarde o início do evento e da confirmação de presença para encerrar.',
+        );
+        await client.query(
+          'UPDATE event_attendance_settings SET finalized_at=now(),finalized_by=$2,version=version+1,updated_at=now(),updated_by=$2 WHERE event_id=$1',
+          [id, ctx.personId],
+        );
+        await audit(client, ctx, 'attendance.finalized', 'event', id, { reason: b.reason });
+        return { ok: true, replayed: false };
+      },
+      (client) => client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [id]),
+    );
+  });
+  app.get('/api/minhas-inscricoes/:id/presenca', async (req) => {
+    const { r } = await ownRegistration(db, req.cookies[SESSION_COOKIE], idOf(req.params));
+    const s = (
+      await db.query(`SELECT ${settingsFields} FROM event_attendance_settings WHERE event_id=$1`, [
+        r.event_id,
+      ])
+    ).rows[0];
+    return ownState(r, s);
+  });
+  app.post('/api/minhas-inscricoes/:id/presenca', async (req) => {
+    const id = idOf(req.params),
+      b = z.object({ code: codeInput }).strict().parse(req.body);
+    const result = await transaction(db, async (client) => {
+      const { r, viewer } = await ownRegistration(client, req.cookies[SESSION_COOKIE], id, true);
+      if (r.confirmed_at) return { confirmedAt: r.confirmed_at, replayed: true };
+      const s = (
+        await client.query('SELECT * FROM event_attendance_settings WHERE event_id=$1', [
+          r.event_id,
+        ])
+      ).rows[0];
+      ensure(
+        ownState(r, s).state === 'available',
+        409,
+        'A confirmação de presença não está disponível para esta inscrição.',
+        'ATTENDANCE_UNAVAILABLE',
+      );
+      const attempt = (
+        await client.query(
+          'SELECT * FROM event_attendance_attempts WHERE event_id=$1 AND person_id=$2',
+          [r.event_id, viewer.personId],
+        )
+      ).rows[0];
+      const fresh = attempt && new Date(attempt.window_started_at).getTime() > Date.now() - 600000;
+      if (fresh && attempt.failures >= 5) return { denied: true, limited: true };
+      if (
+        !timingSafeEqual(
+          Buffer.from(digest(s.code_salt, b.code), 'hex'),
+          Buffer.from(s.code_hash, 'hex'),
+        )
+      ) {
+        const failures = fresh ? attempt.failures + 1 : 1;
+        await client.query(
+          `INSERT INTO event_attendance_attempts(event_id,person_id,failures,window_started_at) VALUES($1,$2,$3,now())
+          ON CONFLICT(event_id,person_id) DO UPDATE SET failures=$3,window_started_at=$4`,
+          [r.event_id, viewer.personId, failures, fresh ? attempt.window_started_at : new Date()],
+        );
+        return { denied: true, limited: failures >= 5 };
+      }
+      const attendance = (
+        await client.query(
+          'INSERT INTO event_attendances(registration_id,event_id,confirmed_by,code_version)VALUES($1,$2,$3,$4) RETURNING confirmed_at',
+          [id, r.event_id, viewer.personId, s.version],
+        )
+      ).rows[0];
+      await audit(
+        client,
+        { personId: viewer.personId, membershipId: null, organizationId: r.organization_id },
+        'attendance.confirmed',
+        'registration',
+        id,
+        { eventId: r.event_id, codeVersion: s.version },
+      );
+      return { confirmedAt: attendance.confirmed_at, replayed: false };
+    });
+    // Falhas de código precisam ser confirmadas na transação para não zerar o limite de tentativas.
+    ensure(
+      !result.denied,
+      result.limited ? 429 : 400,
+      result.limited
+        ? 'Limite de tentativas atingido. Aguarde 10 minutos antes de tentar novamente.'
+        : 'Código de presença inválido. Confira o código informado pela organização.',
+      result.limited ? 'ATTENDANCE_RATE_LIMITED' : 'ATTENDANCE_CODE_INVALID',
+    );
+    return result;
+  });
+  app.get('/api/presencas/eventos', async (req) => {
+    const ctx = await current(db, req),
+      f = pagination.parse(req.query);
+    const rows = (
+      await db.query(
+        `SELECT e.id,e.title,e.starts_at FROM events e WHERE e.title ILIKE $4
+      AND($1::boolean OR EXISTS(SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))
+      ORDER BY e.starts_at DESC,e.id LIMIT $5 OFFSET $6`,
+        [isGrgd(ctx), ctx.organizationId, ctx.sectorId, '%' + f.q + '%', f.limit + 1, f.offset],
+      )
+    ).rows;
+    return page(rows, f.limit, f.offset);
+  });
+  app.get('/api/presencas/filtros', async (req) => {
+    const ctx = await current(db, req);
+    // Inclui órgãos/setores inativados que constam do histórico, sem ampliar o escopo.
+    const organizations = (
+      await db.query(
+        `SELECT DISTINCT o.id,o.name FROM organizations o JOIN registrations r ON r.organization_id=o.id
+      WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3))) ORDER BY o.name,o.id`,
+        [isGrgd(ctx), ctx.organizationId, ctx.sectorId],
+      )
+    ).rows;
+    const sectors = (
+      await db.query(
+        `SELECT DISTINCT s.id,s.name,s.organization_id FROM sectors s JOIN registrations r ON r.sector_id=s.id
+      WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3))) ORDER BY s.name,s.id`,
+        [isGrgd(ctx), ctx.organizationId, ctx.sectorId],
+      )
+    ).rows;
+    return { organizations, sectors };
+  });
+  app.get('/api/presencas/relatorio', async (req) => {
+    const ctx = await current(db, req),
+      f = reportFilters.merge(pagination).parse(req.query);
+    const params = reportParams(ctx, f);
+    return transaction(db, async (client) => {
+      // Linhas e totais usam a mesma fotografia do banco durante confirmações concorrentes.
+      await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+      const rows = (
+        await client.query(
+          `${reportSelect} ${reportFrom} ${reportWhere} ORDER BY e.starts_at DESC,p.full_name,r.id LIMIT $9 OFFSET $10`,
+          [...params, f.limit + 1, f.offset],
+        )
+      ).rows;
+      const totals = (
+        await client.query(
+          `SELECT count(*)::integer AS total,
+        count(*) FILTER(WHERE r.status='confirmed')::integer AS registered,
+        count(*) FILTER(WHERE (${attendanceStatusSql})='present')::integer AS present,
+        count(*) FILTER(WHERE (${attendanceStatusSql})='absent')::integer AS absent,
+        count(*) FILTER(WHERE (${attendanceStatusSql})='pending')::integer AS pending,
+        count(*) FILTER(WHERE r.status='cancelled')::integer AS cancelled ${reportFrom} ${reportWhere}`,
+          params,
+        )
+      ).rows[0];
+      return { ...page(rows, f.limit, f.offset), totals };
+    });
+  });
+  app.post('/api/presencas/exportar', async (req, reply) => {
+    const f = reportFilters.strict().parse(req.body);
+    const csv = await mutate(db, req, async (client, ctx) => {
+      const rows = (
+        await client.query(
+          `${reportSelect} ${reportFrom} ${reportWhere} ORDER BY e.title,p.full_name,r.id LIMIT 5001`,
+          reportParams(ctx, f),
+        )
+      ).rows;
+      ensure(rows.length <= 5000, 422, 'A exportação supera 5.000 registros. Refine os filtros.');
+      await audit(client, ctx, 'attendance.exported', 'export', randomUUID(), {
+        filters: f,
+        rows: rows.length,
+      });
+      const labels: Record<string, string> = {
+        present: 'Presente',
+        absent: 'Ausente',
+        pending: 'Aguardando confirmação',
+        cancelled: 'Inscrição cancelada',
+      };
+      return (
+        '\ufeff' +
+        [
+          [
+            'Evento',
+            'Participante',
+            'E-mail',
+            'Órgão',
+            'Setor',
+            'Cargo',
+            'Inscrição',
+            'Presença',
+            'Confirmada em (UTC)',
+            'Relatório',
+          ],
+          ...rows.map((r) => [
+            r.event_title,
+            r.participant_name,
+            r.work_email,
+            r.organization_name,
+            r.sector_name,
+            r.job_title,
+            r.status === 'confirmed' ? 'Confirmada' : 'Cancelada',
+            labels[r.attendance_status],
+            r.confirmed_at?.toISOString() ?? '',
+            r.consolidated ? 'Consolidado' : 'Parcial',
+          ]),
+        ]
+          .map((r) => r.map(csvCell).join(';'))
+          .join('\r\n')
+      );
+    });
+    return reply
+      .header('Content-Type', 'text/csv; charset=utf-8')
+      .header('Content-Disposition', 'attachment; filename="prgd-presencas.csv"')
+      .send(csv);
+  });
+}
