@@ -87,9 +87,6 @@ export default function MyRegistration({
           <h1>Meu cadastro</h1>
           <p>Complete seus dados profissionais. Este cadastro não precisa de aprovação.</p>
         </div>
-        <button className="secondary" onClick={onRefreshAccess}>
-          Atualizar acesso
-        </button>
       </div>
       <ErrorNotice message={error} />
       <Success message={success} />

@@ -22,18 +22,17 @@ export default function EventArea({
   onProfile,
   onSessions,
   onChoose,
-  onRefresh,
+  tab,
   onLogout,
 }: {
   session: Session;
   onProfile: () => void;
   onSessions: () => void;
   onChoose: (id: string) => Promise<void>;
-  onRefresh: () => Promise<void>;
+  tab: 'events' | 'mine';
   onLogout: () => Promise<void>;
 }) {
-  const [tab, setTab] = useState<'events' | 'mine'>('events'),
-    [revision, setRevision] = useState(0),
+  const [revision, setRevision] = useState(0),
     [selected, setSelected] = useState<Event | null>(null),
     [cancel, setCancel] = useState<MyRegistration | null>(null),
     [busy, setBusy] = useState(false),
@@ -99,26 +98,6 @@ export default function EventArea({
             Olá, {session.person?.name}. Consulte eventos públicos e acompanhe sua participação.
           </p>
         </div>
-      </div>
-      <div className="membership-actions">
-        <button className="secondary" onClick={() => setTab('events')}>
-          Eventos públicos
-        </button>
-        <button className="secondary" onClick={() => setTab('mine')}>
-          Minhas inscrições
-        </button>
-        <button className="secondary" onClick={onProfile}>
-          Meu cadastro
-        </button>
-        <button className="secondary" onClick={onSessions}>
-          Minhas sessões
-        </button>
-        <button className="secondary" onClick={onRefresh}>
-          Atualizar acesso
-        </button>
-        <button className="secondary" onClick={onLogout}>
-          Sair
-        </button>
       </div>
       {session.memberships.length > 0 && (
         <section className="panel registration-panel">

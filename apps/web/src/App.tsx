@@ -26,6 +26,7 @@ import Collaborators from './pages/Collaborators';
 import Sessions from './pages/Sessions';
 import MyRegistration from './pages/MyRegistration';
 import EventArea from './pages/EventArea';
+import CommonWorkspace from './components/CommonWorkspace';
 import AttendanceProjection from './pages/AttendanceProjection';
 import AttendanceLanding from './pages/AttendanceLanding';
 import {
@@ -258,32 +259,27 @@ export default function App() {
           onBack={leaveAttendance}
           onLogout={logout}
         />
-      ) : !ctx && view === 'cadastro' ? (
-        <main className="onboarding-page">
-          <button className="secondary" onClick={() => setView('overview')}>
-            Voltar aos eventos
-          </button>
-          <MyRegistration onRefreshAccess={reload} />
-          <button className="secondary" onClick={logout}>
-            Sair
-          </button>
-        </main>
-      ) : !ctx && view === 'sessoes' ? (
-        <main className="membership-page">
-          <Sessions authMode={session.authMode} onCurrentEnded={reload} />
-          <button className="secondary" onClick={() => setView('overview')}>
-            Voltar aos eventos
-          </button>
-        </main>
       ) : !ctx ? (
-        <EventArea
-          session={session}
-          onProfile={() => setView('cadastro')}
-          onSessions={() => setView('sessoes')}
-          onChoose={choose}
-          onRefresh={reload}
-          onLogout={logout}
-        />
+        <CommonWorkspace name={session.person!.name} view={view} navigate={setView} logout={logout}>
+          {view === 'cadastro' ? (
+            <main className="onboarding-page">
+              <MyRegistration onRefreshAccess={reload} />
+            </main>
+          ) : view === 'sessoes' ? (
+            <main className="membership-page">
+              <Sessions authMode={session.authMode} onCurrentEnded={reload} />
+            </main>
+          ) : (
+            <EventArea
+              session={session}
+              tab={view === 'minhas-inscricoes' ? 'mine' : 'events'}
+              onProfile={() => setView('cadastro')}
+              onSessions={() => setView('sessoes')}
+              onChoose={choose}
+              onLogout={logout}
+            />
+          )}
+        </CommonWorkspace>
       ) : (
         <div className="app-shell">
           <aside
