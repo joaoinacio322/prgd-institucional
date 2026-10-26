@@ -912,7 +912,8 @@ try {
       .click();
     await permission.waitFor({ state: 'hidden' });
     await page.getByText('Perfil atualizado.', { exact: false }).waitFor();
-    await navigateOrganization(googlePage, 'Colaboradores');
+    // A tela já está em Colaboradores: atualizar faz uma nova consulta ao servidor.
+    await googlePage.getByRole('button', { name: 'Atualizar colaboradores', exact: true }).click();
     await googlePage.getByRole('heading', { name: 'Eventos públicos', exact: true }).waitFor();
     assert.equal(await googlePage.getByLabel('Menu lateral', { exact: true }).count(), 0);
     assert.equal(
