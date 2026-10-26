@@ -11,6 +11,7 @@ import { managerAudience, participantAudience } from './event-audience.js';
 import { saveSector, sectorBody } from './sector-catalog.js';
 import { organizationData } from './catalog-validation.js';
 import { catalogWrite } from './catalog-write.js';
+import { accessProfiles, personAccessCtes } from './person-access.js';
 export const pagination = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
@@ -146,10 +147,34 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
   });
   app.get('/api/colaboradores', async (req) => {
     const ctx = await current(db, req),
-      p = pagination.extend({ eventId: z.string().uuid().optional() }).parse(req.query);
+      p = pagination
+        .extend({
+          eventId: z.string().uuid().optional(),
+          organizationId: z.string().uuid().optional(),
+          sectorId: z.string().uuid().optional(),
+          jobTitle: z.string().trim().max(120).optional(),
+          accessStatus: z
+            .enum(['enabled', 'no_access', 'no_account', 'blocked', 'unavailable'])
+            .optional(),
+          accessProfile: z.enum(accessProfiles).optional(),
+        })
+        .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT t.id,t.person_id,p.full_name,t.work_email,t.job_title,t.affiliation_verified,t.organization_id,t.sector_id,o.name AS organization_name,s.name AS sector_name FROM participants t JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=t.organization_id JOIN sectors s ON s.id=t.sector_id WHERE t.active AND p.active AND o.active AND s.active AND($1::boolean OR(t.organization_id=$2 AND($3::uuid IS NULL OR t.sector_id=$3)))AND(p.full_name ILIKE $4 OR t.work_email ILIKE $4) AND ($7::uuid IS NULL OR EXISTS(SELECT 1 FROM events e WHERE e.id=$7 AND ($1::boolean OR ${managerAudience('$2', '$3')}) AND ${participantAudience})) ORDER BY p.full_name,t.id LIMIT $5 OFFSET $6`,
+        `WITH ${personAccessCtes}
+        SELECT t.id,t.person_id,p.full_name,t.work_email,t.job_title,t.affiliation_verified,t.organization_id,t.sector_id,o.name AS organization_name,s.name AS sector_name,
+        pa.access_status,pa.access_profiles FROM participants t JOIN people p ON p.id=t.person_id
+        JOIN person_access pa ON pa.person_id=p.id
+        JOIN organizations o ON o.id=t.organization_id JOIN sectors s ON s.id=t.sector_id
+        WHERE t.active AND p.active AND o.active AND s.active
+        AND($1::boolean OR(t.organization_id=$2 AND($3::uuid IS NULL OR t.sector_id=$3)))
+        AND(p.full_name ILIKE $4 OR t.work_email ILIKE $4)
+        AND($8::uuid IS NULL OR t.organization_id=$8) AND($9::uuid IS NULL OR t.sector_id=$9)
+        AND($10::text IS NULL OR t.job_title ILIKE $10)
+        AND($11::text IS NULL OR pa.access_status=$11 OR($11='no_access' AND pa.access_status<>'enabled'))
+        AND($12::text IS NULL OR $12=ANY(pa.access_profiles))
+        AND ($7::uuid IS NULL OR EXISTS(SELECT 1 FROM events e WHERE e.id=$7 AND ($1::boolean OR ${managerAudience('$2', '$3')}) AND ${participantAudience}))
+        ORDER BY p.full_name,t.id LIMIT $5 OFFSET $6`,
         [
           isGrgd(ctx),
           ctx.organizationId,
@@ -158,6 +183,11 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
           p.limit + 1,
           p.offset,
           p.eventId ?? null,
+          p.organizationId ?? null,
+          p.sectorId ?? null,
+          p.jobTitle ? '%' + p.jobTitle + '%' : null,
+          p.accessStatus ?? null,
+          p.accessProfile ?? null,
         ],
       )
     ).rows;

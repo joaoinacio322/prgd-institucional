@@ -37,6 +37,8 @@ export type Sector = {
   organization_name: string;
 };
 export type Participant = {
+  access_status: AccessStatus;
+  access_profiles: AccessProfile[];
   affiliation_verified?: boolean;
   job_title: string;
   id: string;
@@ -113,6 +115,8 @@ export type Audit = {
 };
 export type Page<T> = { items: T[]; nextOffset: number | null };
 export type AccessAccount = {
+  access_status: AccessStatus;
+  access_profiles: AccessProfile[];
   google_email: string | null;
   google_last_login_at: string | null;
   person_id: string;
@@ -129,6 +133,55 @@ export type AccessAccount = {
 };
 export type AccountDetails = AccessAccount & {
   identities: { id: string; issuer: string; subject: string; active: boolean }[];
+};
+
+export type AccessProfile = 'common' | 'sector_manager' | 'nsi_manager' | 'grgd' | 'admin';
+export type AccessStatus = 'enabled' | 'no_account' | 'blocked' | 'unavailable';
+export type ProfileProposal = {
+  profile: AccessProfile;
+  organizationId: string | null;
+  sectorId: string | null;
+  validUntil: string | null;
+  designation: 'titular' | 'substituto' | null;
+};
+export type ProfileState = {
+  version: string;
+  account: {
+    person_id: string;
+    full_name: string;
+    status: string;
+    person_active: boolean;
+    access_status: AccessStatus;
+    access_profiles: AccessProfile[];
+  };
+  memberships: (Membership & {
+    status: string;
+    valid_from: string;
+    approved_by: string | null;
+    organization_active: boolean;
+    sector_active: boolean | null;
+    manager_designation: string | null;
+  })[];
+};
+export type AccessReview = {
+  proposal_organization_name: string | null;
+  proposal_sector_name: string | null;
+  applied_organization_name: string | null;
+  applied_sector_name: string | null;
+  id: string;
+  person_id: string;
+  full_name: string;
+  requested_by: string;
+  requester_name: string;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  before_data: ProfileState;
+  proposed_data: ProfileProposal;
+  applied_data: ProfileProposal | null;
+  created_at: string;
+  reviewed_at: string | null;
+  reviewer_name: string | null;
+  review_reason: string | null;
 };
 
 export type AccessSession = {

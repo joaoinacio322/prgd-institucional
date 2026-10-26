@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, ApiError } from '../api';
-import type { Organization, Sector, Session } from '../types';
+import type { Context, Organization, Sector, Session } from '../types';
 import {
   Form,
   Modal,
@@ -24,7 +24,15 @@ type Manager = {
   valid_until: string | null;
   approver_name: string;
 };
-export default function NsiManagers({ authMode }: { authMode: Session['authMode'] }) {
+export default function NsiManagers({
+  authMode,
+  role,
+  onManage,
+}: {
+  authMode: Session['authMode'];
+  role: Context['role'];
+  onManage: () => void;
+}) {
   const [q, setQ] = useState(''),
     [revision, setRevision] = useState(0),
     [open, setOpen] = useState(false),
@@ -81,23 +89,29 @@ export default function NsiManagers({ authMode }: { authMode: Session['authMode'
         <div>
           <span className="eyebrow">PAINEL GERENCIAL</span>
           <h1>Gestores de NSI</h1>
-          <p>Conceda acesso a titulares e substitutos indicados pelos órgãos.</p>
+          <p>Consulte titulares e substitutos. As trocas de perfil ficam em Contas de acesso.</p>
         </div>
-        <button
-          className="primary"
-          onClick={() => {
-            setOpen(true);
-            setReview(null);
-            setPerson(null);
-            setOrg(null);
-            setSector(null);
-            setScope('organization');
-            setError('');
-            setReauth(false);
-          }}
-        >
-          Conceder acesso de NSI
-        </button>
+        {role === 'admin' ? (
+          <button
+            className="primary"
+            onClick={() => {
+              setOpen(true);
+              setReview(null);
+              setPerson(null);
+              setOrg(null);
+              setSector(null);
+              setScope('organization');
+              setError('');
+              setReauth(false);
+            }}
+          >
+            Conceder acesso de NSI
+          </button>
+        ) : (
+          <button className="primary" onClick={onManage}>
+            Solicitar alteração de perfil
+          </button>
+        )}
       </div>
       <Success message={success} />
       <ErrorNotice message={open ? '' : error || result.error} />

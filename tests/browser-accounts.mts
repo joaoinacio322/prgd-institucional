@@ -111,14 +111,20 @@ try {
   const nav = sidebar.getByRole('navigation', { name: 'Navegação principal' });
   const accessToggle = nav.getByRole('button', { name: 'Acessos e segurança', exact: true });
   assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
-  assert.equal(await nav.getByRole('button').count(), 6);
+  assert.equal(await nav.getByRole('button').count(), 5);
   const organizationToggle = nav.getByRole('button', { name: 'Órgãos', exact: true });
   assert.equal(await organizationToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await nav.getByRole('button', { name: 'Colaboradores', exact: true }).count(), 0);
   assert.equal(await nav.getByRole('button', { name: 'Setores', exact: true }).count(), 0);
   await organizationToggle.focus();
   await page.keyboard.press('Enter');
   assert.equal(await organizationToggle.getAttribute('aria-expanded'), 'true');
   assert.equal(await nav.getByRole('button', { name: 'Setores', exact: true }).count(), 1);
+  assert.equal(await nav.getByRole('button', { name: 'Colaboradores', exact: true }).count(), 1);
+  assert.equal(
+    await nav.locator(':scope > button').filter({ hasText: 'Colaboradores' }).count(),
+    0,
+  );
   assert.equal(await nav.locator(':scope > button').filter({ hasText: 'Setores' }).count(), 0);
   await organizationToggle.click();
   assert.equal(
@@ -199,7 +205,7 @@ try {
   await accessToggle.focus();
   await page.keyboard.press('Space');
   assert.equal(await accessToggle.getAttribute('aria-expanded'), 'true');
-  await sidebar.getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await navigateOrganization(page, 'Colaboradores');
   let anaRow = page.locator('tbody tr').filter({ hasText: 'Ana Martins' });
   await anaRow.getByRole('button', { name: 'Definir cargo' }).click();
   let audienceDialog = page.getByRole('dialog');
@@ -390,7 +396,7 @@ try {
   await dialog.getByRole('button', { name: 'Confirmar bloqueio' }).click();
   await page.getByText('Conta bloqueada. As sessões foram encerradas;', { exact: false }).waitFor();
   // A próxima operação real recolhe a sessão no servidor e remove a tela antiga.
-  await operatorPage.getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await navigateOrganization(operatorPage, 'Colaboradores');
   await operatorPage.getByRole('button', { name: 'Entrar no ambiente de testes' }).waitFor();
   assert.equal(
     await operatorPage
@@ -444,7 +450,7 @@ try {
   grants = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
   assert.equal(await grants.getByText('Revogado', { exact: true }).count(), 1);
   assert.equal(await grants.getByText('Ativo', { exact: true }).count(), 1);
-  await operatorPage.getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await navigateOrganization(operatorPage, 'Colaboradores');
   await operatorPage.getByRole('heading', { name: 'Acessos institucionais aprovados' }).waitFor();
   await operatorPage.locator('.membership-option').click();
   await operatorPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
@@ -465,7 +471,7 @@ try {
     })
     .waitFor();
   await operatorPage.waitForFunction(() => document.querySelectorAll('tbody tr').length === 1);
-  await anotherPage.getByRole('button', { name: 'Colaboradores', exact: true }).click();
+  await navigateOrganization(anotherPage, 'Colaboradores');
   await anotherPage.getByRole('button', { name: 'Entrar no ambiente de testes' }).waitFor();
   await anotherContext.close();
   // A administração encerra a sessão restante sem bloquear a conta.
@@ -661,26 +667,24 @@ try {
     );
     await googlePage.screenshot({ path: output + '/sem-eventos-publicos.png', fullPage: true });
     await pools.owner.query("UPDATE events SET audience='all' WHERE id=$1", [ids.event]);
-    // GRGD concede somente gestor/substituto, sem telas de contas e configuração.
-    const staffContext = await browser.newContext();
+    // GRGD prepara a troca; admin confere, ajusta e aprova. Reprovação mantém o acesso.
+    const staffContext = await browser.newContext({
+      viewport: { width: 1440, height: 1000 },
+      reducedMotion: 'reduce',
+    });
     const staffPage = await staffContext.newPage();
     staffPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
     try {
       await enter(staffPage, 'Marina — equipe GRGD');
       await staffPage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+      const staffNav = await accessMenu(staffPage);
       assert.equal(
-        await staffPage
+        await staffNav
           .getByRole('button', { name: 'Contas de acesso', exact: true, includeHidden: true })
           .count(),
-        0,
+        1,
       );
-      const staffNav = await accessMenu(staffPage);
-      for (const label of [
-        'Contas de acesso',
-        'Vínculos e permissões',
-        'Histórico de ações',
-        'Solicitações de acesso',
-      ])
+      for (const label of ['Vínculos e permissões', 'Histórico de ações', 'Solicitações de acesso'])
         assert.equal(
           await staffNav
             .getByRole('button', { name: label, exact: true, includeHidden: true })
@@ -689,33 +693,123 @@ try {
         );
       await staffPage.screenshot({ path: output + '/menu-equipe-grgd.png' });
       await navigateAccess(staffPage, 'Gestores de NSI');
-      await staffPage.getByRole('button', { name: 'Conceder acesso de NSI', exact: true }).click();
-      const review = staffPage.getByRole('dialog');
+      assert.equal(
+        await staffPage
+          .getByRole('button', { name: 'Conceder acesso de NSI', exact: true })
+          .count(),
+        0,
+      );
+      await staffPage
+        .getByRole('button', { name: 'Solicitar alteração de perfil', exact: true })
+        .click();
+      await staffPage.getByLabel('Buscar conta por nome ou e-mail').fill('google-ui@example.com');
+      let target = staffPage.locator('tbody tr').filter({ hasText: 'Pessoa Google do cadastro' });
+      assert.equal(await target.getByRole('button', { name: 'Bloquear', exact: true }).count(), 0);
+      await target
+        .getByRole('button', { name: 'Solicitar alteração de perfil', exact: true })
+        .click();
+      let review = staffPage.getByRole('dialog');
+      await review.getByLabel('Novo perfil', { exact: true }).selectOption('nsi_manager');
+      await review.getByLabel('Órgão autorizado', { exact: true }).selectOption(ids.aurora);
+      await review.getByLabel('Indicação', { exact: true }).selectOption('titular');
       await review
-        .getByLabel('Selecionar pessoa indicada', { exact: true })
-        .selectOption(account.person_id);
+        .getByLabel('Justificativa da solicitação', { exact: true })
+        .fill('Indicação funcional para análise do administrador');
+      await review.getByRole('button', { name: 'Enviar para aprovação', exact: true }).click();
+      await review.waitFor({ state: 'hidden' });
+      await staffPage.getByText('Alteração enviada para aprovação', { exact: false }).waitFor();
+      assert.equal(
+        (
+          await pools.owner.query('SELECT id FROM memberships WHERE person_id=$1', [
+            account.person_id,
+          ])
+        ).rows.length,
+        0,
+      );
+      await staffPage.getByRole('tab', { name: 'Revisões de acesso', exact: true }).click();
+      await staffPage
+        .locator('tbody tr')
+        .filter({ hasText: 'Pessoa Google do cadastro' })
+        .getByRole('button', { name: 'Ver alteração de acesso' })
+        .click();
+      review = staffPage.getByRole('dialog');
       await review
-        .getByRole('group', { name: 'Órgão autorizado', exact: true })
-        .getByLabel('Buscar por nome')
-        .fill('AURORA');
-      await review
-        .getByLabel('Selecionar órgão autorizado', { exact: true })
-        .selectOption(ids.aurora);
-      await review.getByLabel('Abrangência').selectOption('sector');
-      await review
-        .getByLabel('Selecionar setor autorizado', { exact: true })
-        .selectOption(ids.sectorA);
-      await review.getByRole('combobox', { name: /^Indicação/ }).selectOption('substituto');
-      await review
-        .getByLabel('Validade do acesso', { exact: true })
+        .getByText('Aguardando decisão do administrador PRGD.', { exact: true })
+        .waitFor();
+      assert.equal(
+        await review.getByRole('button', { name: 'Aprovar alteração', exact: true }).count(),
+        0,
+      );
+      await staffPage.screenshot({
+        path: output + '/revisao-acesso-pendente-grgd.png',
+        fullPage: true,
+      });
+      await review.getByRole('button', { name: 'Fechar', exact: true }).click();
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await navigateAccess(page, 'Contas de acesso');
+      await page.getByRole('tab', { name: 'Revisões de acesso', exact: true }).click();
+      await page
+        .locator('tbody tr')
+        .filter({ hasText: 'Pessoa Google do cadastro' })
+        .getByRole('button', { name: 'Ver alteração de acesso' })
+        .click();
+      let decision = page.getByRole('dialog');
+      await decision.getByRole('button', { name: 'Ajustar proposta', exact: true }).click();
+      await decision.getByLabel('Indicação', { exact: true }).selectOption('substituto');
+      await decision
+        .getByLabel('Validade do acesso (opcional)', { exact: true })
         .fill(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
+      await decision
+        .getByLabel('Motivo da decisão', { exact: true })
+        .fill('Substituição confirmada com validade delimitada');
+      await page.screenshot({ path: output + '/aprovacao-acesso-com-ajustes.png', fullPage: true });
+      await decision.getByRole('button', { name: 'Aprovar com ajustes', exact: true }).click();
+      await page.getByText('Solicitação aprovada com ajustes.', { exact: false }).waitFor();
+      const storedReview = (
+        await pools.owner.query(
+          'SELECT proposed_data,applied_data FROM access_change_requests WHERE person_id=$1',
+          [account.person_id],
+        )
+      ).rows[0];
+      assert.equal(storedReview.proposed_data.designation, 'titular');
+      assert.equal(storedReview.applied_data.designation, 'substituto');
+      // Uma proposta de rebaixamento reprovada não remove a gestão já aprovada.
+      await staffPage.getByRole('tab', { name: 'Contas', exact: true }).click();
+      target = staffPage.locator('tbody tr').filter({ hasText: 'Pessoa Google do cadastro' });
+      await target
+        .getByRole('button', { name: 'Solicitar alteração de perfil', exact: true })
+        .click();
+      review = staffPage.getByRole('dialog');
+      await review.getByLabel('Novo perfil', { exact: true }).selectOption('common');
       await review
-        .getByLabel('Motivo e referência da indicação', { exact: true })
-        .fill('Substituição indicada pelo órgão no piloto');
-      await review.getByRole('button', { name: 'Revisar concessão', exact: true }).click();
-      await staffPage.screenshot({ path: output + '/conceder-substituto-nsi.png', fullPage: true });
-      await review.getByRole('button', { name: 'Confirmar concessão de NSI', exact: true }).click();
-      await staffPage.getByText('Acesso de gestor de NSI concedido.', { exact: false }).waitFor();
+        .getByLabel('Justificativa da solicitação', { exact: true })
+        .fill('Pedido de retirada a conferir pelo administrador');
+      await review.getByRole('button', { name: 'Enviar para aprovação', exact: true }).click();
+      await review.waitFor({ state: 'hidden' });
+      await staffPage.getByText('Alteração enviada para aprovação', { exact: false }).waitFor();
+      await page.getByRole('button', { name: 'Atualizar revisões de acesso', exact: true }).click();
+      await page
+        .locator('tbody tr')
+        .filter({ hasText: 'Pessoa Google do cadastro' })
+        .getByRole('button', { name: 'Ver alteração de acesso' })
+        .click();
+      decision = page.getByRole('dialog');
+      await decision
+        .getByLabel('Motivo da decisão', { exact: true })
+        .fill('A indicação permanece válida; retirada não autorizada');
+      await decision.getByRole('button', { name: 'Reprovar alteração', exact: true }).click();
+      await page
+        .getByText('Solicitação reprovada. As permissões foram preservadas.', { exact: true })
+        .waitFor();
+      assert.equal(
+        (
+          await pools.owner.query(
+            "SELECT id FROM memberships WHERE person_id=$1 AND status='active'",
+            [account.person_id],
+          )
+        ).rows.length,
+        1,
+      );
     } finally {
       await staffContext.close();
     }
@@ -737,6 +831,108 @@ try {
       1,
     );
     await googlePage.screenshot({ path: output + '/painel-orgao-mobile.png', fullPage: true });
+    // Filtros do diretório e redução efetiva de NSI para setor e para usuário comum.
+    await navigateOrganization(page, 'Colaboradores');
+    await page.getByLabel('Buscar cadastros', { exact: true }).fill('google-ui@example.com');
+    await page
+      .locator('tbody tr')
+      .filter({ hasText: 'Pessoa Google do cadastro' })
+      .getByRole('button', { name: 'Definir cargo', exact: true })
+      .click();
+    const cargoDialog = page.getByRole('dialog');
+    await cargoDialog.getByLabel('Cargo', { exact: true }).fill('Analista de relacionamento');
+    await cargoDialog.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await cargoDialog.waitFor({ state: 'hidden' });
+    await page
+      .getByLabel('Filtrar colaboradores por cargo', { exact: true })
+      .fill('relacionamento');
+
+    await page
+      .getByLabel('Filtrar colaboradores por órgão', { exact: true })
+      .selectOption(ids.aurora);
+    await page
+      .getByLabel('Filtrar colaboradores por setor', { exact: true })
+      .selectOption(ids.sectorA);
+    await page.getByLabel('Acesso ao sistema', { exact: true }).selectOption('enabled');
+    await page.getByLabel('Tipo de acesso', { exact: true }).selectOption('nsi_manager');
+    let collaborator = page.locator('tbody tr').filter({ hasText: 'Pessoa Google do cadastro' });
+    await collaborator.getByText('Gestor de NSI', { exact: true }).waitFor();
+    await page.screenshot({ path: output + '/colaboradores-filtros-acesso.png', fullPage: true });
+    await collaborator.getByRole('button', { name: 'Alterar perfil', exact: true }).click();
+    let permission = page.getByRole('dialog');
+    await permission.getByLabel('Novo perfil', { exact: true }).selectOption('sector_manager');
+    await permission.getByLabel('Setor autorizado', { exact: true }).selectOption(ids.sectorA2);
+    await permission
+      .getByLabel('Motivo da troca de perfil', { exact: true })
+      .fill('Deixou a gestão de NSI e passa a gerenciar somente Planejamento');
+    await page.screenshot({ path: output + '/troca-nsi-gestor-setor.png', fullPage: true });
+    await permission
+      .getByRole('button', { name: 'Confirmar troca de perfil', exact: true })
+      .click();
+    await permission.waitFor({ state: 'hidden' });
+    await page.getByText('Perfil atualizado.', { exact: false }).waitFor();
+    await navigateOrganization(googlePage, 'Colaboradores');
+    await googlePage
+      .getByRole('heading', { name: 'Acessos institucionais aprovados', exact: true })
+      .waitFor();
+    await googlePage.locator('.membership-option').click();
+    await googlePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+    await navigateOrganization(googlePage, 'Colaboradores');
+    await googlePage.getByText('Bruno Costa', { exact: true }).waitFor();
+    assert.equal(await googlePage.getByText('Ana Martins', { exact: true }).count(), 0);
+    assert.equal(
+      await googlePage.getByRole('button', { name: 'Alterar perfil', exact: true }).count(),
+      0,
+    );
+    assert.ok(
+      await googlePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
+    await googlePage.screenshot({
+      path: output + '/colaboradores-gestor-setor-mobile.png',
+      fullPage: true,
+    });
+    await page.getByLabel('Tipo de acesso', { exact: true }).selectOption('sector_manager');
+    collaborator = page.locator('tbody tr').filter({ hasText: 'Pessoa Google do cadastro' });
+    await collaborator.getByRole('button', { name: 'Alterar perfil', exact: true }).click();
+    permission = page.getByRole('dialog');
+    await permission.getByLabel('Novo perfil', { exact: true }).selectOption('common');
+    await permission
+      .getByLabel('Motivo da troca de perfil', { exact: true })
+      .fill('Encerramento da função de gestão; permanece usuário de eventos');
+    await permission
+      .getByRole('button', { name: 'Confirmar troca de perfil', exact: true })
+      .click();
+    await permission.waitFor({ state: 'hidden' });
+    await page.getByText('Perfil atualizado.', { exact: false }).waitFor();
+    await navigateOrganization(googlePage, 'Colaboradores');
+    await googlePage.getByRole('heading', { name: 'Eventos públicos', exact: true }).waitFor();
+    assert.equal(await googlePage.getByLabel('Menu lateral', { exact: true }).count(), 0);
+    assert.equal(
+      await googlePage.getByText('Oficina de jornadas — Órgão Aurora', { exact: true }).count(),
+      0,
+    );
+    assert.equal(
+      (
+        await pools.owner.query('SELECT id FROM participants WHERE person_id=$1', [
+          account.person_id,
+        ])
+      ).rows.length,
+      1,
+    );
+    assert.equal(
+      (
+        await pools.owner.query(
+          "SELECT id FROM registrations WHERE participant_id IN(SELECT id FROM participants WHERE person_id=$1) AND status='confirmed'",
+          [account.person_id],
+        )
+      ).rows.length,
+      1,
+    );
+    await googlePage.screenshot({
+      path: output + '/usuario-comum-apos-troca-mobile.png',
+      fullPage: true,
+    });
+
     assert.equal(jsErrors.length, 0, JSON.stringify(jsErrors));
   } catch (error) {
     await googlePage.screenshot({ path: output + '/cadastro-google-erro.png', fullPage: true });

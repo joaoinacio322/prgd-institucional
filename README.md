@@ -7,6 +7,7 @@ O gestor entra com sua identidade institucional, usa um vínculo aprovado com o 
 ## O que esta versão já faz
 
 - Cadastra órgãos, setores e colaboradores.
+- Filtra colaboradores por órgão, setor, cargo e acesso efetivo; permite trocar perfil com revisão das propostas da GRGD pelo administrador.
 - Cria eventos com responsável GRGD, período de inscrição, capacidade e público por órgão.
 - Confirma e cancela inscrições, preserva o histórico e exporta CSV.
 - Limita gestores ao órgão e, quando definido, ao setor autorizado.
@@ -114,3 +115,4 @@ Os componentes utilizados conservam suas próprias licenças. A licença e a tit
 - [Setores por órgão ou em todos os órgãos](docs/setores-por-orgao.md)
 
 - [Fichas de órgãos e setores, edição, exclusão e revisão do administrador](docs/fichas-e-revisoes-cadastrais.md)
+- [Colaboradores, filtros e troca de perfil com revisão administrativa](docs/colaboradores-e-perfis.md)

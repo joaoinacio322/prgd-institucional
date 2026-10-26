@@ -21,6 +21,7 @@ import Events from './pages/Events';
 import Registrations from './pages/Registrations';
 import Governance from './pages/Governance';
 import Accounts from './pages/Accounts';
+import Collaborators from './pages/Collaborators';
 import Sessions from './pages/Sessions';
 import MyRegistration from './pages/MyRegistration';
 import EventArea from './pages/EventArea';
@@ -372,6 +373,7 @@ export default function App() {
               ) : view === 'contas' ? (
                 <Accounts
                   key={ctx.membershipId}
+                  ctx={ctx}
                   personId={ctx.personId}
                   authMode={session.authMode}
                   onMemberships={() => navigate('vinculos')}
@@ -379,7 +381,14 @@ export default function App() {
               ) : view === 'cadastro' ? (
                 <MyRegistration key={ctx.personId} onRefreshAccess={reload} />
               ) : view === 'gestores-nsi' ? (
-                <NsiManagers key={ctx.membershipId} authMode={session.authMode} />
+                <NsiManagers
+                  key={ctx.membershipId}
+                  authMode={session.authMode}
+                  role={ctx.role}
+                  onManage={() => navigate('contas')}
+                />
+              ) : view === 'colaboradores' ? (
+                <Collaborators key={ctx.membershipId} ctx={ctx} authMode={session.authMode} />
               ) : view === 'sessoes' ? (
                 <Sessions
                   key={ctx.membershipId}
@@ -396,7 +405,7 @@ export default function App() {
               ) : (
                 <Catalogs
                   key={view + ctx.membershipId}
-                  kind={view as 'orgaos' | 'setores' | 'colaboradores'}
+                  kind={view as 'orgaos' | 'setores'}
                   ctx={ctx}
                 />
               )}

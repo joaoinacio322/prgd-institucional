@@ -1,6 +1,6 @@
 # Contas de acesso — segundo lote
 
-Este lote acrescenta a tela **Contas de acesso**, disponível somente ao administrador. Para testar no computador já clonado, siga o [roteiro Windows](atualizar-windows.md). O Authenticator continua pendente de configuração e homologação do serviço de identidade.
+Este documento registra o segundo lote. A rotina atual está em [Colaboradores e revisão de perfis](colaboradores-e-perfis.md): a GRGD também consulta Contas de acesso e envia propostas; somente o administrador aplica ou aprova mudanças. Para testar no computador já clonado, siga o [roteiro Windows](atualizar-windows.md). O login de testes atual usa Google.
 
 ## Para entender sem termos técnicos
 

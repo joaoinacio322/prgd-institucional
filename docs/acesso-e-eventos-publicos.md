@@ -7,17 +7,18 @@ Todas as pessoas usam a mesma tela de login. Hoje o teste usa **Entrar com Googl
 | Perfil | Área disponível | Concessão |
 |---|---|---|
 | Usuário comum | Eventos públicos, próprias inscrições, próprio cadastro e sessões | Imediata após autenticação válida; não exige aprovação de cadastro |
-| Gestor NSI / substituto | Painel do Órgão, limitado ao órgão/setor autorizado | Administrador ou GRGD, com indicação, motivo e vencimento |
-| Equipe GRGD | Painel Gerencial, operação de eventos, órgãos, setores e colaboradores; concessão de NSI | Somente administrador concede o perfil GRGD |
+| Gestor NSI / substituto | Painel do Órgão, limitado ao órgão autorizado | Administrador aplica ou aprova a proposta da GRGD |
+| Gestor de setor | Painel do Órgão, limitado ao setor autorizado | Administrador aplica ou aprova a proposta da GRGD |
+| Equipe GRGD | Painel Gerencial, operação de eventos, órgãos, setores e colaboradores; solicita trocas de perfil | Somente administrador aplica ou aprova o perfil GRGD |
 | Administrador PRGD | Painel Gerencial, todas as funções de negócio e concessões de perfis | Outro administrador autorizado; não existe promoção automática |
 
-Administrador do PRGD não recebe acesso automático à infraestrutura, banco ou LDAP. A equipe GRGD não recebe as telas de contas, concessão de administração/GRGD, auditoria administrativa ou configurações críticas reservadas ao administrador.
+Administrador do PRGD não recebe acesso automático à infraestrutura, banco ou LDAP. A equipe GRGD consulta contas e prepara propostas, sem aplicar mudanças diretamente. Criação/bloqueio/reativação de contas, decisões de acesso, auditoria administrativa e configurações críticas permanecem reservadas ao administrador.
 
 ## Cadastro comum
 
 **Meu cadastro** não tem mais o campo Participação solicitada nem pedido de aprovação. A pessoa salva nome, telefone profissional, e-mail profissional, matrícula opcional, órgão e setor. A gravação é imediata e não cria função de gestão. O cadastro é necessário para realizar uma inscrição, mas não para abrir a área e consultar eventos públicos.
 
-Pedidos antigos e decisões do lote 006 são preservados. Um pedido legado pendente não impede salvar os dados, acessar a área comum ou se inscrever em evento público. A fila padrão de solicitações de acesso não apresenta os antigos pedidos de participante como análise obrigatória. A concessão normal das funções fica em **Gestores de NSI** e, para administração/GRGD, **Vínculos e permissões**.
+Pedidos antigos e decisões do lote 006 são preservados. Um pedido legado pendente não impede salvar os dados, acessar a área comum ou se inscrever em evento público. A troca normal das funções fica em **Contas de acesso**, com a aba **Revisões de acesso** para propostas da GRGD. Não há aprovação de cadastro comum.
 
 ## Eventos públicos e privacidade
 
@@ -48,16 +49,16 @@ Depois dessa configuração inicial, use a conta Google administrativa para a ro
 
 ## Como conceder gestor de NSI ou substituto
 
-No Painel Gerencial, administrador e equipe GRGD têm **Gestores de NSI → Conceder acesso de NSI**:
+Use **Contas de acesso → Alterar perfil** (administrador) ou **Solicitar alteração de perfil** (GRGD):
 
 1. Selecione uma pessoa que já entrou no sistema.
-2. Informe órgão autorizado e abrangência: todo o órgão ou somente um setor.
-3. Escolha titular ou substituto, vencimento futuro e motivo/referência da indicação.
-4. Revise e confirme. O servidor fixa o papel como gestor; essa rota não concede administração ou equipe GRGD.
+2. Escolha Gestor de NSI e o órgão autorizado, ou Gestor de setor e o setor específico.
+3. Para NSI, escolha titular ou substituto. Informe validade opcional futura e motivo.
+4. O administrador confirma diretamente; a GRGD envia para revisão. O administrador pode ajustar, aprovar ou reprovar. Confira [as regras completas da troca](colaboradores-e-perfis.md).
 
 A indicação titular/substituto fica no vínculo e na auditoria, inclusive quando um administrador renovar a validade pelo módulo de vínculos. A pessoa entra pelo mesmo Google e usa o Painel do Órgão. A concessão não cria uma conta nova nem duplica inscrições.
 
-Revogação, renovação e concessões de administrador/GRGD continuam sob administração no módulo Vínculos e permissões. Bloquear a conta encerra todos os acessos; revogar somente um vínculo de gestão preserva a entrada comum em eventos públicos.
+Para retirar a gestão, escolha Usuário comum. Para reduzir o escopo, escolha Gestor de setor. A troca encerra os vínculos anteriores e preserva o login e as inscrições. Vínculos e permissões mantém as operações administrativas sobre vínculos independentes. A concessão direta antiga de NSI também fica exclusiva do administrador; a GRGD não pode contornar a revisão por essa rota. Bloquear a conta encerra todos os acessos.
 
 ## Atualização no Windows
 

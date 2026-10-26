@@ -5,6 +5,11 @@ import { ErrorNotice, Empty, Modal, formatDate } from '../components/Interface';
 import SearchSelect from '../components/SearchSelect';
 import { usePagedSearch } from '../components/usePagedSearch';
 export const actionLabels: Record<string, string> = {
+  'account.profile_changed': 'Perfil de acesso alterado',
+  'access_change.submitted': 'Alteração de acesso solicitada',
+  'access_change.approved': 'Alteração de acesso aprovada',
+  'access_change.rejected': 'Alteração de acesso reprovada',
+  'access_change.cancelled': 'Alteração de acesso cancelada',
   'nsi.approved': 'Gestor de NSI ou substituto autorizado',
   'profile.updated': 'Cadastro profissional atualizado',
   'registration.self_confirmed': 'Inscrição realizada pela própria pessoa',
