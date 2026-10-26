@@ -657,6 +657,13 @@ try {
     await googlePage.getByRole('button', { name: 'Cancelar minha inscrição', exact: true }).click();
     await googlePage.getByRole('button', { name: 'Confirmar cancelamento', exact: true }).click();
     await googlePage.getByText('Inscrição cancelada', { exact: true }).waitFor();
+    const registrationsBeforeProfileChange = (
+      await pools.owner.query(
+        'SELECT r.id,r.status,r.event_id,r.participant_id FROM registrations r JOIN participants p ON p.id=r.participant_id WHERE p.person_id=$1 ORDER BY r.id',
+        [account.person_id],
+      )
+    ).rows;
+    assert.equal(registrationsBeforeProfileChange.length, 1);
     // Mesmo existindo eventos privados, a ausência de públicos exibe uma lista vazia.
     await pools.owner.query("UPDATE events SET audience='restricted' WHERE id=$1", [ids.event]);
     await googlePage.getByRole('button', { name: 'Atualizar acesso', exact: true }).click();
@@ -915,6 +922,7 @@ try {
     // A tela já está em Colaboradores: atualizar faz uma nova consulta ao servidor.
     await googlePage.getByRole('button', { name: 'Atualizar colaboradores', exact: true }).click();
     await googlePage.getByRole('heading', { name: 'Eventos públicos', exact: true }).waitFor();
+    await googlePage.getByText('Encontro de Governo Digital', { exact: true }).waitFor();
     assert.equal(await googlePage.getByLabel('Menu lateral', { exact: true }).count(), 0);
     assert.equal(
       await googlePage.getByText('Oficina de jornadas — Órgão Aurora', { exact: true }).count(),
@@ -928,14 +936,14 @@ try {
       ).rows.length,
       1,
     );
-    assert.equal(
+    assert.deepEqual(
       (
         await pools.owner.query(
-          "SELECT id FROM registrations WHERE participant_id IN(SELECT id FROM participants WHERE person_id=$1) AND status='confirmed'",
+          'SELECT r.id,r.status,r.event_id,r.participant_id FROM registrations r JOIN participants p ON p.id=r.participant_id WHERE p.person_id=$1 ORDER BY r.id',
           [account.person_id],
         )
-      ).rows.length,
-      1,
+      ).rows,
+      registrationsBeforeProfileChange,
     );
     await googlePage.screenshot({
       path: output + '/usuario-comum-apos-troca-mobile.png',
