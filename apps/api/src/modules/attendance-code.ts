@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
-export const ATTENDANCE_INTERVAL_MS = 60_000;
-/** HOTP com HMAC-SHA-256, contador temporal de 60 s e chave exclusiva do evento.
- * A origem do contador é a geração da configuração; a primeira janela tem 60 s.
+export const ATTENDANCE_INTERVAL_MS = 30_000;
+/** HOTP com HMAC-SHA-256, contador temporal de 30 s e chave exclusiva do evento.
+ * A origem do contador é a geração da configuração; a primeira janela tem 30 s.
  * Não há tolerância para janelas anteriores ou futuras.
  */
 export function rotatingAttendanceCode(secret: string, startedAt: Date | string, now = Date.now()) {

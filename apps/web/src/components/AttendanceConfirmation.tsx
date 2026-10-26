@@ -109,7 +109,7 @@ export default function AttendanceConfirmation({
               </label>
               <p className="field-help">
                 {state.codeMode === 'rotating'
-                  ? 'Informe os seis dígitos exibidos na apresentação. O código muda a cada minuto.'
+                  ? 'Informe os seis dígitos exibidos na apresentação. O código muda a cada 30 segundos.'
                   : 'Informe o código divulgado pela organização deste evento.'}{' '}
                 A confirmação será feita somente para você.
               </p>

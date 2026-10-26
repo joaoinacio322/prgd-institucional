@@ -133,7 +133,7 @@ export default function AttendanceManager({
             <>
               <p className="field-help">
                 Defina quando os inscritos poderão confirmar a própria presença. Horários no fuso
-                deste computador. O código de seis dígitos muda a cada minuto. Ao gerar novamente, o
+                deste computador. O código de seis dígitos muda a cada 30 segundos. Ao gerar novamente, o
                 código anterior deixa de funcionar e as presenças registradas são preservadas.
               </p>
               {data.settings && (
@@ -179,7 +179,7 @@ export default function AttendanceManager({
                 </div>
                 <p className="field-help">
                   O QR Code permanece fixo para o evento. O código numérico renova automaticamente a
-                  cada 60 segundos na tela de projeção.
+                  cada 30 segundos na tela de projeção.
                 </p>
                 <label>
                   Motivo da configuração

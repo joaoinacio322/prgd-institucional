@@ -16,7 +16,7 @@ A migração **015** preserva configurações e presenças anteriores. Atualize 
 
 Em **Eventos → Agenda de eventos → Gerar código do evento**, administrador ou GRGD abre a projeção em outra aba. Se necessário, configure abertura, encerramento e motivo e selecione **Gerar código do evento**. Também é possível preparar pelo botão **Gerenciar presença** e usar **Abrir tela de projeção**.
 
-A tela apresenta QR Code fixo, código numérico de seis dígitos, contagem regressiva e barra de tempo. Cada código vale 60 segundos. A renovação é automática e o anterior deixa de funcionar imediatamente. Use **Tela cheia** para projetar. O servidor determina a validade; o relógio do computador não interfere. Sem conexão, o código é ocultado enquanto a tela tenta reconectar.
+A tela apresenta QR Code fixo, código numérico de seis dígitos, contagem regressiva e barra de tempo. Cada código vale 30 segundos. A renovação é automática e o anterior deixa de funcionar imediatamente. Use **Tela cheia** para projetar. O servidor determina a validade; o relógio do computador não interfere. Sem conexão, o código é ocultado enquanto a tela tenta reconectar.
 
 O QR permanece igual e contém apenas o endereço do evento. Não inclui código ou credencial. Abrir outra projeção não reinicia o minuto. Somente GRGD e administrador podem consultar o código vigente. A sessão de quem projeta precisa continuar válida.
 

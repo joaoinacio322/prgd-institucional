@@ -2,7 +2,7 @@
 
 Este roteiro é para quem **já clonou o repositório no VS Code** e está com o sistema funcionando. Não é necessário baixar ZIP novamente.
 
-**Lote atual: QR fixo e código de presença rotativo de 60 segundos.** Siga [a migração 015](presenca-eventos.md). Execute `npm.cmd ci`, `db:migrate` e `build` antes de reiniciar o Google.
+**Lote atual: QR fixo e código de presença rotativo de 30 segundos.** Siga [a migração 015](presenca-eventos.md). Execute `npm.cmd ci`, `db:migrate` e `build` antes de reiniciar o Google.
 
 1. Abra a pasta `prgd-institucional` no VS Code.
 2. No terminal onde o sistema está rodando, pressione **Ctrl+C**. Se perguntar se deseja finalizar, confirme.

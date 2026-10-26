@@ -171,11 +171,11 @@ export default function AttendanceProjection({
             </p>
             <progress
               aria-label="Tempo restante do código"
-              max={data?.intervalMs ?? 60000}
+              max={data?.intervalMs ?? 30000}
               value={code ? remaining : 0}
             />
             <p>
-              O código muda automaticamente a cada minuto. Use o código que estiver aparecendo
+              O código muda automaticamente a cada 30 segundos. Use o código que estiver aparecendo
               agora.
             </p>
             {data && ['legacy', 'unconfigured'].includes(data.state) && (
