@@ -197,6 +197,19 @@ export default function Events({ ctx }: { ctx: Context }) {
               <small className="event-audience-label">
                 {e.audience === 'all' ? 'Evento público' : 'Evento restrito'}
               </small>
+              <span className="badge gray">
+                {
+                  (
+                    {
+                      scheduled: 'Agendado',
+                      in_progress: 'Em andamento',
+                      finished: 'Finalizado',
+                      draft: 'Rascunho',
+                      cancelled: 'Cancelado',
+                    } as Record<string, string>
+                  )[e.lifecycle ?? 'scheduled']
+                }
+              </span>
               <h2>{e.title}</h2>
               <p>{e.description}</p>
               <div className="event-details">
@@ -266,6 +279,9 @@ export default function Events({ ctx }: { ctx: Context }) {
           <div className="detail-box">
             <span>{formatDate(selected.starts_at)} · Horário de Brasília</span>
             <span>{selected.location}</span>
+            <span>
+              Término: {selected.ends_at ? formatDate(selected.ends_at) : 'Não informado'}
+            </span>
             <span>
               {selected.audience === 'all'
                 ? 'Público: usuários autenticados'

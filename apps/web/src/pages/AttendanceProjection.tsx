@@ -178,9 +178,9 @@ export default function AttendanceProjection({
               O código muda automaticamente a cada 30 segundos. Use o código que estiver aparecendo
               agora.
             </p>
-            {data && ['legacy', 'unconfigured'].includes(data.state) && (
+            {data && ['legacy', 'unconfigured', 'waiting'].includes(data.state) && (
               <button className="primary" onClick={() => setConfigure(true)}>
-                Configurar e gerar código do evento
+                Configurar / liberar presença
               </button>
             )}
           </section>

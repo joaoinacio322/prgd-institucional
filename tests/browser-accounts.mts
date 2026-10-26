@@ -237,6 +237,7 @@ try {
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   }
   await audienceDialog.getByLabel('Início do evento', { exact: true }).fill(localDate(10));
+  await audienceDialog.getByLabel('Término do evento', { exact: true }).fill(localDate(11));
   await audienceDialog.getByLabel('Abertura das inscrições', { exact: true }).fill(localDate(-1));
   await audienceDialog
     .getByLabel('Encerramento das inscrições', { exact: true })
@@ -1352,6 +1353,7 @@ try {
     .getByLabel('Descrição', { exact: true })
     .fill('Encontro de QA com perfis de acesso aprovados.');
   await eventEditor.getByLabel('Início do evento', { exact: true }).fill(localDate(10));
+  await eventEditor.getByLabel('Término do evento', { exact: true }).fill(localDate(11));
   await eventEditor.getByLabel('Abertura das inscrições', { exact: true }).fill(localDate(-1));
   await eventEditor.getByLabel('Encerramento das inscrições', { exact: true }).fill(localDate(9));
   await eventEditor.getByLabel('Local ou modalidade', { exact: true }).fill('Auditório para QA');
@@ -1525,7 +1527,7 @@ try {
     const presenceManager = page.getByRole('dialog');
     await presenceManager
       .getByLabel('Abertura da presença', { exact: true })
-      .fill(new Date(Date.now() - 1800000).toISOString().slice(0, 16));
+      .fill(new Date(Date.now() + 1800000).toISOString().slice(0, 16));
     await presenceManager
       .getByLabel('Encerramento da presença', { exact: true })
       .fill(new Date(Date.now() + 7200000).toISOString().slice(0, 16));
@@ -1533,7 +1535,10 @@ try {
       .getByLabel('Motivo da configuração', { exact: true })
       .fill('Credenciamento do encontro de gestores NSI');
     await presenceManager
-      .getByRole('button', { name: 'Gerar código do evento', exact: true })
+      .getByRole('button', { name: 'Liberar presença agora', exact: true })
+      .click();
+    await presenceManager
+      .getByRole('button', { name: 'Confirmar liberação imediata', exact: true })
       .click();
     await presenceManager.getByText('Código rotativo gerado.', { exact: false }).waitFor();
     const projectorPopup = page.waitForEvent('popup');
@@ -1635,7 +1640,7 @@ try {
     await presenceManager.getByText('Período de presença encerrado.', { exact: false }).waitFor();
     await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
     await navigateEvents(page, 'Inscrições');
-    await page.getByRole('button', { name: 'Relatório de presença', exact: true }).click();
+    await navigateEvents(page, 'Relatórios');
     await page.getByLabel('Evento do relatório', { exact: true }).selectOption(profileEvent.id);
     await page.getByLabel('Órgão do relatório', { exact: true }).selectOption(ids.aurora);
     await page.getByLabel('Setor do relatório', { exact: true }).selectOption(one[0].id);
@@ -1654,10 +1659,24 @@ try {
     await page.screenshot({ path: output + '/relatorio-ausentes.png', fullPage: true });
     await page.getByLabel('Situação de presença', { exact: true }).selectOption('present');
     await presenceRow.waitFor();
+    const printPopup = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'Imprimir / Salvar PDF', exact: true }).click();
+    const printablePage = await printPopup;
+    await printablePage
+      .getByRole('heading', { name: 'PRGD — Relatório de participação', exact: true })
+      .waitFor();
+    await printablePage.locator('tbody tr').filter({ hasText: attendeeName }).waitFor();
+    await printablePage.screenshot({ path: output + '/relatorio-impressao.png', fullPage: true });
+    await printablePage.pdf({
+      path: output + '/relatorio-participacao.pdf',
+      format: 'A4',
+      landscape: true,
+    });
+    await printablePage.close();
     const attendanceDownload = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Exportar presenças CSV', exact: true }).click();
     assert.equal((await attendanceDownload).suggestedFilename(), 'prgd-presencas.csv');
-    await attendeePage.getByRole('button', { name: 'Relatório de presença', exact: true }).click();
+    await navigateEvents(attendeePage, 'Relatórios');
     await attendeePage
       .getByLabel('Evento do relatório', { exact: true })
       .selectOption(profileEvent.id);

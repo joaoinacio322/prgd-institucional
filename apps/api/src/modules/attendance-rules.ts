@@ -5,8 +5,8 @@ export async function assertAttendanceCancellation(client: PoolClient, registrat
   const r = (
     await client.query(
       `SELECT a.registration_id AS attended,
-    (s.finalized_at IS NOT NULL OR s.closes_at<=now()) IS TRUE AS consolidated
-    FROM registrations r LEFT JOIN event_attendances a ON a.registration_id=r.id
+    (s.finalized_at IS NOT NULL OR s.closes_at<=now() OR e.ends_at<=now()) IS TRUE AS consolidated
+    FROM registrations r JOIN events e ON e.id=r.event_id LEFT JOIN event_attendances a ON a.registration_id=r.id
     LEFT JOIN event_attendance_settings s ON s.event_id=r.event_id WHERE r.id=$1`,
       [registrationId],
     )

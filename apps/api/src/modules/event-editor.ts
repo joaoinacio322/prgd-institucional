@@ -13,6 +13,7 @@ const eventData = z
     title: z.string().trim().min(5).max(180),
     description: z.string().trim().min(10).max(3000),
     startsAt: z.string().datetime(),
+    endsAt: z.string().datetime().nullable().optional(),
     registrationOpensAt: z.string().datetime(),
     registrationClosesAt: z.string().datetime(),
     location: z.string().trim().min(3).max(200),
@@ -52,7 +53,9 @@ async function save(
   ensure(
     new Date(data.registrationOpensAt) < new Date(data.registrationClosesAt) &&
       new Date(data.registrationClosesAt) <= new Date(data.startsAt) &&
-      (!['open', 'draft'].includes(data.status) || new Date(data.startsAt) > new Date()),
+      (!['open', 'draft'].includes(data.status) ||
+        (before && new Date(data.startsAt).getTime() === new Date(before.starts_at).getTime()) ||
+        new Date(data.startsAt) > new Date()),
     400,
     'Confira as datas de abertura, encerramento e início do evento.',
   );
@@ -118,6 +121,30 @@ async function save(
       400,
       'Os setores precisam estar ativos e pertencer aos órgãos selecionados.',
     );
+  const endsAt = data.endsAt === undefined ? (before?.ends_at ?? null) : data.endsAt;
+  ensure(
+    !endsAt || new Date(endsAt) > new Date(data.startsAt),
+    400,
+    'O término precisa ser posterior ao início do evento.',
+  );
+  if (
+    before &&
+    (endsAt ? new Date(endsAt).getTime() : null) !==
+      (before.ends_at ? new Date(before.ends_at).getTime() : null)
+  ) {
+    const locked = (
+      await client.query(
+        `SELECT 1 FROM event_attendance_settings WHERE event_id=$1 AND (finalized_at IS NOT NULL OR closes_at<=now())`,
+        [id],
+      )
+    ).rows[0];
+    ensure(
+      !before.ends_at || new Date(before.ends_at) > new Date(),
+      409,
+      'O evento finalizado não pode ser reaberto pela alteração do término.',
+    );
+    ensure(!locked, 409, 'O término não pode ser alterado após a consolidação da presença.');
+  }
   if (before) {
     if (new Date(data.startsAt).getTime() !== new Date(before.starts_at).getTime()) {
       const attendance = (
@@ -140,7 +167,7 @@ async function save(
     }
     await client.query(
       `UPDATE events SET title=$1,description=$2,starts_at=$3,registration_opens_at=$4,registration_closes_at=$5,
-      location=$6,capacity=$7,status=$8,audience=$9,responsible_id=$10,version=version+1 WHERE id=$11`,
+      location=$6,capacity=$7,status=$8,audience=$9,responsible_id=$10,version=version+1,ends_at=$12 WHERE id=$11`,
       [
         data.title,
         data.description,
@@ -153,6 +180,7 @@ async function save(
         data.audience,
         data.responsibleId,
         id,
+        endsAt,
       ],
     );
     for (const table of [
@@ -181,6 +209,7 @@ async function save(
       ],
     );
   }
+  await client.query('UPDATE events SET ends_at=$2 WHERE id=$1', [id, endsAt]);
   for (const org of organizations)
     await client.query('INSERT INTO event_organizations(event_id,organization_id)VALUES($1,$2)', [
       id,
