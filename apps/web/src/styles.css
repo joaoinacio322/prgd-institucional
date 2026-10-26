@@ -1547,6 +1547,198 @@ tr:last-child td {
   margin: 12px 0;
   min-width: 0;
 }
+.attendance-project-link {
+  margin-top: 12px;
+}
+.attendance-landing {
+  max-width: 700px;
+  margin: 40px auto;
+  padding: 0 20px;
+}
+.attendance-landing h1 {
+  margin: 14px 0;
+}
+.attendance-landing h2 {
+  margin: 26px 0 16px;
+}
+.attendance-landing .membership-actions {
+  margin-top: 28px;
+}
+.attendance-projection {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 80% 15%, #183b60, transparent 60%), #0c192e;
+  color: #f6f9ff;
+  padding: 22px 32px 34px;
+}
+.projection-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: #c3d5ec;
+}
+.projection-toolbar > div {
+  display: flex;
+  gap: 20px;
+}
+.projection-toolbar button {
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+.projection-toolbar > span {
+  font-weight: 600;
+}
+.projection-content {
+  max-width: 1380px;
+  margin: 48px auto 0;
+}
+.projection-eyebrow {
+  color: #6ed8c1;
+  letter-spacing: 0.15em;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.projection-content h1 {
+  font-size: clamp(1.8rem, 3vw, 3.2rem);
+  line-height: 1.25;
+  margin: 14px 0 38px;
+  overflow-wrap: anywhere;
+}
+.projection-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
+  gap: 54px;
+  align-items: center;
+}
+.projection-grid h2 {
+  font-size: clamp(1.2rem, 1.8vw, 1.7rem);
+  margin: 0 0 22px;
+  color: #fff;
+}
+.projection-qr {
+  background: #fff;
+  color: #263e60;
+  padding: 30px;
+  border-radius: 22px;
+  text-align: center;
+}
+.projection-qr h2 {
+  color: #142947;
+}
+.projection-qr img {
+  width: min(100%, 360px);
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+.projection-qr-placeholder {
+  min-height: 320px;
+  display: grid;
+  place-items: center;
+}
+.projection-qr p {
+  line-height: 1.6;
+  margin: 18px auto;
+  max-width: 340px;
+}
+.projection-qr a {
+  display: block;
+  font-size: 0.85rem;
+  color: #245ac4;
+  overflow-wrap: anywhere;
+}
+.projection-numeric {
+  min-width: 0;
+}
+.projection-code {
+  color: #fff;
+  font-size: clamp(3.2rem, 9vw, 11rem);
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.025em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.projection-clock {
+  font-size: 1.35rem;
+  color: #c7d9ef;
+  min-height: 2em;
+  margin: 20px 0 12px;
+}
+.projection-clock strong {
+  color: #6ee3c7;
+}
+.projection-numeric progress {
+  display: block;
+  width: 100%;
+  height: 14px;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #29405d;
+  accent-color: #5ed9bc;
+}
+.projection-numeric progress::-webkit-progress-bar {
+  background: #29405d;
+}
+.projection-numeric progress::-webkit-progress-value {
+  background: #5ed9bc;
+}
+.projection-numeric progress::-moz-progress-bar {
+  background: #5ed9bc;
+}
+.projection-numeric > p:last-of-type {
+  color: #c7d9ef;
+  line-height: 1.7;
+  margin: 20px 0;
+  max-width: 520px;
+}
+.projection-note {
+  margin: 32px 0 0;
+  color: #b3c6df;
+  font-size: 0.95rem;
+}
+@media (max-width: 850px) {
+  .attendance-projection {
+    padding: 16px 20px 28px;
+  }
+  .projection-toolbar {
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+  }
+  .projection-toolbar > span {
+    display: none;
+  }
+  .projection-toolbar > div {
+    gap: 6px;
+  }
+  .projection-content {
+    margin-top: 24px;
+  }
+  .projection-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .projection-qr {
+    max-width: 460px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 22px;
+  }
+  .projection-qr img {
+    max-width: 260px;
+  }
+  .projection-numeric {
+    text-align: center;
+  }
+  .projection-code {
+    font-size: clamp(3.2rem, 13vw, 6.5rem);
+  }
+}
 .attendance-confirmation > small {
   display: block;
   margin-top: 10px;

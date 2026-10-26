@@ -25,6 +25,12 @@ import Collaborators from './pages/Collaborators';
 import Sessions from './pages/Sessions';
 import MyRegistration from './pages/MyRegistration';
 import EventArea from './pages/EventArea';
+import AttendanceProjection from './pages/AttendanceProjection';
+import AttendanceLanding from './pages/AttendanceLanding';
+import {
+  attendanceDestination,
+  clearAttendanceDestination,
+} from './components/attendance-destination';
 import NsiManagers from './pages/NsiManagers';
 import SidebarNavigation, { navigationLocation } from './components/SidebarNavigation';
 function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) => void }) {
@@ -107,6 +113,7 @@ function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) =>
   );
 }
 export default function App() {
+  const [attendanceTarget, setAttendanceTarget] = useState(attendanceDestination);
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
     [view, setView] = useState('overview'),
@@ -188,6 +195,35 @@ export default function App() {
     setMobile(false);
   }
   const currentLocation = navigationLocation(view);
+  function leaveAttendance() {
+    clearAttendanceDestination();
+    setAttendanceTarget(null);
+  }
+  if (!loading && session?.authenticated && attendanceTarget?.mode === 'projector') {
+    if (ctx && ctx.role !== 'manager')
+      return <AttendanceProjection eventId={attendanceTarget.eventId} onBack={leaveAttendance} />;
+    const staff = session.memberships.filter((m) => m.role !== 'manager');
+    return (
+      <main className="attendance-landing">
+        <section className="panel registration-panel">
+          <h1>Projeção de presença</h1>
+          <p>
+            {staff.length
+              ? 'Selecione o acesso da equipe GRGD ou administração PRGD para exibir o código.'
+              : 'A geração e projeção do código são exclusivas da equipe GRGD e administração PRGD.'}
+          </p>
+          {staff.map((m) => (
+            <button className="membership-option" key={m.id} onClick={() => void choose(m.id)}>
+              {roleLabel[m.role]} · {m.organization_name}
+            </button>
+          ))}
+          <button className="secondary" onClick={leaveAttendance}>
+            Voltar ao sistema
+          </button>
+        </section>
+      </main>
+    );
+  }
   return (
     <>
       <GovernmentBar />
@@ -214,6 +250,13 @@ export default function App() {
             </div>
           )}
         </>
+      ) : attendanceTarget?.mode === 'participant' ? (
+        <AttendanceLanding
+          eventId={attendanceTarget.eventId}
+          name={session.person!.name}
+          onBack={leaveAttendance}
+          onLogout={logout}
+        />
       ) : !ctx && view === 'cadastro' ? (
         <main className="onboarding-page">
           <button className="secondary" onClick={() => setView('overview')}>

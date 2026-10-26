@@ -1,8 +1,10 @@
-import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
-import { contextFor, isGrgd, assertScope, type AccessContext } from '../auth/access.js';
+import { contextFor, isGrgd, membershipsFor, type AccessContext } from '../auth/access.js';
+import type { Config } from '../config.js';
+import { rotatingAttendanceCode, ATTENDANCE_INTERVAL_MS } from './attendance-code.js';
 import { signedIn } from '../auth/signed-in.js';
 import { SESSION_COOKIE } from '../auth/session.js';
 import { transaction } from '../db/database.js';
@@ -22,7 +24,7 @@ const digest = (salt: string, code: string) =>
   createHash('sha256')
     .update(salt + ':' + code)
     .digest('hex');
-const settingsFields = 'event_id,version,opens_at,closes_at,finalized_at,updated_at';
+const settingsFields = 'event_id,version,opens_at,closes_at,finalized_at,updated_at,code_mode';
 export const attendanceStatusSql = `CASE WHEN r.status='cancelled' THEN 'cancelled'
   WHEN a.registration_id IS NOT NULL THEN 'present'
   WHEN ats.finalized_at IS NOT NULL OR ats.closes_at<=now() THEN 'absent'
@@ -91,8 +93,20 @@ async function ownRegistration(
   ).rows[0];
   ensure(r && r.event_status !== 'draft', 404, 'Inscrição não encontrada.');
   if (r.audience !== 'all') {
-    const ctx = await contextFor(client, viewer, lock);
-    assertScope(ctx, r.organization_id, r.sector_id);
+    // O acesso pelo QR pode começar sem contexto selecionado. Confere um vínculo
+    // aprovado no escopo histórico, sem alterar o contexto de navegação da pessoa.
+    const membership = (await membershipsFor(client, viewer.personId)).find(
+      (m) =>
+        ['admin', 'grgd'].includes(m.role) ||
+        (m.organization_id === r.organization_id && (!m.sector_id || m.sector_id === r.sector_id)),
+    );
+    ensure(
+      membership,
+      403,
+      'Esta inscrição restrita exige acesso institucional válido no seu órgão/setor.',
+      'SCOPE_DENIED',
+    );
+    await contextFor(client, { ...viewer, membershipId: membership.id }, lock);
   }
   return { r, viewer };
 }
@@ -114,10 +128,11 @@ function ownState(r: any, s: any) {
     confirmedAt: r.confirmed_at,
     opensAt: s?.opens_at ?? null,
     closesAt: s?.closes_at ?? null,
+    codeMode: s?.code_mode ?? 'rotating',
   };
 }
 
-export async function attendanceRoutes(app: FastifyInstance, db: Pool) {
+export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: Config) {
   app.get('/api/eventos/:id/presenca', async (req) => {
     ensure(
       isGrgd(await current(db, req)),
@@ -148,7 +163,6 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool) {
         expectedVersion: z.number().int().min(0),
         opensAt: z.string().datetime(),
         closesAt: z.string().datetime(),
-        code: codeInput.optional(),
         reason: z.string().trim().min(5).max(500),
       })
       .strict()
@@ -190,28 +204,77 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool) {
           409,
           'O período de presença já terminou. O relatório está consolidado.',
         );
-        const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        const code =
-          b.code ?? Array.from({ length: 8 }, () => alphabet[randomInt(alphabet.length)]).join('');
-        const salt = randomBytes(16).toString('hex');
+        const secret = randomBytes(32).toString('hex');
+        const startedAt = new Date(Math.max(Date.now(), opens.getTime()));
         const version = b.expectedVersion + 1;
         await client.query(
-          `INSERT INTO event_attendance_settings(event_id,code_hash,code_salt,version,opens_at,closes_at,updated_by)
-        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(event_id) DO UPDATE SET
-        code_hash=excluded.code_hash,code_salt=excluded.code_salt,version=excluded.version,
+          `INSERT INTO event_attendance_settings(event_id,code_hash,code_salt,version,opens_at,closes_at,updated_by,code_mode,rotation_secret,rotation_started_at)
+        VALUES($1,NULL,NULL,$2,$3,$4,$5,'rotating',$6,$7) ON CONFLICT(event_id) DO UPDATE SET
+        code_hash=NULL,code_salt=NULL,code_mode='rotating',rotation_secret=excluded.rotation_secret,
+        rotation_started_at=excluded.rotation_started_at,version=excluded.version,
         opens_at=excluded.opens_at,closes_at=excluded.closes_at,updated_by=excluded.updated_by,updated_at=now()`,
-          [id, digest(salt, code), salt, version, opens, closes, ctx.personId],
+          [id, version, opens, closes, ctx.personId, secret, startedAt],
         );
         await audit(client, ctx, 'attendance.configured', 'event', id, {
           version,
           opensAt: b.opensAt,
           closesAt: b.closesAt,
           reason: b.reason,
+          codeMode: 'rotating',
         });
-        return { code, version, opensAt: b.opensAt, closesAt: b.closesAt };
+        return { version, codeMode: 'rotating', opensAt: b.opensAt, closesAt: b.closesAt };
       },
       (client) => client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [id]),
     );
+  });
+  app.get('/api/eventos/:id/presenca/projecao', async (req) => {
+    ensure(
+      isGrgd(await current(db, req)),
+      403,
+      'Projeção do código restrita à equipe GRGD e administração PRGD.',
+    );
+    const id = idOf(req.params);
+    const e = (await db.query('SELECT id,title,status FROM events WHERE id=$1', [id])).rows[0];
+    ensure(e, 404, 'Evento não encontrado.');
+    const s = (await db.query('SELECT * FROM event_attendance_settings WHERE event_id=$1', [id]))
+      .rows[0];
+    const serverNow = Date.now();
+    const state = ownState({ status: 'confirmed', event_status: e.status }, s).state;
+    const active = state === 'available' && s?.code_mode === 'rotating';
+    const code = active
+      ? rotatingAttendanceCode(s.rotation_secret, s.rotation_started_at, serverNow)
+      : null;
+    return {
+      eventId: id,
+      title: e.title,
+      state: state === 'available' && s?.code_mode === 'static' ? 'legacy' : state,
+      serverNow,
+      intervalMs: ATTENDANCE_INTERVAL_MS,
+      code: code?.code ?? null,
+      validFrom: code?.validFrom ?? null,
+      expiresAt: code ? Math.min(code.expiresAt, new Date(s.closes_at).getTime()) : null,
+      opensAt: s?.opens_at ?? null,
+      closesAt: s?.closes_at ?? null,
+      attendanceUrl: config.APP_ORIGIN + '/?presenca=' + id,
+    };
+  });
+  app.get('/api/presenca/:id/minha-inscricao', async (req) => {
+    const eventId = idOf(req.params),
+      viewer = await signedIn(db, req.cookies[SESSION_COOKIE]);
+    const row = (
+      await db.query(
+        `SELECT r.id FROM registrations r JOIN participants t ON t.id=r.participant_id
+      WHERE r.event_id=$1 AND t.person_id=$2 ORDER BY (r.status='confirmed') DESC,r.created_at DESC,r.id DESC LIMIT 1`,
+        [eventId, viewer.personId],
+      )
+    ).rows[0];
+    ensure(
+      row,
+      404,
+      'Você não possui inscrição neste evento. Confira a conta utilizada para entrar.',
+    );
+    const { r } = await ownRegistration(db, req.cookies[SESSION_COOKIE], row.id);
+    return { registrationId: r.id, title: r.title, status: r.status };
   });
   app.post('/api/eventos/:id/presenca/encerrar', async (req) => {
     const id = idOf(req.params);
@@ -289,12 +352,22 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool) {
       ).rows[0];
       const fresh = attempt && new Date(attempt.window_started_at).getTime() > Date.now() - 600000;
       if (fresh && attempt.failures >= 5) return { denied: true, limited: true };
-      if (
-        !timingSafeEqual(
-          Buffer.from(digest(s.code_salt, b.code), 'hex'),
-          Buffer.from(s.code_hash, 'hex'),
-        )
-      ) {
+      const rotating =
+        s.code_mode === 'rotating'
+          ? rotatingAttendanceCode(s.rotation_secret, s.rotation_started_at)
+          : null;
+      const valid =
+        s.code_mode === 'rotating'
+          ? Boolean(
+              rotating &&
+                /^\d{6}$/.test(b.code) &&
+                timingSafeEqual(Buffer.from(rotating.code), Buffer.from(b.code)),
+            )
+          : timingSafeEqual(
+              Buffer.from(digest(s.code_salt, b.code), 'hex'),
+              Buffer.from(s.code_hash, 'hex'),
+            );
+      if (!valid) {
         const failures = fresh ? attempt.failures + 1 : 1;
         await client.query(
           `INSERT INTO event_attendance_attempts(event_id,person_id,failures,window_started_at) VALUES($1,$2,$3,now())
@@ -315,7 +388,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool) {
         'attendance.confirmed',
         'registration',
         id,
-        { eventId: r.event_id, codeVersion: s.version },
+        { eventId: r.event_id, codeVersion: s.version, codeMode: s.code_mode },
       );
       return { confirmedAt: attendance.confirmed_at, replayed: false };
     });
@@ -325,7 +398,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool) {
       result.limited ? 429 : 400,
       result.limited
         ? 'Limite de tentativas atingido. Aguarde 10 minutos antes de tentar novamente.'
-        : 'Código de presença inválido. Confira o código informado pela organização.',
+        : 'Código de presença inválido ou expirado. Informe o código que está na tela do evento.',
       result.limited ? 'ATTENDANCE_RATE_LIMITED' : 'ATTENDANCE_CODE_INVALID',
     );
     return result;

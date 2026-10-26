@@ -6,6 +6,7 @@ type Settings = {
   opens_at: string;
   closes_at: string;
   finalized_at: string | null;
+  code_mode: 'static' | 'rotating';
 };
 type Data = {
   event: { title: string; starts_at: string; status: string };
@@ -19,14 +20,16 @@ function localDate(value: string) {
 export default function AttendanceManager({
   eventId,
   onClose,
+  onGenerated,
 }: {
   eventId: string;
   onClose: () => void;
+  onGenerated?: () => void;
 }) {
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
-    [code, setCode] = useState(''),
+    [generated, setGenerated] = useState(false),
     [ending, setEnding] = useState(false),
     [revision, setRevision] = useState(0);
   async function load() {
@@ -39,21 +42,18 @@ export default function AttendanceManager({
     if (!data || busy) return;
     setBusy(true);
     setError('');
-    setCode('');
+    setGenerated(false);
     try {
-      const result = await api<{ code: string }>(
-        '/api/eventos/' + eventId + '/presenca/configurar',
-        {
-          expectedVersion: data.settings?.version ?? 0,
-          opensAt: new Date(inputValue(f, 'opens')).toISOString(),
-          closesAt: new Date(inputValue(f, 'closes')).toISOString(),
-          ...(inputValue(f, 'code') ? { code: inputValue(f, 'code') } : {}),
-          reason: inputValue(f, 'reason'),
-        },
-      );
-      setCode(result.code);
+      await api('/api/eventos/' + eventId + '/presenca/configurar', {
+        expectedVersion: data.settings?.version ?? 0,
+        opensAt: new Date(inputValue(f, 'opens')).toISOString(),
+        closesAt: new Date(inputValue(f, 'closes')).toISOString(),
+        reason: inputValue(f, 'reason'),
+      });
+      setGenerated(true);
       await load();
       setRevision((v) => v + 1);
+      onGenerated?.();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -69,7 +69,7 @@ export default function AttendanceManager({
         expectedVersion: data.settings.version,
         reason: inputValue(f, 'reason'),
       });
-      setCode('');
+      setGenerated(false);
       setEnding(false);
       await load();
     } catch (e) {
@@ -90,15 +90,21 @@ export default function AttendanceManager({
         <>
           <h3>{data.event.title}</h3>
           <p>{data.present} presença(s) confirmada(s).</p>
-          {code && (
-            <div className="attendance-code notice success" role="status">
-              <span>Código de presença</span>
-              <strong>{code}</strong>
-              <span>
-                Guarde e divulgue aos participantes no evento. O código será exibido apenas nesta
-                tela após a geração.
-              </span>
-            </div>
+          {generated && (
+            <p className="notice success">
+              Código rotativo gerado. Abra a tela de projeção para exibir o QR Code e o código de
+              seis dígitos.
+            </p>
+          )}
+          {data.settings?.code_mode === 'rotating' && !closed && (
+            <a
+              className="primary attendance-project-link"
+              href={'/?projetarPresenca=' + eventId}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Abrir tela de projeção
+            </a>
           )}
           {closed ? (
             <p className="notice">
@@ -127,8 +133,8 @@ export default function AttendanceManager({
             <>
               <p className="field-help">
                 Defina quando os inscritos poderão confirmar a própria presença. Horários no fuso
-                deste computador. Ao salvar novamente, o código anterior deixa de funcionar e as
-                presenças registradas são preservadas.
+                deste computador. O código de seis dígitos muda a cada minuto. Ao gerar novamente, o
+                código anterior deixa de funcionar e as presenças registradas são preservadas.
               </p>
               {data.settings && (
                 <p className="field-help">
@@ -141,9 +147,9 @@ export default function AttendanceManager({
                 busy={busy}
                 onSubmit={save}
                 submitLabel={
-                  data.settings
-                    ? 'Gerar novo código e salvar período'
-                    : 'Gerar código e liberar presença'
+                  data.settings?.code_mode === 'rotating'
+                    ? 'Salvar período e reiniciar código'
+                    : 'Gerar código do evento'
                 }
               >
                 <div className="form-grid">
@@ -171,19 +177,9 @@ export default function AttendanceManager({
                     />
                   </label>
                 </div>
-                <label>
-                  Código personalizado (opcional)
-                  <input
-                    name="code"
-                    minLength={6}
-                    maxLength={32}
-                    pattern={'[A-Za-z0-9\\-]{6,32}'}
-                    autoComplete="off"
-                    placeholder="Deixe vazio para gerar automaticamente"
-                  />
-                </label>
                 <p className="field-help">
-                  De 6 a 32 letras, números ou hífens. Cada código funciona somente neste evento.
+                  O QR Code permanece fixo para o evento. O código numérico renova automaticamente a
+                  cada 60 segundos na tela de projeção.
                 </p>
                 <label>
                   Motivo da configuração
