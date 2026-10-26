@@ -2,7 +2,7 @@
 
 ## Atualizar
 
-O lote atual inclui [colaboradores e revisão de perfis](colaboradores-e-perfis.md), com a migração 012. Pare o servidor com Ctrl+C e execute:
+O lote atual inclui [eventos e inscrições por perfil](eventos-inscricoes-e-perfis.md), com a migração 013. Pare o servidor com Ctrl+C e execute:
 
 ```powershell
 git pull --ff-only
@@ -15,7 +15,7 @@ Atualize http://localhost:3002. Não há dependência nova.
 
 ## Um grupo para acessos
 
-O menu principal mostra **Visão geral, Eventos, Inscrições**, o grupo **Órgãos** e o grupo **Acessos e segurança**. Órgãos reúne **Cadastro de órgãos, Setores e Colaboradores**, além de **Revisões cadastrais** para administração e GRGD. Os dois grupos podem ser abertos e recolhidos de forma independente. Consulte também [o cadastro de setores por órgão ou em todos](setores-por-orgao.md).
+O menu principal mostra **Visão geral**, o grupo **Eventos** (Agenda de eventos e Inscrições), o grupo **Órgãos** e o grupo **Acessos e segurança**. Órgãos reúne **Cadastro de órgãos, Setores e Colaboradores**, além de **Revisões cadastrais** para administração e GRGD. Os grupos podem ser abertos e recolhidos de forma independente. Consulte também [o cadastro de setores por órgão ou em todos](setores-por-orgao.md).
 
 | Dentro de Acessos e segurança | Administrador | Equipe GRGD | Gestor NSI / substituto |
 | --- | --- | --- | --- |

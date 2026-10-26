@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { contextFor, isGrgd, assertScope, type AccessContext } from '../auth/access.js';
+import { candidateEligible, lockParticipantAccess, managerAudience } from './event-audience.js';
+import { current } from './catalogs.js';
 import { signedIn } from '../auth/signed-in.js';
 import { SESSION_COOKIE } from '../auth/session.js';
 import { transaction } from '../db/database.js';
@@ -10,10 +13,29 @@ import { audit } from '../shared/audit.js';
 import { pagination, page } from './catalogs.js';
 
 // Área comum lista somente eventos públicos, mesmo que exista cadastro em um órgão.
-async function eventFor(client: PoolClient, eventId: string) {
+async function eventFor(
+  client: PoolClient,
+  eventId: string,
+  publicOnly = true,
+  ctx?: AccessContext,
+) {
   const e = (await client.query('SELECT * FROM events WHERE id=$1 FOR UPDATE', [eventId])).rows[0];
   ensure(e, 404, 'Evento não encontrado.');
-  ensure(e.status !== 'draft' && e.audience === 'all', 403, 'Evento fora do público autorizado.');
+  ensure(e.status !== 'draft', 403, 'Evento fora do público autorizado.');
+  if (publicOnly) ensure(e.audience === 'all', 403, 'Evento fora do público autorizado.');
+  else
+    ensure(
+      ctx &&
+        (isGrgd(ctx) ||
+          (
+            await client.query(
+              `SELECT e.id FROM events e WHERE e.id=$1 AND ${managerAudience('$2', '$3', '$4')}`,
+              [eventId, ctx.organizationId, ctx.sectorId, ctx.role],
+            )
+          ).rows[0]),
+      403,
+      'Evento fora do público autorizado.',
+    );
   return e;
 }
 export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
@@ -31,6 +53,53 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
     ).rows;
     return page(rows, f.limit, f.offset);
   });
+  app.get('/api/eventos/:id/minha-inscricao', async (req) => {
+    const ctx = await current(db, req),
+      id = z
+        .string()
+        .uuid()
+        .parse((req.params as { id: string }).id);
+    const e = (
+      await db.query(
+        `SELECT e.id FROM events e WHERE e.id=$1 AND e.status<>'draft' AND($2::boolean OR ${managerAudience('$3', '$4', '$5')})`,
+        [id, isGrgd(ctx), ctx.organizationId, ctx.sectorId, ctx.role],
+      )
+    ).rows[0];
+    ensure(e, 404, 'Evento não encontrado no seu acesso.');
+    const p = (
+      await db.query(
+        `SELECT p.*,coalesce(t.job_title,'') AS job_title,coalesce(t.affiliation_verified,false) AS affiliation_verified
+      FROM professional_profiles p JOIN organizations o ON o.id=p.organization_id JOIN sectors s ON s.id=p.sector_id
+      LEFT JOIN LATERAL(SELECT t.job_title,t.affiliation_verified FROM participants t WHERE t.person_id=p.person_id AND t.organization_id=p.organization_id AND t.sector_id=p.sector_id AND t.active ORDER BY t.affiliation_verified DESC,t.id LIMIT 1)t ON true
+      WHERE p.person_id=$1 AND o.active AND s.active`,
+        [ctx.personId],
+      )
+    ).rows[0];
+    const inScope =
+      p &&
+      (isGrgd(ctx) ||
+        (p.organization_id === ctx.organizationId &&
+          (!ctx.sectorId || p.sector_id === ctx.sectorId)));
+    const eligible = Boolean(inScope && (await candidateEligible(db, id, p)));
+    const registration =
+      (
+        await db.query(
+          'SELECT r.id,r.status FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=$1 AND t.person_id=$2 ORDER BY r.created_at DESC,r.id DESC LIMIT 1',
+          [id, ctx.personId],
+        )
+      ).rows[0] ?? null;
+    return {
+      eligible,
+      registration,
+      reason: eligible
+        ? ''
+        : !p
+          ? 'Complete seu cadastro profissional antes de se inscrever.'
+          : !inScope
+            ? 'Seu cadastro profissional precisa corresponder ao órgão/setor do acesso selecionado.'
+            : 'Seu perfil, órgão, setor ou cargo não pertence ao público deste evento.',
+    };
+  });
   app.get('/api/minhas-inscricoes', async (req) => {
     const v = await signedIn(db, req.cookies[SESSION_COOKIE]),
       f = pagination.parse(req.query);
@@ -45,127 +114,152 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
     ).rows;
     return page(rows, f.limit, f.offset);
   });
-  app.post('/api/area-eventos/:id/inscricao', async (req) => {
-    const id = z
-      .string()
-      .uuid()
-      .parse((req.params as { id: string }).id);
-    const b = z.object({ requestKey: z.string().uuid() }).strict().parse(req.body);
-    return transaction(db, async (client) => {
-      const v = await signedIn(client, req.cookies[SESSION_COOKIE], true);
-      const e = await eventFor(client, id);
-      const replay = (
-        await client.query(
-          'SELECT id,event_id,status,source FROM registrations WHERE created_by=$1 AND request_key=$2',
-          [v.personId, b.requestKey],
-        )
-      ).rows[0];
-      if (replay) {
+  for (const [path, publicOnly] of [
+    ['/api/area-eventos/:id/inscricao', true],
+    ['/api/eventos/:id/inscricao-pessoal', false],
+  ] as const)
+    app.post(path, async (req) => {
+      const id = z
+        .string()
+        .uuid()
+        .parse((req.params as { id: string }).id);
+      const b = z.object({ requestKey: z.string().uuid() }).strict().parse(req.body);
+      return transaction(db, async (client) => {
+        const v = await signedIn(client, req.cookies[SESSION_COOKIE], true);
+        const ctx = publicOnly ? undefined : await contextFor(client, v, true);
+        const e = await eventFor(client, id, publicOnly, ctx);
+        const replay = (
+          await client.query(
+            'SELECT id,event_id,status,source FROM registrations WHERE created_by=$1 AND request_key=$2',
+            [v.personId, b.requestKey],
+          )
+        ).rows[0];
+        if (replay) {
+          ensure(
+            replay.event_id === id && replay.source === 'self',
+            409,
+            'Chave utilizada em outra operação.',
+          );
+          return { id: replay.id, status: replay.status, replayed: true };
+        }
+        const now = new Date();
         ensure(
-          replay.event_id === id && replay.source === 'self',
+          e.status === 'open' &&
+            e.registration_opens_at <= now &&
+            e.registration_closes_at > now &&
+            e.starts_at > now,
           409,
-          'Chave utilizada em outra operação.',
+          'O período de inscrições não está aberto.',
+          'REGISTRATIONS_CLOSED',
         );
-        return { id: replay.id, status: replay.status, replayed: true };
-      }
-      const now = new Date();
-      ensure(
-        e.status === 'open' &&
-          e.registration_opens_at <= now &&
-          e.registration_closes_at > now &&
-          e.starts_at > now,
-        409,
-        'O período de inscrições não está aberto.',
-        'REGISTRATIONS_CLOSED',
-      );
-      ensure(
-        !(
-          await client.query(
-            "SELECT r.id FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=$1 AND t.person_id=$2 AND r.status='confirmed'",
-            [id, v.personId],
-          )
-        ).rows[0],
-        409,
-        'Você já tem inscrição confirmada neste evento.',
-        'DUPLICATE_REGISTRATION',
-      );
-      const profile = (
-        await client.query(
-          'SELECT p.* FROM professional_profiles p JOIN organizations o ON o.id=p.organization_id JOIN sectors s ON s.id=p.sector_id WHERE p.person_id=$1 AND o.active AND s.active FOR SHARE OF o,s,p',
-          [v.personId],
-        )
-      ).rows[0];
-      ensure(
-        profile,
-        400,
-        'Complete seu cadastro profissional antes de se inscrever.',
-        'PROFILE_REQUIRED',
-      );
-      let participant = (
-        await client.query(
-          'SELECT * FROM participants WHERE person_id=$1 AND organization_id=$2 AND sector_id=$3 AND active ORDER BY affiliation_verified DESC,id LIMIT 1 FOR SHARE',
-          [v.personId, profile.organization_id, profile.sector_id],
-        )
-      ).rows[0];
-      const count = Number(
-        (
-          await client.query(
-            "SELECT count(*) FROM registrations WHERE event_id=$1 AND status='confirmed'",
-            [id],
-          )
-        ).rows[0].count,
-      );
-      ensure(count < e.capacity, 409, 'Todas as vagas foram preenchidas.', 'EVENT_FULL');
-      if (!participant) {
         ensure(
           !(
             await client.query(
-              'SELECT id FROM participants WHERE organization_id=$1 AND active AND lower(work_email)=lower($2)',
-              [profile.organization_id, profile.work_email],
+              "SELECT r.id FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=$1 AND t.person_id=$2 AND r.status='confirmed'",
+              [id, v.personId],
             )
           ).rows[0],
           409,
-          'Já existe um colaborador com este e-mail no órgão. Solicite a conferência da associação; sua conta continua liberada.',
-          'PARTICIPANT_REVIEW_REQUIRED',
+          'Você já tem inscrição confirmada neste evento.',
+          'DUPLICATE_REGISTRATION',
         );
-        participant = { id: randomUUID() };
+        const profile = (
+          await client.query(
+            'SELECT p.* FROM professional_profiles p JOIN organizations o ON o.id=p.organization_id JOIN sectors s ON s.id=p.sector_id WHERE p.person_id=$1 AND o.active AND s.active FOR SHARE OF o,s,p',
+            [v.personId],
+          )
+        ).rows[0];
+        ensure(
+          profile,
+          400,
+          'Complete seu cadastro profissional antes de se inscrever.',
+          'PROFILE_REQUIRED',
+        );
+        let participant = (
+          await client.query(
+            'SELECT * FROM participants WHERE person_id=$1 AND organization_id=$2 AND sector_id=$3 AND active ORDER BY affiliation_verified DESC,id LIMIT 1 FOR SHARE',
+            [v.personId, profile.organization_id, profile.sector_id],
+          )
+        ).rows[0];
+        if (!publicOnly) {
+          assertScope(ctx!, profile.organization_id, profile.sector_id);
+          await lockParticipantAccess(client, v.personId);
+          ensure(
+            await candidateEligible(client, id, {
+              person_id: v.personId,
+              organization_id: profile.organization_id,
+              sector_id: profile.sector_id,
+              job_title: participant?.job_title || '',
+              affiliation_verified: participant?.affiliation_verified || false,
+            }),
+            403,
+            'Seu perfil, órgão, setor ou cargo não pertence ao público deste evento.',
+            'EVENT_AUDIENCE_DENIED',
+          );
+        }
+        const count = Number(
+          (
+            await client.query(
+              "SELECT count(*) FROM registrations WHERE event_id=$1 AND status='confirmed'",
+              [id],
+            )
+          ).rows[0].count,
+        );
+        ensure(count < e.capacity, 409, 'Todas as vagas foram preenchidas.', 'EVENT_FULL');
+        if (!participant) {
+          ensure(
+            !(
+              await client.query(
+                'SELECT id FROM participants WHERE organization_id=$1 AND active AND lower(work_email)=lower($2)',
+                [profile.organization_id, profile.work_email],
+              )
+            ).rows[0],
+            409,
+            'Já existe um colaborador com este e-mail no órgão. Solicite a conferência da associação; sua conta continua liberada.',
+            'PARTICIPANT_REVIEW_REQUIRED',
+          );
+          participant = { id: randomUUID() };
+          await client.query(
+            'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email,phone,registration_number,affiliation_verified)VALUES($1,$2,$3,$4,$5,$6,$7,false)',
+            [
+              participant.id,
+              v.personId,
+              profile.organization_id,
+              profile.sector_id,
+              profile.work_email,
+              profile.phone,
+              profile.registration_number,
+            ],
+          );
+        }
+        const registrationId = randomUUID();
         await client.query(
-          'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email,phone,registration_number,affiliation_verified)VALUES($1,$2,$3,$4,$5,$6,$7,false)',
+          "INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key,source)VALUES($1,$2,$3,$4,$5,$6,NULL,$7,'self')",
           [
+            registrationId,
+            id,
             participant.id,
-            v.personId,
             profile.organization_id,
             profile.sector_id,
-            profile.work_email,
-            profile.phone,
-            profile.registration_number,
+            v.personId,
+            b.requestKey,
           ],
         );
-      }
-      const registrationId = randomUUID();
-      await client.query(
-        "INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key,source)VALUES($1,$2,$3,$4,$5,$6,NULL,$7,'self')",
-        [
+        await audit(
+          client,
+          {
+            personId: v.personId,
+            membershipId: ctx?.membershipId ?? null,
+            organizationId: profile.organization_id,
+          },
+          'registration.self_confirmed',
+          'registration',
           registrationId,
-          id,
-          participant.id,
-          profile.organization_id,
-          profile.sector_id,
-          v.personId,
-          b.requestKey,
-        ],
-      );
-      await audit(
-        client,
-        { personId: v.personId, membershipId: null, organizationId: profile.organization_id },
-        'registration.self_confirmed',
-        'registration',
-        registrationId,
-        { eventId: id, participantId: participant.id, organizationId: profile.organization_id },
-      );
-      return { id: registrationId, status: 'confirmed', replayed: false };
+          { eventId: id, participantId: participant.id, organizationId: profile.organization_id },
+        );
+        return { id: registrationId, status: 'confirmed', replayed: false };
+      });
     });
-  });
   app.post('/api/minhas-inscricoes/:id/cancelar', async (req) => {
     const id = z
       .string()

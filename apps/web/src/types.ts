@@ -51,6 +51,7 @@ export type Participant = {
   sector_name: string;
 };
 export type Event = {
+  eligible_profiles?: AccessProfile[];
   id: string;
   title: string;
   description: string;

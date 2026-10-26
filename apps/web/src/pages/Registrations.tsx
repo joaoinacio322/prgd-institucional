@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, ClipboardList } from 'lucide-react';
-import { api, exportRegistrations } from '../api';
+import { api, exportRegistrations, catalogItems } from '../api';
 import type { Page, Event, Registration } from '../types';
 import { Modal, ErrorNotice, Success, Empty, formatDate } from '../components/Interface';
 export default function Registrations() {
@@ -27,8 +27,8 @@ export default function Registrations() {
     }
   }
   useEffect(() => {
-    api<Page<Event>>('/api/eventos?limit=100')
-      .then((d) => setEvents(d.items))
+    catalogItems<Event>('/api/eventos')
+      .then(setEvents)
       .catch((e) => setError(e.message));
   }, []);
   useEffect(() => {

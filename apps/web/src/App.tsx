@@ -112,6 +112,7 @@ export default function App() {
     [view, setView] = useState('overview'),
     [accessExpanded, setAccessExpanded] = useState(false),
     [organizationsExpanded, setOrganizationsExpanded] = useState(false),
+    [eventsExpanded, setEventsExpanded] = useState(false),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true),
     [mobile, setMobile] = useState(false);
@@ -140,6 +141,7 @@ export default function App() {
       setView('overview');
       setAccessExpanded(false);
       setOrganizationsExpanded(false);
+      setEventsExpanded(false);
       void reload();
     }
     window.addEventListener('prgd:access-changed', accessChanged);
@@ -160,6 +162,7 @@ export default function App() {
       setView('overview');
       setAccessExpanded(false);
       setOrganizationsExpanded(false);
+      setEventsExpanded(false);
       await reload();
     } catch (e) {
       setError((e as Error).message);
@@ -171,12 +174,14 @@ export default function App() {
       setView('overview');
       setAccessExpanded(false);
       setOrganizationsExpanded(false);
+      setEventsExpanded(false);
       await reload();
     } catch (e) {
       setError((e as Error).message);
     }
   }
   function navigate(value: string) {
+    if (navigationLocation(value).group === 'Eventos') setEventsExpanded(true);
     if (navigationLocation(value).group === 'Acessos e segurança') setAccessExpanded(true);
     if (navigationLocation(value).group === 'Órgãos') setOrganizationsExpanded(true);
     setView(value);
@@ -281,6 +286,8 @@ export default function App() {
               onToggle={() => setAccessExpanded((value) => !value)}
               organizationsExpanded={organizationsExpanded}
               onToggleOrganizations={() => setOrganizationsExpanded((value) => !value)}
+              eventsExpanded={eventsExpanded}
+              onToggleEvents={() => setEventsExpanded((value) => !value)}
               onNavigate={navigate}
             />
             <div className="sidebar-footer">

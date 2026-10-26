@@ -1,7 +1,9 @@
 import { useEffect, useState, useRef } from 'react';
 import { CalendarDays, MapPin, Users, Plus, ArrowRight, Clock } from 'lucide-react';
-import { api, catalogItems } from '../api';
-import type { Context, Event, Participant, Organization, Sector, Page } from '../types';
+import EventEditor from '../components/EventEditor';
+import { profileLabels } from '../components/AccessProfiles';
+import { api } from '../api';
+import type { Context, Event, Participant, Page } from '../types';
 import {
   Modal,
   Form,
@@ -20,15 +22,13 @@ export default function Events({ ctx }: { ctx: Context }) {
     [selected, setSelected] = useState<Event | null>(null),
     [create, setCreate] = useState(false),
     [participants, setParticipants] = useState<Participant[]>([]),
-    [organizations, setOrganizations] = useState<Organization[]>([]),
-    [responsibles, setResponsibles] = useState<{ id: string; full_name: string }[]>([]),
-    [audience, setAudience] = useState('all');
+    [personal, setPersonal] = useState<{
+      eligible: boolean;
+      reason: string;
+      registration: { id: string; status: string } | null;
+    } | null>(null);
   const [participantSearch, setParticipantSearch] = useState('');
-  const [sectors, setSectors] = useState<Sector[]>([]);
-  const [orgIds, setOrgIds] = useState<string[]>([]);
-  const [sectorIds, setSectorIds] = useState<string[]>([]);
-  const [orgSearch, setOrgSearch] = useState('');
-  const [jobs, setJobs] = useState('');
+  const [editId, setEditId] = useState('');
   const requestKeys = useRef(new Map<string, string>());
   const staff = ctx.role !== 'manager';
   useEffect(() => {
@@ -72,55 +72,46 @@ export default function Events({ ctx }: { ctx: Context }) {
     requestKeys.current.clear();
     setSelected(event);
   }
-  async function newEvent() {
+  function newEvent() {
     setError('');
-    try {
-      const [orgs, availableSectors] = await Promise.all([
-        catalogItems<Organization>('/api/orgaos'),
-        catalogItems<Sector>('/api/setores'),
-      ]);
-      setOrganizations(orgs);
-      setSectors(availableSectors);
-      setOrgIds([]);
-      setSectorIds([]);
-      setOrgSearch('');
-      setJobs('');
-      setResponsibles(
-        (await api<{ items: { id: string; full_name: string }[] }>('/api/responsaveis')).items,
-      );
-      setAudience('all');
-      setCreate(true);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    setEditId('');
+    setCreate(true);
   }
-  async function saveEvent(data: FormData) {
+  useEffect(() => {
+    let active = true;
+    setPersonal(null);
+    if (selected) {
+      if (selected.status === 'draft')
+        setPersonal({
+          eligible: false,
+          reason: 'Publique o evento antes de realizar inscrições.',
+          registration: null,
+        });
+      else
+        api<{
+          eligible: boolean;
+          reason: string;
+          registration: { id: string; status: string } | null;
+        }>('/api/eventos/' + selected.id + '/minha-inscricao')
+          .then((d) => active && setPersonal(d))
+          .catch((e) => active && setError(e.message));
+    }
+    return () => {
+      active = false;
+    };
+  }, [selected?.id]);
+  async function registerSelf() {
+    if (!selected || busy) return;
     setBusy(true);
     setError('');
     try {
-      await api('/api/eventos', {
-        title: inputValue(data, 'title'),
-        description: inputValue(data, 'description'),
-        startsAt: new Date(inputValue(data, 'startsAt')).toISOString(),
-        registrationOpensAt: new Date(inputValue(data, 'opensAt')).toISOString(),
-        registrationClosesAt: new Date(inputValue(data, 'closesAt')).toISOString(),
-        location: inputValue(data, 'location'),
-        capacity: Number(inputValue(data, 'capacity')),
-        responsibleId: inputValue(data, 'responsibleId'),
-        audience,
-        organizationIds: audience === 'restricted' ? orgIds : [],
-        sectorIds: audience === 'restricted' ? sectorIds : [],
-        jobTitles:
-          audience === 'restricted'
-            ? jobs
-                .split('\n')
-                .map((j) => j.trim())
-                .filter(Boolean)
-            : [],
-        status: 'open',
+      const key = 'self:' + selected.id;
+      if (!requestKeys.current.has(key)) requestKeys.current.set(key, crypto.randomUUID());
+      await api('/api/eventos/' + selected.id + '/inscricao-pessoal', {
+        requestKey: requestKeys.current.get(key),
       });
-      setCreate(false);
-      setSuccess('Evento criado.');
+      setSelected(null);
+      setSuccess('Sua inscrição foi confirmada.');
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -229,6 +220,18 @@ export default function Events({ ctx }: { ctx: Context }) {
                 Ver evento
                 <ArrowRight size={15} />
               </button>
+              {staff && (
+                <button
+                  className="text-button event-edit"
+                  onClick={() => {
+                    setError('');
+                    setEditId(e.id);
+                    setCreate(true);
+                  }}
+                >
+                  Editar evento
+                </button>
+              )}
             </div>
           </article>
         ))}
@@ -260,7 +263,38 @@ export default function Events({ ctx }: { ctx: Context }) {
             <span>Inscrições até {formatDate(selected.registration_closes_at)}</span>
             <span>{Math.max(0, selected.capacity - selected.occupied)} vagas disponíveis</span>
           </div>
+          {Boolean(selected.eligible_profiles?.length) && (
+            <p className="notice">
+              Perfis elegíveis:{' '}
+              {selected.eligible_profiles!.map((p) => profileLabels[p]).join(', ')}
+            </p>
+          )}
           <ErrorNotice message={error} />
+          <section className="personal-event-section">
+            <h3>Minha participação</h3>
+            {!personal ? (
+              <p role="status">Conferindo sua elegibilidade…</p>
+            ) : personal.registration?.status === 'confirmed' ? (
+              <p className="notice success">Sua inscrição está confirmada neste evento.</p>
+            ) : (
+              <>
+                {!personal.eligible && <p className="field-help">{personal.reason}</p>}
+                <button
+                  className="primary"
+                  disabled={
+                    busy ||
+                    !personal.eligible ||
+                    !openNow(selected) ||
+                    selected.occupied >= selected.capacity
+                  }
+                  onClick={() => void registerSelf()}
+                >
+                  Inscrever-me neste evento
+                </button>
+              </>
+            )}
+          </section>
+          <h3>Inscrever colaborador</h3>
           {openNow(selected) && selected.occupied < selected.capacity ? (
             <Form busy={busy} onSubmit={register} submitLabel="Confirmar inscrição">
               <label>
@@ -303,170 +337,16 @@ export default function Events({ ctx }: { ctx: Context }) {
         </Modal>
       )}
       {create && (
-        <Modal title="Criar evento" onClose={() => setCreate(false)}>
-          <ErrorNotice message={error} />
-          <Form busy={busy} onSubmit={saveEvent} submitLabel="Criar evento">
-            <label>
-              Título
-              <input name="title" minLength={5} maxLength={180} required />
-            </label>
-            <label>
-              Descrição
-              <textarea name="description" minLength={10} maxLength={3000} required />
-            </label>
-            <label>
-              Início do evento
-              <input type="datetime-local" name="startsAt" required />
-            </label>
-            <div className="two-columns">
-              <label>
-                Abertura das inscrições
-                <input type="datetime-local" name="opensAt" required />
-              </label>
-              <label>
-                Encerramento das inscrições
-                <input type="datetime-local" name="closesAt" required />
-              </label>
-            </div>
-            <p className="field-help">
-              Os horários seguem o fuso do seu dispositivo e serão armazenados com referência de
-              fuso.
-            </p>
-            <label>
-              Local ou modalidade
-              <input name="location" minLength={3} maxLength={200} required />
-            </label>
-            <div className="two-columns">
-              <label>
-                Capacidade
-                <input
-                  type="number"
-                  name="capacity"
-                  min={1}
-                  max={10000}
-                  required
-                  defaultValue={20}
-                />
-              </label>
-              <label>
-                Responsável GRGD
-                <select name="responsibleId" defaultValue={ctx.personId} required>
-                  {responsibles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.full_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <label>
-              Público
-              <select
-                aria-label="Público"
-                value={audience}
-                onChange={(e) => setAudience(e.target.value)}
-              >
-                <option value="all">Público — usuários autenticados</option>
-                <option value="restricted">Restrito por órgão, setor ou cargo</option>
-              </select>
-            </label>
-            {audience === 'restricted' && (
-              <>
-                <fieldset className="lookup-field">
-                  <legend>Órgãos elegíveis</legend>
-                  <input
-                    type="search"
-                    aria-label="Buscar órgãos do público"
-                    placeholder="Buscar por sigla ou nome"
-                    value={orgSearch}
-                    onChange={(e) => setOrgSearch(e.target.value)}
-                  />
-                  <div className="audience-options">
-                    {organizations
-                      .filter((o) =>
-                        (o.code + ' ' + o.name)
-                          .toLocaleLowerCase()
-                          .includes(orgSearch.toLocaleLowerCase()),
-                      )
-                      .map((o) => (
-                        <label key={o.id}>
-                          <input
-                            type="checkbox"
-                            checked={orgIds.includes(o.id)}
-                            onChange={(e) => {
-                              const updated = e.target.checked
-                                ? [...orgIds, o.id]
-                                : orgIds.filter((id) => id !== o.id);
-                              setOrgIds(updated);
-                              setSectorIds((old) =>
-                                old.filter((id) =>
-                                  sectors.some(
-                                    (s) => s.id === id && updated.includes(s.organization_id),
-                                  ),
-                                ),
-                              );
-                            }}
-                          />
-                          <span>
-                            <strong>{o.code}</strong> · {o.name}
-                          </span>
-                        </label>
-                      ))}
-                  </div>
-                  <small>{orgIds.length} órgão(s) selecionado(s). Selecione ao menos um.</small>
-                </fieldset>
-                <fieldset className="lookup-field">
-                  <legend>Setores elegíveis (opcional)</legend>
-                  <p className="field-help">
-                    Sem seleção, todos os setores dos órgãos escolhidos. Ao selecionar, somente os
-                    setores marcados poderão participar.
-                  </p>
-                  <div className="audience-options">
-                    {sectors
-                      .filter((s) => orgIds.includes(s.organization_id))
-                      .map((s) => (
-                        <label key={s.id}>
-                          <input
-                            type="checkbox"
-                            checked={sectorIds.includes(s.id)}
-                            onChange={(e) =>
-                              setSectorIds((old) =>
-                                e.target.checked ? [...old, s.id] : old.filter((id) => id !== s.id),
-                              )
-                            }
-                          />
-                          <span>
-                            {s.name} · {s.organization_name}
-                          </span>
-                        </label>
-                      ))}
-                    {!sectors.some((s) => orgIds.includes(s.organization_id)) && (
-                      <p className="field-help">
-                        Selecione os órgãos. Os setores precisam estar cadastrados.
-                      </p>
-                    )}
-                  </div>
-                </fieldset>
-                <label>
-                  Cargos elegíveis (opcional)
-                  <textarea
-                    aria-label="Cargos elegíveis (opcional)"
-                    value={jobs}
-                    onChange={(e) => setJobs(e.target.value)}
-                    placeholder={'Um cargo por linha. Ex.: Analista de TIC'}
-                    maxLength={6050}
-                  />
-                </label>
-                <p className="field-help">
-                  Os critérios se acumulam: órgão, setor selecionado e cargo informado. O cargo deve
-                  corresponder ao cadastro do colaborador, sem diferenciar maiúsculas e minúsculas.
-                  Em branco permite todos os cargos. A inscrição restrita é feita pela gestão para
-                  colaboradores com órgão validado.
-                </p>
-              </>
-            )}
-          </Form>
-        </Modal>
+        <EventEditor
+          id={editId || undefined}
+          ctx={ctx}
+          onClose={() => setCreate(false)}
+          onSaved={(message) => {
+            setCreate(false);
+            setSuccess(message);
+            void load();
+          }}
+        />
       )}
     </>
   );
