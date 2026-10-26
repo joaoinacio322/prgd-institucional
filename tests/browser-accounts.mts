@@ -1641,7 +1641,11 @@ try {
     await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
     await navigateEvents(page, 'Inscrições');
     await navigateEvents(page, 'Relatórios');
+    await page.getByRole('region', { name: 'Participação por evento', exact: true }).waitFor();
     await page.getByLabel('Evento do relatório', { exact: true }).selectOption(profileEvent.id);
+    await page.getByRole('region', { name: 'Participação por órgão', exact: true }).waitFor();
+    await page.getByRole('region', { name: 'Participação por setor', exact: true }).waitFor();
+    await page.screenshot({ path: output + '/relatorio-graficos-evento.png', fullPage: true });
     await page.getByLabel('Órgão do relatório', { exact: true }).selectOption(ids.aurora);
     await page.getByLabel('Setor do relatório', { exact: true }).selectOption(one[0].id);
     await page.getByLabel('Situação de presença', { exact: true }).selectOption('present');
@@ -1666,6 +1670,13 @@ try {
       .getByRole('heading', { name: 'PRGD — Relatório de participação', exact: true })
       .waitFor();
     await printablePage.locator('tbody tr').filter({ hasText: attendeeName }).waitFor();
+    await printablePage
+      .getByRole('heading', { name: '3. Indicadores gráficos', exact: true })
+      .waitFor();
+    await printablePage
+      .getByRole('heading', { name: '4. Distribuição institucional', exact: true })
+      .waitFor();
+    assert.ok((await printablePage.locator('svg').count()) >= 2);
     await printablePage.screenshot({ path: output + '/relatorio-impressao.png', fullPage: true });
     await printablePage.pdf({
       path: output + '/relatorio-participacao.pdf',
@@ -1681,6 +1692,9 @@ try {
       .getByLabel('Evento do relatório', { exact: true })
       .selectOption(profileEvent.id);
     await attendeePage.locator('tbody tr').filter({ hasText: attendeeName }).waitFor();
+    await attendeePage
+      .getByRole('region', { name: 'Participação por setor', exact: true })
+      .waitFor();
     await attendeePage.screenshot({
       path: output + '/relatorio-presenca-mobile.png',
       fullPage: true,

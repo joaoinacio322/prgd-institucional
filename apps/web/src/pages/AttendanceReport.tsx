@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
+import AttendanceCharts, { type AttendanceChartsData } from '../components/AttendanceCharts';
 import { api, catalogItems, exportAttendance, printAttendance } from '../api';
 import type { Page, Organization, Sector } from '../types';
 import { ErrorNotice, Success, Empty, formatDate } from '../components/Interface';
@@ -23,6 +24,7 @@ type Live = {
   presence: string;
 };
 type Result = Page<Row> & {
+  charts: AttendanceChartsData;
   totals: {
     total: number;
     registered: number;
@@ -191,6 +193,10 @@ export default function AttendanceReport() {
           <Printer size={16} />
           Imprimir / Salvar PDF
         </button>
+        <small>
+          PDF institucional com indicadores, gráficos, órgãos, setores e participantes dos filtros
+          selecionados.
+        </small>
       </div>
       {live && (
         <section className="panel registration-panel" aria-label="Acompanhamento ao vivo">
@@ -338,6 +344,13 @@ export default function AttendanceReport() {
               Canceladas<strong>{result.totals.cancelled}</strong>
             </span>
           </div>
+        )}
+        {result && (
+          <AttendanceCharts
+            totals={result.totals}
+            charts={result.charts}
+            eventTitle={events.find((e) => e.id === event)?.title}
+          />
         )}
         {loading && <p role="status">Carregando relatório…</p>}
         <div className="table-scroll">

@@ -777,6 +777,93 @@ void test('Presença por código, encerramento e relatório com escopo', async (
       },
     );
     await t.test(
+      'gráficos agregam todas as páginas, eventos e unidades sem ampliar o acesso',
+      async () => {
+        const a = await user(),
+          b = await user(),
+          c = await user(),
+          d = await user(ids.horizonte, ids.sectorB);
+        const e = await event([a, b, c, d]),
+          other = await event([a]);
+        await configure(e.id);
+        assert.equal((await confirm(a, e.registrations[0])).statusCode, 200);
+        await owner.query(
+          "UPDATE registrations SET status='cancelled',cancelled_at=now(),cancelled_by=created_by WHERE id=$1",
+          [e.registrations[2]],
+        );
+        const r = (await report(e.id, admin, '&limit=1')).json();
+        assert.equal(r.items.length, 1);
+        assert.equal(r.nextOffset, 1);
+        assert.deepEqual(r.totals, {
+          total: 4,
+          registered: 3,
+          present: 1,
+          absent: 0,
+          pending: 2,
+          cancelled: 1,
+        });
+        assert.equal(r.charts.events.length, 1);
+        assert.equal(r.charts.events[0].id, e.id);
+        assert.equal(r.charts.events[0].registered, 3);
+        assert.equal(r.charts.organizations.length, 2);
+        assert.equal(r.charts.sectors.length, 2);
+        const own = (await report(e.id, manager)).json();
+        assert.equal(own.charts.organizations.length, 1);
+        assert.equal(own.charts.organizations[0].id, ids.aurora);
+        assert.equal(own.charts.organizations[0].registered, 2);
+        assert.equal(own.charts.organizations[0].cancelled, 1);
+        const narrowed = (await report(e.id, manager, '&organizationId=' + ids.horizonte)).json();
+        assert.deepEqual(narrowed.charts, { events: [], organizations: [], sectors: [] });
+        const filtered = (await report(e.id, admin, '&attendance=present')).json();
+        assert.equal(filtered.charts.events[0].registered, 1);
+        assert.equal(filtered.charts.events[0].present, 1);
+        const all = (await call(admin, '/api/presencas/relatorio?limit=1')).json();
+        assert.ok(all.charts.events.some((g: any) => g.id === other.id));
+        assert.ok(all.charts.events.some((g: any) => g.id === e.id));
+        const partial = await call(manager, '/api/presencas/imprimir', { eventId: e.id });
+        assert.match(partial.body, /PARCIAL/);
+        assert.match(partial.body, /Indicadores gráficos/);
+        assert.match(partial.body, /Distribuição institucional/);
+        assert.match(partial.body, /Relação detalhada dos participantes/);
+        assert.match(partial.body, /2 inscritos, 1 presentes, 0 não presentes, 1 aguardando/);
+        assert.ok(!partial.body.includes(d.id));
+        const emissionId = partial.body.match(
+          /Identificador da emissão:<\/strong> ([a-f0-9-]+)/,
+        )![1];
+        assert.equal(
+          (
+            await owner.query(
+              "SELECT count(*)::int AS n FROM audit_events WHERE resource_id=$1 AND action='attendance.printed'",
+              [emissionId],
+            )
+          ).rows[0].n,
+          1,
+        );
+        await owner.query("UPDATE events SET ends_at=now()-interval '1 minute' WHERE id=$1", [
+          e.id,
+        ]);
+        const closed = (await report(e.id, admin)).json();
+        assert.equal(closed.charts.events[0].pending, 0);
+        assert.equal(closed.charts.events[0].absent, 2);
+        assert.equal(closed.charts.events[0].registered, 3);
+        const final = await call(admin, '/api/presencas/imprimir', { eventId: e.id });
+        assert.match(final.body, /CONSOLIDADO/);
+        assert.match(final.body, /3 inscritos, 1 presentes, 2 não presentes, 0 aguardando/);
+        const empty = await call(admin, '/api/presencas/imprimir', {
+          eventId: e.id,
+          q: 'nenhum-' + randomUUID(),
+          organizationId: ids.aurora,
+        });
+        assert.match(empty.body, /SEM REGISTROS/);
+        assert.match(empty.body, /Nenhuma inscrição encontrada/);
+        assert.match(empty.body, /Órgão: Órgão Aurora/);
+        assert.equal(
+          (await call(common, '/api/presencas/relatorio?eventId=' + e.id)).statusCode,
+          403,
+        );
+      },
+    );
+    await t.test(
       'relatório imprimível aplica filtros e escopo e escapa conteúdo HTML',
       async () => {
         const a = await user(),
