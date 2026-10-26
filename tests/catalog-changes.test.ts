@@ -489,6 +489,41 @@ void test('Fichas institucionais e revisão exclusiva do administrador', async (
         }
       },
     );
+    await t.test(
+      'edição institucional simultânea ao cadastro profissional não bloqueia a pessoa',
+      async () => {
+        const id = await org(),
+          s = await sector(id),
+          personName = (await owner.query('SELECT full_name FROM people WHERE id=$1', [ids.admin]))
+            .rows[0].full_name;
+        if (!embedded)
+          await owner.query(
+            "CREATE FUNCTION delay_profile_catalog_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.id='20000000-0000-4000-8000-000000000001' THEN PERFORM pg_sleep(0.2); END IF; RETURN NEW; END $$; CREATE TRIGGER delay_profile_catalog_test BEFORE UPDATE ON people FOR EACH ROW EXECUTE FUNCTION delay_profile_catalog_test();",
+          );
+        try {
+          const profile = call(admin, '/api/meu-cadastro/salvar', {
+            name: personName,
+            phone: '81999991234',
+            workEmail: 'profile-' + randomUUID() + '@org.example',
+            registrationNumber: '',
+            organizationId: id,
+            sectorId: s,
+          });
+          if (!embedded) await new Promise((resolve) => setTimeout(resolve, 50));
+          const responses = await Promise.all([
+            profile,
+            edit(admin, 'orgaos', id, { phone: '8130000999' }),
+          ]);
+          for (const r of responses) assert.equal(r.statusCode, 200, r.body);
+        } finally {
+          if (!embedded)
+            await owner.query(
+              'DROP TRIGGER delay_profile_catalog_test ON people; DROP FUNCTION delay_profile_catalog_test();',
+            );
+          await owner.query('DELETE FROM professional_profiles WHERE person_id=$1', [ids.admin]);
+        }
+      },
+    );
     await t.test('falha de auditoria desfaz aprovação, exclusão e solicitação', async () => {
       const id = await org();
       const r = await edit(staff, 'orgaos', id, { name: 'Não confirmar sem auditoria' });

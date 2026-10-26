@@ -257,25 +257,30 @@ export async function catalogChangeRoutes(app: FastifyInstance, db: Pool) {
                   .strict()
                   .parse(req.body)
               : base.parse(req.body);
-          return catalogWrite(db, req, async (client, ctx) => {
-            const record = await recordFor(client, kind, id, true);
-            ensure(record, 404, 'Cadastro não encontrado.');
-            ensure(active(record, kind), 409, 'O cadastro ou seu órgão está inativo.');
-            versionCheck(record, body.expectedVersion);
-            const data = operation === 'edit' ? body.data! : { active: false };
-            if (operation === 'edit') {
-              ensure(
-                !isDeepStrictEqual(snapshot(record, kind), data),
-                400,
-                'Não há alterações para salvar.',
-              );
-              await uniqueFields(client, kind, record, data);
-            }
-            if (ctx.role === 'grgd')
-              return propose(client, ctx, kind, record, operation, data, body.reason);
-            await apply(client, ctx, kind, record, operation, data, body.reason);
-            return { id, status: 'applied' };
-          });
+          return catalogWrite(
+            db,
+            req,
+            async (client, ctx) => {
+              const record = await recordFor(client, kind, id, true);
+              ensure(record, 404, 'Cadastro não encontrado.');
+              ensure(active(record, kind), 409, 'O cadastro ou seu órgão está inativo.');
+              versionCheck(record, body.expectedVersion);
+              const data = operation === 'edit' ? body.data! : { active: false };
+              if (operation === 'edit') {
+                ensure(
+                  !isDeepStrictEqual(snapshot(record, kind), data),
+                  400,
+                  'Não há alterações para salvar.',
+                );
+                await uniqueFields(client, kind, record, data);
+              }
+              if (ctx.role === 'grgd')
+                return propose(client, ctx, kind, record, operation, data, body.reason);
+              await apply(client, ctx, kind, record, operation, data, body.reason);
+              return { id, status: 'applied' };
+            },
+            (client) => recordFor(client, kind, id, true),
+          );
         },
       );
     }
@@ -340,50 +345,68 @@ export async function catalogChangeRoutes(app: FastifyInstance, db: Pool) {
       .object({ decision: z.enum(['approve', 'reject']), reason })
       .strict()
       .parse(req.body);
-    return catalogWrite(db, req, async (client, ctx) => {
-      ensure(ctx.role === 'admin', 403, 'Somente o administrador PRGD pode aprovar ou reprovar.');
-      const r = (
-        await client.query('SELECT * FROM catalog_change_requests WHERE id=$1 FOR UPDATE', [id])
-      ).rows[0];
-      ensure(r, 404, 'Revisão não encontrada.');
-      const status = body.decision === 'approve' ? 'approved' : 'rejected';
-      if (r.status === status && r.reviewed_by === ctx.personId && r.review_reason === body.reason)
-        return { ok: true, replayed: true };
-      ensure(r.status === 'pending', 409, 'Esta revisão já foi decidida ou cancelada.');
-      if (body.decision === 'approve') {
-        const record = await recordFor(client, r.resource_type, r.resource_id, true);
-        ensure(
-          record && active(record, r.resource_type),
-          409,
-          'O cadastro foi excluído ou está inativo. Reprove a solicitação.',
-          'CATALOG_CHANGED',
+    return catalogWrite(
+      db,
+      req,
+      async (client, ctx) => {
+        ensure(ctx.role === 'admin', 403, 'Somente o administrador PRGD pode aprovar ou reprovar.');
+        const r = (
+          await client.query('SELECT * FROM catalog_change_requests WHERE id=$1 FOR UPDATE', [id])
+        ).rows[0];
+        ensure(r, 404, 'Revisão não encontrada.');
+        const status = body.decision === 'approve' ? 'approved' : 'rejected';
+        if (
+          r.status === status &&
+          r.reviewed_by === ctx.personId &&
+          r.review_reason === body.reason
+        )
+          return { ok: true, replayed: true };
+        ensure(r.status === 'pending', 409, 'Esta revisão já foi decidida ou cancelada.');
+        if (body.decision === 'approve') {
+          const record = await recordFor(client, r.resource_type, r.resource_id, true);
+          ensure(
+            record && active(record, r.resource_type),
+            409,
+            'O cadastro foi excluído ou está inativo. Reprove a solicitação.',
+            'CATALOG_CHANGED',
+          );
+          versionCheck(record, r.expected_version);
+          ensure(
+            isDeepStrictEqual(snapshot(record, r.resource_type), r.before_data),
+            409,
+            'O cadastro mudou desde a solicitação. Reprove e solicite uma nova proposta.',
+            'CATALOG_CHANGED',
+          );
+          const data =
+            r.operation === 'edit'
+              ? (r.resource_type === 'organization' ? organizationData : sectorData).parse(
+                  r.proposed_data,
+                )
+              : { active: false };
+          await apply(client, ctx, r.resource_type, record, r.operation, data, body.reason, r.id);
+        }
+        await client.query(
+          'UPDATE catalog_change_requests SET status=$1,reviewed_by=$2,review_reason=$3,reviewed_at=now() WHERE id=$4',
+          [status, ctx.personId, body.reason, id],
         );
-        versionCheck(record, r.expected_version);
-        ensure(
-          isDeepStrictEqual(snapshot(record, r.resource_type), r.before_data),
-          409,
-          'O cadastro mudou desde a solicitação. Reprove e solicite uma nova proposta.',
-          'CATALOG_CHANGED',
-        );
-        const data =
-          r.operation === 'edit'
-            ? (r.resource_type === 'organization' ? organizationData : sectorData).parse(
-                r.proposed_data,
-              )
-            : { active: false };
-        await apply(client, ctx, r.resource_type, record, r.operation, data, body.reason, r.id);
-      }
-      await client.query(
-        'UPDATE catalog_change_requests SET status=$1,reviewed_by=$2,review_reason=$3,reviewed_at=now() WHERE id=$4',
-        [status, ctx.personId, body.reason, id],
-      );
-      await audit(client, ctx, 'catalog_change.' + status, 'catalog_change', id, {
-        resourceType: r.resource_type,
-        resourceId: r.resource_id,
-        reason: body.reason,
-      });
-      return { ok: true, replayed: false };
-    });
+        await audit(client, ctx, 'catalog_change.' + status, 'catalog_change', id, {
+          resourceType: r.resource_type,
+          resourceId: r.resource_id,
+          reason: body.reason,
+        });
+        return { ok: true, replayed: false };
+      },
+      async (client) => {
+        if (body.decision !== 'approve') return;
+        const target = (
+          await client.query(
+            'SELECT resource_type,resource_id FROM catalog_change_requests WHERE id=$1',
+            [id],
+          )
+        ).rows[0];
+        if (target) await recordFor(client, target.resource_type, target.resource_id, true);
+      },
+    );
   });
   app.post('/api/revisoes-cadastrais/:id/cancelar', async (req) => {
     const id = z
