@@ -126,6 +126,9 @@ export default function EventEditor({
         title: inputValue(form, 'title'),
         description: inputValue(form, 'description'),
         startsAt: new Date(inputValue(form, 'startsAt')).toISOString(),
+        endsAt: inputValue(form, 'endsAt')
+          ? new Date(inputValue(form, 'endsAt')).toISOString()
+          : null,
         registrationOpensAt: new Date(inputValue(form, 'opensAt')).toISOString(),
         registrationClosesAt: new Date(inputValue(form, 'closesAt')).toISOString(),
         location: inputValue(form, 'location'),
@@ -202,6 +205,16 @@ export default function EventEditor({
                 defaultValue={dateInput(record?.starts_at)}
               />
             </label>
+            <label>
+              Término do evento
+              <input
+                type="datetime-local"
+                name="endsAt"
+                required={!id}
+                defaultValue={dateInput(record?.ends_at ?? undefined)}
+              />
+              <small>Informe o término para finalizar o evento automaticamente.</small>
+            </label>
             <div className="two-columns">
               <label>
                 Abertura das inscrições
@@ -262,9 +275,9 @@ export default function EventEditor({
               </label>
             </div>
             <label>
-              Situação do evento
+              Publicação e inscrições
               <select
-                aria-label="Situação do evento"
+                aria-label="Publicação e inscrições"
                 name="status"
                 defaultValue={record?.status || 'open'}
               >

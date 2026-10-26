@@ -19,6 +19,7 @@ import Catalogs from './pages/Catalogs';
 import CatalogRevisions from './pages/CatalogRevisions';
 import Events from './pages/Events';
 import Registrations from './pages/Registrations';
+import AttendanceReport from './pages/AttendanceReport';
 import Governance from './pages/Governance';
 import Accounts from './pages/Accounts';
 import Collaborators from './pages/Collaborators';
@@ -418,6 +419,8 @@ export default function App() {
                 <Events key={ctx.membershipId} ctx={ctx} />
               ) : view === 'revisoes' ? (
                 <CatalogRevisions key={ctx.membershipId} ctx={ctx} />
+              ) : view === 'relatorios' ? (
+                <AttendanceReport key={ctx.membershipId} />
               ) : view === 'inscricoes' ? (
                 <Registrations key={ctx.membershipId} ctx={ctx} />
               ) : view === 'contas' ? (

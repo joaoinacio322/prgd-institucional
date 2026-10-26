@@ -118,3 +118,5 @@ Os componentes utilizados conservam suas próprias licenças. A licença e a tit
 - [Colaboradores, filtros e troca de perfil com revisão administrativa](docs/colaboradores-e-perfis.md)
 - [Eventos editáveis, setores por órgão e inscrições por perfil](docs/eventos-inscricoes-e-perfis.md)
 - [Presença por código e relatório por evento, órgão e setor](docs/presenca-eventos.md)
+
+- [Ciclo dos eventos, acompanhamento e submenu Relatórios](docs/eventos-relatorios.md)

@@ -9,7 +9,7 @@ type Settings = {
   code_mode: 'static' | 'rotating';
 };
 type Data = {
-  event: { title: string; starts_at: string; status: string };
+  event: { title: string; starts_at: string; ends_at?: string | null; status: string };
   settings: Settings | null;
   present: number;
 };
@@ -29,6 +29,7 @@ export default function AttendanceManager({
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
+    [releaseNow, setReleaseNow] = useState(false),
     [generated, setGenerated] = useState(false),
     [ending, setEnding] = useState(false),
     [revision, setRevision] = useState(0);
@@ -49,6 +50,7 @@ export default function AttendanceManager({
         opensAt: new Date(inputValue(f, 'opens')).toISOString(),
         closesAt: new Date(inputValue(f, 'closes')).toISOString(),
         reason: inputValue(f, 'reason'),
+        releaseNow,
       });
       setGenerated(true);
       await load();
@@ -80,7 +82,9 @@ export default function AttendanceManager({
   }
   const closed =
     data?.settings &&
-    (data.settings.finalized_at || new Date(data.settings.closes_at).getTime() <= Date.now());
+    (data.settings.finalized_at ||
+      new Date(data.settings.closes_at).getTime() <= Date.now() ||
+      Boolean(data.event.ends_at && new Date(data.event.ends_at).getTime() <= Date.now()));
   return (
     <Modal title="Gerenciar presença" onClose={() => !busy && onClose()}>
       <ErrorNotice message={error} />
@@ -133,8 +137,9 @@ export default function AttendanceManager({
             <>
               <p className="field-help">
                 Defina quando os inscritos poderão confirmar a própria presença. Horários no fuso
-                deste computador. O código de seis dígitos muda a cada 30 segundos. Ao gerar novamente, o
-                código anterior deixa de funcionar e as presenças registradas são preservadas.
+                deste computador. O código de seis dígitos muda a cada 30 segundos. Ao gerar
+                novamente, o código anterior deixa de funcionar e as presenças registradas são
+                preservadas.
               </p>
               {data.settings && (
                 <p className="field-help">
@@ -142,14 +147,25 @@ export default function AttendanceManager({
                   {formatDate(data.settings.closes_at)}.
                 </p>
               )}
+              <button type="button" className="secondary" onClick={() => setReleaseNow((v) => !v)}>
+                Liberar presença agora
+              </button>
+              {releaseNow && (
+                <p className="notice">
+                  Ao salvar, a confirmação será liberada imediatamente, inclusive antes do início do
+                  evento. Informe o motivo e confirme no botão abaixo.
+                </p>
+              )}
               <Form
                 key={revision}
                 busy={busy}
                 onSubmit={save}
                 submitLabel={
-                  data.settings?.code_mode === 'rotating'
-                    ? 'Salvar período e reiniciar código'
-                    : 'Gerar código do evento'
+                  releaseNow
+                    ? 'Confirmar liberação imediata'
+                    : data.settings?.code_mode === 'rotating'
+                      ? 'Salvar período e reiniciar código'
+                      : 'Gerar código do evento'
                 }
               >
                 <div className="form-grid">
@@ -169,6 +185,7 @@ export default function AttendanceManager({
                       type="datetime-local"
                       defaultValue={localDate(
                         data.settings?.closes_at ??
+                          data.event.ends_at ??
                           new Date(
                             new Date(data.event.starts_at).getTime() + 14400000,
                           ).toISOString(),

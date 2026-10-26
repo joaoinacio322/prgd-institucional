@@ -2,7 +2,7 @@
 
 Este roteiro é para quem **já clonou o repositório no VS Code** e está com o sistema funcionando. Não é necessário baixar ZIP novamente.
 
-**Lote atual: QR fixo e código de presença rotativo de 30 segundos.** Siga [a migração 015](presenca-eventos.md). Execute `npm.cmd ci`, `db:migrate` e `build` antes de reiniciar o Google.
+**Lote atual: ciclo dos eventos e submenu Relatórios.** A migração **016** adiciona o término sem inventar datas para eventos antigos. Execute `db:migrate` e `build` antes de reiniciar o Google. Veja [ciclo dos eventos e relatórios](eventos-relatorios.md).
 
 1. Abra a pasta `prgd-institucional` no VS Code.
 2. No terminal onde o sistema está rodando, pressione **Ctrl+C**. Se perguntar se deseja finalizar, confirme.

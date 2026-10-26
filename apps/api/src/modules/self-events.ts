@@ -1,3 +1,4 @@
+import { eventLifecycle } from './event-lifecycle.js';
 import { randomUUID } from 'node:crypto';
 import { assertAttendanceCancellation } from './attendance-rules.js';
 import type { FastifyInstance } from 'fastify';
@@ -45,14 +46,18 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       f = pagination.parse(req.query);
     const rows = (
       await db.query(
-        `SELECT e.id,e.title,e.description,e.starts_at,e.registration_opens_at,e.registration_closes_at,e.location,e.capacity,e.status,e.audience,
+        `SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,e.location,e.capacity,e.status,e.audience,
       p.full_name AS responsible_name,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
       FROM events e JOIN people p ON p.id=e.responsible_id WHERE e.status<>'draft' AND e.audience='all'
       AND e.title ILIKE $1 ORDER BY e.starts_at DESC,e.id LIMIT $2 OFFSET $3`,
         ['%' + f.q.trim() + '%', f.limit + 1, f.offset],
       )
     ).rows;
-    return page(rows, f.limit, f.offset);
+    return page(
+      rows.map((e) => ({ ...e, lifecycle: eventLifecycle(e) })),
+      f.limit,
+      f.offset,
+    );
   });
   app.get('/api/eventos/:id/minha-inscricao', async (req) => {
     const ctx = await current(db, req),
@@ -106,7 +111,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       f = pagination.parse(req.query);
     const rows = (
       await db.query(
-        `SELECT r.id,r.event_id,r.status,r.created_at,r.source,a.confirmed_at AS attended_at,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now()) IS TRUE AS attendance_closed,e.title AS event_title,e.starts_at,e.location,
+        `SELECT r.id,r.event_id,r.status,r.created_at,r.source,a.confirmed_at AS attended_at,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR e.ends_at<=now()) IS TRUE AS attendance_closed,e.title AS event_title,e.starts_at,e.location,
       o.name AS organization_name,s.name AS sector_name FROM registrations r JOIN participants t ON t.id=r.participant_id
       JOIN events e ON e.id=r.event_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
       WHERE t.person_id=$1 AND e.audience='all' AND e.status<>'draft' AND e.title ILIKE $2 ORDER BY r.created_at DESC,r.id DESC LIMIT $3 OFFSET $4`,

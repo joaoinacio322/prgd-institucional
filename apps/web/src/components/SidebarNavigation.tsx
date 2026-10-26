@@ -25,6 +25,7 @@ const workspace: NavigationItem[] = [
 const events: NavigationItem[] = [
   { id: 'eventos', name: 'Agenda de eventos', icon: CalendarDays },
   { id: 'inscricoes', name: 'Inscrições', icon: ClipboardList },
+  { id: 'relatorios', name: 'Relatórios', icon: History },
 ];
 const organizations: NavigationItem[] = [
   { id: 'orgaos', name: 'Cadastro de órgãos', icon: Building2 },

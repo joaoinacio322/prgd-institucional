@@ -77,3 +77,23 @@ export async function catalogItems<T>(path: string): Promise<T[]> {
   }
   return items;
 }
+
+export async function printAttendance(body: Record<string, string>) {
+  const view = window.open('', '_blank');
+  if (!view) throw new Error('Permita abrir a janela de impressão neste navegador.');
+  view.opener = null;
+  try {
+    const response = await request('/api/presencas/imprimir', body);
+    const html = await response.text();
+    view.document.open();
+    view.document.write(html);
+    view.document.close();
+    view.onload = () => {
+      view.focus();
+      view.print();
+    };
+  } catch (e) {
+    view.close();
+    throw e;
+  }
+}

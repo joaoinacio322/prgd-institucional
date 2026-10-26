@@ -717,6 +717,128 @@ void test('Presença por código, encerramento e relatório com escopo', async (
         );
       },
     );
+    await t.test(
+      'liberação imediata exige equipe, audita horário real e inicia código mesmo com abertura futura',
+      async () => {
+        const u = await user(),
+          e = await event([u]);
+        const future = new Date(Date.now() + hour / 2).toISOString();
+        assert.equal((await configure(e.id, { opensAt: future })).statusCode, 200);
+        assert.equal((await state(u, e.registrations[0])).json().state, 'waiting');
+        assert.equal(
+          (
+            await configure(
+              e.id,
+              { expectedVersion: 1, opensAt: future, releaseNow: true },
+              manager,
+            )
+          ).statusCode,
+          403,
+        );
+        assert.equal(
+          (await configure(e.id, { expectedVersion: 1, opensAt: future, releaseNow: true }))
+            .statusCode,
+          200,
+        );
+        assert.equal((await state(u, e.registrations[0])).json().state, 'available');
+        assert.match(await projectedCode(e.id), /^\d{6}$/);
+      },
+    );
+    await t.test(
+      'término finaliza evento, bloqueia presença e consolida ausentes sem depender da janela antiga',
+      async () => {
+        const u = await user(),
+          e = await event([u]);
+        await configure(e.id);
+        await owner.query("UPDATE events SET ends_at=now()-interval '1 minute' WHERE id=$1", [
+          e.id,
+        ]);
+        assert.equal((await state(u, e.registrations[0])).json().state, 'closed');
+        assert.equal((await confirm(u, e.registrations[0])).statusCode, 409);
+        assert.equal((await report(e.id)).json().totals.absent, 1);
+        assert.equal(
+          (await call(staff, '/api/eventos/' + e.id + '/presenca/projecao')).json().code,
+          null,
+        );
+        const live = await call(manager, '/api/presencas/acompanhamento?eventId=' + e.id);
+        assert.equal(live.statusCode, 200, live.body);
+        assert.equal(live.json().event.lifecycle, 'finished');
+        assert.equal(live.json().registered, 1);
+        assert.equal(live.json().presence, 'closed');
+        assert.equal(
+          (await call(common, '/api/presencas/acompanhamento?eventId=' + e.id)).statusCode,
+          403,
+        );
+        assert.equal(
+          (await call(await login(ids.managerB), '/api/presencas/acompanhamento?eventId=' + e.id))
+            .statusCode,
+          404,
+        );
+      },
+    );
+    await t.test(
+      'relatório imprimível aplica filtros e escopo e escapa conteúdo HTML',
+      async () => {
+        const a = await user(),
+          b = await user(ids.horizonte, ids.sectorB),
+          e = await event([a, b]);
+        await configure(e.id);
+        await owner.query('UPDATE people SET full_name=$2 WHERE id=$1', [
+          a.id,
+          '<script>alert(1)</script>',
+        ]);
+        const printable = await call(manager, '/api/presencas/imprimir', { eventId: e.id });
+        assert.equal(printable.statusCode, 200, printable.body);
+        assert.match(printable.headers['content-type']!, /text\/html/);
+        assert.ok(printable.body.includes('&lt;script&gt;'));
+        assert.ok(!printable.body.includes('<script>'));
+        assert.ok(!printable.body.includes('Horizonte'));
+        assert.equal((await call(common, '/api/presencas/imprimir', {})).statusCode, 403);
+      },
+    );
+    await t.test('término é validado e eventos legados mantêm data desconhecida', async () => {
+      const e = await event([]);
+      const record = (await call(staff, '/api/eventos/' + e.id + '/edicao')).json();
+      assert.equal(record.ends_at, null);
+      const starts = new Date(Date.now() + hour * 2).toISOString();
+      const body = {
+        title: 'Evento com término ' + randomUUID(),
+        description: 'Descrição da programação e término.',
+        startsAt: starts,
+        endsAt: new Date(Date.now() + hour).toISOString(),
+        registrationOpensAt: new Date(Date.now() - hour).toISOString(),
+        registrationClosesAt: starts,
+        location: 'Sala de testes',
+        capacity: 10,
+        audience: 'all',
+        responsibleId: ids.staff,
+      };
+      assert.equal((await call(staff, '/api/eventos', body)).statusCode, 400);
+      const valid = await call(staff, '/api/eventos', {
+        ...body,
+        endsAt: new Date(Date.now() + hour * 3).toISOString(),
+      });
+      assert.equal(valid.statusCode, 200, valid.body);
+      const id = valid.json().id;
+      await owner.query(
+        "UPDATE events SET registration_opens_at=now()-interval '4 hours',registration_closes_at=now()-interval '3 hours',starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour',status='closed' WHERE id=$1",
+        [id],
+      );
+      const current = (await call(staff, '/api/eventos/' + id + '/edicao')).json();
+      const edit = await call(staff, '/api/eventos/' + id + '/editar', {
+        expectedVersion: current.version,
+        reason: 'Tentar reabrir o evento finalizado',
+        data: {
+          ...body,
+          startsAt: current.starts_at,
+          registrationOpensAt: current.registration_opens_at,
+          registrationClosesAt: current.registration_closes_at,
+          status: 'closed',
+          endsAt: new Date(Date.now() + hour).toISOString(),
+        },
+      });
+      assert.equal(edit.statusCode, 409, edit.body);
+    });
   } finally {
     await app.close();
     await db.end();

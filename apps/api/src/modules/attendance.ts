@@ -12,6 +12,7 @@ import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
 import { catalogWrite } from './catalog-write.js';
 import { current, mutate, pagination, page } from './catalogs.js';
+import { eventLifecycle } from './event-lifecycle.js';
 import { csvCell } from './events.js';
 
 const idOf = (params: unknown) => z.object({ id: z.string().uuid() }).parse(params).id;
@@ -27,7 +28,7 @@ const digest = (salt: string, code: string) =>
 const settingsFields = 'event_id,version,opens_at,closes_at,finalized_at,updated_at,code_mode';
 export const attendanceStatusSql = `CASE WHEN r.status='cancelled' THEN 'cancelled'
   WHEN a.registration_id IS NOT NULL THEN 'present'
-  WHEN ats.finalized_at IS NOT NULL OR ats.closes_at<=now() THEN 'absent'
+  WHEN ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR e.ends_at<=now() THEN 'absent'
   ELSE 'pending' END`;
 const reportFilters = z.object({
   eventId: z.string().uuid().optional(),
@@ -61,7 +62,7 @@ function reportParams(ctx: AccessContext, f: z.infer<typeof reportFilters>) {
 const reportSelect = `SELECT r.id,r.event_id,r.status,p.full_name AS participant_name,t.work_email,t.job_title,
  e.title AS event_title,o.name AS organization_name,s.name AS sector_name,
  a.confirmed_at,${attendanceStatusSql} AS attendance_status,
- (ats.finalized_at IS NOT NULL OR ats.closes_at<=now()) IS TRUE AS consolidated`;
+ (ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR e.ends_at<=now()) IS TRUE AS consolidated`;
 
 /** Usa a inscrição histórica para identificar o titular; e-mail e órgão declarados não identificam login. */
 async function ownRegistration(
@@ -84,7 +85,7 @@ async function ownRegistration(
   }
   const r = (
     await client.query(
-      `SELECT r.*,e.title,e.status AS event_status,e.audience,a.confirmed_at
+      `SELECT r.*,e.title,e.status AS event_status,e.ends_at,e.audience,a.confirmed_at
      FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN events e ON e.id=r.event_id
      LEFT JOIN event_attendances a ON a.registration_id=r.id
      WHERE r.id=$1 AND t.person_id=$2 ${lock ? 'FOR UPDATE OF r' : ''}`,
@@ -114,20 +115,27 @@ function ownState(r: any, s: any) {
   const now = Date.now();
   const state = r.confirmed_at
     ? 'present'
-    : r.status !== 'confirmed' || r.event_status === 'cancelled'
+    : r.status !== 'confirmed' || ['cancelled', 'draft'].includes(r.event_status)
       ? 'unavailable'
-      : !s
-        ? 'unconfigured'
-        : s.finalized_at || new Date(s.closes_at).getTime() <= now
-          ? 'closed'
-          : new Date(s.opens_at).getTime() > now
-            ? 'waiting'
-            : 'available';
+      : r.ends_at && new Date(r.ends_at).getTime() <= now
+        ? 'closed'
+        : !s
+          ? 'unconfigured'
+          : s.finalized_at || new Date(s.closes_at).getTime() <= now
+            ? 'closed'
+            : new Date(s.opens_at).getTime() > now
+              ? 'waiting'
+              : 'available';
   return {
     state,
     confirmedAt: r.confirmed_at,
     opensAt: s?.opens_at ?? null,
-    closesAt: s?.closes_at ?? null,
+    closesAt:
+      s?.closes_at && r.ends_at
+        ? new Date(
+            Math.min(new Date(s.closes_at).getTime(), new Date(r.ends_at).getTime()),
+          ).toISOString()
+        : (s?.closes_at ?? null),
     codeMode: s?.code_mode ?? 'rotating',
   };
 }
@@ -140,8 +148,9 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       'Gestão da presença restrita à equipe GRGD e administração PRGD.',
     );
     const id = idOf(req.params);
-    const event = (await db.query('SELECT id,title,starts_at,status FROM events WHERE id=$1', [id]))
-      .rows[0];
+    const event = (
+      await db.query('SELECT id,title,starts_at,ends_at,status FROM events WHERE id=$1', [id])
+    ).rows[0];
     ensure(event, 404, 'Evento não encontrado.');
     const settings =
       (
@@ -164,6 +173,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
         opensAt: z.string().datetime(),
         closesAt: z.string().datetime(),
         reason: z.string().trim().min(5).max(500),
+        releaseNow: z.boolean().default(false),
       })
       .strict()
       .parse(req.body);
@@ -192,7 +202,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
           'A configuração mudou. Reabra a gestão da presença.',
           'ATTENDANCE_CHANGED',
         );
-        const opens = new Date(b.opensAt),
+        const opens = b.releaseNow ? new Date() : new Date(b.opensAt),
           closes = new Date(b.closesAt);
         ensure(
           opens < closes && closes > new Date() && closes > e.starts_at,
@@ -204,6 +214,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
           409,
           'O período de presença já terminou. O relatório está consolidado.',
         );
+        ensure(!e.ends_at || e.ends_at > new Date(), 409, 'O evento já foi finalizado.');
         const secret = randomBytes(32).toString('hex');
         const startedAt = new Date(Math.max(Date.now(), opens.getTime()));
         const version = b.expectedVersion + 1;
@@ -217,12 +228,17 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
         );
         await audit(client, ctx, 'attendance.configured', 'event', id, {
           version,
-          opensAt: b.opensAt,
+          opensAt: opens.toISOString(),
           closesAt: b.closesAt,
           reason: b.reason,
           codeMode: 'rotating',
         });
-        return { version, codeMode: 'rotating', opensAt: b.opensAt, closesAt: b.closesAt };
+        return {
+          version,
+          codeMode: 'rotating',
+          opensAt: opens.toISOString(),
+          closesAt: b.closesAt,
+        };
       },
       (client) => client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [id]),
     );
@@ -234,12 +250,16 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       'Projeção do código restrita à equipe GRGD e administração PRGD.',
     );
     const id = idOf(req.params);
-    const e = (await db.query('SELECT id,title,status FROM events WHERE id=$1', [id])).rows[0];
+    const e = (await db.query('SELECT id,title,status,ends_at FROM events WHERE id=$1', [id]))
+      .rows[0];
     ensure(e, 404, 'Evento não encontrado.');
     const s = (await db.query('SELECT * FROM event_attendance_settings WHERE event_id=$1', [id]))
       .rows[0];
     const serverNow = Date.now();
-    const state = ownState({ status: 'confirmed', event_status: e.status }, s).state;
+    const state = ownState(
+      { status: 'confirmed', event_status: e.status, ends_at: e.ends_at },
+      s,
+    ).state;
     const active = state === 'available' && s?.code_mode === 'rotating';
     const code = active
       ? rotatingAttendanceCode(s.rotation_secret, s.rotation_started_at, serverNow)
@@ -252,9 +272,20 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       intervalMs: ATTENDANCE_INTERVAL_MS,
       code: code?.code ?? null,
       validFrom: code?.validFrom ?? null,
-      expiresAt: code ? Math.min(code.expiresAt, new Date(s.closes_at).getTime()) : null,
+      expiresAt: code
+        ? Math.min(
+            code.expiresAt,
+            new Date(s.closes_at).getTime(),
+            e.ends_at ? new Date(e.ends_at).getTime() : Infinity,
+          )
+        : null,
       opensAt: s?.opens_at ?? null,
-      closesAt: s?.closes_at ?? null,
+      closesAt:
+        s?.closes_at && e.ends_at
+          ? new Date(
+              Math.min(new Date(s.closes_at).getTime(), new Date(e.ends_at).getTime()),
+            ).toISOString()
+          : (s?.closes_at ?? null),
       attendanceUrl: config.APP_ORIGIN + '/?presenca=' + id,
     };
   });
@@ -435,6 +466,48 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
     ).rows;
     return { organizations, sectors };
   });
+  app.get('/api/presencas/impressao.css', async (req, reply) => {
+    await current(db, req);
+    return reply
+      .type('text/css')
+      .send(
+        'body{font:12px Arial,sans-serif;color:#16253c;margin:30px}h1{font-size:22px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbc4d0;padding:7px;text-align:left;overflow-wrap:anywhere}th{background:#eef2f8}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}a{color:inherit}}',
+      );
+  });
+  app.get('/api/presencas/acompanhamento', async (req) => {
+    const ctx = await current(db, req),
+      f = z.object({ eventId: z.string().uuid() }).parse(req.query);
+    const event = (
+      await db.query(
+        `SELECT e.id,e.title,e.starts_at,e.ends_at,e.status,ats.opens_at,ats.closes_at,ats.finalized_at
+      FROM events e LEFT JOIN event_attendance_settings ats ON ats.event_id=e.id WHERE e.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$3 AND ($4::uuid IS NULL OR r.sector_id=$4)))`,
+        [f.eventId, isGrgd(ctx), ctx.organizationId, ctx.sectorId],
+      )
+    ).rows[0];
+    ensure(event, 404, 'Evento não encontrado no seu acesso.');
+    const counts = (
+      await db.query(
+        `SELECT count(*) FILTER(WHERE r.status='confirmed')::int AS registered,count(a.registration_id)::int AS present ${reportFrom} ${reportWhere}`,
+        reportParams(ctx, { eventId: f.eventId, q: '' }),
+      )
+    ).rows[0];
+    return {
+      event: { ...event, lifecycle: eventLifecycle(event) },
+      ...counts,
+      percentage: counts.registered
+        ? Math.round((counts.present * 1000) / counts.registered) / 10
+        : 0,
+      presence: !event.opens_at
+        ? 'unconfigured'
+        : event.finalized_at ||
+            new Date(event.closes_at).getTime() <= Date.now() ||
+            eventLifecycle(event) === 'finished'
+          ? 'closed'
+          : new Date(event.opens_at).getTime() > Date.now()
+            ? 'waiting'
+            : 'available',
+    };
+  });
   app.get('/api/presencas/relatorio', async (req) => {
     const ctx = await current(db, req),
       f = reportFilters.merge(pagination).parse(req.query);
@@ -462,61 +535,180 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       return { ...page(rows, f.limit, f.offset), totals };
     });
   });
-  app.post('/api/presencas/exportar', async (req, reply) => {
-    const f = reportFilters.strict().parse(req.body);
-    const csv = await mutate(db, req, async (client, ctx) => {
-      const rows = (
-        await client.query(
-          `${reportSelect} ${reportFrom} ${reportWhere} ORDER BY e.title,p.full_name,r.id LIMIT 5001`,
-          reportParams(ctx, f),
-        )
-      ).rows;
-      ensure(rows.length <= 5000, 422, 'A exportação supera 5.000 registros. Refine os filtros.');
-      await audit(client, ctx, 'attendance.exported', 'export', randomUUID(), {
-        filters: f,
-        rows: rows.length,
-      });
-      const labels: Record<string, string> = {
-        present: 'Presente',
-        absent: 'Ausente',
-        pending: 'Aguardando confirmação',
-        cancelled: 'Inscrição cancelada',
-      };
-      return (
-        '\ufeff' +
-        [
+  for (const [path, print] of [
+    ['/api/presencas/exportar', false],
+    ['/api/presencas/imprimir', true],
+  ] as const)
+    app.post(path, async (req, reply) => {
+      const f = reportFilters.strict().parse(req.body);
+      const csv = await mutate(db, req, async (client, ctx) => {
+        const rows = (
+          await client.query(
+            `${reportSelect} ${reportFrom} ${reportWhere} ORDER BY e.title,p.full_name,r.id LIMIT 5001`,
+            reportParams(ctx, f),
+          )
+        ).rows;
+        ensure(rows.length <= 5000, 422, 'A exportação supera 5.000 registros. Refine os filtros.');
+        await audit(
+          client,
+          ctx,
+          print ? 'attendance.printed' : 'attendance.exported',
+          'export',
+          randomUUID(),
+          {
+            filters: f,
+            rows: rows.length,
+          },
+        );
+        const labels: Record<string, string> = {
+          present: 'Presente',
+          absent: 'Ausente',
+          pending: 'Aguardando confirmação',
+          cancelled: 'Inscrição cancelada',
+        };
+        if (print) {
+          const escape = (v: unknown) =>
+            String(v ?? '').replace(
+              /[&<>"']/g,
+              (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+            );
+          const metadata = f.eventId
+            ? (
+                await client.query(
+                  `SELECT e.* FROM events e WHERE e.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$3 AND ($4::uuid IS NULL OR r.sector_id=$4)))`,
+                  [f.eventId, isGrgd(ctx), ctx.organizationId, ctx.sectorId],
+                )
+              ).rows[0]
+            : null;
+          const present = rows.filter((r) => r.attendance_status === 'present').length;
+          return (
+            '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>PRGD — Relatório de participação</title><link rel="stylesheet" href="/api/presencas/impressao.css"></head><body><h1>PRGD — Relatório de participação</h1>' +
+            (metadata
+              ? '<h2>' +
+                escape(metadata.title) +
+                '</h2><p>' +
+                escape(metadata.location) +
+                ' · Início: ' +
+                escape(
+                  new Date(metadata.starts_at).toLocaleString('pt-BR', {
+                    timeZone: 'America/Recife',
+                  }),
+                ) +
+                ' · Término: ' +
+                escape(
+                  metadata.ends_at
+                    ? new Date(metadata.ends_at).toLocaleString('pt-BR', {
+                        timeZone: 'America/Recife',
+                      })
+                    : 'Não informado',
+                ) +
+                '</p>'
+              : '') +
+            '<p>Emitido em ' +
+            escape(new Date().toLocaleString('pt-BR', { timeZone: 'America/Recife' })) +
+            ' · Escopo: ' +
+            escape(isGrgd(ctx) ? 'Gestão PRGD/GRGD' : ctx.organizationName) +
+            ' · Filtros: ' +
+            escape(
+              [
+                f.eventId ? 'Evento: ' + (metadata?.title ?? 'selecionado') : 'Todos os eventos',
+                f.organizationId
+                  ? 'Órgão: ' + (rows[0]?.organization_name ?? 'selecionado')
+                  : 'Todos os órgãos do acesso',
+                f.sectorId
+                  ? 'Setor: ' + (rows[0]?.sector_name ?? 'selecionado')
+                  : 'Todos os setores do acesso',
+                f.attendance ? labels[f.attendance] : 'Todas as situações',
+                f.q ? 'Busca: ' + f.q : '',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            ) +
+            '</p><p>' +
+            rows.length +
+            ' registros · ' +
+            present +
+            ' presentes · ' +
+            rows.filter((r) => r.attendance_status === 'absent').length +
+            ' ausentes · ' +
+            rows.filter((r) => r.attendance_status === 'pending').length +
+            ' aguardando · ' +
+            rows.filter((r) => r.attendance_status === 'cancelled').length +
+            ' canceladas</p>' +
+            '<table><thead><tr>' +
+            [
+              'Evento',
+              'Participante',
+              'E-mail',
+              'Órgão',
+              'Setor',
+              'Cargo',
+              'Presença',
+              'Confirmada em',
+              'Relatório',
+            ]
+              .map((h) => '<th>' + h + '</th>')
+              .join('') +
+            '</tr></thead><tbody>' +
+            rows
+              .map(
+                (r) =>
+                  '<tr>' +
+                  [
+                    r.event_title,
+                    r.participant_name,
+                    r.work_email,
+                    r.organization_name,
+                    r.sector_name,
+                    r.job_title,
+                    labels[r.attendance_status],
+                    r.confirmed_at?.toISOString() ?? '',
+                    r.consolidated ? 'Consolidado' : 'Parcial',
+                  ]
+                    .map((v) => '<td>' + escape(v) + '</td>')
+                    .join('') +
+                  '</tr>',
+              )
+              .join('') +
+            '</tbody></table><p>Os dados e totais correspondem aos filtros e ao acesso de quem emitiu o relatório. Versão parcial enquanto a confirmação estiver aberta.</p></body></html>'
+          );
+        }
+        return (
+          '\ufeff' +
           [
-            'Evento',
-            'Participante',
-            'E-mail',
-            'Órgão',
-            'Setor',
-            'Cargo',
-            'Inscrição',
-            'Presença',
-            'Confirmada em (UTC)',
-            'Relatório',
-          ],
-          ...rows.map((r) => [
-            r.event_title,
-            r.participant_name,
-            r.work_email,
-            r.organization_name,
-            r.sector_name,
-            r.job_title,
-            r.status === 'confirmed' ? 'Confirmada' : 'Cancelada',
-            labels[r.attendance_status],
-            r.confirmed_at?.toISOString() ?? '',
-            r.consolidated ? 'Consolidado' : 'Parcial',
-          ]),
-        ]
-          .map((r) => r.map(csvCell).join(';'))
-          .join('\r\n')
-      );
+            [
+              'Evento',
+              'Participante',
+              'E-mail',
+              'Órgão',
+              'Setor',
+              'Cargo',
+              'Inscrição',
+              'Presença',
+              'Confirmada em (UTC)',
+              'Relatório',
+            ],
+            ...rows.map((r) => [
+              r.event_title,
+              r.participant_name,
+              r.work_email,
+              r.organization_name,
+              r.sector_name,
+              r.job_title,
+              r.status === 'confirmed' ? 'Confirmada' : 'Cancelada',
+              labels[r.attendance_status],
+              r.confirmed_at?.toISOString() ?? '',
+              r.consolidated ? 'Consolidado' : 'Parcial',
+            ]),
+          ]
+            .map((r) => r.map(csvCell).join(';'))
+            .join('\r\n')
+        );
+      });
+      if (print) return reply.header('Content-Type', 'text/html; charset=utf-8').send(csv);
+      return reply
+        .header('Content-Type', 'text/csv; charset=utf-8')
+        .header('Content-Disposition', 'attachment; filename="prgd-presencas.csv"')
+        .send(csv);
     });
-    return reply
-      .header('Content-Type', 'text/csv; charset=utf-8')
-      .header('Content-Disposition', 'attachment; filename="prgd-presencas.csv"')
-      .send(csv);
-  });
 }

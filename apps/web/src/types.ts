@@ -51,6 +51,8 @@ export type Participant = {
   sector_name: string;
 };
 export type Event = {
+  ends_at?: string | null;
+  lifecycle?: string;
   eligible_profiles?: AccessProfile[];
   id: string;
   title: string;

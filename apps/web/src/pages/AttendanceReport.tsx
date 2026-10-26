@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download } from 'lucide-react';
-import { api, catalogItems, exportAttendance } from '../api';
+import { Download, Printer } from 'lucide-react';
+import { api, catalogItems, exportAttendance, printAttendance } from '../api';
 import type { Page, Organization, Sector } from '../types';
 import { ErrorNotice, Success, Empty, formatDate } from '../components/Interface';
 type Row = {
@@ -14,6 +14,13 @@ type Row = {
   attendance_status: string;
   confirmed_at: string | null;
   consolidated: boolean;
+};
+type Live = {
+  event: { title: string; lifecycle: string };
+  registered: number;
+  present: number;
+  percentage: number;
+  presence: string;
 };
 type Result = Page<Row> & {
   totals: {
@@ -46,7 +53,27 @@ export default function AttendanceReport() {
     [loading, setLoading] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [success, setSuccess] = useState('');
+    [success, setSuccess] = useState(''),
+    [live, setLive] = useState<Live | null>(null);
+  useEffect(() => {
+    let active = true;
+    setLive(null);
+    async function refresh() {
+      if (!event) return;
+      try {
+        const r = await api<Live>('/api/presencas/acompanhamento?eventId=' + event);
+        if (active) setLive(r);
+      } catch (e) {
+        if (active) setError((e as Error).message);
+      }
+    }
+    void refresh();
+    const timer = setInterval(() => void refresh(), 10000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [event]);
   const request = useRef(0);
   const filters: Record<string, string> = {
     ...(event ? { eventId: event } : {}),
@@ -117,6 +144,8 @@ export default function AttendanceReport() {
     <section aria-label="Relatório de presença">
       <div className="section-heading">
         <div>
+          <span className="eyebrow">EVENTOS</span>
+          <h1>Relatórios</h1>
           <h2>Relatório de presença</h2>
           <p>
             Durante a confirmação, a lista é parcial. Após o encerramento do período, os inscritos
@@ -144,6 +173,63 @@ export default function AttendanceReport() {
           Exportar presenças CSV
         </button>
       </div>
+      <div className="membership-actions">
+        <button
+          className="secondary"
+          disabled={busy || loading}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await printAttendance(filters);
+            } catch (e) {
+              setError((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Printer size={16} />
+          Imprimir / Salvar PDF
+        </button>
+      </div>
+      {live && (
+        <section className="panel registration-panel" aria-label="Acompanhamento ao vivo">
+          <h2>{live.event.title}</h2>
+          <p>
+            Evento:{' '}
+            {
+              (
+                {
+                  scheduled: 'Agendado',
+                  in_progress: 'Em andamento',
+                  finished: 'Finalizado',
+                  draft: 'Rascunho',
+                  cancelled: 'Cancelado',
+                } as Record<string, string>
+              )[live.event.lifecycle]
+            }{' '}
+            · Presença:{' '}
+            {
+              (
+                {
+                  waiting: 'Agendada',
+                  available: 'Liberada',
+                  closed: 'Encerrada',
+                  unconfigured: 'Não configurada',
+                } as Record<string, string>
+              )[live.presence]
+            }
+          </p>
+          <p>
+            {live.registered} inscritos · {live.present} presentes · {live.percentage}% de
+            participação
+          </p>
+          <progress aria-label="Percentual de participação" max={100} value={live.percentage} />
+          <small>
+            Atualização automática a cada 10 segundos. Totais do evento no seu escopo de acesso.
+          </small>
+        </section>
+      )}
       <ErrorNotice message={error} />
       <Success message={success} />
       <div className="panel">

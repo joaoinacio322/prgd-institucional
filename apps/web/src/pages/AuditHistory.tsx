@@ -8,6 +8,7 @@ export const actionLabels: Record<string, string> = {
   'attendance.configured': 'Código e período de presença configurados',
   'attendance.confirmed': 'Presença confirmada pelo participante',
   'attendance.finalized': 'Presença encerrada',
+  'attendance.printed': 'Relatório preparado para impressão/PDF',
   'attendance.exported': 'Relatório de presença exportado',
   'account.profile_changed': 'Perfil de acesso alterado',
   'access_change.submitted': 'Alteração de acesso solicitada',
