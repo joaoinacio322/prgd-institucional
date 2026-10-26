@@ -1600,7 +1600,7 @@ try {
         );
       },
       firstWindow,
-      { timeout: 70000 },
+      { timeout: 40000 },
     );
     assert.equal(
       await projector
@@ -1611,7 +1611,7 @@ try {
     assert.ok(
       await projector
         .getByLabel('Tempo restante do código', { exact: true })
-        .evaluate((el: HTMLProgressElement) => el.value > 45000),
+        .evaluate((el: HTMLProgressElement) => el.value > 20000),
     );
     await projector.screenshot({
       path: output + '/presenca-projecao-minuto-renovado.png',

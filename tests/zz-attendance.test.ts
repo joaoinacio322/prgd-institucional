@@ -266,7 +266,7 @@ void test('Presença por código, encerramento e relatório com escopo', async (
       },
     );
     await t.test(
-      'código vencido é recusado exatamente na virada do minuto; QR permanece igual',
+      'código vencido é recusado exatamente na virada dos 30 segundos; QR permanece igual',
       async (t) => {
         const u = await user(),
           e = await event([u]);
@@ -281,15 +281,15 @@ void test('Presença por código, encerramento e relatório com escopo', async (
           'UPDATE event_attendance_settings SET rotation_secret=$2 WHERE event_id=$1',
           [e.id, secret],
         );
-        let now = started + 59999;
+        let now = started + 29999;
         t.mock.method(Date, 'now', () => now);
         const before = (await call(staff, '/api/eventos/' + e.id + '/presenca/projecao')).json();
-        assert.equal(before.expiresAt, started + 60000);
+        assert.equal(before.expiresAt, started + 30000);
         assert.match(before.code, /^\d{6}$/);
-        now = started + 60000;
+        now = started + 30000;
         const after = (await call(staff, '/api/eventos/' + e.id + '/presenca/projecao')).json();
         assert.notEqual(after.code, before.code);
-        assert.equal(after.expiresAt, started + 120000);
+        assert.equal(after.expiresAt, started + 60000);
         assert.equal(after.attendanceUrl, before.attendanceUrl);
         assert.equal((await confirm(u, e.registrations[0], before.code)).statusCode, 400);
         assert.equal((await confirm(u, e.registrations[0], after.code)).statusCode, 200);
