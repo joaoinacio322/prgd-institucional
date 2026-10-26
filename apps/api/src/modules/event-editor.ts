@@ -1,0 +1,238 @@
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import type { Pool, PoolClient } from 'pg';
+import { z } from 'zod';
+import { staffContext } from '../auth/administration.js';
+import type { AccessContext } from '../auth/access.js';
+import { ensure } from '../shared/errors.js';
+import { audit } from '../shared/audit.js';
+import { catalogWrite } from './catalog-write.js';
+import { eventProfiles } from './event-audience.js';
+const eventData = z
+  .object({
+    title: z.string().trim().min(5).max(180),
+    description: z.string().trim().min(10).max(3000),
+    startsAt: z.string().datetime(),
+    registrationOpensAt: z.string().datetime(),
+    registrationClosesAt: z.string().datetime(),
+    location: z.string().trim().min(3).max(200),
+    capacity: z.number().int().min(1).max(10000),
+    audience: z.enum(['all', 'restricted']),
+    organizationIds: z.array(z.string().uuid()).max(1000).default([]),
+    sectorIds: z.array(z.string().uuid()).max(5000).default([]),
+    jobTitles: z.array(z.string().trim().min(2).max(120)).max(50).default([]),
+    eligibleProfiles: z.array(z.enum(eventProfiles)).max(4).default([]),
+    responsibleId: z.string().uuid(),
+    status: z.enum(['open', 'draft', 'closed', 'cancelled']).default('open'),
+  })
+  .strict();
+type Data = z.infer<typeof eventData>;
+async function recordFor(db: Pool | PoolClient, id: string) {
+  return (
+    await db.query(
+      `SELECT e.*,
+    ARRAY(SELECT organization_id FROM event_organizations WHERE event_id=e.id ORDER BY organization_id) AS organization_ids,
+    ARRAY(SELECT sector_id FROM event_sectors WHERE event_id=e.id ORDER BY sector_id) AS sector_ids,
+    ARRAY(SELECT job_title FROM event_job_titles WHERE event_id=e.id ORDER BY job_title) AS job_titles,
+    ARRAY(SELECT profile FROM event_profiles WHERE event_id=e.id ORDER BY profile) AS eligible_profiles,
+    (SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
+    FROM events e WHERE e.id=$1`,
+      [id],
+    )
+  ).rows[0];
+}
+async function save(
+  client: PoolClient,
+  ctx: AccessContext,
+  data: Data,
+  id: string,
+  before?: any,
+  why?: string,
+) {
+  ensure(
+    new Date(data.registrationOpensAt) < new Date(data.registrationClosesAt) &&
+      new Date(data.registrationClosesAt) <= new Date(data.startsAt) &&
+      (!['open', 'draft'].includes(data.status) || new Date(data.startsAt) > new Date()),
+    400,
+    'Confira as datas de abertura, encerramento e início do evento.',
+  );
+  ensure(
+    data.audience === 'all' || data.organizationIds.length > 0,
+    400,
+    'Selecione os órgãos do público restrito.',
+  );
+  ensure(
+    data.audience === 'restricted' ||
+      (!data.organizationIds.length &&
+        !data.sectorIds.length &&
+        !data.jobTitles.length &&
+        !data.eligibleProfiles.length),
+    400,
+    'Eventos públicos não recebem filtros de público.',
+  );
+  ensure(
+    !before || data.capacity >= before.occupied,
+    409,
+    'A capacidade não pode ficar abaixo das inscrições confirmadas.',
+    'CAPACITY_BELOW_OCCUPIED',
+  );
+  ensure(
+    (
+      await client.query(
+        `SELECT p.id FROM people p JOIN access_accounts a ON a.person_id=p.id
+    JOIN memberships m ON m.person_id=p.id JOIN organizations o ON o.id=m.organization_id
+    WHERE p.id=$1 AND p.active AND a.status='active' AND o.active AND m.role IN('admin','grgd')
+    AND m.status='active' AND m.approved_by IS NOT NULL AND m.valid_from<=now() AND(m.valid_until IS NULL OR m.valid_until>now())
+    AND EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active)`,
+        [data.responsibleId],
+      )
+    ).rows[0],
+    400,
+    'O responsável precisa de um vínculo GRGD ativo.',
+  );
+  const organizations = [...new Set(data.organizationIds)],
+    sectors = [...new Set(data.sectorIds)],
+    jobs = [
+      ...new Map(data.jobTitles.map((title) => [title.toLocaleLowerCase('pt-BR'), title])).values(),
+    ],
+    profiles = [...new Set(data.eligibleProfiles)];
+  if (organizations.length)
+    ensure(
+      (
+        await client.query(
+          'SELECT id FROM organizations WHERE id=ANY($1::uuid[]) AND active FOR SHARE',
+          [organizations],
+        )
+      ).rows.length === organizations.length,
+      400,
+      'Há órgãos inválidos na seleção.',
+    );
+  if (sectors.length)
+    ensure(
+      (
+        await client.query(
+          'SELECT s.id FROM sectors s JOIN organizations o ON o.id=s.organization_id WHERE s.id=ANY($1::uuid[]) AND s.organization_id=ANY($2::uuid[]) AND s.active AND o.active FOR SHARE OF s,o',
+          [sectors, organizations],
+        )
+      ).rows.length === sectors.length,
+      400,
+      'Os setores precisam estar ativos e pertencer aos órgãos selecionados.',
+    );
+  if (before) {
+    await client.query(
+      `UPDATE events SET title=$1,description=$2,starts_at=$3,registration_opens_at=$4,registration_closes_at=$5,
+      location=$6,capacity=$7,status=$8,audience=$9,responsible_id=$10,version=version+1 WHERE id=$11`,
+      [
+        data.title,
+        data.description,
+        data.startsAt,
+        data.registrationOpensAt,
+        data.registrationClosesAt,
+        data.location,
+        data.capacity,
+        data.status,
+        data.audience,
+        data.responsibleId,
+        id,
+      ],
+    );
+    for (const table of [
+      'event_sectors',
+      'event_organizations',
+      'event_job_titles',
+      'event_profiles',
+    ])
+      await client.query('DELETE FROM ' + table + ' WHERE event_id=$1', [id]);
+  } else {
+    await client.query(
+      'INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+      [
+        id,
+        data.title,
+        data.description,
+        data.startsAt,
+        data.registrationOpensAt,
+        data.registrationClosesAt,
+        data.location,
+        data.capacity,
+        data.status,
+        data.audience,
+        data.responsibleId,
+        ctx.personId,
+      ],
+    );
+  }
+  for (const org of organizations)
+    await client.query('INSERT INTO event_organizations(event_id,organization_id)VALUES($1,$2)', [
+      id,
+      org,
+    ]);
+  for (const sector of sectors)
+    await client.query(
+      'INSERT INTO event_sectors(event_id,organization_id,sector_id)SELECT $1,organization_id,id FROM sectors WHERE id=$2',
+      [id, sector],
+    );
+  for (const job of jobs)
+    await client.query('INSERT INTO event_job_titles(event_id,job_title)VALUES($1,$2)', [id, job]);
+  for (const profile of profiles)
+    await client.query('INSERT INTO event_profiles(event_id,profile)VALUES($1,$2)', [id, profile]);
+  await audit(client, ctx, before ? 'event.updated' : 'event.created', 'event', id, {
+    ...(before ? { reason: why, before, after: await recordFor(client, id) } : {}),
+    audience: data.audience,
+    capacity: data.capacity,
+    organizationIds: organizations,
+    sectorIds: sectors,
+    jobTitles: jobs,
+    eligibleProfiles: profiles,
+    responsibleId: data.responsibleId,
+  });
+  return { id };
+}
+export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
+  app.post('/api/eventos', { bodyLimit: 262144 }, async (req) => {
+    const data = eventData
+      .extend({ status: z.enum(['open', 'draft']).default('open') })
+      .parse(req.body);
+    return catalogWrite(db, req, (client, ctx) => save(client, ctx, data, randomUUID()));
+  });
+  app.get('/api/eventos/:id/edicao', async (req) => {
+    await staffContext(db, req);
+    const id = z
+        .string()
+        .uuid()
+        .parse((req.params as { id: string }).id),
+      record = await recordFor(db, id);
+    ensure(record, 404, 'Evento não encontrado.');
+    return record;
+  });
+  app.post('/api/eventos/:id/editar', { bodyLimit: 262144 }, async (req) => {
+    const id = z
+      .string()
+      .uuid()
+      .parse((req.params as { id: string }).id);
+    const body = z
+      .object({
+        expectedVersion: z.number().int().positive(),
+        reason: z.string().trim().min(3).max(300),
+        data: eventData,
+      })
+      .strict()
+      .parse(req.body);
+    return catalogWrite(
+      db,
+      req,
+      async (client, ctx) => {
+        const before = await recordFor(client, id);
+        ensure(before, 404, 'Evento não encontrado.');
+        ensure(
+          before.version === body.expectedVersion,
+          409,
+          'O evento mudou. Recarregue os dados antes de editar.',
+          'EVENT_CHANGED',
+        );
+        return save(client, ctx, body.data, id, before, body.reason);
+      },
+      (client) => client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [id]),
+    );
+  });
+}

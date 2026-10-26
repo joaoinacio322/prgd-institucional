@@ -49,8 +49,8 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
     const events = Number(
       (
         await db.query(
-          `SELECT count(*)FROM events e WHERE($1::boolean OR ${managerAudience('$2', '$3')})`,
-          [staff, ctx.organizationId, ctx.sectorId],
+          `SELECT count(*)FROM events e WHERE($1::boolean OR ${managerAudience('$2', '$3', '$4')})`,
+          [staff, ctx.organizationId, ctx.sectorId, ctx.role],
         )
       ).rows[0].count,
     );
@@ -173,7 +173,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
         AND($10::text IS NULL OR t.job_title ILIKE $10)
         AND($11::text IS NULL OR pa.access_status=$11 OR($11='no_access' AND pa.access_status<>'enabled'))
         AND($12::text IS NULL OR $12=ANY(pa.access_profiles))
-        AND ($7::uuid IS NULL OR EXISTS(SELECT 1 FROM events e WHERE e.id=$7 AND ($1::boolean OR ${managerAudience('$2', '$3')}) AND ${participantAudience}))
+        AND ($7::uuid IS NULL OR EXISTS(SELECT 1 FROM events e WHERE e.id=$7 AND ($1::boolean OR ${managerAudience('$2', '$3', '$13')}) AND ${participantAudience}))
         ORDER BY p.full_name,t.id LIMIT $5 OFFSET $6`,
         [
           isGrgd(ctx),
@@ -188,6 +188,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
           p.jobTitle ? '%' + p.jobTitle + '%' : null,
           p.accessStatus ?? null,
           p.accessProfile ?? null,
+          ctx.role,
         ],
       )
     ).rows;

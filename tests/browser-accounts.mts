@@ -82,6 +82,17 @@ async function navigateOrganization(p: any, name: string) {
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
   await sidebar.getByRole('button', { name, exact: true }).click();
 }
+async function navigateEvents(p: any, name = 'Agenda de eventos') {
+  const sidebar = p.getByLabel('Menu lateral', { exact: true });
+  if (
+    !(await sidebar.getAttribute('class'))!.includes('open') &&
+    (await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible())
+  )
+    await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+  const toggle = sidebar.getByRole('button', { name: 'Eventos', exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await sidebar.getByRole('button', { name, exact: true }).click();
+}
 async function alignedChrome(p: any, mobile = false) {
   const bounds = await p.evaluate(() => {
     const bar = document.querySelector('.government-bar')!.getBoundingClientRect();
@@ -111,7 +122,7 @@ try {
   const nav = sidebar.getByRole('navigation', { name: 'Navegação principal' });
   const accessToggle = nav.getByRole('button', { name: 'Acessos e segurança', exact: true });
   assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
-  assert.equal(await nav.getByRole('button').count(), 5);
+  assert.equal(await nav.getByRole('button').count(), 4);
   const organizationToggle = nav.getByRole('button', { name: 'Órgãos', exact: true });
   assert.equal(await organizationToggle.getAttribute('aria-expanded'), 'false');
   assert.equal(await nav.getByRole('button', { name: 'Colaboradores', exact: true }).count(), 0);
@@ -212,7 +223,7 @@ try {
   await audienceDialog.getByLabel('Cargo', { exact: true }).fill('Analista de TIC');
   await audienceDialog.getByRole('button', { name: 'Salvar', exact: true }).click();
   await anaRow.getByText('Analista de TIC', { exact: true }).waitFor();
-  await sidebar.getByRole('button', { name: 'Eventos', exact: true }).click();
+  await navigateEvents(page);
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   audienceDialog = page.getByRole('dialog');
   await audienceDialog
@@ -1323,6 +1334,185 @@ try {
     });
   } finally {
     await ficheContext.close();
+  }
+  // Evento editável: seleção em lote, setor comum com IDs por órgão e participação por perfil.
+  await navigateEvents(page);
+  await page.getByRole('heading', { name: 'Eventos', exact: true }).waitFor();
+  const eventsNav = page.getByLabel('Menu lateral', { exact: true });
+  assert.equal(await eventsNav.getByRole('button', { name: 'Inscrições', exact: true }).count(), 1);
+  assert.equal(
+    await eventsNav.locator('nav > button').filter({ hasText: 'Inscrições' }).count(),
+    0,
+  );
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  let eventEditor = page.getByRole('dialog');
+  const profileEventTitle = 'Encontro NSI com setores compartilhados QA';
+  await eventEditor.getByLabel('Título', { exact: true }).fill(profileEventTitle);
+  await eventEditor
+    .getByLabel('Descrição', { exact: true })
+    .fill('Encontro de QA com perfis de acesso aprovados.');
+  await eventEditor.getByLabel('Início do evento', { exact: true }).fill(localDate(10));
+  await eventEditor.getByLabel('Abertura das inscrições', { exact: true }).fill(localDate(-1));
+  await eventEditor.getByLabel('Encerramento das inscrições', { exact: true }).fill(localDate(9));
+  await eventEditor.getByLabel('Local ou modalidade', { exact: true }).fill('Auditório para QA');
+  await eventEditor.getByLabel('Público', { exact: true }).selectOption('restricted');
+  await eventEditor.getByLabel('Buscar órgãos do público', { exact: true }).fill('ATI');
+  await eventEditor.getByRole('button', { name: 'Marcar todos os órgãos', exact: true }).click();
+  const activeOrgCount = Number(
+    (await pools.owner.query('SELECT count(*) FROM organizations WHERE active')).rows[0].count,
+  );
+  await eventEditor
+    .getByText(activeOrgCount + ' órgão(s) selecionado(s). Selecione ao menos um.', { exact: true })
+    .waitFor();
+  assert.equal(
+    await eventEditor.getByRole('checkbox', { name: sectorName, exact: true }).count(),
+    1,
+  );
+  await eventEditor.getByRole('button', { name: 'Desmarcar todos os órgãos', exact: true }).click();
+  await eventEditor
+    .getByText('0 órgão(s) selecionado(s). Selecione ao menos um.', { exact: true })
+    .waitFor();
+  await eventEditor.getByLabel('Buscar órgãos do público', { exact: true }).fill('');
+  await eventEditor.getByRole('checkbox', { name: /AURORA.*Órgão Aurora/ }).check();
+  await eventEditor.getByRole('checkbox', { name: /HORIZONTE.*Órgão Horizonte/ }).check();
+  await eventEditor.getByRole('checkbox', { name: sectorName, exact: true }).check();
+  assert.equal(
+    await eventEditor.getByRole('checkbox', { name: /Planejamento.*Órgão Aurora/ }).count(),
+    1,
+  );
+  await eventEditor.getByRole('checkbox', { name: 'Gestor de NSI', exact: true }).check();
+  await eventEditor.screenshot({ path: output + '/evento-orgaos-setores-perfis.png' });
+  await eventEditor.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  await eventEditor.waitFor({ state: 'hidden' });
+  const profileEvent = (
+    await pools.owner.query('SELECT id,version FROM events WHERE title=$1', [profileEventTitle])
+  ).rows[0];
+  assert.equal(profileEvent.version, 1);
+  let profileSectors = (
+    await pools.owner.query(
+      'SELECT organization_id,sector_id FROM event_sectors WHERE event_id=$1',
+      [profileEvent.id],
+    )
+  ).rows;
+  assert.equal(profileSectors.length, 2);
+  assert.ok(
+    profileSectors.some((r: any) => r.organization_id === ids.aurora && r.sector_id === one[0].id),
+  );
+  await page
+    .locator('.event-card')
+    .filter({ hasText: profileEventTitle })
+    .getByRole('button', { name: 'Editar evento', exact: true })
+    .click();
+  eventEditor = page.getByRole('dialog');
+  await eventEditor.getByLabel('Título', { exact: true }).fill('Encontro NSI revisado QA');
+  assert.equal(
+    await eventEditor.getByRole('checkbox', { name: sectorName, exact: true }).isChecked(),
+    true,
+  );
+  await eventEditor.getByRole('checkbox', { name: /HORIZONTE.*Órgão Horizonte/ }).uncheck();
+  await eventEditor
+    .getByLabel('Motivo da edição', { exact: true })
+    .fill('Evento passa a atender somente os gestores do órgão Aurora');
+  await eventEditor.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+  await eventEditor.waitFor({ state: 'hidden' });
+  profileSectors = (
+    await pools.owner.query(
+      'SELECT organization_id,sector_id FROM event_sectors WHERE event_id=$1',
+      [profileEvent.id],
+    )
+  ).rows;
+  assert.deepEqual(profileSectors, [{ organization_id: ids.aurora, sector_id: one[0].id }]);
+  assert.equal(
+    (await pools.owner.query('SELECT version FROM events WHERE id=$1', [profileEvent.id])).rows[0]
+      .version,
+    2,
+  );
+  const attendeeId = randomUUID(),
+    attendeeName = 'NSI participante do evento QA';
+  await pools.owner.query('INSERT INTO people(id,full_name)VALUES($1,$2)', [
+    attendeeId,
+    attendeeName,
+  ]);
+  await pools.owner.query(
+    "INSERT INTO identities(id,person_id,issuer,subject)VALUES($1,$2,'urn:prgd:development',$3)",
+    [randomUUID(), attendeeId, randomUUID()],
+  );
+  await pools.owner.query('INSERT INTO access_accounts(person_id)VALUES($1)', [attendeeId]);
+  await pools.owner.query(
+    "INSERT INTO memberships(id,person_id,organization_id,role,status,approved_by)VALUES($1,$2,$3,'manager','active',$4)",
+    [randomUUID(), attendeeId, ids.aurora, ids.admin],
+  );
+  await pools.owner.query(
+    'INSERT INTO professional_profiles(person_id,full_name,phone,work_email,organization_id,sector_id)VALUES($1,$2,$3,$4,$5,$6)',
+    [attendeeId, attendeeName, '81999991234', 'evento-qa@example.com', ids.aurora, one[0].id],
+  );
+  const eventContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+  });
+  const attendeePage = await eventContext.newPage();
+  attendeePage.on('pageerror', (e: Error) => jsErrors.push(e.message));
+  try {
+    await enter(attendeePage, attendeeName);
+    await attendeePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+    await navigateEvents(attendeePage);
+    await attendeePage
+      .locator('.event-card')
+      .filter({ hasText: 'Encontro NSI revisado QA' })
+      .getByRole('button', { name: 'Ver evento', exact: true })
+      .click();
+    const participation = attendeePage.getByRole('dialog');
+    await participation
+      .getByRole('button', { name: 'Inscrever-me neste evento', exact: true })
+      .click();
+    await participation.waitFor({ state: 'hidden' });
+    await attendeePage.getByText('Sua inscrição foi confirmada.', { exact: true }).waitFor();
+    await navigateEvents(attendeePage, 'Inscrições');
+    await attendeePage
+      .getByLabel('Filtrar por evento', { exact: true })
+      .selectOption(profileEvent.id);
+    await attendeePage.locator('tbody tr').filter({ hasText: attendeeName }).waitFor();
+    await attendeePage.screenshot({
+      path: output + '/inscricao-nsi-autorizada-mobile.png',
+      fullPage: true,
+    });
+    assert.ok(
+      await attendeePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
+  } finally {
+    await eventContext.close();
+  }
+  const wrongEventContext = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    reducedMotion: 'reduce',
+  });
+  const wrongEventPage = await wrongEventContext.newPage();
+  wrongEventPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
+  try {
+    await enter(wrongEventPage, 'Gestor do setor TI Aurora');
+    await wrongEventPage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+    await navigateEvents(wrongEventPage);
+    await wrongEventPage.getByText('Encontro de Governo Digital', { exact: true }).waitFor();
+    assert.equal(
+      await wrongEventPage
+        .locator('.event-card')
+        .filter({ hasText: 'Encontro NSI revisado QA' })
+        .count(),
+      0,
+    );
+    const denied = await wrongEventPage.evaluate(async (eventId: string) => {
+      const session = await (await fetch('/api/session')).json();
+      return (
+        await fetch('/api/eventos/' + eventId + '/inscricao-pessoal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken },
+          body: JSON.stringify({ requestKey: crypto.randomUUID() }),
+        })
+      ).status;
+    }, profileEvent.id);
+    assert.equal(denied, 403);
+  } finally {
+    await wrongEventContext.close();
   }
   await pools.owner.query(
     await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),

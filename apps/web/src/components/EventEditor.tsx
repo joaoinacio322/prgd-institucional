@@ -1,0 +1,461 @@
+import { useEffect, useRef, useState } from 'react';
+import { api, catalogItems } from '../api';
+import type { Context, Organization, Sector, Event, AccessProfile } from '../types';
+import { Modal, Form, inputValue, ErrorNotice } from './Interface';
+import { profileLabels } from './AccessProfiles';
+import { sectorOptions } from './event-sector-options';
+type Record = Event & {
+  version: number;
+  responsible_id: string;
+  organization_ids: string[];
+  sector_ids: string[];
+  job_titles: string[];
+  eligible_profiles: AccessProfile[];
+};
+function dateInput(s?: string) {
+  if (!s) return '';
+  const d = new Date(s);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+function SectorCheckbox({
+  name,
+  ids,
+  selected,
+  onChange,
+}: {
+  name: string;
+  ids: string[];
+  selected: string[];
+  onChange: (checked: boolean) => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null),
+    count = ids.filter((id) => selected.includes(id)).length;
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = count > 0 && count < ids.length;
+  }, [count, ids.length]);
+  return (
+    <label>
+      <input
+        ref={ref}
+        aria-label={name}
+        type="checkbox"
+        checked={count === ids.length}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>
+        {name}
+        {count > 0 && count < ids.length && (
+          <small>
+            Seleção parcial: {count} de {ids.length} órgãos escolhidos
+          </small>
+        )}
+      </span>
+    </label>
+  );
+}
+export default function EventEditor({
+  id,
+  ctx,
+  onClose,
+  onSaved,
+}: {
+  id?: string;
+  ctx: Context;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const [record, setRecord] = useState<Record | null>(null),
+    [organizations, setOrganizations] = useState<Organization[]>([]),
+    [sectors, setSectors] = useState<Sector[]>([]),
+    [responsibles, setResponsibles] = useState<{ id: string; full_name: string }[]>([]),
+    [audience, setAudience] = useState('all'),
+    [orgIds, setOrgIds] = useState<string[]>([]),
+    [sectorIds, setSectorIds] = useState<string[]>([]),
+    [profiles, setProfiles] = useState<AccessProfile[]>([]),
+    [orgSearch, setOrgSearch] = useState(''),
+    [sectorSearch, setSectorSearch] = useState(''),
+    [jobs, setJobs] = useState(''),
+    [loading, setLoading] = useState(true),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    Promise.all([
+      catalogItems<Organization>('/api/orgaos'),
+      catalogItems<Sector>('/api/setores'),
+      api<{ items: { id: string; full_name: string }[] }>('/api/responsaveis'),
+      id ? api<Record>('/api/eventos/' + id + '/edicao') : Promise.resolve(null),
+    ])
+      .then(([o, s, r, e]) => {
+        if (!active) return;
+        setOrganizations(o);
+        setSectors(s);
+        setResponsibles(r.items);
+        setRecord(e);
+        setAudience(e?.audience || 'all');
+        setOrgIds(e?.organization_ids || []);
+        setSectorIds(e?.sector_ids || []);
+        setProfiles(e?.eligible_profiles || []);
+        setJobs(e?.job_titles.join('\n') || '');
+      })
+      .catch((e) => active && setError(e.message))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [id, revision]);
+  function chooseOrganizations(ids: string[]) {
+    setOrgIds(ids);
+    setSectorIds((old) =>
+      old.filter((id) => sectors.some((s) => s.id === id && ids.includes(s.organization_id))),
+    );
+  }
+  async function save(form: FormData) {
+    if (busy || loading) return;
+    if (audience === 'restricted' && !orgIds.length) {
+      setError('Selecione ao menos um órgão do público restrito.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const data = {
+        title: inputValue(form, 'title'),
+        description: inputValue(form, 'description'),
+        startsAt: new Date(inputValue(form, 'startsAt')).toISOString(),
+        registrationOpensAt: new Date(inputValue(form, 'opensAt')).toISOString(),
+        registrationClosesAt: new Date(inputValue(form, 'closesAt')).toISOString(),
+        location: inputValue(form, 'location'),
+        capacity: Number(inputValue(form, 'capacity')),
+        responsibleId: inputValue(form, 'responsibleId'),
+        status: inputValue(form, 'status'),
+        audience,
+        organizationIds: audience === 'restricted' ? orgIds : [],
+        sectorIds: audience === 'restricted' ? sectorIds : [],
+        eligibleProfiles: audience === 'restricted' ? profiles : [],
+        jobTitles:
+          audience === 'restricted'
+            ? jobs
+                .split('\n')
+                .map((j) => j.trim())
+                .filter(Boolean)
+            : [],
+      };
+      await api(
+        id ? '/api/eventos/' + id + '/editar' : '/api/eventos',
+        id ? { expectedVersion: record!.version, reason: inputValue(form, 'reason'), data } : data,
+      );
+      onSaved(
+        id
+          ? 'Evento atualizado. As inscrições existentes e o histórico foram preservados.'
+          : 'Evento criado.',
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const options = sectorOptions(organizations, sectors, orgIds);
+  return (
+    <Modal title={id ? 'Editar evento' : 'Criar evento'} onClose={() => !busy && onClose()}>
+      <ErrorNotice message={error} />
+      {loading ? (
+        <p role="status">Carregando dados do evento…</p>
+      ) : (
+        (!id || record) && (
+          <Form
+            key={record?.version || 'new'}
+            busy={busy}
+            onSubmit={save}
+            submitLabel={id ? 'Salvar alterações' : 'Criar evento'}
+          >
+            <label>
+              Título
+              <input
+                name="title"
+                minLength={5}
+                maxLength={180}
+                required
+                defaultValue={record?.title || ''}
+              />
+            </label>
+            <label>
+              Descrição
+              <textarea
+                name="description"
+                minLength={10}
+                maxLength={3000}
+                required
+                defaultValue={record?.description || ''}
+              />
+            </label>
+            <label>
+              Início do evento
+              <input
+                type="datetime-local"
+                name="startsAt"
+                required
+                defaultValue={dateInput(record?.starts_at)}
+              />
+            </label>
+            <div className="two-columns">
+              <label>
+                Abertura das inscrições
+                <input
+                  type="datetime-local"
+                  name="opensAt"
+                  required
+                  defaultValue={dateInput(record?.registration_opens_at)}
+                />
+              </label>
+              <label>
+                Encerramento das inscrições
+                <input
+                  type="datetime-local"
+                  name="closesAt"
+                  required
+                  defaultValue={dateInput(record?.registration_closes_at)}
+                />
+              </label>
+            </div>
+            <p className="field-help">Os horários seguem o fuso do seu dispositivo.</p>
+            <label>
+              Local ou modalidade
+              <input
+                name="location"
+                minLength={3}
+                maxLength={200}
+                required
+                defaultValue={record?.location || ''}
+              />
+            </label>
+            <div className="two-columns">
+              <label>
+                Capacidade
+                <input
+                  type="number"
+                  name="capacity"
+                  required
+                  min={Math.max(1, record?.occupied || 0)}
+                  max={10000}
+                  defaultValue={record?.capacity || 20}
+                />
+              </label>
+              <label>
+                Responsável GRGD
+                <select
+                  aria-label="Responsável GRGD"
+                  name="responsibleId"
+                  required
+                  defaultValue={record?.responsible_id || ctx.personId}
+                >
+                  {responsibles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.full_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label>
+              Situação do evento
+              <select
+                aria-label="Situação do evento"
+                name="status"
+                defaultValue={record?.status || 'open'}
+              >
+                <option value="open">Publicado</option>
+                <option value="draft">Rascunho</option>
+                {id && (
+                  <>
+                    <option value="closed">Encerrado</option>
+                    <option value="cancelled">Cancelado</option>
+                  </>
+                )}
+              </select>
+            </label>
+            <label>
+              Público
+              <select
+                aria-label="Público"
+                value={audience}
+                onChange={(e) => setAudience(e.target.value)}
+              >
+                <option value="all">Público — usuários autenticados</option>
+                <option value="restricted">Restrito por órgão, setor, cargo ou perfil</option>
+              </select>
+            </label>
+            {audience === 'restricted' && (
+              <>
+                <fieldset className="lookup-field">
+                  <legend>Órgãos elegíveis</legend>
+                  <input
+                    type="search"
+                    aria-label="Buscar órgãos do público"
+                    placeholder="Buscar por sigla ou nome"
+                    value={orgSearch}
+                    onChange={(e) => setOrgSearch(e.target.value)}
+                  />
+                  <div className="membership-actions">
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => chooseOrganizations(organizations.map((o) => o.id))}
+                    >
+                      Marcar todos os órgãos
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => chooseOrganizations([])}
+                    >
+                      Desmarcar todos os órgãos
+                    </button>
+                  </div>
+                  <p className="field-help">
+                    As ações abrangem todos os órgãos ativos, inclusive os que estão fora da busca.
+                  </p>
+                  <div className="audience-options">
+                    {organizations
+                      .filter((o) =>
+                        (o.code + ' ' + o.name)
+                          .toLocaleLowerCase()
+                          .includes(orgSearch.toLocaleLowerCase()),
+                      )
+                      .map((o) => (
+                        <label key={o.id}>
+                          <input
+                            type="checkbox"
+                            checked={orgIds.includes(o.id)}
+                            onChange={(e) =>
+                              chooseOrganizations(
+                                e.target.checked
+                                  ? [...orgIds, o.id]
+                                  : orgIds.filter((id) => id !== o.id),
+                              )
+                            }
+                          />
+                          <span>
+                            <strong>{o.code}</strong> · {o.name}
+                          </span>
+                        </label>
+                      ))}
+                  </div>
+                  <small>{orgIds.length} órgão(s) selecionado(s). Selecione ao menos um.</small>
+                </fieldset>
+                <fieldset className="lookup-field">
+                  <legend>Setores elegíveis (opcional)</legend>
+                  <p className="field-help">
+                    Sem seleção, permite todos os setores dos órgãos escolhidos. Setores presentes
+                    em todos os órgãos ativos aparecem uma vez; a seleção mantém os cadastros
+                    próprios de cada órgão.
+                  </p>
+                  <input
+                    type="search"
+                    aria-label="Buscar setores do público"
+                    placeholder="Buscar setor ou órgão"
+                    value={sectorSearch}
+                    onChange={(e) => setSectorSearch(e.target.value)}
+                  />
+                  <div className="audience-options">
+                    {options
+                      .filter((o) =>
+                        o.name.toLocaleLowerCase().includes(sectorSearch.toLocaleLowerCase()),
+                      )
+                      .map((o) => (
+                        <SectorCheckbox
+                          key={o.key}
+                          name={o.name}
+                          ids={o.ids}
+                          selected={sectorIds}
+                          onChange={(checked) =>
+                            setSectorIds((old) =>
+                              checked
+                                ? [...new Set([...old, ...o.ids])]
+                                : old.filter((id) => !o.ids.includes(id)),
+                            )
+                          }
+                        />
+                      ))}
+                    {!options.length && (
+                      <p className="field-help">
+                        Selecione os órgãos. Os setores precisam estar cadastrados.
+                      </p>
+                    )}
+                  </div>
+                  <small>{sectorIds.length} cadastro(s) de setor selecionado(s).</small>
+                </fieldset>
+                <fieldset className="lookup-field">
+                  <legend>Perfis elegíveis (opcional)</legend>
+                  <p className="field-help">
+                    Sem seleção, permite os colaboradores elegíveis por órgão, setor e cargo. Ao
+                    selecionar perfis, somente pessoas com o acesso aprovado e válido escolhido
+                    poderão participar. Usuários comuns continuam na área de eventos públicos.
+                  </p>
+                  <div className="audience-options">
+                    {(['nsi_manager', 'sector_manager', 'grgd', 'admin'] as AccessProfile[]).map(
+                      (p) => (
+                        <label key={p}>
+                          <input
+                            type="checkbox"
+                            checked={profiles.includes(p)}
+                            onChange={(e) =>
+                              setProfiles((old) =>
+                                e.target.checked ? [...old, p] : old.filter((v) => v !== p),
+                              )
+                            }
+                          />
+                          <span>{profileLabels[p]}</span>
+                        </label>
+                      ),
+                    )}
+                  </div>
+                </fieldset>
+                <label>
+                  Cargos elegíveis (opcional)
+                  <textarea
+                    aria-label="Cargos elegíveis (opcional)"
+                    value={jobs}
+                    onChange={(e) => setJobs(e.target.value)}
+                    placeholder={'Um cargo por linha. Ex.: Analista de TIC'}
+                    maxLength={6050}
+                  />
+                </label>
+                <p className="field-help">
+                  Os critérios se acumulam: órgão, setor, cargo e perfil selecionados. Cargo não
+                  concede permissão de acesso.
+                </p>
+              </>
+            )}
+            {id && (
+              <>
+                <p className="notice">
+                  A edição altera as próximas inscrições. Não cancela inscrições existentes. A
+                  capacidade deve comportar as confirmações já registradas.
+                </p>
+                <label>
+                  Motivo da edição
+                  <textarea name="reason" required minLength={3} maxLength={300} rows={3} />
+                </label>
+              </>
+            )}
+          </Form>
+        )
+      )}
+      {error && (
+        <button
+          className="secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => setRevision((v) => v + 1)}
+        >
+          Recarregar dados do evento
+        </button>
+      )}
+    </Modal>
+  );
+}

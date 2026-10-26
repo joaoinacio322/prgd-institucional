@@ -21,7 +21,9 @@ type NavigationItem = {
 };
 const workspace: NavigationItem[] = [
   { id: 'overview', name: 'Visão geral', icon: LayoutDashboard },
-  { id: 'eventos', name: 'Eventos', icon: CalendarDays },
+];
+const events: NavigationItem[] = [
+  { id: 'eventos', name: 'Agenda de eventos', icon: CalendarDays },
   { id: 'inscricoes', name: 'Inscrições', icon: ClipboardList },
 ];
 const organizations: NavigationItem[] = [
@@ -41,16 +43,18 @@ const personal: NavigationItem[] = [
   { id: 'sessoes', name: 'Minhas sessões', icon: ShieldCheck },
 ];
 export function navigationLocation(view: string) {
-  const item = [...workspace, ...organizations, ...administration, ...personal].find(
+  const item = [...workspace, ...events, ...organizations, ...administration, ...personal].find(
     (item) => item.id === view,
   );
   return {
     name: item?.name ?? '',
-    group: organizations.some((item) => item.id === view)
-      ? 'Órgãos'
-      : [...administration, ...personal].some((item) => item.id === view)
-        ? 'Acessos e segurança'
-        : null,
+    group: events.some((item) => item.id === view)
+      ? 'Eventos'
+      : organizations.some((item) => item.id === view)
+        ? 'Órgãos'
+        : [...administration, ...personal].some((item) => item.id === view)
+          ? 'Acessos e segurança'
+          : null,
   };
 }
 
@@ -59,6 +63,8 @@ export default function SidebarNavigation({
   view,
   expanded,
   onToggle,
+  eventsExpanded,
+  onToggleEvents,
   organizationsExpanded,
   onToggleOrganizations,
   onNavigate,
@@ -67,12 +73,15 @@ export default function SidebarNavigation({
   view: string;
   expanded: boolean;
   onToggle: () => void;
+  eventsExpanded: boolean;
+  onToggleEvents: () => void;
   organizationsExpanded: boolean;
   onToggleOrganizations: () => void;
   onNavigate: (view: string) => void;
 }) {
   const location = navigationLocation(view);
   const submenuId = useId();
+  const eventsId = useId();
   const organizationsId = useId();
   const allowed = administration.filter((item) => item.roles?.includes(role));
 
@@ -93,6 +102,22 @@ export default function SidebarNavigation({
   return (
     <nav aria-label="Navegação principal">
       {workspace.map((item) => itemButton(item))}
+      <div className="nav-group">
+        <button
+          type="button"
+          className={'nav-group-toggle' + (location.group === 'Eventos' ? ' group-active' : '')}
+          aria-expanded={eventsExpanded}
+          aria-controls={eventsId}
+          onClick={onToggleEvents}
+        >
+          <CalendarDays size={19} aria-hidden="true" />
+          <span>Eventos</span>
+          <ChevronDown size={15} className="nav-chevron" aria-hidden="true" />
+        </button>
+        <div id={eventsId} className="nav-submenu" hidden={!eventsExpanded}>
+          {events.map((item) => itemButton(item, true))}
+        </div>
+      </div>
       <div className="nav-group">
         <button
           type="button"

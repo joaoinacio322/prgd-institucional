@@ -6,24 +6,7 @@ import { isGrgd, assertScope } from '../auth/access.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
 import { current, mutate, pagination, page } from './catalogs.js';
-import { managerAudience, participantAudience } from './event-audience.js';
-const eventBody = z
-  .object({
-    title: z.string().trim().min(5).max(180),
-    description: z.string().trim().min(10).max(3000),
-    startsAt: z.string().datetime(),
-    registrationOpensAt: z.string().datetime(),
-    registrationClosesAt: z.string().datetime(),
-    location: z.string().trim().min(3).max(200),
-    capacity: z.number().int().min(1).max(10000),
-    audience: z.enum(['all', 'restricted']),
-    organizationIds: z.array(z.string().uuid()).max(100).default([]),
-    sectorIds: z.array(z.string().uuid()).max(500).default([]),
-    jobTitles: z.array(z.string().trim().min(2).max(120)).max(50).default([]),
-    responsibleId: z.string().uuid(),
-    status: z.enum(['open', 'draft']).default('open'),
-  })
-  .strict();
+import { managerAudience, participantAudience, lockParticipantAccess } from './event-audience.js';
 async function eligible(client: PoolClient, eventId: string, participantId: string) {
   return Boolean(
     (
@@ -48,117 +31,20 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
       p = pagination.parse(req.query);
     const rows = (
       await db.query(
-        `SELECT e.*,p.full_name AS responsible_name,ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,ARRAY(SELECT j.job_title FROM event_job_titles j WHERE j.event_id=e.id ORDER BY j.job_title) AS audience_job_titles,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
- FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6')})AND e.title ILIKE $3 ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
-        [isGrgd(ctx), ctx.organizationId, '%' + p.q + '%', p.limit + 1, p.offset, ctx.sectorId],
+        `SELECT e.*,ARRAY(SELECT profile FROM event_profiles ep WHERE ep.event_id=e.id ORDER BY profile) AS eligible_profiles,p.full_name AS responsible_name,ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,ARRAY(SELECT j.job_title FROM event_job_titles j WHERE j.event_id=e.id ORDER BY j.job_title) AS audience_job_titles,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
+ FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND e.title ILIKE $3 ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
+        [
+          isGrgd(ctx),
+          ctx.organizationId,
+          '%' + p.q + '%',
+          p.limit + 1,
+          p.offset,
+          ctx.sectorId,
+          ctx.role,
+        ],
       )
     ).rows;
     return page(rows, p.limit, p.offset);
-  });
-  app.post('/api/eventos', async (req) => {
-    const body = eventBody.parse(req.body);
-    return mutate(db, req, async (client, ctx) => {
-      ensure(isGrgd(ctx), 403, 'Somente a GRGD pode criar eventos.');
-      ensure(
-        new Date(body.registrationOpensAt) < new Date(body.registrationClosesAt) &&
-          new Date(body.registrationClosesAt) <= new Date(body.startsAt) &&
-          new Date(body.startsAt) > new Date(),
-        400,
-        'Confira as datas de abertura, encerramento e início do evento.',
-      );
-      ensure(
-        body.audience === 'all' || body.organizationIds.length > 0,
-        400,
-        'Selecione os órgãos do público restrito.',
-      );
-      ensure(
-        (
-          await client.query(
-            `SELECT p.id FROM people p JOIN memberships m ON m.person_id=p.id JOIN organizations o ON o.id=m.organization_id WHERE p.id=$1 AND p.active AND o.active AND m.role IN('admin','grgd')AND m.status='active'AND m.approved_by IS NOT NULL AND m.valid_from<=now()AND(m.valid_until IS NULL OR m.valid_until>now())`,
-            [body.responsibleId],
-          )
-        ).rows[0],
-        400,
-        'O responsável precisa de um vínculo GRGD ativo.',
-      );
-      ensure(
-        body.audience === 'restricted' ||
-          (!body.organizationIds.length && !body.sectorIds.length && !body.jobTitles.length),
-        400,
-        'Eventos públicos não recebem filtros de público.',
-      );
-      const organizations = [...new Set(body.organizationIds)];
-      const sectors = [...new Set(body.sectorIds)];
-      const jobs = [
-        ...new Map(
-          body.jobTitles.map((title) => [title.toLocaleLowerCase('pt-BR'), title]),
-        ).values(),
-      ];
-      if (sectors.length)
-        ensure(
-          (
-            await client.query(
-              'SELECT s.id FROM sectors s JOIN organizations o ON o.id=s.organization_id WHERE s.id=ANY($1::uuid[]) AND s.organization_id=ANY($2::uuid[]) AND s.active AND o.active FOR SHARE OF s,o',
-              [sectors, organizations],
-            )
-          ).rows.length === sectors.length,
-          400,
-          'Os setores precisam estar ativos e pertencer aos órgãos selecionados.',
-        );
-      if (body.audience === 'restricted')
-        ensure(
-          (
-            await client.query('SELECT id FROM organizations WHERE id=ANY($1::uuid[])AND active', [
-              organizations,
-            ])
-          ).rows.length === organizations.length,
-          400,
-          'Há órgãos inválidos na seleção.',
-        );
-      const id = randomUUID();
-      await client.query(
-        'INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
-        [
-          id,
-          body.title,
-          body.description,
-          body.startsAt,
-          body.registrationOpensAt,
-          body.registrationClosesAt,
-          body.location,
-          body.capacity,
-          body.status,
-          body.audience,
-          body.responsibleId,
-          ctx.personId,
-        ],
-      );
-      if (body.audience === 'restricted')
-        for (const org of organizations)
-          await client.query(
-            'INSERT INTO event_organizations(event_id,organization_id)VALUES($1,$2)',
-            [id, org],
-          );
-      for (const sector of sectors)
-        await client.query(
-          'INSERT INTO event_sectors(event_id,organization_id,sector_id)SELECT $1,organization_id,id FROM sectors WHERE id=$2',
-          [id, sector],
-        );
-      for (const title of jobs)
-        await client.query('INSERT INTO event_job_titles(event_id,job_title)VALUES($1,$2)', [
-          id,
-          title,
-        ]);
-      await audit(client, ctx, 'event.created', 'event', id, {
-        audience: body.audience,
-        capacity: body.capacity,
-        organizationIds: organizations,
-        sectorIds: sectors,
-        jobTitles: jobs,
-        responsibleId: body.responsibleId,
-      });
-      return { id };
-    });
   });
   app.post('/api/eventos/:id/inscricoes', async (req) => {
     const eventId = z
@@ -180,6 +66,18 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
       ).rows[0];
       ensure(participant, 404, 'Colaborador não encontrado ou inativo.');
       assertScope(ctx, participant.organization_id, participant.sector_id);
+      ensure(
+        isGrgd(ctx) ||
+          (
+            await client.query(
+              `SELECT e.id FROM events e WHERE e.id=$1 AND ${managerAudience('$2', '$3', '$4')}`,
+              [eventId, ctx.organizationId, ctx.sectorId, ctx.role],
+            )
+          ).rows[0],
+        403,
+        'Evento fora do público autorizado.',
+      );
+      await lockParticipantAccess(client, participant.person_id);
       ensure(
         await eligible(client, eventId, body.participantId),
         403,
