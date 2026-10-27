@@ -1,20 +1,20 @@
-# Instalação e operação em VM
+# Instalação e operação em VMs Ubuntu
 
-Este roteiro é um modelo para homologação com a ATI. Não pressupõe acesso à rede, tamanho de VM ou permissão para alterar serviços institucionais.
+Este roteiro técnico orienta a homologação em duas VMs Ubuntu de 4 GB de RAM cada. Não representa implantação concluída nem autorização para alterar serviços institucionais. Consulte o [registro institucional](infraestrutura-institucional.md) para distinguir definições e propostas.
 
 ## 1. Combinar o ambiente
 
 | Item                      | Decisão esperada                                                                         |
 | ------------------------- | ---------------------------------------------------------------------------------------- |
-| VMs e sistema operacional | Linux mantido pela ATI; aplicação e banco preferencialmente separados                    |
+| VMs e sistema operacional | Duas VMs Ubuntu, 4 GB RAM cada: aplicação/identidade e PostgreSQL separados                    |
 | Versões                   | Node.js 24 e PostgreSQL 18, com atualizações de segurança mantidas                       |
 | DNS e certificado         | Endereço interno definitivo e certificado confiável pelos computadores clientes          |
 | Rede                      | Navegador → HTTPS 443; Nginx → Node local 3000; aplicação → PostgreSQL 5432 e OIDC HTTPS |
 | Administração             | Acesso administrativo limitado, contas de serviço e responsáveis definidos               |
-| Backup e recuperação      | Frequência, retenção, local protegido, RPO e RTO acordados                               |
+| Backup e recuperação      | Frequência, retenção, destino e responsáveis a validar; RPO e RTO ainda não acordados                               |
 | Identidade                | Cliente OIDC e usuários institucionais de homologação                                    |
 
-CPU, memória, disco e disponibilidade devem ser dimensionados com o volume esperado e o teste do piloto. A porta do banco não deve ser publicada para os computadores usuários nem para a internet. Na mesma VM, pode usar loopback; em VM separada, use rede privada com TLS e CA validada.
+A memória inicial é de 4 GB por VM. CPU, discos e versão Ubuntu serão validados no template institucional; medir o consumo conjunto de aplicação e identidade antes de ampliar o uso. O PostgreSQL ficará na VM 2, em rede privada com TLS e CA validada. Não publicar sua porta para usuários ou internet. O acesso inicial será interno/VPN; a futura publicação externa exige alinhamento próprio.
 
 ## 2. Preparar banco e papéis
 
@@ -56,18 +56,11 @@ npm run db:migrate
 
 Com `psql` como proprietário, aplique `db/roles.sql` no banco. Esse arquivo concede as permissões das tabelas; reaplique após migrações que criem objetos, revisando as novas concessões. A conta de aplicação não acessa a tabela de controle das migrações. O segundo lote exige a migração `002_access_accounts.sql`: cria contas para identidades existentes e concede as novas permissões caso `prgd_app` já exista. Em instalação nova, continue aplicando `db/roles.sql` após criar o papel. O processo web pode inserir identidades pela API administrativa, mas não pode alterá-las ou apagá-las.
 
-Crie o primeiro órgão com um UUID gerado e dados confirmados:
-
-```sql
-INSERT INTO organizations (id, code, name)
-VALUES ('SUBSTITUIR-POR-UUID', 'ATI', 'Nome institucional confirmado');
-```
-
-Esse SQL é ilustrativo e falhará sem substituir o UUID. Provisione o primeiro administrador conforme [identidade e acesso](identidade-e-acesso.md). Remova a variável de migração do ambiente depois dessas operações. **Não executar `db:seed` no banco institucional.**
+As migrações 008–010 carregam o catálogo institucional de órgãos e retiram os fictícios. Confira o órgão ATI existente e seu UUID; não insira um órgão duplicado. Provisione o primeiro administrador conforme [identidade e acesso](identidade-e-acesso.md). Remova a variável de migração do ambiente depois dessas operações. **Não executar `db:seed` no banco institucional.**
 
 ## 4. Configurar o serviço
 
-1. Crie usuário Linux `prgd`, sem privilégios administrativos e sem login interativo.
+1. Crie usuário Ubuntu `prgd`, sem privilégios administrativos e sem login interativo.
 2. Disponibilize a versão em `/opt/prgd/current`, com leitura e execução para esse usuário e escrita reservada ao operador de implantação.
 3. Preencha `/etc/prgd/prgd.env` usando `.env.production.example`. Proteja diretório e arquivo; por exemplo, proprietário `root`, grupo `prgd`, arquivo `0640`.
 4. Instale a CA do PostgreSQL no caminho configurado. Para certificado privado do provedor OIDC, configure `NODE_EXTRA_CA_CERTS` com a CA institucional; nunca desative validação TLS.
@@ -107,6 +100,8 @@ Não editar migração já aplicada: o checksum detecta alteração. Crie outro 
 
 ## Backup e restauração
 
+**RPO e RTO ainda não definidos ou acordados.** Frequência, retenção, destino externo às VMs, responsáveis e testes de restauração serão validados com a administração PostgreSQL e a Infra. Incluir os bancos da aplicação e da identidade, além das configurações e segredos protegidos. Os comandos abaixo ilustram somente o banco da aplicação, não uma política de backup aprovada.
+
 Use credencial de backup própria e arquivo de serviço/`.pgpass` protegido. Exemplos sem segredos na linha de comando:
 
 ```bash
@@ -114,7 +109,7 @@ pg_dump --dbname=service=prgd_backup --format=custom --file=/CAMINHO-PROTEGIDO/p
 pg_restore --dbname=service=prgd_restore --no-owner --no-acl --exit-on-error /CAMINHO-PROTEGIDO/prgd.dump
 ```
 
-O destino de restauração deve ser **um banco separado e vazio**. Defina o usuário proprietário e reaplique `db/roles.sql`. Papéis do cluster, certificados e configurações exigem proteção e recuperação próprias; `pg_dump` de um banco não os recria. Se o RPO exigir, a ATI deve configurar arquivamento de WAL/recuperação pontual.
+O destino de restauração deve ser **um banco separado e vazio**. Defina o usuário proprietário e reaplique `db/roles.sql`. Papéis do cluster, certificados e configurações exigem proteção e recuperação próprias; `pg_dump` de um banco não os recria. Arquivamento de WAL e recuperação pontual serão avaliados com a administração PostgreSQL conforme as metas de recuperação que vierem a ser acordadas.
 
 Backups contêm dados pessoais: proteger acesso, criptografar conforme política e testar recuperação periodicamente. Um dump criado sem teste de restauração não comprova recuperação.
 

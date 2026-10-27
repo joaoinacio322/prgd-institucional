@@ -2,19 +2,26 @@
 
 ## Explicação em linguagem simples
 
-O navegador exibe as telas. O servidor confere quem está usando o sistema e executa as regras. O PostgreSQL guarda os registros. O serviço de identidade interno confirmará o login com senha e código do Authenticator; a PRGD decide quais dados a pessoa pode acessar. O serviço e o MFA ainda precisam ser configurados e homologados. A integração LDAP é uma possibilidade posterior, sem bloquear o piloto com contas próprias do provedor.
+O navegador exibe as telas, a API Node.js executa as regras e o PostgreSQL guarda dados e sessões. A autenticação institucional será integrada ao LDAP por um provedor OIDC implementado e mantido pela GRGD; a Central IT fornecerá as credenciais e informações LDAP. Keycloak é a solução proposta, ainda sujeita à homologação.
+
+O teste atual usa Google. O modo OIDC implementado exige senha e OTP, inclusive na reconfirmação; eventual mudança dessa política exige ajuste e validação do código e do provedor. O LDAP institucional ainda não está integrado. A aplicação controla perfis e escopos, independentemente do provedor de login.
 
 ```mermaid
 flowchart TD
-  U["Gestor e equipe GRGD"] --> N["VM de aplicação: Nginx com HTTPS"]
-  N --> A["PRGD: telas e API Node.js"]
-  A --> P["PostgreSQL em rede privada"]
-  A --> I["Provedor institucional OIDC"]
-  U --> I
-  I -. "Integração posterior" .-> L["LDAP da ATI"]
+  U["Usuários: rede interna e VPN"] --> N["VM 1 Ubuntu: Nginx / HTTPS"]
+  N --> A["Telas React e API Node.js"]
+  N --> I["Provedor OIDC proposto"]
+  A --> P["VM 2 Ubuntu: PostgreSQL"]
+  A --> I
+  I --> P
+  I -. "Integração a configurar" .-> L["LDAP institucional"]
 ```
 
-O desenho prevê aplicação e banco em VMs separadas quando disponíveis. Para um piloto pequeno, podem compartilhar uma VM, com serviços e credenciais separados. Essa escolha depende de capacidade, backup e disponibilidade acordados com a ATI; não há dimensionamento de produção validado nesta entrega.
+A homologação prevê **duas VMs Ubuntu com 4 GB de RAM cada**, separando aplicação/identidade e banco. CPU, discos, versão Ubuntu e configuração final dependem de validação do template. Os bancos da aplicação e da identidade terão credenciais separadas.
+
+Inicialmente o acesso será interno/VPN. A publicação na internet para stakeholders está prevista após a conclusão do sistema, com revisão de segurança, autenticação, capacidade e responsabilidades. Banco, LDAP e administração permanecem restritos. Não há dimensionamento de produção validado nem RPO/RTO acordados.
+
+Veja o [registro institucional de infraestrutura](infraestrutura-institucional.md) e o [roteiro de instalação Ubuntu](instalacao-vm.md).
 
 ## Decisões desta base
 

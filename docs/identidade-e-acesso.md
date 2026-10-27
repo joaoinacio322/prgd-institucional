@@ -6,13 +6,15 @@ O login OIDC exige **senha e código TOTP do Authenticator**, comprovados por `a
 
 As regras e o estado do primeiro lote estão em [controle de acesso](controle-de-acesso.md). A consulta de vínculos agora explica situações efetivas, possui busca/paginação e recusa autoaprovação e duplicidade. O [segundo lote](contas-de-acesso.md) inclui cadastro administrativo de contas sem permissão, associação explícita a colaboradores e bloqueio/reativação. O provisionamento abaixo continua necessário para o primeiro administrador.
 
-## Eventual integração LDAP
+## Integração institucional LDAP prevista
 
-A implementação usa **OpenID Connect (OIDC)**. A ATI deve confirmar se já oferece um provedor de identidade integrado ao seu LDAP. Um produto como Keycloak é apenas uma possibilidade; não se presume que esteja instalado. O navegador autentica no provedor, e a PRGD recebe a confirmação da identidade.
+A implementação usa **OpenID Connect (OIDC)**. A Central IT fornecerá credenciais e informações do LDAP; a **GRGD implementará e manterá o provedor de identidade**. Keycloak é a solução proposta para a VM de aplicação, ainda não instalada ou homologada na ATI. O navegador autentica no provedor, e o sistema recebe a confirmação da identidade.
 
-Se a ATI disponibilizar somente LDAP direto, há uma dependência a resolver: fornecer um provedor OIDC ou desenvolver e homologar um adaptador específico. **O código atual não implementa bind LDAP direto.** Não devemos inventar endereço do LDAP, formato de usuário ou mecanismo de senha.
+A integração do provedor ao LDAP deve ser configurada e homologada pela GRGD. **O código atual não implementa bind LDAP direto.** Não devemos inventar endereço do LDAP, formato de usuário ou mecanismo de senha.
 
-## Informações a solicitar à ATI
+## Parâmetros de integração a levantar
+
+Solicitar à Central IT endpoint LDAP, TLS/CA, credenciais por canal protegido, base de busca, atributos e identificador estável. Os parâmetros OIDC abaixo serão preparados pela GRGD no provedor e homologados com a aplicação.
 
 | Informação                                          | Uso                                                        |
 | --------------------------------------------------- | ---------------------------------------------------------- |

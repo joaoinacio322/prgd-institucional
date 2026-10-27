@@ -1,6 +1,6 @@
 # PRGD — Plataforma de Relacionamento do Governo Digital (nome provisório)
 
-Sistema em desenvolvimento para a ATI/PE, sob responsabilidade da **equipe GRGD**, com instalação em máquinas virtuais a ser realizada pela equipe de infraestrutura. **Versão 0.1.0: desenvolvimento e avaliação; ainda depende de homologação institucional.**
+Sistema em desenvolvimento para a ATI/PE, sob responsabilidade da **equipe GRGD**, com homologação prevista em duas VMs Ubuntu e implantação da aplicação e do provedor de identidade sob responsabilidade da GRGD. **Versão 0.1.0: desenvolvimento e avaliação; ainda depende de homologação institucional.**
 
 **PRGD é a denominação provisória do sistema. O nome oficial ainda será definido.** A equipe responsável pelo sistema é a **GRGD**.
 
@@ -15,6 +15,14 @@ Em **27 de outubro de 2026**, o repositório foi migrado do espaço privado de *
 Essa transferência é o primeiro passo para levar o sistema à infraestrutura interna da ATI/PE. A importação do repositório não transfere o banco de dados nem representa a implantação nas VMs. A configuração do ambiente de homologação, do PostgreSQL, do HTTPS e do provedor OIDC integrado ao LDAP continua como próxima etapa, sujeita à configuração e homologação institucional.
 
 Veja o [roteiro de migração ao GitLab e implantação interna](docs/migracao-gitlab.md) e os [modelos de instalação e operação nas VMs](docs/instalacao-vm.md).
+
+## Infraestrutura e acesso previstos
+
+A homologação começará com **duas VMs Ubuntu de 4 GB de RAM cada**: uma para aplicação e identidade, outra para PostgreSQL. CPU, discos, versão Ubuntu e configuração final serão validados no template institucional. O acesso inicial será pela **rede interna e VPN**; após a conclusão do sistema, está prevista a publicação na internet para stakeholders, mediante alinhamento de segurança, capacidade e operação.
+
+**RPO e RTO ainda não foram definidos ou acordados.** A política de backup e restauração será alinhada com a administração PostgreSQL e a Infra. As responsabilidades de produção serão revistas antes da ampliação do uso.
+
+Consulte o [registro institucional de arquitetura e infraestrutura](docs/infraestrutura-institucional.md), referência interna das definições e pendências.
 
 ## O que esta versão já faz
 
@@ -40,7 +48,7 @@ Veja o [roteiro de migração ao GitLab e implantação interna](docs/migracao-g
 | Servidor            | Node.js 24 + Fastify 5     | Regras de acesso, cadastros e inscrições                           |
 | Banco               | PostgreSQL 18              | Dados persistentes, relações e transações                          |
 | Login institucional | OpenID Connect             | Conecta ao provedor interno; Authenticator e LDAP dependem da configuração homologada |
-| Instalação prevista | VM Linux + systemd + Nginx | Execução interna com HTTPS e serviço supervisionado                |
+| Instalação prevista | Duas VMs Ubuntu, 4 GB RAM cada | Aplicação/identidade e PostgreSQL separados; HTTPS, systemd e Nginx |
 
 É uma aplicação única com módulos separados. Não exige OpenShift nem Kubernetes. O código já está disponível no GitLab institucional da GRGD; a implantação e a operação na infraestrutura da ATI ainda estão em preparação. O modelo visual usa elementos institucionais como referência e ainda precisa de validação de marca e acessibilidade.
 
