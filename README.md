@@ -1,6 +1,8 @@
-# PRGD — Plataforma de Relacionamento do Governo Digital
+# PRGD — Plataforma de Relacionamento do Governo Digital (nome provisório)
 
-Base nova para a ATI/PE, preparada para desenvolvimento pela equipe da PRGD e instalação em máquinas virtuais pela equipe de infraestrutura. **Versão 0.1.0: desenvolvimento e avaliação; ainda depende de homologação institucional.**
+Sistema em desenvolvimento para a ATI/PE, sob responsabilidade da **equipe GRGD**, com instalação em máquinas virtuais a ser realizada pela equipe de infraestrutura. **Versão 0.1.0: desenvolvimento e avaliação; ainda depende de homologação institucional.**
+
+**PRGD é a denominação provisória do sistema. O nome oficial ainda será definido.** A equipe responsável pelo sistema é a **GRGD**.
 
 O gestor entra com sua identidade institucional, usa um vínculo aprovado com o órgão e inscreve colaboradores nos eventos. Cadastrar um colaborador **não** cria acesso ao sistema. A equipe GRGD acompanha os eventos e as inscrições.
 
@@ -113,7 +115,7 @@ docs/                   Arquitetura, operação e próximas entregas
 
 A equipe precisa homologar o login institucional, executar os testes em PostgreSQL nativo, testar restauração de backup e validar acesso entre órgãos, acessibilidade e privacidade. Não foram recebidos endereços, credenciais ou certificados internos da ATI. Esta entrega não publica o sistema na rede da instituição.
 
-Os componentes utilizados conservam suas próprias licenças. A licença e a titularidade do código da PRGD devem ser definidas pela instituição antes de qualquer distribuição pública.
+Os componentes utilizados conservam suas próprias licenças. A licença e a titularidade do código do sistema devem ser definidas pela instituição antes de qualquer distribuição pública.
 
 
 - [Órgãos reais, retirada dos fictícios e público dos eventos (migrações 008–010)](docs/orgaos-e-publico-eventos.md)
