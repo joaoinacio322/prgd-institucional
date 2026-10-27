@@ -1,3 +1,4 @@
+import { eventForAccess } from './event-presentation.js';
 import { eventEndSql, eventUpcomingSql, historicalRows } from './event-visibility.js';
 import { eventLifecycle } from './event-lifecycle.js';
 import { randomUUID } from 'node:crypto';
@@ -49,7 +50,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
     ).rows;
     return page(
       rows.map((e) => ({
-        ...e,
+        ...eventForAccess(e, isGrgd(ctx)),
         lifecycle: eventLifecycle({ ...e, ends_at: e.effective_ends_at }),
       })),
       p.limit,

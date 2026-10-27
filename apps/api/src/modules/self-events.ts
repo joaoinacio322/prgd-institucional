@@ -1,3 +1,4 @@
+import { eventForAccess } from './event-presentation.js';
 import { eventEndSql, eventUpcomingSql, ownEvent } from './event-visibility.js';
 import { eventLifecycle } from './event-lifecycle.js';
 import { randomUUID } from 'node:crypto';
@@ -55,7 +56,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       await db.query(
         `SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,e.location,e.capacity,e.status,e.audience,${eventEndSql} AS effective_ends_at,
       mr.id AS registration_id,mr.status AS registration_status,
-      p.full_name AS responsible_name,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
+      (SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
       FROM events e JOIN people p ON p.id=e.responsible_id
       LEFT JOIN LATERAL(SELECT r.id,r.status FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=e.id AND t.person_id=$4 ORDER BY r.created_at DESC,r.id DESC LIMIT 1) mr ON true WHERE e.status<>'draft' AND e.audience='all'
       AND ${eventUpcomingSql} AND e.title ILIKE $1 ORDER BY e.starts_at,e.id LIMIT $2 OFFSET $3`,
@@ -101,7 +102,10 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
         )
       ).rows[0] ?? null;
     return {
-      event: { ...e, lifecycle: eventLifecycle({ ...e, ends_at: e.effective_ends_at }) },
+      event: {
+        ...eventForAccess(e, staff),
+        lifecycle: eventLifecycle({ ...e, ends_at: e.effective_ends_at }),
+      },
       registration,
     };
   });

@@ -394,10 +394,12 @@ export default function EventArea({
                     {Math.max(0, e.capacity - e.occupied)} disponíveis de {e.capacity}
                   </dd>
                 </div>
-                <div>
-                  <dt>Responsável GRGD</dt>
-                  <dd>{e.responsible_name}</dd>
-                </div>
+                {e.responsible_name !== undefined && (
+                  <div>
+                    <dt>Responsável GRGD</dt>
+                    <dd>{e.responsible_name}</dd>
+                  </div>
+                )}
               </dl>
               <p className="field-help">Datas e horários de Pernambuco (Brasília).</p>
               <section className="personal-event-section">
