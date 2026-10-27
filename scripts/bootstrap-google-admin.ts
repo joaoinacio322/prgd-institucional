@@ -1,4 +1,4 @@
-/** Concessão única de primeiro administrador em homologação Render.
+/** Concessão única de primeiro administrador em homologação.
  * Nunca associa identidades por nome: usa a identidade Google previamente
  * autenticada e o e-mail verificado persistido pelo próprio fluxo OIDC.
  * Não cria pessoas, identidades nem organizações.
@@ -8,7 +8,7 @@ import type { Pool } from 'pg';
 
 export type BootstrapResult = 'created' | 'already';
 
-export async function bootstrapRenderAdmin(
+export async function bootstrapGoogleAdmin(
   db: Pool,
   email: string,
   organizationCode: string,
@@ -57,14 +57,18 @@ export async function bootstrapRenderAdmin(
       [normalizedEmail],
     );
     if (identities.rows.length !== 1)
-      throw Error('Não foi encontrada exatamente uma identidade Google ativa com o e-mail verificado informado. Entre com a conta correta antes de provisionar.');
+      throw Error(
+        'Não foi encontrada exatamente uma identidade Google ativa com o e-mail verificado informado. Entre com a conta correta antes de provisionar.',
+      );
 
     const organizations = await client.query(
       'SELECT id FROM organizations WHERE upper(code)=$1 AND active FOR SHARE',
       [normalizedCode],
     );
     if (organizations.rows.length !== 1)
-      throw Error('Órgão de referência não identificado de forma única e ativa pelo código informado.');
+      throw Error(
+        'Órgão de referência não identificado de forma única e ativa pelo código informado.',
+      );
 
     const personId = identities.rows[0].person_id as string;
     const organizationId = organizations.rows[0].id as string;
@@ -85,7 +89,7 @@ export async function bootstrapRenderAdmin(
         personId,
         membershipId,
         organizationId,
-        JSON.stringify({ method: 'render-one-time', identityId: identities.rows[0].identity_id }),
+        JSON.stringify({ method: 'operator-one-time', identityId: identities.rows[0].identity_id }),
       ],
     );
 

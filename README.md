@@ -30,9 +30,11 @@ O gestor entra com sua identidade institucional, usa um vínculo aprovado com o 
 | Login institucional | OpenID Connect             | Conecta ao provedor interno; Authenticator e LDAP dependem da configuração homologada |
 | Instalação prevista | VM Linux + systemd + Nginx | Execução interna com HTTPS e serviço supervisionado                |
 
-É uma aplicação única com módulos separados. Não exige OpenShift nem Kubernetes. O GitHub guarda o código; a operação prevista ocorre dentro da infraestrutura da ATI. O modelo visual usa elementos institucionais como referência e ainda precisa de validação de marca e acessibilidade.
+É uma aplicação única com módulos separados. Não exige OpenShift nem Kubernetes. O código está em preparação para o GitLab institucional; a operação prevista ocorre dentro da infraestrutura da ATI. O modelo visual usa elementos institucionais como referência e ainda precisa de validação de marca e acessibilidade.
 
 Repositório privado: [joaoinacio322/prgd-institucional](https://github.com/joaoinacio322/prgd-institucional).
+
+Veja o [roteiro de migração ao GitLab e implantação interna](docs/migracao-gitlab.md).
 
 ## Começar no computador de desenvolvimento
 

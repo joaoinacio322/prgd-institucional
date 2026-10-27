@@ -1,0 +1,19 @@
+stages:
+  - verificar
+
+verificar:
+  stage: verificar
+  image: node:24-bookworm
+  services:
+    - name: postgres:18
+      alias: postgres
+  variables:
+    POSTGRES_DB: prgd_test
+    POSTGRES_USER: postgres
+    # Senha apenas do serviço descartável de CI, sem acesso a ambientes institucionais.
+    POSTGRES_PASSWORD: somente-ci-descartavel
+    DATABASE_URL: postgresql://postgres:somente-ci-descartavel@postgres:5432/prgd_test
+  script:
+    - npm ci --include=dev
+    - npm run build
+    - npm run test:postgres
