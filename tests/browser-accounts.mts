@@ -670,6 +670,13 @@ try {
       .filter({ hasText: 'Encontro de Governo Digital' })
       .getByRole('button', { name: 'Ver evento' })
       .click();
+    await googlePage.getByRole('dialog').getByText('Responsável GRGD', { exact: true }).waitFor();
+    await googlePage
+      .getByRole('dialog')
+      .getByText('Período de inscrições', { exact: true })
+      .waitFor();
+    assert.ok(await googlePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await googlePage.screenshot({ path: output + '/evento-detalhes-mobile.png', fullPage: true });
     await googlePage
       .getByRole('button', { name: 'Confirmar minha inscrição', exact: true })
       .click();
@@ -687,6 +694,50 @@ try {
       )
     ).rows;
     assert.equal(registrationsBeforeProfileChange.length, 1);
+    // Evento encerrado sai da agenda e permanece no histórico, inclusive inscrição cancelada.
+    const beforeFinish = (
+      await pools.owner.query(
+        'SELECT starts_at,ends_at,registration_opens_at,registration_closes_at FROM events WHERE id=$1',
+        [ids.event],
+      )
+    ).rows[0];
+    await pools.owner.query(
+      "UPDATE events SET registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE id=$1",
+      [ids.event],
+    );
+    await googlePage.getByRole('button', { name: 'Eventos públicos', exact: true }).click();
+    await googlePage.getByText('Nenhum evento público disponível.', { exact: true }).waitFor();
+    await googlePage.getByRole('button', { name: 'Minhas inscrições', exact: true }).click();
+    await googlePage.getByLabel('Período dos eventos', { exact: true }).selectOption('past');
+    await googlePage.getByText('Evento encerrado', { exact: true }).waitFor();
+    await googlePage.getByRole('button', { name: 'Detalhes do evento', exact: true }).click();
+    await googlePage
+      .getByRole('dialog')
+      .getByText('Sua inscrição anterior foi cancelada.', { exact: true })
+      .waitFor();
+    assert.equal(
+      await googlePage
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Confirmar minha inscrição', exact: true })
+        .count(),
+      0,
+    );
+    await googlePage.screenshot({ path: output + '/evento-historico-mobile.png', fullPage: true });
+    await googlePage.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await googlePage.getByLabel('Período dos eventos', { exact: true }).selectOption('upcoming');
+    await googlePage
+      .getByText('Nenhuma inscrição encontrada com esses filtros.', { exact: true })
+      .waitFor();
+    await pools.owner.query(
+      'UPDATE events SET starts_at=$2,ends_at=$3,registration_opens_at=$4,registration_closes_at=$5 WHERE id=$1',
+      [
+        ids.event,
+        beforeFinish.starts_at,
+        beforeFinish.ends_at,
+        beforeFinish.registration_opens_at,
+        beforeFinish.registration_closes_at,
+      ],
+    );
     // Mesmo existindo eventos privados, a ausência de públicos exibe uma lista vazia.
     await pools.owner.query("UPDATE events SET audience='restricted' WHERE id=$1", [ids.event]);
     await googlePage.reload();

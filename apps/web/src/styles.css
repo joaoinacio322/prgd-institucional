@@ -2039,3 +2039,69 @@ tr:last-child td {
     gap: 6px;
   }
 }
+
+/* Consulta e histórico pessoal de eventos. */
+.participant-filters {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+.participant-filters label {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.participant-filters input,
+.participant-filters select {
+  width: 100%;
+}
+.participant-registration-heading {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: start;
+  flex-wrap: wrap;
+}
+.participant-registration-heading h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.participant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0;
+}
+.participant-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  margin: 16px 0;
+}
+.participant-event-details {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+.participant-event-details div {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.participant-event-details dt {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.participant-event-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  .participant-actions > button {
+    width: 100%;
+  }
+  .participant-filters {
+    align-items: stretch;
+  }
+}

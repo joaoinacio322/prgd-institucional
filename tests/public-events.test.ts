@@ -253,7 +253,7 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
       );
       assert.equal((await reserve(u, id)).statusCode, 200);
     });
-    await t.test('histórico comum não revela inscrições de eventos restritos', async () => {
+    await t.test('histórico pessoal inclui somente a própria inscrição restrita', async () => {
       const u = await user(),
         b = await save(u),
         id = await event({ audience: 'restricted' }),
@@ -267,12 +267,163 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
         'INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key)VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
         [reg, id, part, ids.aurora, ids.sectorA, ids.managerA, ids.membershipA, randomUUID()],
       );
-      assert.deepEqual((await call(u, '/api/minhas-inscricoes')).json().items, []);
+      assert.equal((await call(u, '/api/minhas-inscricoes')).json().items[0].id, reg);
+      assert.equal((await call(await user(), '/api/area-eventos/' + id)).statusCode, 404);
+      assert.equal((await call(u, '/api/area-eventos/' + id)).statusCode, 200);
       assert.equal(
         (await call(u, '/api/minhas-inscricoes/' + reg + '/cancelar', {})).statusCode,
-        404,
+        200,
       );
     });
+    await t.test(
+      'término retira evento da agenda e mantém somente histórico pessoal e gestão global',
+      async () => {
+        const u = await user(),
+          outsider = await user();
+        await save(u);
+        const title = 'Histórico ' + randomUUID(),
+          id = await event({ title });
+        const reg = (await reserve(u, id)).json().id;
+        await owner.query(
+          "UPDATE events SET registration_opens_at=now()-interval '5 hours', registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE id=$1",
+          [id],
+        );
+        for (const actor of [u, outsider, manager]) {
+          assert.deepEqual(
+            (await call(actor, '/api/area-eventos?q=' + encodeURIComponent(title))).json().items,
+            [],
+          );
+        }
+        assert.deepEqual(
+          (await call(manager, '/api/eventos?q=' + encodeURIComponent(title))).json().items,
+          [],
+        );
+        for (const actor of [admin, staff]) {
+          assert.equal(
+            (await call(actor, '/api/eventos?q=' + encodeURIComponent(title))).json().items[0].id,
+            id,
+          );
+          assert.equal((await call(actor, '/api/area-eventos/' + id)).statusCode, 200);
+        }
+        assert.equal((await call(outsider, '/api/area-eventos/' + id)).statusCode, 404);
+        assert.equal((await call(manager, '/api/area-eventos/' + id)).statusCode, 404);
+        assert.equal(
+          (await call(manager, '/api/eventos/' + id + '/minha-inscricao')).statusCode,
+          404,
+        );
+        const detail = (await call(u, '/api/area-eventos/' + id)).json();
+        assert.equal(detail.event.lifecycle, 'finished');
+        assert.equal(detail.registration.id, reg);
+        assert.equal(detail.registration.attendance_closed, true);
+        assert.equal((await call(u, '/api/minhas-inscricoes?period=past')).json().items[0].id, reg);
+        assert.deepEqual(
+          (await call(u, '/api/minhas-inscricoes?period=upcoming')).json().items,
+          [],
+        );
+        assert.equal((await call(u, '/api/minhas-inscricoes?period=invalid')).statusCode, 400);
+        assert.equal(
+          (await call(u, '/api/minhas-inscricoes/' + reg + '/cancelar', {})).statusCode,
+          409,
+        );
+        assert.equal((await reserve(outsider, id)).statusCode, 409);
+        assert.deepEqual((await call(manager, '/api/inscricoes?eventId=' + id)).json().items, []);
+        assert.equal((await call(staff, '/api/inscricoes?eventId=' + id)).json().items[0].id, reg);
+        assert.equal(
+          (await call(manager, '/api/presencas/acompanhamento?eventId=' + id)).statusCode,
+          404,
+        );
+        assert.equal(
+          (await call(manager, '/api/presencas/relatorio?eventId=' + id)).json().totals.total,
+          0,
+        );
+        assert.equal(
+          (await call(staff, '/api/presencas/relatorio?eventId=' + id)).json().totals.total,
+          1,
+        );
+        const csv = await call(manager, '/api/inscricoes/exportar', { eventId: id });
+        assert.equal(csv.statusCode, 200, csv.body);
+        assert.ok(!csv.body.includes(title));
+        // Gestor inscrito conserva somente sua própria linha histórica, sem dados dos colegas.
+        const managerPart = randomUUID(),
+          managerReg = randomUUID();
+        await owner.query(
+          'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email)VALUES($1,$2,$3,$4,$5)',
+          [managerPart, ids.managerA, ids.aurora, ids.sectorA, randomUUID() + '@teste.example'],
+        );
+        await owner.query(
+          'INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key)VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+          [
+            managerReg,
+            id,
+            managerPart,
+            ids.aurora,
+            ids.sectorA,
+            ids.managerA,
+            ids.membershipA,
+            randomUUID(),
+          ],
+        );
+        const ownHistory = (await call(manager, '/api/presencas/relatorio?eventId=' + id)).json();
+        assert.equal(ownHistory.totals.total, 1);
+        assert.equal(ownHistory.items[0].id, managerReg);
+        assert.equal(
+          (await call(manager, '/api/area-eventos/' + id)).json().registration.id,
+          managerReg,
+        );
+        assert.equal(
+          (await call(staff, '/api/presencas/relatorio?eventId=' + id)).json().totals.total,
+          2,
+        );
+        // Mudar de órgão ou perder vínculo não apaga o histórico do próprio inscrito.
+        await owner.query("UPDATE events SET audience='restricted' WHERE id=$1", [id]);
+        assert.equal((await call(u, '/api/area-eventos/' + id)).statusCode, 200);
+        assert.equal(
+          (await call(u, '/api/minhas-inscricoes/' + reg + '/presenca')).json().state,
+          'closed',
+        );
+        assert.equal(
+          (await call(outsider, '/api/minhas-inscricoes/' + reg + '/presenca')).statusCode,
+          404,
+        );
+      },
+    );
+    await t.test(
+      'eventos sem término usam fim do dia em Pernambuco e filtro precede paginação',
+      async () => {
+        const u = await user(),
+          prefix = 'Calendário ' + randomUUID();
+        for (let i = 0; i < 3; i++) {
+          const id = await event({ title: prefix + ' anterior ' + i });
+          await owner.query(
+            "UPDATE events SET registration_opens_at=now()-interval '5 days',registration_closes_at=now()-interval '4 days',starts_at=now()-interval '3 days' WHERE id=$1",
+            [id],
+          );
+          assert.equal((await call(u, '/api/area-eventos/' + id)).statusCode, 404);
+        }
+        const a = await event({ title: prefix + ' próximo A' }),
+          b = await event({ title: prefix + ' próximo B' });
+        const first = (
+          await call(u, '/api/area-eventos?limit=1&q=' + encodeURIComponent(prefix))
+        ).json();
+        assert.equal(first.items.length, 1);
+        assert.equal(first.nextOffset, 1);
+        const second = (
+          await call(u, '/api/area-eventos?limit=1&offset=1&q=' + encodeURIComponent(prefix))
+        ).json();
+        assert.equal(second.items.length, 1);
+        assert.equal(second.nextOffset, null);
+        assert.deepEqual(new Set([first.items[0].id, second.items[0].id]), new Set([a, b]));
+        // 23:59:59 Recife ainda é o dia do evento; 00:00 do dia seguinte encerra.
+        const sql =
+          'SELECT ' +
+          (await import('../apps/api/src/modules/event-visibility.js')).eventEndSql +
+          " AS end FROM (SELECT '2030-02-01T22:00:00-03:00'::timestamptz AS starts_at,NULL::timestamptz AS ends_at)e";
+        assert.equal(
+          new Date((await owner.query(sql)).rows[0].end).toISOString(),
+          '2030-02-02T03:00:00.000Z',
+        );
+      },
+    );
     await t.test('última vaga é compartilhada entre inscrições próprias e gerenciais', async () => {
       const u = await user();
       await save(u);

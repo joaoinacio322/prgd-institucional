@@ -138,3 +138,4 @@ Os componentes utilizados conservam suas próprias licenças. A licença e a tit
 - [Presença por código e relatório por evento, órgão e setor](docs/presenca-eventos.md)
 
 - [Ciclo dos eventos, acompanhamento e submenu Relatórios](docs/eventos-relatorios.md)
+- [Experiência do participante e visibilidade de eventos encerrados](docs/experiencia-participante-eventos.md)

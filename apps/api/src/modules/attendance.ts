@@ -1,3 +1,4 @@
+import { eventEndSql, eventUpcomingSql, historicalRows, ownEvent } from './event-visibility.js';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
@@ -29,7 +30,7 @@ const digest = (salt: string, code: string) =>
 const settingsFields = 'event_id,version,opens_at,closes_at,finalized_at,updated_at,code_mode';
 export const attendanceStatusSql = `CASE WHEN r.status='cancelled' THEN 'cancelled'
   WHEN a.registration_id IS NOT NULL THEN 'present'
-  WHEN ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR e.ends_at<=now() THEN 'absent'
+  WHEN ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now() THEN 'absent'
   ELSE 'pending' END`;
 const reportFilters = z.object({
   eventId: z.string().uuid().optional(),
@@ -47,7 +48,7 @@ const reportWhere = `WHERE ($1::boolean OR(r.organization_id=$2 AND($3::uuid IS 
  AND($4::uuid IS NULL OR r.event_id=$4) AND($5::uuid IS NULL OR r.organization_id=$5)
  AND($6::uuid IS NULL OR r.sector_id=$6)
  AND($7::text IS NULL OR (${attendanceStatusSql})=$7)
- AND(p.full_name ILIKE $8 OR t.work_email ILIKE $8 OR e.title ILIKE $8 OR t.job_title ILIKE $8)`;
+ AND ${historicalRows('$1', '$9')} AND(p.full_name ILIKE $8 OR t.work_email ILIKE $8 OR e.title ILIKE $8 OR t.job_title ILIKE $8)`;
 function reportParams(ctx: AccessContext, f: z.infer<typeof reportFilters>) {
   return [
     isGrgd(ctx),
@@ -58,12 +59,13 @@ function reportParams(ctx: AccessContext, f: z.infer<typeof reportFilters>) {
     f.sectorId ?? null,
     f.attendance ?? null,
     '%' + f.q.trim() + '%',
+    ctx.personId,
   ];
 }
 const reportSelect = `SELECT r.id,r.event_id,r.organization_id,r.sector_id,r.status,p.full_name AS participant_name,t.work_email,t.job_title,
  e.title AS event_title,o.name AS organization_name,s.name AS sector_name,
  a.confirmed_at,${attendanceStatusSql} AS attendance_status,
- (ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR e.ends_at<=now()) IS TRUE AS consolidated`;
+ (ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS consolidated`;
 
 /** Usa a inscrição histórica para identificar o titular; e-mail e órgão declarados não identificam login. */
 async function ownRegistration(
@@ -86,7 +88,7 @@ async function ownRegistration(
   }
   const r = (
     await client.query(
-      `SELECT r.*,e.title,e.status AS event_status,e.ends_at,e.audience,a.confirmed_at
+      `SELECT r.*,e.title,e.status AS event_status,${eventEndSql} AS ends_at,e.audience,a.confirmed_at
      FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN events e ON e.id=r.event_id
      LEFT JOIN event_attendances a ON a.registration_id=r.id
      WHERE r.id=$1 AND t.person_id=$2 ${lock ? 'FOR UPDATE OF r' : ''}`,
@@ -94,7 +96,7 @@ async function ownRegistration(
     )
   ).rows[0];
   ensure(r && r.event_status !== 'draft', 404, 'Inscrição não encontrada.');
-  if (r.audience !== 'all') {
+  if (lock && r.audience !== 'all') {
     // O acesso pelo QR pode começar sem contexto selecionado. Confere um vínculo
     // aprovado no escopo histórico, sem alterar o contexto de navegação da pessoa.
     const membership = (await membershipsFor(client, viewer.personId)).find(
@@ -251,8 +253,12 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       'Projeção do código restrita à equipe GRGD e administração PRGD.',
     );
     const id = idOf(req.params);
-    const e = (await db.query('SELECT id,title,status,ends_at FROM events WHERE id=$1', [id]))
-      .rows[0];
+    const e = (
+      await db.query(
+        `SELECT e.id,e.title,e.status,${eventEndSql} AS ends_at FROM events e WHERE e.id=$1`,
+        [id],
+      )
+    ).rows[0];
     ensure(e, 404, 'Evento não encontrado.');
     const s = (await db.query('SELECT * FROM event_attendance_settings WHERE event_id=$1', [id]))
       .rows[0];
@@ -442,8 +448,16 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       await db.query(
         `SELECT e.id,e.title,e.starts_at FROM events e WHERE e.title ILIKE $4
       AND($1::boolean OR EXISTS(SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))
-      ORDER BY e.starts_at DESC,e.id LIMIT $5 OFFSET $6`,
-        [isGrgd(ctx), ctx.organizationId, ctx.sectorId, '%' + f.q + '%', f.limit + 1, f.offset],
+      AND($1::boolean OR ${eventUpcomingSql} OR ${ownEvent('$7')}) ORDER BY e.starts_at DESC,e.id LIMIT $5 OFFSET $6`,
+        [
+          isGrgd(ctx),
+          ctx.organizationId,
+          ctx.sectorId,
+          '%' + f.q + '%',
+          f.limit + 1,
+          f.offset,
+          ctx.personId,
+        ],
       )
     ).rows;
     return page(rows, f.limit, f.offset);
@@ -453,16 +467,16 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
     // Inclui órgãos/setores inativados que constam do histórico, sem ampliar o escopo.
     const organizations = (
       await db.query(
-        `SELECT DISTINCT o.id,o.name FROM organizations o JOIN registrations r ON r.organization_id=o.id
-      WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3))) ORDER BY o.name,o.id`,
-        [isGrgd(ctx), ctx.organizationId, ctx.sectorId],
+        `SELECT DISTINCT o.id,o.name FROM organizations o JOIN registrations r ON r.organization_id=o.id JOIN participants t ON t.id=r.participant_id JOIN events e ON e.id=r.event_id
+      WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3))) AND ${historicalRows('$1', '$4')} ORDER BY o.name,o.id`,
+        [isGrgd(ctx), ctx.organizationId, ctx.sectorId, ctx.personId],
       )
     ).rows;
     const sectors = (
       await db.query(
-        `SELECT DISTINCT s.id,s.name,s.organization_id FROM sectors s JOIN registrations r ON r.sector_id=s.id
-      WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3))) ORDER BY s.name,s.id`,
-        [isGrgd(ctx), ctx.organizationId, ctx.sectorId],
+        `SELECT DISTINCT s.id,s.name,s.organization_id FROM sectors s JOIN registrations r ON r.sector_id=s.id JOIN participants t ON t.id=r.participant_id JOIN events e ON e.id=r.event_id
+      WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3))) AND ${historicalRows('$1', '$4')} ORDER BY s.name,s.id`,
+        [isGrgd(ctx), ctx.organizationId, ctx.sectorId, ctx.personId],
       )
     ).rows;
     return { organizations, sectors };
@@ -476,9 +490,9 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       f = z.object({ eventId: z.string().uuid() }).parse(req.query);
     const event = (
       await db.query(
-        `SELECT e.id,e.title,e.starts_at,e.ends_at,e.status,ats.opens_at,ats.closes_at,ats.finalized_at
-      FROM events e LEFT JOIN event_attendance_settings ats ON ats.event_id=e.id WHERE e.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$3 AND ($4::uuid IS NULL OR r.sector_id=$4)))`,
-        [f.eventId, isGrgd(ctx), ctx.organizationId, ctx.sectorId],
+        `SELECT e.id,e.title,e.starts_at,e.ends_at,${eventEndSql} AS effective_ends_at,e.status,ats.opens_at,ats.closes_at,ats.finalized_at
+      FROM events e LEFT JOIN event_attendance_settings ats ON ats.event_id=e.id WHERE e.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$3 AND ($4::uuid IS NULL OR r.sector_id=$4))) AND($2::boolean OR ${eventUpcomingSql} OR ${ownEvent('$5')})`,
+        [f.eventId, isGrgd(ctx), ctx.organizationId, ctx.sectorId, ctx.personId],
       )
     ).rows[0];
     ensure(event, 404, 'Evento não encontrado no seu acesso.');
@@ -489,7 +503,10 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       )
     ).rows[0];
     return {
-      event: { ...event, lifecycle: eventLifecycle(event) },
+      event: {
+        ...event,
+        lifecycle: eventLifecycle({ ...event, ends_at: event.effective_ends_at }),
+      },
       ...counts,
       percentage: counts.registered
         ? Math.round((counts.present * 1000) / counts.registered) / 10
@@ -498,7 +515,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
         ? 'unconfigured'
         : event.finalized_at ||
             new Date(event.closes_at).getTime() <= Date.now() ||
-            eventLifecycle(event) === 'finished'
+            eventLifecycle({ ...event, ends_at: event.effective_ends_at }) === 'finished'
           ? 'closed'
           : new Date(event.opens_at).getTime() > Date.now()
             ? 'waiting'
@@ -514,7 +531,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
       const rows = (
         await client.query(
-          `${reportSelect} ${reportFrom} ${reportWhere} ORDER BY e.starts_at DESC,p.full_name,r.id LIMIT $9 OFFSET $10`,
+          `${reportSelect} ${reportFrom} ${reportWhere} ORDER BY e.starts_at DESC,p.full_name,r.id LIMIT $10 OFFSET $11`,
           [...params, f.limit + 1, f.offset],
         )
       ).rows;
@@ -595,8 +612,8 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
                 await client.query(
                   `SELECT e.*,p.full_name AS responsible_name FROM events e
               JOIN people p ON p.id=e.responsible_id WHERE e.id=$1 AND ($2::boolean OR EXISTS(
-                SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$3 AND ($4::uuid IS NULL OR r.sector_id=$4)))`,
-                  [f.eventId, isGrgd(ctx), ctx.organizationId, ctx.sectorId],
+                SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$3 AND ($4::uuid IS NULL OR r.sector_id=$4))) AND($2::boolean OR ${eventUpcomingSql} OR ${ownEvent('$5')})`,
+                  [f.eventId, isGrgd(ctx), ctx.organizationId, ctx.sectorId, ctx.personId],
                 )
               ).rows[0]
             : null;

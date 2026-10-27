@@ -1,3 +1,4 @@
+import { eventUpcomingSql, historicalRows } from './event-visibility.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
@@ -49,7 +50,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
     const events = Number(
       (
         await db.query(
-          `SELECT count(*)FROM events e WHERE($1::boolean OR ${managerAudience('$2', '$3', '$4')})`,
+          `SELECT count(*)FROM events e WHERE($1::boolean OR ${managerAudience('$2', '$3', '$4')}) AND($1::boolean OR ${eventUpcomingSql})`,
           [staff, ctx.organizationId, ctx.sectorId, ctx.role],
         )
       ).rows[0].count,
@@ -57,8 +58,8 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
     const registrations = Number(
       (
         await db.query(
-          "SELECT count(*)FROM registrations r WHERE r.status='confirmed'AND($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))",
-          [staff, ctx.organizationId, ctx.sectorId],
+          `SELECT count(*)FROM registrations r JOIN events e ON e.id=r.event_id JOIN participants t ON t.id=r.participant_id WHERE r.status='confirmed'AND($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3))) AND ${historicalRows('$1', '$4')}`,
+          [staff, ctx.organizationId, ctx.sectorId, ctx.personId],
         )
       ).rows[0].count,
     );
