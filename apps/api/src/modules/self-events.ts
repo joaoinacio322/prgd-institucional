@@ -339,7 +339,10 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
         )
       ).rows[0];
       ensure(ref, 404, 'Inscrição não encontrada.');
-      await client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [ref.event_id]);
+      const event = (
+        await client.query('SELECT id,status FROM events WHERE id=$1 FOR UPDATE', [ref.event_id])
+      ).rows[0];
+      ensure(event && event.status !== 'draft', 404, 'Inscrição não encontrada.');
       const r = (
         await client.query(
           'SELECT r.* FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.id=$1 AND t.person_id=$2 FOR UPDATE OF r',

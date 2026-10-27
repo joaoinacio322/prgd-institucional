@@ -343,6 +343,37 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
         const csv = await call(manager, '/api/inscricoes/exportar', { eventId: id });
         assert.equal(csv.statusCode, 200, csv.body);
         assert.ok(!csv.body.includes(title));
+        // Gestor inscrito conserva somente sua própria linha histórica, sem dados dos colegas.
+        const managerPart = randomUUID(),
+          managerReg = randomUUID();
+        await owner.query(
+          'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email)VALUES($1,$2,$3,$4,$5)',
+          [managerPart, ids.managerA, ids.aurora, ids.sectorA, randomUUID() + '@teste.example'],
+        );
+        await owner.query(
+          'INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key)VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+          [
+            managerReg,
+            id,
+            managerPart,
+            ids.aurora,
+            ids.sectorA,
+            ids.managerA,
+            ids.membershipA,
+            randomUUID(),
+          ],
+        );
+        const ownHistory = (await call(manager, '/api/presencas/relatorio?eventId=' + id)).json();
+        assert.equal(ownHistory.totals.total, 1);
+        assert.equal(ownHistory.items[0].id, managerReg);
+        assert.equal(
+          (await call(manager, '/api/area-eventos/' + id)).json().registration.id,
+          managerReg,
+        );
+        assert.equal(
+          (await call(staff, '/api/presencas/relatorio?eventId=' + id)).json().totals.total,
+          2,
+        );
         // Mudar de órgão ou perder vínculo não apaga o histórico do próprio inscrito.
         await owner.query("UPDATE events SET audience='restricted' WHERE id=$1", [id]);
         assert.equal((await call(u, '/api/area-eventos/' + id)).statusCode, 200);

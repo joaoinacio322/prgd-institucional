@@ -253,8 +253,12 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       'Projeção do código restrita à equipe GRGD e administração PRGD.',
     );
     const id = idOf(req.params);
-    const e = (await db.query('SELECT id,title,status,ends_at FROM events WHERE id=$1', [id]))
-      .rows[0];
+    const e = (
+      await db.query(
+        `SELECT e.id,e.title,e.status,${eventEndSql} AS ends_at FROM events e WHERE e.id=$1`,
+        [id],
+      )
+    ).rows[0];
     ensure(e, 404, 'Evento não encontrado.');
     const s = (await db.query('SELECT * FROM event_attendance_settings WHERE event_id=$1', [id]))
       .rows[0];
@@ -486,7 +490,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       f = z.object({ eventId: z.string().uuid() }).parse(req.query);
     const event = (
       await db.query(
-        `SELECT e.id,e.title,e.starts_at,e.ends_at,e.status,ats.opens_at,ats.closes_at,ats.finalized_at
+        `SELECT e.id,e.title,e.starts_at,e.ends_at,${eventEndSql} AS effective_ends_at,e.status,ats.opens_at,ats.closes_at,ats.finalized_at
       FROM events e LEFT JOIN event_attendance_settings ats ON ats.event_id=e.id WHERE e.id=$1 AND ($2::boolean OR EXISTS(SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$3 AND ($4::uuid IS NULL OR r.sector_id=$4))) AND($2::boolean OR ${eventUpcomingSql} OR ${ownEvent('$5')})`,
         [f.eventId, isGrgd(ctx), ctx.organizationId, ctx.sectorId, ctx.personId],
       )
@@ -499,7 +503,10 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       )
     ).rows[0];
     return {
-      event: { ...event, lifecycle: eventLifecycle(event) },
+      event: {
+        ...event,
+        lifecycle: eventLifecycle({ ...event, ends_at: event.effective_ends_at }),
+      },
       ...counts,
       percentage: counts.registered
         ? Math.round((counts.present * 1000) / counts.registered) / 10
@@ -508,7 +515,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
         ? 'unconfigured'
         : event.finalized_at ||
             new Date(event.closes_at).getTime() <= Date.now() ||
-            eventLifecycle(event) === 'finished'
+            eventLifecycle({ ...event, ends_at: event.effective_ends_at }) === 'finished'
           ? 'closed'
           : new Date(event.opens_at).getTime() > Date.now()
             ? 'waiting'
