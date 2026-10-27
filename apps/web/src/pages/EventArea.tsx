@@ -220,7 +220,11 @@ export default function EventArea({
         {tab === 'mine' && (
           <label>
             Período dos eventos
-            <select value={period} onChange={(ev) => setPeriod(ev.target.value)}>
+            <select
+              aria-label="Período dos eventos"
+              value={period}
+              onChange={(ev) => setPeriod(ev.target.value)}
+            >
               <option value="all">Todos os períodos</option>
               <option value="upcoming">Próximos e em andamento</option>
               <option value="past">Eventos anteriores</option>
