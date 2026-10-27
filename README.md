@@ -12,18 +12,6 @@ Em **27 de outubro de 2026**, o repositório foi migrado do espaço privado de *
 
 Essa transferência é o primeiro passo para levar o sistema à infraestrutura interna da ATI/PE. A importação do repositório não transfere o banco de dados nem representa a implantação nas VMs. A configuração do ambiente de homologação, do PostgreSQL, do HTTPS e do provedor OIDC integrado ao LDAP continua como próxima etapa, sujeita à configuração e homologação institucional.
 
-### Fluxo de desenvolvimento durante a transição
-
-O [repositório privado no GitHub](https://github.com/joaoinacio322/prgd-institucional) permanece temporariamente como ambiente de desenvolvimento e revisão assistida. As versões aprovadas são encaminhadas ao GitLab institucional:
-
-1. Desenvolver, revisar e testar as alterações no GitHub.
-2. Atualizar o projeto no computador de desenvolvimento e validar o sistema localmente.
-3. Enviar os commits aprovados ao GitLab, respeitando as permissões e proteções institucionais.
-
-A sincronização é **manual**. Nos clones configurados para esse fluxo, `github` aponta para o GitHub e `origin` para o GitLab. Durante a transição, as alterações de código ficam concentradas no GitHub para evitar divergência entre os repositórios.
-
-Os arquivos locais de configuração e os bancos são administrados separadamente. Senhas, tokens, arquivos `.env` e dumps não devem ser versionados. O pipeline GitLab está preparado em `.gitlab-ci.yml`, mas sua execução depende de um runner institucional compatível.
-
 Veja o [roteiro de migração ao GitLab e implantação interna](docs/migracao-gitlab.md) e os [modelos de instalação e operação nas VMs](docs/instalacao-vm.md).
 
 ## O que esta versão já faz
