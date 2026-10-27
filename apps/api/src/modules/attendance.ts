@@ -1,3 +1,4 @@
+import { eventForAccess } from './event-presentation.js';
 import { eventEndSql, eventUpcomingSql, historicalRows, ownEvent } from './event-visibility.js';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -636,7 +637,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
             : null;
           return institutionalAttendanceReport({
             rows,
-            metadata,
+            metadata: metadata ? eventForAccess(metadata, isGrgd(ctx)) : null,
             emissionId,
             scope: isGrgd(ctx)
               ? 'Gestão PRGD/GRGD'

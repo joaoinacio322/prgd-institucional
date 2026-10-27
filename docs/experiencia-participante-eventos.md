@@ -2,7 +2,7 @@
 
 ## Agenda e detalhes
 
-A área de eventos públicos exibe somente eventos publicados e ainda não encerrados, em ordem de início. A busca é aplicada no servidor antes da paginação. Não há fallback para eventos restritos. Os detalhes consultam novamente a API e revalidam o acesso; mostram descrição completa, início/término, local, público, responsável, período de inscrições, vagas e a própria participação.
+A área de eventos públicos exibe somente eventos publicados e ainda não encerrados, em ordem de início. A busca é aplicada no servidor antes da paginação. Não há fallback para eventos restritos. Os detalhes consultam novamente a API e revalidam o acesso; mostram descrição completa, início/término, local, público, período de inscrições, vagas e a própria participação.
 
 As mensagens distinguem inscrições em breve, abertas, encerradas, vagas esgotadas, evento em andamento, encerrado e cancelado. Uma inscrição já confirmada não oferece nova inscrição. Perfil incompleto oferece acesso a Meu cadastro. Capacidade, prazo e duplicidade continuam validados em transação no servidor.
 
@@ -26,3 +26,7 @@ Presença registrada continua visível após o evento. Inscrição confirmada se
 ## Validação
 
 Testes cobrem eventos públicos/restritos, encerrados com e sem término explícito, limites do dia em Pernambuco, paginação, dados de terceiros, consulta direta, relatórios/exportação e preservação do histórico. O roteiro de navegador verifica detalhes e filtros no celular, inscrições/cancelamento e a retirada do evento encerrado da agenda. Sem migração de banco neste lote.
+
+## Informação interna de responsabilidade
+
+O nome e o identificador do responsável pelo evento são restritos à GRGD e ao administrador. Usuários comuns e gestores não recebem esses campos na API nem os veem nos detalhes ou relatórios imprimíveis. A criação/edição continua exclusiva da equipe autorizada.

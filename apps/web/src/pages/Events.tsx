@@ -291,7 +291,9 @@ export default function Events({ ctx }: { ctx: Context }) {
             {Boolean(selected.audience_job_titles?.length) && (
               <span>Cargos: {selected.audience_job_titles!.join(', ')}</span>
             )}
-            <span>Responsável GRGD: {selected.responsible_name}</span>
+            {staff && selected.responsible_name !== undefined && (
+              <span>Responsável GRGD: {selected.responsible_name}</span>
+            )}
             <span>Inscrições até {formatDate(selected.registration_closes_at)}</span>
             <span>{Math.max(0, selected.capacity - selected.occupied)} vagas disponíveis</span>
           </div>

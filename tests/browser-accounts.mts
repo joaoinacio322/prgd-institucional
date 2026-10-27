@@ -670,7 +670,10 @@ try {
       .filter({ hasText: 'Encontro de Governo Digital' })
       .getByRole('button', { name: 'Ver evento' })
       .click();
-    await googlePage.getByRole('dialog').getByText('Responsável GRGD', { exact: true }).waitFor();
+    assert.equal(
+      await googlePage.getByRole('dialog').getByText('Responsável GRGD', { exact: true }).count(),
+      0,
+    );
     await googlePage
       .getByRole('dialog')
       .getByText('Período de inscrições', { exact: true })

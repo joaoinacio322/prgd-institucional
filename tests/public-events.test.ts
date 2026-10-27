@@ -424,6 +424,48 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
         );
       },
     );
+    await t.test(
+      'responsável do evento é restrito a GRGD e admin na API e no relatório',
+      async () => {
+        const common = await user(),
+          title = 'Responsável privado ' + randomUUID(),
+          id = await event({ title });
+        const assertHidden = (event: any) => {
+          assert.ok(!Object.hasOwn(event, 'responsible_id'));
+          assert.ok(!Object.hasOwn(event, 'responsible_name'));
+        };
+        for (const actor of [common, manager]) {
+          assertHidden(
+            (await call(actor, '/api/area-eventos?q=' + encodeURIComponent(title))).json().items[0],
+          );
+          assertHidden((await call(actor, '/api/area-eventos/' + id)).json().event);
+        }
+        assertHidden(
+          (await call(manager, '/api/eventos?q=' + encodeURIComponent(title))).json().items[0],
+        );
+        for (const actor of [admin, staff]) {
+          assert.equal(
+            (await call(actor, '/api/area-eventos/' + id)).json().event.responsible_name,
+            (await owner.query('SELECT full_name FROM people WHERE id=$1', [ids.admin])).rows[0]
+              .full_name,
+          );
+          const internal = (await call(actor, '/api/eventos?q=' + encodeURIComponent(title))).json()
+            .items[0];
+          assert.equal(internal.responsible_id, ids.admin);
+          assert.ok(internal.responsible_name);
+        }
+        // Relatório gerencial acessível ao gestor mantém os demais dados do evento.
+        await save(common);
+        assert.equal((await reserve(common, id)).statusCode, 200);
+        const print = await call(manager, '/api/presencas/imprimir', { eventId: id });
+        assert.equal(print.statusCode, 200, print.body);
+        assert.ok(print.body.includes(title));
+        assert.ok(!print.body.includes('Responsável pelo evento'));
+        const internal = await call(staff, '/api/presencas/imprimir', { eventId: id });
+        assert.equal(internal.statusCode, 200, internal.body);
+        assert.ok(internal.body.includes('Responsável pelo evento'));
+      },
+    );
     await t.test('última vaga é compartilhada entre inscrições próprias e gerenciais', async () => {
       const u = await user();
       await save(u);

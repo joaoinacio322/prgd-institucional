@@ -68,7 +68,7 @@ export type Event = {
   occupied: number;
   status: string;
   audience: string;
-  responsible_name: string;
+  responsible_name?: string;
   audience_organizations?: string[];
   audience_sectors?: string[];
   audience_job_titles?: string[];
