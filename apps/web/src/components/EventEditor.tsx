@@ -214,7 +214,10 @@ export default function EventEditor({
                 required={!id}
                 defaultValue={dateInput(record?.ends_at ?? undefined)}
               />
-              <small>Informe o término para finalizar o evento automaticamente.</small>
+              <small>
+                Após o término, o evento sai da agenda dos participantes e fica no histórico dos
+                inscritos. Sem horário informado, será considerado o fim do dia em Pernambuco.
+              </small>
             </label>
             <div className="two-columns">
               <label>

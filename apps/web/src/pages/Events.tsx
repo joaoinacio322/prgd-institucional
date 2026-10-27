@@ -3,6 +3,7 @@ import { CalendarDays, MapPin, Users, Plus, ArrowRight, Clock } from 'lucide-rea
 import EventEditor from '../components/EventEditor';
 import AttendanceManager from '../components/AttendanceManager';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
+import { participantEventState } from '../components/participant-event-state';
 import { profileLabels } from '../components/AccessProfiles';
 import { api } from '../api';
 import type { Context, Event, Participant, Page } from '../types';
@@ -149,6 +150,7 @@ export default function Events({ ctx }: { ctx: Context }) {
   function openNow(event: Event) {
     const now = Date.now();
     return (
+      new Date(event.starts_at).getTime() > now &&
       event.status === 'open' &&
       new Date(event.registration_opens_at).getTime() <= now &&
       new Date(event.registration_closes_at).getTime() > now
@@ -188,11 +190,7 @@ export default function Events({ ctx }: { ctx: Context }) {
               <span
                 className={'badge ' + (openNow(e) && e.occupied < e.capacity ? 'green' : 'gray')}
               >
-                {openNow(e)
-                  ? e.occupied >= e.capacity
-                    ? 'Vagas preenchidas'
-                    : 'Inscrições abertas'
-                  : 'Inscrições indisponíveis'}
+                {participantEventState(e)}
               </span>
               <small className="event-audience-label">
                 {e.audience === 'all' ? 'Evento público' : 'Evento restrito'}

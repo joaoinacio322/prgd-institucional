@@ -1,10 +1,17 @@
+import { eventEndSql, eventUpcomingSql, ownEvent } from './event-visibility.js';
 import { eventLifecycle } from './event-lifecycle.js';
 import { randomUUID } from 'node:crypto';
 import { assertAttendanceCancellation } from './attendance-rules.js';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
-import { contextFor, isGrgd, assertScope, type AccessContext } from '../auth/access.js';
+import {
+  contextFor,
+  isGrgd,
+  assertScope,
+  membershipsFor,
+  type AccessContext,
+} from '../auth/access.js';
 import { candidateEligible, lockParticipantAccess, managerAudience } from './event-audience.js';
 import { current } from './catalogs.js';
 import { signedIn } from '../auth/signed-in.js';
@@ -46,18 +53,57 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       f = pagination.parse(req.query);
     const rows = (
       await db.query(
-        `SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,e.location,e.capacity,e.status,e.audience,
+        `SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,e.location,e.capacity,e.status,e.audience,${eventEndSql} AS effective_ends_at,
+      mr.id AS registration_id,mr.status AS registration_status,
       p.full_name AS responsible_name,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
-      FROM events e JOIN people p ON p.id=e.responsible_id WHERE e.status<>'draft' AND e.audience='all'
-      AND e.title ILIKE $1 ORDER BY e.starts_at DESC,e.id LIMIT $2 OFFSET $3`,
-        ['%' + f.q.trim() + '%', f.limit + 1, f.offset],
+      FROM events e JOIN people p ON p.id=e.responsible_id
+      LEFT JOIN LATERAL(SELECT r.id,r.status FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=e.id AND t.person_id=$4 ORDER BY r.created_at DESC,r.id DESC LIMIT 1) mr ON true WHERE e.status<>'draft' AND e.audience='all'
+      AND ${eventUpcomingSql} AND e.title ILIKE $1 ORDER BY e.starts_at,e.id LIMIT $2 OFFSET $3`,
+        ['%' + f.q.trim() + '%', f.limit + 1, f.offset, v.personId],
       )
     ).rows;
     return page(
-      rows.map((e) => ({ ...e, lifecycle: eventLifecycle(e) })),
+      rows.map((e) => ({
+        ...e,
+        lifecycle: eventLifecycle({ ...e, ends_at: e.effective_ends_at }),
+      })),
       f.limit,
       f.offset,
     );
+  });
+  app.get('/api/area-eventos/:id', async (req) => {
+    const v = await signedIn(db, req.cookies[SESSION_COOKIE]);
+    const id = z.object({ id: z.string().uuid() }).parse(req.params).id;
+    const staff = (await membershipsFor(db, v.personId)).some((m) =>
+      ['admin', 'grgd'].includes(m.role),
+    );
+    const e = (
+      await db.query(
+        `SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,
+        e.location,e.capacity,e.status,e.audience,p.full_name AS responsible_name,
+        ${eventEndSql} AS effective_ends_at,
+        (SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
+        FROM events e JOIN people p ON p.id=e.responsible_id WHERE e.id=$1 AND e.status<>'draft'
+        AND ($3::boolean OR (e.audience='all' AND ${eventUpcomingSql}) OR ${ownEvent('$2')})`,
+        [id, v.personId, staff],
+      )
+    ).rows[0];
+    ensure(e, 404, 'Evento não encontrado no seu acesso.');
+    const registration =
+      (
+        await db.query(
+          `SELECT r.id,r.status,r.created_at,a.confirmed_at AS attended_at,
+        (ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed
+        FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN events e ON e.id=r.event_id
+        LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
+        WHERE r.event_id=$1 AND t.person_id=$2 ORDER BY r.created_at DESC,r.id DESC LIMIT 1`,
+          [id, v.personId],
+        )
+      ).rows[0] ?? null;
+    return {
+      event: { ...e, lifecycle: eventLifecycle({ ...e, ends_at: e.effective_ends_at }) },
+      registration,
+    };
   });
   app.get('/api/eventos/:id/minha-inscricao', async (req) => {
     const ctx = await current(db, req),
@@ -67,8 +113,8 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
         .parse((req.params as { id: string }).id);
     const e = (
       await db.query(
-        `SELECT e.id FROM events e WHERE e.id=$1 AND e.status<>'draft' AND($2::boolean OR ${managerAudience('$3', '$4', '$5')})`,
-        [id, isGrgd(ctx), ctx.organizationId, ctx.sectorId, ctx.role],
+        `SELECT e.id FROM events e WHERE e.id=$1 AND e.status<>'draft' AND($2::boolean OR ${managerAudience('$3', '$4', '$5')}) AND($2::boolean OR ${eventUpcomingSql} OR ${ownEvent('$6')})`,
+        [id, isGrgd(ctx), ctx.organizationId, ctx.sectorId, ctx.role, ctx.personId],
       )
     ).rows[0];
     ensure(e, 404, 'Evento não encontrado no seu acesso.');
@@ -108,17 +154,30 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
   });
   app.get('/api/minhas-inscricoes', async (req) => {
     const v = await signedIn(db, req.cookies[SESSION_COOKIE]),
-      f = pagination.parse(req.query);
+      f = pagination
+        .extend({ period: z.enum(['all', 'upcoming', 'past']).default('all') })
+        .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT r.id,r.event_id,r.status,r.created_at,r.source,a.confirmed_at AS attended_at,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR e.ends_at<=now()) IS TRUE AS attendance_closed,e.title AS event_title,e.starts_at,e.location,
+        `SELECT r.id,r.event_id,r.status,r.created_at,r.source,a.confirmed_at AS attended_at,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed,e.title AS event_title,e.starts_at,e.ends_at,${eventEndSql} AS effective_ends_at,e.status AS event_status,e.audience,e.location,
       o.name AS organization_name,s.name AS sector_name FROM registrations r JOIN participants t ON t.id=r.participant_id
       JOIN events e ON e.id=r.event_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
-      WHERE t.person_id=$1 AND e.audience='all' AND e.status<>'draft' AND e.title ILIKE $2 ORDER BY r.created_at DESC,r.id DESC LIMIT $3 OFFSET $4`,
-        [v.personId, '%' + f.q.trim() + '%', f.limit + 1, f.offset],
+      WHERE t.person_id=$1 AND e.status<>'draft' AND e.title ILIKE $2 AND($5='all' OR ($5='upcoming' AND ${eventUpcomingSql}) OR ($5='past' AND NOT ${eventUpcomingSql})) ORDER BY r.created_at DESC,r.id DESC LIMIT $3 OFFSET $4`,
+        [v.personId, '%' + f.q.trim() + '%', f.limit + 1, f.offset, f.period],
       )
     ).rows;
-    return page(rows, f.limit, f.offset);
+    return page(
+      rows.map((e) => ({
+        ...e,
+        lifecycle: eventLifecycle({
+          status: e.event_status,
+          starts_at: e.starts_at,
+          ends_at: e.effective_ends_at,
+        }),
+      })),
+      f.limit,
+      f.offset,
+    );
   });
   for (const [path, publicOnly] of [
     ['/api/area-eventos/:id/inscricao', true],
@@ -275,12 +334,12 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       const v = await signedIn(client, req.cookies[SESSION_COOKIE], true);
       const ref = (
         await client.query(
-          "SELECT r.event_id FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN events e ON e.id=r.event_id WHERE r.id=$1 AND t.person_id=$2 AND e.audience='all' AND e.status<>'draft'",
+          "SELECT r.event_id FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN events e ON e.id=r.event_id WHERE r.id=$1 AND t.person_id=$2 AND e.status<>'draft'",
           [id, v.personId],
         )
       ).rows[0];
       ensure(ref, 404, 'Inscrição não encontrada.');
-      await eventFor(client, ref.event_id);
+      await client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [ref.event_id]);
       const r = (
         await client.query(
           'SELECT r.* FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.id=$1 AND t.person_id=$2 FOR UPDATE OF r',

@@ -501,10 +501,11 @@ void test('Presença por código, encerramento e relatório com escopo', async (
           (await call(commonUser, '/api/minhas-inscricoes'))
             .json()
             .items.some((r: any) => r.event_id === e.id),
-          false,
+          true,
         );
         await owner.query("UPDATE memberships SET status='revoked' WHERE person_id=$1", [u.id]);
-        assert.equal((await state(u, e.registrations[0])).statusCode, 403);
+        assert.equal((await state(u, e.registrations[0])).statusCode, 200);
+        assert.equal((await confirm(u, e.registrations[0])).statusCode, 403);
       },
     );
     await t.test(
@@ -760,7 +761,11 @@ void test('Presença por código, encerramento e relatório com escopo', async (
           (await call(staff, '/api/eventos/' + e.id + '/presenca/projecao')).json().code,
           null,
         );
-        const live = await call(manager, '/api/presencas/acompanhamento?eventId=' + e.id);
+        assert.equal(
+          (await call(manager, '/api/presencas/acompanhamento?eventId=' + e.id)).statusCode,
+          404,
+        );
+        const live = await call(staff, '/api/presencas/acompanhamento?eventId=' + e.id);
         assert.equal(live.statusCode, 200, live.body);
         assert.equal(live.json().event.lifecycle, 'finished');
         assert.equal(live.json().registered, 1);

@@ -1,3 +1,4 @@
+import { eventUpcomingSql, historicalRows } from './event-visibility.js';
 import { eventLifecycle } from './event-lifecycle.js';
 import { randomUUID } from 'node:crypto';
 import { assertAttendanceCancellation } from './attendance-rules.js';
@@ -34,7 +35,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
     const rows = (
       await db.query(
         `SELECT e.*,ARRAY(SELECT profile FROM event_profiles ep WHERE ep.event_id=e.id ORDER BY profile) AS eligible_profiles,p.full_name AS responsible_name,ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,ARRAY(SELECT j.job_title FROM event_job_titles j WHERE j.event_id=e.id ORDER BY j.job_title) AS audience_job_titles,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
- FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND e.title ILIKE $3 ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
+ FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND ($1::boolean OR ${eventUpcomingSql}) AND e.title ILIKE $3 ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
         [
           isGrgd(ctx),
           ctx.organizationId,
@@ -168,7 +169,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
       await db.query(
         `SELECT r.id,r.event_id,r.participant_id,r.organization_id,r.sector_id,r.status,r.created_at,r.cancelled_at,p.id AS person_id,p.full_name AS participant_name,t.work_email,o.name AS organization_name,s.name AS sector_name,e.title AS event_title,actor.full_name AS operator_name,a.confirmed_at AS attended_at,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR e.ends_at<=now()) IS TRUE AS attendance_closed
  FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id JOIN people actor ON actor.id=r.created_by LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
- WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))AND($4::uuid IS NULL OR r.event_id=$4)AND($5::text IS NULL OR r.status=$5)AND(p.full_name ILIKE $6 OR e.title ILIKE $6)ORDER BY r.created_at DESC,r.id DESC LIMIT $7 OFFSET $8`,
+ WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))AND($4::uuid IS NULL OR r.event_id=$4)AND($5::text IS NULL OR r.status=$5)AND ${historicalRows('$1', '$9')} AND(p.full_name ILIKE $6 OR e.title ILIKE $6)ORDER BY r.created_at DESC,r.id DESC LIMIT $7 OFFSET $8`,
         [
           isGrgd(ctx),
           ctx.organizationId,
@@ -178,6 +179,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
           '%' + p.q + '%',
           p.limit + 1,
           p.offset,
+          ctx.personId,
         ],
       )
     ).rows;
@@ -222,13 +224,14 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
         await client.query(
           `SELECT e.title,p.full_name,t.work_email,o.name AS organization_name,s.name AS sector_name,r.status,actor.full_name AS operator_name,r.created_at
  FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id JOIN people actor ON actor.id=r.created_by
- WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))AND($4::uuid IS NULL OR r.event_id=$4)AND($5::text IS NULL OR r.status=$5)ORDER BY e.title,p.full_name LIMIT 5001`,
+ WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))AND($4::uuid IS NULL OR r.event_id=$4)AND($5::text IS NULL OR r.status=$5) AND ${historicalRows('$1', '$6')} ORDER BY e.title,p.full_name LIMIT 5001`,
           [
             isGrgd(ctx),
             ctx.organizationId,
             ctx.sectorId,
             body.eventId ?? null,
             body.status ?? null,
+            ctx.personId,
           ],
         )
       ).rows;
