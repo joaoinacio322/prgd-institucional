@@ -4,6 +4,28 @@ Base nova para a ATI/PE, preparada para desenvolvimento pela equipe da PRGD e in
 
 O gestor entra com sua identidade institucional, usa um vínculo aprovado com o órgão e inscreve colaboradores nos eventos. Cadastrar um colaborador **não** cria acesso ao sistema. A equipe GRGD acompanha os eventos e as inscrições.
 
+## Migração para o repositório institucional da GRGD
+
+Em **27 de outubro de 2026**, o repositório foi migrado do espaço privado de **João Inácio no GitHub** para o **GitLab institucional de Pernambuco, no grupo GRGD**, preservando o código e seu histórico.
+
+**Repositório institucional privado:** [GRGD / prgd-institucional](https://gitlab.pe.gov.br/grgd/prgd-institucional).
+
+Essa transferência é o primeiro passo para levar o sistema à infraestrutura interna da ATI/PE. A importação do repositório não transfere o banco de dados nem representa a implantação nas VMs. A configuração do ambiente de homologação, do PostgreSQL, do HTTPS e do provedor OIDC integrado ao LDAP continua como próxima etapa, sujeita à configuração e homologação institucional.
+
+### Fluxo de desenvolvimento durante a transição
+
+O [repositório privado no GitHub](https://github.com/joaoinacio322/prgd-institucional) permanece temporariamente como ambiente de desenvolvimento e revisão assistida. As versões aprovadas são encaminhadas ao GitLab institucional:
+
+1. Desenvolver, revisar e testar as alterações no GitHub.
+2. Atualizar o projeto no computador de desenvolvimento e validar o sistema localmente.
+3. Enviar os commits aprovados ao GitLab, respeitando as permissões e proteções institucionais.
+
+A sincronização é **manual**. Nos clones configurados para esse fluxo, `github` aponta para o GitHub e `origin` para o GitLab. Durante a transição, as alterações de código ficam concentradas no GitHub para evitar divergência entre os repositórios.
+
+Os arquivos locais de configuração e os bancos são administrados separadamente. Senhas, tokens, arquivos `.env` e dumps não devem ser versionados. O pipeline GitLab está preparado em `.gitlab-ci.yml`, mas sua execução depende de um runner institucional compatível.
+
+Veja o [roteiro de migração ao GitLab e implantação interna](docs/migracao-gitlab.md) e os [modelos de instalação e operação nas VMs](docs/instalacao-vm.md).
+
 ## O que esta versão já faz
 
 - Cadastra órgãos, setores e colaboradores.
@@ -30,11 +52,7 @@ O gestor entra com sua identidade institucional, usa um vínculo aprovado com o 
 | Login institucional | OpenID Connect             | Conecta ao provedor interno; Authenticator e LDAP dependem da configuração homologada |
 | Instalação prevista | VM Linux + systemd + Nginx | Execução interna com HTTPS e serviço supervisionado                |
 
-É uma aplicação única com módulos separados. Não exige OpenShift nem Kubernetes. O código está em preparação para o GitLab institucional; a operação prevista ocorre dentro da infraestrutura da ATI. O modelo visual usa elementos institucionais como referência e ainda precisa de validação de marca e acessibilidade.
-
-Repositório privado: [joaoinacio322/prgd-institucional](https://github.com/joaoinacio322/prgd-institucional).
-
-Veja o [roteiro de migração ao GitLab e implantação interna](docs/migracao-gitlab.md).
+É uma aplicação única com módulos separados. Não exige OpenShift nem Kubernetes. O código já está disponível no GitLab institucional da GRGD; a implantação e a operação na infraestrutura da ATI ainda estão em preparação. O modelo visual usa elementos institucionais como referência e ainda precisa de validação de marca e acessibilidade.
 
 ## Começar no computador de desenvolvimento
 
