@@ -999,7 +999,9 @@ try {
   await navigateOrganization(page, 'Setores');
   await page.getByRole('heading', { name: 'Setores', exact: true }).waitFor();
   assert.equal(
-    await page.getByRole('button', { name: 'Setores', exact: true }).getAttribute('aria-current'),
+    await page
+      .getByRole('button', { name: 'Setores', exact: true, includeHidden: true })
+      .getAttribute('aria-current'),
     'page',
   );
   assert.match(await page.getByLabel('Localização atual').innerText(), /Órgãos/);
