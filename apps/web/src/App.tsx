@@ -1,13 +1,11 @@
+import BrandLogo from './components/BrandLogo';
 import { useEffect, useState } from 'react';
 import {
   CalendarDays,
   Users,
-  Building2,
   ClipboardList,
   ShieldCheck,
   LogOut,
-  Menu,
-  X,
   ArrowRight,
   Info,
 } from 'lucide-react';
@@ -34,6 +32,7 @@ import {
   clearAttendanceDestination,
 } from './components/attendance-destination';
 import NsiManagers from './pages/NsiManagers';
+import WorkspaceLayout from './components/WorkspaceLayout';
 import SidebarNavigation, { navigationLocation } from './components/SidebarNavigation';
 function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) => void }) {
   const [summary, setSummary] = useState<{
@@ -119,12 +118,8 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
     [view, setView] = useState('overview'),
-    [accessExpanded, setAccessExpanded] = useState(false),
-    [organizationsExpanded, setOrganizationsExpanded] = useState(false),
-    [eventsExpanded, setEventsExpanded] = useState(false),
     [error, setError] = useState(''),
-    [loading, setLoading] = useState(true),
-    [mobile, setMobile] = useState(false);
+    [loading, setLoading] = useState(true);
   async function reload() {
     setLoading(true);
     setError('');
@@ -148,9 +143,6 @@ export default function App() {
     function accessChanged() {
       setCtx(null);
       setView('overview');
-      setAccessExpanded(false);
-      setOrganizationsExpanded(false);
-      setEventsExpanded(false);
       void reload();
     }
     window.addEventListener('prgd:access-changed', accessChanged);
@@ -169,9 +161,6 @@ export default function App() {
     try {
       await api('/auth/logout', {});
       setView('overview');
-      setAccessExpanded(false);
-      setOrganizationsExpanded(false);
-      setEventsExpanded(false);
       await reload();
     } catch (e) {
       setError((e as Error).message);
@@ -181,20 +170,13 @@ export default function App() {
     try {
       await api('/api/context', { membershipId });
       setView('overview');
-      setAccessExpanded(false);
-      setOrganizationsExpanded(false);
-      setEventsExpanded(false);
       await reload();
     } catch (e) {
       setError((e as Error).message);
     }
   }
   function navigate(value: string) {
-    if (navigationLocation(value).group === 'Eventos') setEventsExpanded(true);
-    if (navigationLocation(value).group === 'Acessos e segurança') setAccessExpanded(true);
-    if (navigationLocation(value).group === 'Órgãos') setOrganizationsExpanded(true);
     setView(value);
-    setMobile(false);
   }
   const currentLocation = navigationLocation(view);
   function leaveAttendance() {
@@ -231,9 +213,7 @@ export default function App() {
       <GovernmentBar />
       {loading ? (
         <div className="loading">
-          <div className="logo">
-            P<span>•</span>
-          </div>
+          <BrandLogo />
           <p>Carregando o ambiente institucional…</p>
         </div>
       ) : !session ? (
@@ -281,190 +261,121 @@ export default function App() {
           )}
         </CommonWorkspace>
       ) : (
-        <div className="app-shell">
-          <aside
-            id="workspace-sidebar"
-            className={'sidebar ' + (mobile ? 'open' : '')}
-            aria-label="Menu lateral"
-            tabIndex={0}
-          >
-            <a
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('overview');
-              }}
-              className="brand"
-            >
-              <span className="logo small">
-                P<span>•</span>
-              </span>
-              <div>
-                <strong>PRGD</strong>
-                <small>Governo Digital</small>
-              </div>
-            </a>
-            <button
-              className="mobile-close icon"
-              aria-label="Fechar menu"
-              onClick={() => setMobile(false)}
-            >
-              <X />
-            </button>
-            <div className="workspace">
-              <Building2 size={21} />
+        <WorkspaceLayout
+          navigate={navigate}
+          renderNavigation={(go) => (
+            <SidebarNavigation role={ctx.role} view={view} onNavigate={go} />
+          )}
+          account={
+            <div className="user-menu">
               <span>
-                <strong>{ctx.organizationName}</strong>
+                <strong>{ctx.name}</strong>
                 <small>{roleLabel[ctx.role]}</small>
               </span>
-            </div>
-            <div className="nav-label">ESPAÇO DE TRABALHO</div>
-            <SidebarNavigation
-              role={ctx.role}
-              view={view}
-              expanded={accessExpanded}
-              onToggle={() => setAccessExpanded((value) => !value)}
-              organizationsExpanded={organizationsExpanded}
-              onToggleOrganizations={() => setOrganizationsExpanded((value) => !value)}
-              eventsExpanded={eventsExpanded}
-              onToggleEvents={() => setEventsExpanded((value) => !value)}
-              onNavigate={navigate}
-            />
-            <div className="sidebar-footer">
-              <ShieldCheck size={20} />
-              <span>
-                Permissões por vínculo
-                <br />
-                Histórico preservado
-              </span>
-            </div>
-          </aside>
-          {mobile && <div className="overlay" onClick={() => setMobile(false)} />}
-          <div className="content-shell">
-            <header className="app-header">
-              <button
-                className="menu-toggle icon"
-                aria-label="Abrir menu"
-                aria-expanded={mobile}
-                aria-controls="workspace-sidebar"
-                onClick={() => setMobile(true)}
-              >
-                <Menu />
+              <button className="icon" onClick={logout} aria-label="Sair do sistema">
+                <LogOut size={18} />
               </button>
-              <span className="breadcrumb" aria-label="Localização atual">
-                <span className="breadcrumb-path">
-                  {ctx.role === 'manager' ? 'Painel do Órgão' : 'Painel Gerencial'}
-                  <span aria-hidden="true">/</span>
-                  {currentLocation.group && (
-                    <>
-                      {currentLocation.group}
-                      <span aria-hidden="true">/</span>
-                    </>
-                  )}
-                </span>
-                <span
-                  className="breadcrumb-current"
-                  aria-current="page"
-                  title={currentLocation.name}
-                >
-                  {currentLocation.name}
-                </span>
-              </span>
-              <div className="user-menu">
-                <span>
-                  <strong>{ctx.name}</strong>
-                  <small>{roleLabel[ctx.role]}</small>
-                </span>
-                <button className="icon" onClick={logout} aria-label="Sair do sistema">
-                  <LogOut size={18} />
-                </button>
-              </div>
-            </header>
-            {session.authMode === 'development' && (
-              <div className="development-banner">
-                <Info size={15} />
-                Desenvolvimento local · dados fictícios · identidade institucional ainda não
-                conectada
-              </div>
-            )}
-            <main className="main-content">
-              <div className="context-line">
-                <ShieldCheck size={16} />
-                <span>
-                  {ctx.organizationName}
-                  {ctx.sectorId ? ' · Acesso delegado a um setor' : ''}
-                </span>
-                {session.memberships.length > 1 && (
-                  <select
-                    aria-label="Alterar vínculo institucional"
-                    value={ctx.membershipId}
-                    onChange={(e) => choose(e.target.value)}
-                  >
-                    {session.memberships.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.organization_name} · {roleLabel[m.role]}
-                      </option>
-                    ))}
-                  </select>
+            </div>
+          }
+        >
+          {session.authMode === 'development' && (
+            <div className="development-banner">
+              <Info size={15} />
+              Desenvolvimento local · dados fictícios · identidade institucional ainda não conectada
+            </div>
+          )}
+          <main className="main-content">
+            <nav className="breadcrumb page-breadcrumb" aria-label="Localização atual">
+              <span className="breadcrumb-path">
+                {ctx.role === 'manager' ? 'Painel do Órgão' : 'Painel Gerencial'}
+                <span aria-hidden="true">/</span>
+                {currentLocation.group && (
+                  <>
+                    {currentLocation.group}
+                    <span aria-hidden="true">/</span>
+                  </>
                 )}
-              </div>
-              <ErrorNotice message={error} />
-              {view === 'overview' ? (
-                <Overview key={ctx.membershipId} ctx={ctx} navigate={navigate} />
-              ) : view === 'eventos' ? (
-                <Events key={ctx.membershipId} ctx={ctx} />
-              ) : view === 'revisoes' ? (
-                <CatalogRevisions key={ctx.membershipId} ctx={ctx} />
-              ) : view === 'relatorios' ? (
-                <AttendanceReport key={ctx.membershipId} />
-              ) : view === 'inscricoes' ? (
-                <Registrations key={ctx.membershipId} ctx={ctx} />
-              ) : view === 'contas' ? (
-                <Accounts
-                  key={ctx.membershipId}
-                  ctx={ctx}
-                  personId={ctx.personId}
-                  authMode={session.authMode}
-                  onMemberships={() => navigate('vinculos')}
-                />
-              ) : view === 'cadastro' ? (
-                <MyRegistration key={ctx.personId} onRefreshAccess={reload} />
-              ) : view === 'gestores-nsi' ? (
-                <NsiManagers
-                  key={ctx.membershipId}
-                  authMode={session.authMode}
-                  role={ctx.role}
-                  onManage={() => navigate('contas')}
-                />
-              ) : view === 'colaboradores' ? (
-                <Collaborators key={ctx.membershipId} ctx={ctx} authMode={session.authMode} />
-              ) : view === 'sessoes' ? (
-                <Sessions
-                  key={ctx.membershipId}
-                  authMode={session.authMode}
-                  onCurrentEnded={reload}
-                />
-              ) : view === 'vinculos' || view === 'auditoria' ? (
-                <Governance
-                  key={view + ctx.membershipId}
-                  kind={view}
-                  personId={ctx.personId}
-                  authMode={session.authMode}
-                />
-              ) : (
-                <Catalogs
-                  key={view + ctx.membershipId}
-                  kind={view as 'orgaos' | 'setores'}
-                  ctx={ctx}
-                />
+              </span>
+              <span className="breadcrumb-current" aria-current="page">
+                {currentLocation.name}
+              </span>
+            </nav>
+            <div className="context-line">
+              <ShieldCheck size={16} />
+              <span>
+                {ctx.organizationName}
+                {ctx.sectorId ? ' · Acesso delegado a um setor' : ''}
+              </span>
+              {session.memberships.length > 1 && (
+                <select
+                  aria-label="Alterar vínculo institucional"
+                  value={ctx.membershipId}
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  {session.memberships.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.organization_name} · {roleLabel[m.role]}
+                    </option>
+                  ))}
+                </select>
               )}
-              <footer className="page-footer">
-                <span>PRGD · Plataforma de Relacionamento do Governo Digital</span>
-                <span>ATI/PE · v0.1.0</span>
-              </footer>
-            </main>
-          </div>
-        </div>
+            </div>
+            <ErrorNotice message={error} />
+            {view === 'overview' ? (
+              <Overview key={ctx.membershipId} ctx={ctx} navigate={navigate} />
+            ) : view === 'eventos' ? (
+              <Events key={ctx.membershipId} ctx={ctx} />
+            ) : view === 'revisoes' ? (
+              <CatalogRevisions key={ctx.membershipId} ctx={ctx} />
+            ) : view === 'relatorios' ? (
+              <AttendanceReport key={ctx.membershipId} />
+            ) : view === 'inscricoes' ? (
+              <Registrations key={ctx.membershipId} ctx={ctx} />
+            ) : view === 'contas' ? (
+              <Accounts
+                key={ctx.membershipId}
+                ctx={ctx}
+                personId={ctx.personId}
+                authMode={session.authMode}
+                onMemberships={() => navigate('vinculos')}
+              />
+            ) : view === 'cadastro' ? (
+              <MyRegistration key={ctx.personId} onRefreshAccess={reload} />
+            ) : view === 'gestores-nsi' ? (
+              <NsiManagers
+                key={ctx.membershipId}
+                authMode={session.authMode}
+                role={ctx.role}
+                onManage={() => navigate('contas')}
+              />
+            ) : view === 'colaboradores' ? (
+              <Collaborators key={ctx.membershipId} ctx={ctx} authMode={session.authMode} />
+            ) : view === 'sessoes' ? (
+              <Sessions
+                key={ctx.membershipId}
+                authMode={session.authMode}
+                onCurrentEnded={reload}
+              />
+            ) : view === 'vinculos' || view === 'auditoria' ? (
+              <Governance
+                key={view + ctx.membershipId}
+                kind={view}
+                personId={ctx.personId}
+                authMode={session.authMode}
+              />
+            ) : (
+              <Catalogs
+                key={view + ctx.membershipId}
+                kind={view as 'orgaos' | 'setores'}
+                ctx={ctx}
+              />
+            )}
+            <footer className="page-footer">
+              <span>PRGD · Plataforma de Relacionamento do Governo Digital</span>
+              <span>ATI/PE · v0.1.0</span>
+            </footer>
+          </main>
+        </WorkspaceLayout>
       )}
     </>
   );

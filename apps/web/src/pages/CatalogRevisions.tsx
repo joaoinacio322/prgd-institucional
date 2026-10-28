@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { Context } from '../types';
@@ -72,27 +73,35 @@ export default function CatalogRevisions({ ctx }: { ctx: Context }) {
       <Success message={success} />
       <ErrorNotice message={listing.error} />
       <div className="panel">
-        <div className="toolbar">
-          <input
-            type="search"
-            aria-label="Buscar revisões cadastrais"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Nome do cadastro ou órgão"
-          />
-          <select
-            aria-label="Situação das revisões"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            {Object.entries(statusLabels).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-            <option value="all">Todas</option>
-          </select>
-        </div>
+        <PageFilters>
+          <div className="toolbar">
+            <label>
+              Buscar revisão
+              <input
+                type="search"
+                aria-label="Buscar revisões cadastrais"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Nome do cadastro ou órgão"
+              />
+            </label>
+            <label>
+              Situação
+              <select
+                aria-label="Situação das revisões"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                {Object.entries(statusLabels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+                <option value="all">Todas</option>
+              </select>
+            </label>
+          </div>
+        </PageFilters>
         <div className="table-scroll">
           <table>
             <thead>

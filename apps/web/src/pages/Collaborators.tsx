@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { api, catalogItems } from '../api';
@@ -89,109 +90,111 @@ export default function Collaborators({
       <ErrorNotice
         message={!create && !jobPerson && !permissionPerson ? error || result.error : ''}
       />
-      <section className="panel membership-filters" aria-label="Filtros dos colaboradores">
-        <div className="collaborator-filters">
-          <label>
-            Buscar colaborador
-            <input
-              aria-label="Buscar cadastros"
-              type="search"
-              value={q}
-              maxLength={100}
-              placeholder="Nome ou e-mail de trabalho"
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </label>
-          <label>
-            Órgão
-            <select
-              aria-label="Filtrar colaboradores por órgão"
-              value={orgFilter}
-              onChange={(e) => {
-                setOrgFilter(e.target.value);
-                setSectorFilter('');
-              }}
-            >
-              <option value="">{staff ? 'Todos os órgãos' : 'Todo o meu acesso'}</option>
-              {orgs.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.code} · {o.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Setor
-            <select
-              aria-label="Filtrar colaboradores por setor"
-              value={sectorFilter}
-              onChange={(e) => setSectorFilter(e.target.value)}
-            >
-              <option value="">Todos os setores do filtro</option>
-              {sectors
-                .filter((s) => !orgFilter || s.organization_id === orgFilter)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                    {!orgFilter ? ' · ' + s.organization_name : ''}
+      <PageFilters>
+        <section className="panel membership-filters" aria-label="Filtros dos colaboradores">
+          <div className="collaborator-filters">
+            <label>
+              Buscar colaborador
+              <input
+                aria-label="Buscar cadastros"
+                type="search"
+                value={q}
+                maxLength={100}
+                placeholder="Nome ou e-mail de trabalho"
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </label>
+            <label>
+              Órgão
+              <select
+                aria-label="Filtrar colaboradores por órgão"
+                value={orgFilter}
+                onChange={(e) => {
+                  setOrgFilter(e.target.value);
+                  setSectorFilter('');
+                }}
+              >
+                <option value="">{staff ? 'Todos os órgãos' : 'Todo o meu acesso'}</option>
+                {orgs.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.code} · {o.name}
                   </option>
                 ))}
-            </select>
-          </label>
-          <label>
-            Cargo
-            <input
-              aria-label="Filtrar colaboradores por cargo"
-              value={job}
-              maxLength={120}
-              placeholder="Digite parte do cargo"
-              onChange={(e) => setJob(e.target.value)}
-            />
-          </label>
-          <label>
-            Acesso ao sistema
-            <select
-              aria-label="Acesso ao sistema"
-              value={access}
-              onChange={(e) => setAccess(e.target.value)}
-            >
-              <option value="">Todas as situações</option>
-              <option value="enabled">Com acesso ao sistema</option>
-              <option value="no_access">Sem acesso ao sistema</option>
-              <option value="no_account">Sem conta de acesso</option>
-              <option value="blocked">Conta bloqueada</option>
-              <option value="unavailable">Cadastro ou identidade indisponível</option>
-            </select>
-          </label>
-          <label>
-            Tipo de acesso
-            <select
-              aria-label="Tipo de acesso"
-              value={profile}
-              onChange={(e) => setProfile(e.target.value)}
-            >
-              <option value="">Todos os perfis válidos</option>
-              {Object.entries(profileLabels).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="membership-actions">
-          <button className="text-button" onClick={clearFilters}>
-            Limpar filtros
-          </button>
-          <button className="text-button" onClick={() => setRevision((v) => v + 1)}>
-            Atualizar colaboradores
-          </button>
-        </div>
-        <p className="field-help">
-          O tipo de acesso considera os vínculos aprovados e válidos neste momento. Cargo e lotação,
-          por si só, não concedem permissões.
-        </p>
-      </section>
+              </select>
+            </label>
+            <label>
+              Setor
+              <select
+                aria-label="Filtrar colaboradores por setor"
+                value={sectorFilter}
+                onChange={(e) => setSectorFilter(e.target.value)}
+              >
+                <option value="">Todos os setores do filtro</option>
+                {sectors
+                  .filter((s) => !orgFilter || s.organization_id === orgFilter)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                      {!orgFilter ? ' · ' + s.organization_name : ''}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Cargo
+              <input
+                aria-label="Filtrar colaboradores por cargo"
+                value={job}
+                maxLength={120}
+                placeholder="Digite parte do cargo"
+                onChange={(e) => setJob(e.target.value)}
+              />
+            </label>
+            <label>
+              Acesso ao sistema
+              <select
+                aria-label="Acesso ao sistema"
+                value={access}
+                onChange={(e) => setAccess(e.target.value)}
+              >
+                <option value="">Todas as situações</option>
+                <option value="enabled">Com acesso ao sistema</option>
+                <option value="no_access">Sem acesso ao sistema</option>
+                <option value="no_account">Sem conta de acesso</option>
+                <option value="blocked">Conta bloqueada</option>
+                <option value="unavailable">Cadastro ou identidade indisponível</option>
+              </select>
+            </label>
+            <label>
+              Tipo de acesso
+              <select
+                aria-label="Tipo de acesso"
+                value={profile}
+                onChange={(e) => setProfile(e.target.value)}
+              >
+                <option value="">Todos os perfis válidos</option>
+                {Object.entries(profileLabels).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="membership-actions">
+            <button className="text-button" onClick={clearFilters}>
+              Limpar filtros
+            </button>
+            <button className="text-button" onClick={() => setRevision((v) => v + 1)}>
+              Atualizar colaboradores
+            </button>
+          </div>
+          <p className="field-help">
+            O tipo de acesso considera os vínculos aprovados e válidos neste momento. Cargo e
+            lotação, por si só, não concedem permissões.
+          </p>
+        </section>
+      </PageFilters>
       <div className="panel table-scroll" aria-busy={result.loading}>
         <table>
           <thead>

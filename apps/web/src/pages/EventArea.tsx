@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ArrowRight, MapPin, Clock, Users } from 'lucide-react';
 import { api, ApiError } from '../api';
@@ -206,32 +207,34 @@ export default function EventArea({
         message={selected || cancel ? '' : error || (tab === 'events' ? events.error : mine.error)}
       />
       <Success message={success} />
-      <div className="participant-filters">
-        <label>
-          Buscar evento
-          <input
-            type="search"
-            value={search}
-            maxLength={100}
-            onChange={(ev) => setSearch(ev.target.value)}
-            placeholder="Digite o nome do evento"
-          />
-        </label>
-        {tab === 'mine' && (
+      <PageFilters>
+        <div className="participant-filters">
           <label>
-            Período dos eventos
-            <select
-              aria-label="Período dos eventos"
-              value={period}
-              onChange={(ev) => setPeriod(ev.target.value)}
-            >
-              <option value="all">Todos os períodos</option>
-              <option value="upcoming">Próximos e em andamento</option>
-              <option value="past">Eventos anteriores</option>
-            </select>
+            Buscar evento
+            <input
+              type="search"
+              value={search}
+              maxLength={100}
+              onChange={(ev) => setSearch(ev.target.value)}
+              placeholder="Digite o nome do evento"
+            />
           </label>
-        )}
-      </div>
+          {tab === 'mine' && (
+            <label>
+              Período dos eventos
+              <select
+                aria-label="Período dos eventos"
+                value={period}
+                onChange={(ev) => setPeriod(ev.target.value)}
+              >
+                <option value="all">Todos os períodos</option>
+                <option value="upcoming">Próximos e em andamento</option>
+                <option value="past">Eventos anteriores</option>
+              </select>
+            </label>
+          )}
+        </div>
+      </PageFilters>
       {tab === 'events' ? (
         <>
           <div className="event-grid">

@@ -1,4 +1,4 @@
-import { useRef, useEffect, type ReactNode, type FormEvent } from 'react';
+import { useRef, useEffect, useState, type ReactNode, type FormEvent } from 'react';
 import { X, AlertCircle, CheckCircle2, Sun, Moon, Plus, Minus } from 'lucide-react';
 export const roleLabel = {
   admin: 'Administrador PRGD',
@@ -6,6 +6,7 @@ export const roleLabel = {
   manager: 'Gestor do órgão',
 };
 export function GovernmentBar() {
+  const [dark, setDark] = useState(() => localStorage.getItem('prgd-theme') === 'dark');
   function font(delta: number) {
     const current = Number(document.documentElement.dataset.font || '100');
     const size = delta === 0 ? 100 : Math.max(90, Math.min(125, current + delta));
@@ -13,9 +14,10 @@ export function GovernmentBar() {
     document.documentElement.style.fontSize = size + '%';
   }
   function theme() {
-    const dark = document.documentElement.dataset.theme !== 'dark';
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    localStorage.setItem('prgd-theme', dark ? 'dark' : 'light');
+    const next = !dark;
+    setDark(next);
+    document.documentElement.dataset.theme = next ? 'dark' : 'light';
+    localStorage.setItem('prgd-theme', next ? 'dark' : 'light');
   }
   return (
     <header className="government-bar">
@@ -33,8 +35,13 @@ export function GovernmentBar() {
         <button aria-label="Aumentar tamanho da fonte" onClick={() => font(5)}>
           A<Plus size={12} />
         </button>
-        <button aria-label="Alternar tema" onClick={theme}>
-          <Moon size={15} />
+        <button
+          aria-label="Alternar tema"
+          aria-pressed={dark}
+          title={dark ? 'Ativar modo claro' : 'Ativar modo noturno'}
+          onClick={theme}
+        >
+          {dark ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
         </button>
       </div>
     </header>

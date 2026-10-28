@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { api, catalogItems } from '../api';
@@ -78,31 +79,39 @@ export default function Catalogs({ kind, ctx }: { kind: 'orgaos' | 'setores'; ct
       <ErrorNotice message={!createSector && !recordAction ? error : ''} />
       <Success message={success} />
       <div className="panel">
-        <div className="toolbar">
-          <input
-            aria-label="Buscar cadastros"
-            placeholder="Buscar…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {kind === 'setores' && (
-            <select
-              aria-label="Filtrar setores por órgão"
-              value={organizationFilter}
-              onChange={(e) => setOrganizationFilter(e.target.value)}
-            >
-              <option value="">
-                {ctx.role === 'manager' ? 'Todos os setores do meu acesso' : 'Todos os órgãos'}
-              </option>
-              {organizations.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.code} · {o.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <span>Até 50 registros por página</span>
-        </div>
+        <PageFilters>
+          <div className="toolbar">
+            <label>
+              Buscar cadastro
+              <input
+                aria-label="Buscar cadastros"
+                placeholder="Buscar…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+            {kind === 'setores' && (
+              <label>
+                Órgão
+                <select
+                  aria-label="Filtrar setores por órgão"
+                  value={organizationFilter}
+                  onChange={(e) => setOrganizationFilter(e.target.value)}
+                >
+                  <option value="">
+                    {ctx.role === 'manager' ? 'Todos os setores do meu acesso' : 'Todos os órgãos'}
+                  </option>
+                  {organizations.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.code} · {o.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <span>Até 50 registros por página</span>
+          </div>
+        </PageFilters>
         <div className="table-scroll" aria-busy={loading}>
           <table>
             <thead>

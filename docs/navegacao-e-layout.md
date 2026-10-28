@@ -1,47 +1,51 @@
 # Navegação e layout
 
-## Atualizar
+O menu principal permanece **no topo em todas as páginas**, incluindo Visão geral, Meu cadastro e Minhas sessões. Não há mais coluna lateral de navegação nem faixa de ícones recolhidos.
 
-O lote atual inclui [eventos e inscrições por perfil](eventos-inscricoes-e-perfis.md), com a migração 013. Pare o servidor com Ctrl+C e execute:
+- **Páginas com filtros:** os controles continuam na coluna à esquerda, ao lado dos resultados.
+- **Páginas sem filtros:** o conteúdo aproveita toda a largura disponível.
+- **Celular e telas estreitas:** o botão no cabeçalho abre as opções dentro da barra superior; os filtros se reorganizam acima dos resultados. Escolher um destino ou pressionar Escape fecha o menu.
+
+Os grupos continuam **Eventos**, **Órgãos** e **Acessos e segurança**, respeitando os perfis existentes. O logotipo leva à tela inicial. Um submenu fica aberto por vez; clique fora ou Escape o fecha.
+
+A logo original da GRGD e o azul institucional são mantidos. O tema noturno permanece com fundos pretos e painéis cinza-escuros, preservando a preferência ao atualizar. A tipografia ampliada e o aproveitamento da largura da janela continuam vigentes.
+
+## Filtros e permissões
+
+Os filtros de órgãos, setores, colaboradores, contas, vínculos, gestores de NSI, revisões, inscrições, relatórios e histórico aparecem na lateral. Agenda de eventos ganhou busca por nome, com paginação e filtragem no servidor. Os filtros da área do participante também usam a coluna à esquerda, preservando a engrenagem com Meu cadastro e Minhas sessões.
+
+Busca, seleção de órgão/setor, limpeza e atualização mantêm as regras existentes. A mudança de posição dos controles não concede acesso: o servidor continua verificando perfil, órgão, setor e público de cada evento. O responsável GRGD pelo evento continua restrito à equipe GRGD e ao administrador.
+
+| Gestão de acesso | Administrador | Equipe GRGD | Gestor NSI / substituto |
+| --- | --- | --- | --- |
+| Contas de acesso | Sim | Consulta e propõe alterações | Não |
+| Vínculos e permissões | Sim | Não | Não |
+| Gestores de NSI | Sim | Sim | Não |
+| Histórico de ações | Sim | Não | Não |
+| Meu cadastro e Minhas sessões | Sim | Sim | Sim |
+
+## Testar localmente no Windows
+
+Pare a aplicação com Ctrl+C e, na pasta do projeto, execute:
 
 ```powershell
-git pull --ff-only
-npm.cmd run db:migrate
+git switch main
+git pull --ff-only github main
 npm.cmd run build
 npm.cmd run google:app
 ```
 
-Atualize http://localhost:3002. Não há dependência nova.
+Abra http://localhost:3002. Este lote não adiciona dependências nem migrações. Preserve os arquivos `.env` e `.env.google` e mantenha o PostgreSQL disponível. Não execute seed nem recrie o banco para testar o layout.
 
-## Um grupo para acessos
+1. Confira o menu superior na Visão geral, Meu cadastro e Minhas sessões, sem faixa ou menu à esquerda. Teste os submenus por teclado, clique fora e Escape.
+2. Abra Órgãos, Colaboradores, Agenda, Inscrições e Relatórios: confira menu superior e filtros à esquerda.
+3. Aplique filtros, limpe e troque de página ou aba. Os controles não devem aparecer duplicados.
+4. Teste os submenus com mouse e teclado, rolagem da página e zoom de 125%.
+5. Em uma largura de celular, abra o menu, escolha um destino e confira filtros e tabelas sem ultrapassar a página.
+6. Repita com GRGD, gestor de órgão/setor e usuário comum, respeitando as opções de cada perfil.
 
-O menu principal mostra **Visão geral**, o grupo **Eventos** (Agenda de eventos e Inscrições), o grupo **Órgãos** e o grupo **Acessos e segurança**. Órgãos reúne **Cadastro de órgãos, Setores e Colaboradores**, além de **Revisões cadastrais** para administração e GRGD. Os grupos podem ser abertos e recolhidos de forma independente. Consulte também [o cadastro de setores por órgão ou em todos](setores-por-orgao.md).
+## Identidade visual e tema noturno
 
-| Dentro de Acessos e segurança | Administrador | Equipe GRGD | Gestor NSI / substituto |
-| --- | --- | --- | --- |
-| Contas de acesso | Sim | Consulta e solicita alterações de perfil | Não |
-| Vínculos e permissões | Sim | Não | Não |
-| Gestores de NSI | Sim | Sim | Não |
-| Histórico de ações | Sim | Não | Não |
-| Meu cadastro | Sim | Sim | Sim |
-| Minhas sessões | Sim | Sim | Sim |
+A logo original da GRGD aparece no cabeçalho, no login e no carregamento, mantendo suas cores e proporções. O nome PRGD continua identificando o sistema provisoriamente. A base branca da marca preserva a leitura em ambos os temas.
 
-As funções de gestão aparecem na seção **Administração**. Cadastro e sessões aparecem em **Minha conta**, dentro do mesmo grupo. O grupo começa recolhido ao entrar no painel. Ao abrir uma tela dele por um atalho (por exemplo, Gerenciar vínculos dentro de Contas), o submenu se expande e marca o destino atual. Ele também pode ser recolhido enquanto uma dessas telas está aberta. Enter ou Espaço no botão do grupo abre e fecha as opções.
-
-**Solicitações de acesso** permanece fora da navegação. O cadastro comum continua imediato. A aba **Revisões de acesso**, dentro de Contas de acesso, contém as propostas de troca de perfil enviadas pela GRGD; somente o administrador decide. O módulo Vínculos e permissões permanece administrativo. Solicitações históricas e concessões existentes são preservadas.
-
-Pessoas sem função de gestão continuam na área comum de eventos públicos, com os atalhos pessoais que já usavam. As permissões do servidor e os limites de órgão e setor continuam vigentes.
-
-## Rolagem sem faixa vazia
-
-A barra Governo de Pernambuco permanece no topo ao rolar a página. O menu lateral começa imediatamente abaixo dela, usando a mesma referência de altura, e mantém sua rolagem independente. O cabeçalho do painel também permanece visível, incluindo o botão Abrir menu no celular. A camada de fundo do menu móvel começa na mesma posição.
-
-O cabeçalho mostra o caminho da tela no desktop, incluindo Acessos e segurança quando aplicável. Em telas estreitas, destaca o nome da tela atual para preservar espaço. A escolha de um submenu no celular fecha o menu e abre a tela correspondente.
-
-## Conferência
-
-1. Abra Órgãos e role a página até o meio da lista. A barra superior deve permanecer visível, encostada ao menu lateral.
-2. Repita com zoom de 125% e role o próprio menu: não deve aparecer faixa vazia nem perder itens.
-3. Abra e recolha Acessos e segurança com mouse, Enter e Espaço. Confira a marcação da tela atual e a navegação pelo atalho de vínculos em Contas.
-4. Entre como GRGD e como gestor de órgão. Confira as opções previstas na tabela, inclusive depois de abrir o grupo.
-5. Em uma tela de celular, role a lista, abra o menu pelo cabeçalho e escolha Minhas sessões. O menu deve fechar e o nome da tela deve continuar legível.
+No tema claro, a navegação superior mantém o azul institucional `#084c94` em todas as páginas. No tema noturno, o menu usa preto/cinza-escuro, com fundos e painéis neutros. O botão da lua ativa o tema noturno; depois mostra o sol para voltar ao tema claro. A preferência permanece ao atualizar a página. As cores de alertas e gráficos distinguem os estados também no tema noturno.

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   Building2,
   CalendarDays,
@@ -62,24 +62,36 @@ export function navigationLocation(view: string) {
 export default function SidebarNavigation({
   role,
   view,
-  expanded,
-  onToggle,
-  eventsExpanded,
-  onToggleEvents,
-  organizationsExpanded,
-  onToggleOrganizations,
   onNavigate,
 }: {
   role: Context['role'];
   view: string;
-  expanded: boolean;
-  onToggle: () => void;
-  eventsExpanded: boolean;
-  onToggleEvents: () => void;
-  organizationsExpanded: boolean;
-  onToggleOrganizations: () => void;
   onNavigate: (view: string) => void;
 }) {
+  const [openGroup, setOpenGroup] = useState('');
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!openGroup) return;
+    function close(e: MouseEvent | KeyboardEvent) {
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== 'Escape') return;
+        nav.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
+      } else if (nav.current?.contains(e.target as Node)) return;
+      setOpenGroup('');
+    }
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('click', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [openGroup]);
+  function toggle(group: string) {
+    setOpenGroup((old) => (old === group ? '' : group));
+  }
+  const accessOpen = openGroup === 'access';
+  const eventsOpen = openGroup === 'events';
+  const organizationsOpen = openGroup === 'organizations';
   const location = navigationLocation(view);
   const submenuId = useId();
   const eventsId = useId();
@@ -93,7 +105,10 @@ export default function SidebarNavigation({
         key={item.id}
         className={view === item.id ? 'active' : ''}
         aria-current={view === item.id ? 'page' : undefined}
-        onClick={() => onNavigate(item.id)}
+        onClick={() => {
+          setOpenGroup('');
+          onNavigate(item.id);
+        }}
       >
         <item.icon size={nested ? 16 : 19} aria-hidden="true" />
         <span>{item.name}</span>
@@ -101,21 +116,21 @@ export default function SidebarNavigation({
     );
   }
   return (
-    <nav aria-label="Navegação principal">
+    <nav ref={nav} aria-label="Navegação principal">
       {workspace.map((item) => itemButton(item))}
       <div className="nav-group">
         <button
           type="button"
           className={'nav-group-toggle' + (location.group === 'Eventos' ? ' group-active' : '')}
-          aria-expanded={eventsExpanded}
+          aria-expanded={eventsOpen}
           aria-controls={eventsId}
-          onClick={onToggleEvents}
+          onClick={() => toggle('events')}
         >
           <CalendarDays size={19} aria-hidden="true" />
           <span>Eventos</span>
           <ChevronDown size={15} className="nav-chevron" aria-hidden="true" />
         </button>
-        <div id={eventsId} className="nav-submenu" hidden={!eventsExpanded}>
+        <div id={eventsId} className="nav-submenu" hidden={!eventsOpen}>
           {events.map((item) => itemButton(item, true))}
         </div>
       </div>
@@ -123,15 +138,15 @@ export default function SidebarNavigation({
         <button
           type="button"
           className={'nav-group-toggle' + (location.group === 'Órgãos' ? ' group-active' : '')}
-          aria-expanded={organizationsExpanded}
+          aria-expanded={organizationsOpen}
           aria-controls={organizationsId}
-          onClick={onToggleOrganizations}
+          onClick={() => toggle('organizations')}
         >
           <Building2 size={19} aria-hidden="true" />
           <span>Órgãos</span>
           <ChevronDown size={15} className="nav-chevron" aria-hidden="true" />
         </button>
-        <div id={organizationsId} className="nav-submenu" hidden={!organizationsExpanded}>
+        <div id={organizationsId} className="nav-submenu" hidden={!organizationsOpen}>
           {organizations
             .filter((item) => !item.roles || item.roles.includes(role))
             .map((item) => itemButton(item, true))}
@@ -143,15 +158,15 @@ export default function SidebarNavigation({
           className={
             'nav-group-toggle' + (location.group === 'Acessos e segurança' ? ' group-active' : '')
           }
-          aria-expanded={expanded}
+          aria-expanded={accessOpen}
           aria-controls={submenuId}
-          onClick={onToggle}
+          onClick={() => toggle('access')}
         >
           <ShieldCheck size={19} aria-hidden="true" />
           <span>Acessos e segurança</span>
           <ChevronDown size={15} className="nav-chevron" aria-hidden="true" />
         </button>
-        <div id={submenuId} className="nav-submenu" hidden={!expanded}>
+        <div id={submenuId} className="nav-submenu" hidden={!accessOpen}>
           {allowed.length > 0 && (
             <>
               <span className="nav-subsection">Administração</span>
