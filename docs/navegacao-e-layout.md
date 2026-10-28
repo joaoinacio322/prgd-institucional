@@ -2,11 +2,13 @@
 
 O menu adapta sua posição aos controles da página:
 
-- **Visão geral e páginas sem filtros:** menu lateral suspenso, com cantos arredondados e rolagem independente.
-- **Páginas com filtros:** menu no topo e filtros em uma coluna à esquerda. A mudança depende da presença dos controles, inclusive ao trocar abas de uma página.
+- **Visão geral e páginas sem filtros:** menu inicialmente recolhido em uma faixa de ícones. O botão de três traços, no topo, abre e recolhe o menu completo. Selecionar um ícone de grupo também abre suas opções. O menu expandido sobrepõe o conteúdo e mantém rolagem independente; Escape ou clique fora o recolhe.
+- **Páginas com filtros:** menu no topo sobre fundo azul institucional, com textos claros e filtros em uma coluna à esquerda. A mudança depende da presença dos controles, inclusive ao trocar abas de uma página.
 - **Celular e telas estreitas:** menu acessível pelo botão no cabeçalho; filtros acima dos resultados. A escolha de um destino fecha o menu. Escape fecha o menu ou submenu aberto.
 
 Os grupos continuam **Eventos** (Agenda, Inscrições e Relatórios), **Órgãos** (Cadastro, Setores, Colaboradores e Revisões cadastrais) e **Acessos e segurança**. O logotipo leva à tela inicial. No menu superior, um submenu fica aberto por vez; clique fora ou Escape o fecha.
+
+A tipografia foi ampliada em menus, textos, tabelas e campos. O conteúdo acompanha a largura da janela, sem o limite central que deixava margens grandes em monitores largos. Em telas amplas, a agenda pode distribuir os eventos em três colunas; em telas estreitas, os blocos se reorganizam. Os controles de fonte e tema continuam disponíveis.
 
 ## Filtros e permissões
 
@@ -35,7 +37,7 @@ npm.cmd run google:app
 
 Abra http://localhost:3002. Este lote não adiciona dependências nem migrações. Preserve os arquivos `.env` e `.env.google` e mantenha o PostgreSQL disponível. Não execute seed nem recrie o banco para testar o layout.
 
-1. Confira o menu lateral na Visão geral e em Meu cadastro / Minhas sessões.
+1. Confira a faixa de ícones na Visão geral e em Meu cadastro / Minhas sessões. Abra/recolha com o botão de três traços, clique fora e teste Escape.
 2. Abra Órgãos, Colaboradores, Agenda, Inscrições e Relatórios: confira menu superior e filtros à esquerda.
 3. Aplique filtros, limpe e troque de página ou aba. Os controles não devem aparecer duplicados.
 4. Teste os submenus com mouse e teclado, rolagem da página e zoom de 125%.

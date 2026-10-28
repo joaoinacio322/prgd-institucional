@@ -128,9 +128,38 @@ try {
   await page.locator('.adaptive-workspace.with-sidebar').waitFor();
   assert.equal(await page.getByLabel('Filtros da página', { exact: true }).isVisible(), false);
   assert.equal(await nav.getByRole('button').count(), 4);
+  // O menu começa recolhido: ícones visíveis, sem ocupar uma coluna inteira.
+  assert.match((await sidebar.getAttribute('class'))!, /compact/);
+  assert.ok((await sidebar.boundingBox())!.width <= 80);
+  await nav.getByRole('button', { name: 'Eventos', exact: true }).locator('svg').first().waitFor();
+  assert.equal(
+    await nav.getByRole('button', { name: 'Eventos', exact: true }).getAttribute('title'),
+    'Eventos',
+  );
+  await page.screenshot({ path: output + '/inicio-icones-recolhidos.png' });
+  await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+  assert.ok((await sidebar.boundingBox())!.width >= 220);
+  await page.getByRole('button', { name: 'Recolher menu', exact: true }).click();
+  assert.match((await sidebar.getAttribute('class'))!, /compact/);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const largeScreen = await page.evaluate(() => {
+    const main = document.querySelector('.main-content')!.getBoundingClientRect();
+    const label = document.querySelector('.metric-label')!;
+    return {
+      width: main.width,
+      right: main.right,
+      font: parseFloat(getComputedStyle(label).fontSize),
+    };
+  });
+  assert.ok(largeScreen.width > 1750, JSON.stringify(largeScreen));
+  assert.ok(largeScreen.right >= 1900, JSON.stringify(largeScreen));
+  assert.ok(largeScreen.font >= 14, JSON.stringify(largeScreen));
+  await page.screenshot({ path: output + '/inicio-tela-ampla.png' });
+  await page.setViewportSize({ width: 1366, height: 600 });
   await organizationToggle.focus();
   await page.keyboard.press('Enter');
   assert.equal(await organizationToggle.getAttribute('aria-expanded'), 'true');
+  assert.ok((await sidebar.getAttribute('class'))!.includes('open'));
   await accessToggle.click();
   assert.ok(await sidebar.evaluate((el: HTMLElement) => el.scrollHeight > el.clientHeight));
   const beforeScroll = await page.evaluate(() => window.scrollY);
@@ -144,6 +173,16 @@ try {
   await page.locator('tbody tr').first().waitFor();
   const rail = page.getByLabel('Filtros da página', { exact: true });
   await rail.getByLabel('Buscar cadastros').waitFor();
+  const topColors = await page.evaluate(() => ({
+    background: getComputedStyle(document.querySelector('.workspace-header')!).backgroundColor,
+    text: getComputedStyle(document.querySelector('.horizontal .nav-group-toggle')!).color,
+    inputFont: parseFloat(
+      getComputedStyle(document.querySelector('.page-filter-rail input')!).fontSize,
+    ),
+  }));
+  assert.equal(topColors.background, 'rgb(8, 76, 148)');
+  assert.equal(topColors.text, 'rgb(255, 255, 255)');
+  assert.ok(topColors.inputFont >= 15);
   const positions = await page.evaluate(() => {
     const rail = document.querySelector('.page-filter-rail')!.getBoundingClientRect();
     const content = document.querySelector('.page-workspace-content')!.getBoundingClientRect();

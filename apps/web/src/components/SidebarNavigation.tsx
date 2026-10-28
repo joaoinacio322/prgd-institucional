@@ -63,6 +63,7 @@ export default function SidebarNavigation({
   role,
   view,
   horizontal = false,
+  compact = false,
   expanded,
   onToggle,
   eventsExpanded,
@@ -72,6 +73,7 @@ export default function SidebarNavigation({
   onNavigate,
 }: {
   horizontal?: boolean;
+  compact?: boolean;
   role: Context['role'];
   view: string;
   expanded: boolean;
@@ -102,11 +104,20 @@ export default function SidebarNavigation({
   }, [horizontal, openGroup]);
   function toggle(group: string, fallback: () => void) {
     if (horizontal) setOpenGroup((old) => (old === group ? '' : group));
-    else fallback();
+    else {
+      const storedOpen =
+        group === 'events'
+          ? eventsExpanded
+          : group === 'organizations'
+            ? organizationsExpanded
+            : expanded;
+      if (!compact || !storedOpen) fallback();
+    }
   }
-  const accessOpen = horizontal ? openGroup === 'access' : expanded;
-  const eventsOpen = horizontal ? openGroup === 'events' : eventsExpanded;
-  const organizationsOpen = horizontal ? openGroup === 'organizations' : organizationsExpanded;
+  const accessOpen = !compact && (horizontal ? openGroup === 'access' : expanded);
+  const eventsOpen = !compact && (horizontal ? openGroup === 'events' : eventsExpanded);
+  const organizationsOpen =
+    !compact && (horizontal ? openGroup === 'organizations' : organizationsExpanded);
   const location = navigationLocation(view);
   const submenuId = useId();
   const eventsId = useId();
@@ -118,6 +129,7 @@ export default function SidebarNavigation({
       <button
         type="button"
         key={item.id}
+        title={compact ? item.name : undefined}
         className={view === item.id ? 'active' : ''}
         aria-current={view === item.id ? 'page' : undefined}
         onClick={() => {
@@ -137,6 +149,7 @@ export default function SidebarNavigation({
         <button
           type="button"
           className={'nav-group-toggle' + (location.group === 'Eventos' ? ' group-active' : '')}
+          title={compact ? 'Eventos' : undefined}
           aria-expanded={eventsOpen}
           aria-controls={eventsId}
           onClick={() => toggle('events', onToggleEvents)}
@@ -153,6 +166,7 @@ export default function SidebarNavigation({
         <button
           type="button"
           className={'nav-group-toggle' + (location.group === 'Órgãos' ? ' group-active' : '')}
+          title={compact ? 'Órgãos' : undefined}
           aria-expanded={organizationsOpen}
           aria-controls={organizationsId}
           onClick={() => toggle('organizations', onToggleOrganizations)}
@@ -173,6 +187,7 @@ export default function SidebarNavigation({
           className={
             'nav-group-toggle' + (location.group === 'Acessos e segurança' ? ' group-active' : '')
           }
+          title={compact ? 'Acessos e segurança' : undefined}
           aria-expanded={accessOpen}
           aria-controls={submenuId}
           onClick={() => toggle('access', onToggle)}

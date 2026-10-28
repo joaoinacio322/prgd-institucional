@@ -36,7 +36,11 @@ export default function WorkspaceLayout({
   children: ReactNode;
   account: ReactNode;
   navigate: (view: string) => void;
-  renderNavigation: (horizontal: boolean, go: (view: string) => void) => ReactNode;
+  renderNavigation: (
+    horizontal: boolean,
+    go: (view: string) => void,
+    compact: boolean,
+  ) => ReactNode;
   className?: string;
 }) {
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
@@ -46,6 +50,7 @@ export default function WorkspaceLayout({
   const menu = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const hasFilters = filterCount > 0;
+  const compact = !hasFilters && !mobile;
   const register = useCallback(() => {
     setFilterCount((n) => n + 1);
     return () => setFilterCount((n) => n - 1);
@@ -88,7 +93,7 @@ export default function WorkspaceLayout({
           <button
             ref={trigger}
             className="menu-toggle icon"
-            aria-label="Abrir menu"
+            aria-label={mobile ? 'Recolher menu' : 'Abrir menu'}
             aria-expanded={mobile}
             aria-controls={menuId}
             onClick={() => setMobile((v) => !v)}
@@ -117,10 +122,13 @@ export default function WorkspaceLayout({
             className={
               'sidebar workspace-navigation ' +
               (hasFilters ? 'horizontal ' : 'floating ') +
-              (mobile ? 'open' : '')
+              (mobile ? 'open' : 'compact')
             }
             aria-label={hasFilters ? 'Menu superior' : 'Menu lateral'}
             tabIndex={0}
+            onClickCapture={() => {
+              if (compact) setMobile(true);
+            }}
           >
             <button
               className="mobile-close icon"
@@ -130,7 +138,7 @@ export default function WorkspaceLayout({
               <X aria-hidden="true" />
             </button>
             <span className="nav-label">ESPAÇO DE TRABALHO</span>
-            {renderNavigation(hasFilters, go)}
+            {renderNavigation(hasFilters, go, compact)}
           </aside>
           {account}
         </header>

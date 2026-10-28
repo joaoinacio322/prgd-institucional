@@ -1,6 +1,13 @@
 import WorkspaceLayout from './WorkspaceLayout';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Settings, LogOut, CalendarDays, UserRound, ShieldCheck } from 'lucide-react';
+import {
+  Settings,
+  LogOut,
+  CalendarDays,
+  ClipboardList,
+  UserRound,
+  ShieldCheck,
+} from 'lucide-react';
 export default function CommonWorkspace({
   name,
   view,
@@ -68,7 +75,7 @@ export default function CommonWorkspace({
           </button>
         </div>
       }
-      renderNavigation={(horizontal, navigatePage) => (
+      renderNavigation={(horizontal, navigatePage, compact) => (
         <nav className="common-events" aria-label="Navegação de eventos">
           <details key={horizontal ? 'horizontal' : 'vertical'} open>
             <summary>
@@ -78,17 +85,21 @@ export default function CommonWorkspace({
             <div>
               <button
                 className="secondary"
+                title={compact ? 'Eventos públicos' : undefined}
                 aria-current={view === 'overview' ? 'page' : undefined}
                 onClick={() => navigatePage('overview')}
               >
-                Eventos públicos
+                <CalendarDays size={18} aria-hidden="true" />
+                <span>Eventos públicos</span>
               </button>
               <button
                 className="secondary"
+                title={compact ? 'Minhas inscrições' : undefined}
                 aria-current={view === 'minhas-inscricoes' ? 'page' : undefined}
                 onClick={() => navigatePage('minhas-inscricoes')}
               >
-                Minhas inscrições
+                <ClipboardList size={18} aria-hidden="true" />
+                <span>Minhas inscrições</span>
               </button>
             </div>
           </details>
