@@ -1,3 +1,4 @@
+import BrandLogo from '../components/BrandLogo';
 import { useState } from 'react';
 import { ArrowRight, ShieldCheck, Info } from 'lucide-react';
 import { api } from '../api';
@@ -28,9 +29,7 @@ export default function Access({
   return (
     <main className="access-page">
       <div className="access-identity">
-        <div className="logo">
-          P<span>•</span>
-        </div>
+        <BrandLogo />
         <h1>PRGD</h1>
         <p>
           Plataforma de Relacionamento

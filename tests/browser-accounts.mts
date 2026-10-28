@@ -128,6 +128,46 @@ try {
   await page.locator('.adaptive-workspace.with-sidebar').waitFor();
   assert.equal(await page.getByLabel('Filtros da página', { exact: true }).isVisible(), false);
   assert.equal(await nav.getByRole('button').count(), 4);
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll<HTMLImageElement>('.grgd-logo')).every(
+      (img) => img.complete && img.naturalWidth === 2048,
+    ),
+  );
+  const brandPalette = async () =>
+    page.evaluate(() => ({
+      body: getComputedStyle(document.body).backgroundColor,
+      menu: getComputedStyle(document.querySelector('.workspace-navigation')!).backgroundColor,
+      header: getComputedStyle(document.querySelector('.workspace-header')!).backgroundColor,
+      card: getComputedStyle(document.querySelector('.metric')!).backgroundColor,
+      logo: getComputedStyle(document.querySelector('.grgd-logo')!).backgroundColor,
+      preference: localStorage.getItem('prgd-theme'),
+    }));
+  let palette = await brandPalette();
+  assert.equal(palette.menu, 'rgb(8, 76, 148)');
+  assert.equal(palette.menu, palette.header);
+  await page.getByRole('button', { name: 'Alternar tema', exact: true }).click();
+  assert.equal(
+    await page
+      .getByRole('button', { name: 'Alternar tema', exact: true })
+      .getAttribute('aria-pressed'),
+    'true',
+  );
+  palette = await brandPalette();
+  assert.equal(palette.body, 'rgb(11, 11, 11)');
+  assert.equal(palette.menu, 'rgb(22, 22, 22)');
+  assert.equal(palette.header, palette.menu);
+  assert.equal(palette.card, 'rgb(24, 24, 24)');
+  assert.equal(palette.logo, 'rgb(255, 255, 255)');
+  await page.screenshot({ path: output + '/marca-inicio-noturno.png' });
+  await page.reload();
+  await page.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+  palette = await brandPalette();
+  assert.equal(palette.preference, 'dark');
+  assert.equal(palette.body, 'rgb(11, 11, 11)');
+  await page.getByRole('button', { name: 'Alternar tema', exact: true }).click();
+  palette = await brandPalette();
+  assert.equal(palette.preference, 'light');
+  assert.equal(palette.menu, 'rgb(8, 76, 148)');
   // O menu começa recolhido: ícones visíveis, sem ocupar uma coluna inteira.
   assert.match((await sidebar.getAttribute('class'))!, /compact/);
   assert.ok((await sidebar.boundingBox())!.width <= 80);
@@ -176,13 +216,26 @@ try {
   const topColors = await page.evaluate(() => ({
     background: getComputedStyle(document.querySelector('.workspace-header')!).backgroundColor,
     text: getComputedStyle(document.querySelector('.horizontal .nav-group-toggle')!).color,
+    homeText: getComputedStyle(document.querySelector('.horizontal nav > button')!).color,
     inputFont: parseFloat(
       getComputedStyle(document.querySelector('.page-filter-rail input')!).fontSize,
     ),
   }));
   assert.equal(topColors.background, 'rgb(8, 76, 148)');
   assert.equal(topColors.text, 'rgb(255, 255, 255)');
+  assert.equal(topColors.homeText, 'rgb(255, 255, 255)');
   assert.ok(topColors.inputFont >= 15);
+  await page.getByRole('button', { name: 'Alternar tema', exact: true }).click();
+  const nightTop = await page.evaluate(() => ({
+    header: getComputedStyle(document.querySelector('.workspace-header')!).backgroundColor,
+    filters: getComputedStyle(document.querySelector('.page-filter-rail')!).backgroundColor,
+    input: getComputedStyle(document.querySelector('.page-filter-rail input')!).backgroundColor,
+  }));
+  assert.equal(nightTop.header, 'rgb(22, 22, 22)');
+  assert.equal(nightTop.filters, 'rgb(24, 24, 24)');
+  assert.equal(nightTop.input, 'rgb(24, 24, 24)');
+  await page.screenshot({ path: output + '/marca-menu-superior-noturno.png' });
+  await page.getByRole('button', { name: 'Alternar tema', exact: true }).click();
   const positions = await page.evaluate(() => {
     const rail = document.querySelector('.page-filter-rail')!.getBoundingClientRect();
     const content = document.querySelector('.page-workspace-content')!.getBoundingClientRect();
@@ -212,6 +265,10 @@ try {
   await page.locator('.adaptive-workspace.with-sidebar').waitFor();
   assert.ok(!(await sidebar.getAttribute('class'))!.includes('open'));
   await page.screenshot({ path: output + '/sessoes-menu-mobile.png' });
+  await page.getByRole('button', { name: 'Alternar tema', exact: true }).click();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.screenshot({ path: output + '/marca-noturno-mobile.png' });
+  await page.getByRole('button', { name: 'Alternar tema', exact: true }).click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => window.scrollTo(0, 0));
 

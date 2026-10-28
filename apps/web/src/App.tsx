@@ -1,3 +1,4 @@
+import BrandLogo from './components/BrandLogo';
 import { useEffect, useState } from 'react';
 import {
   CalendarDays,
@@ -227,9 +228,7 @@ export default function App() {
       <GovernmentBar />
       {loading ? (
         <div className="loading">
-          <div className="logo">
-            P<span>•</span>
-          </div>
+          <BrandLogo />
           <p>Carregando o ambiente institucional…</p>
         </div>
       ) : !session ? (
