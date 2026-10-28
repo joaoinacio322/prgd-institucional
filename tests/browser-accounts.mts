@@ -40,7 +40,8 @@ const browser = await chromium.launch({
     ? { executablePath: process.env.PRGD_BROWSER_EXECUTABLE }
     : {}),
 });
-const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+// Os campos datetime-local do roteiro recebem datas ISO em UTC.
+const page = await browser.newPage({ timezoneId: 'UTC', viewport: { width: 1440, height: 1000 } });
 const jsErrors: string[] = [];
 page.on('pageerror', (e: Error) => jsErrors.push(e.message));
 async function rows(n: number) {
@@ -284,7 +285,7 @@ try {
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await rows(8);
   await page.screenshot({ path: output + '/lista.png', fullPage: true });
-  const operatorContext = await browser.newContext();
+  const operatorContext = await browser.newContext({ timezoneId: 'UTC' });
   const operatorPage = await operatorContext.newPage();
   operatorPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
   await enter(operatorPage, 'Operador piloto fictício');
@@ -385,7 +386,7 @@ try {
     .getByText('Conta reativada. A pessoa precisa entrar novamente;', { exact: false })
     .waitFor();
   await page.getByText('Nenhuma conta encontrada para estes filtros.').waitFor();
-  const staleContext = await browser.newContext();
+  const staleContext = await browser.newContext({ timezoneId: 'UTC' });
   await staleContext.addCookies(oldCookies);
   const stale = await staleContext.newPage();
   await stale.goto(base);
@@ -424,7 +425,7 @@ try {
   await operatorPage.locator('.membership-option').click();
   await operatorPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
   // Encerrar outras entradas preserva a atual.
-  const anotherContext = await browser.newContext();
+  const anotherContext = await browser.newContext({ timezoneId: 'UTC' });
   const anotherPage = await anotherContext.newPage();
   await enter(anotherPage, 'Operador piloto fictício');
   await anotherPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
@@ -527,7 +528,10 @@ try {
     prefix: '/',
   });
   await googleApp.listen({ host: '127.0.0.1', port: 3972 });
-  const googleContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const googleContext = await browser.newContext({
+    timezoneId: 'UTC',
+    viewport: { width: 1440, height: 1000 },
+  });
   const googlePage = await googleContext.newPage();
   googlePage.on('pageerror', (e: Error) => jsErrors.push(e.message));
   try {
@@ -709,6 +713,7 @@ try {
     await pools.owner.query("UPDATE events SET audience='all' WHERE id=$1", [ids.event]);
     // GRGD prepara a troca; admin confere, ajusta e aprova. Reprovação mantém o acesso.
     const staffContext = await browser.newContext({
+      timezoneId: 'UTC',
       viewport: { width: 1440, height: 1000 },
       reducedMotion: 'reduce',
     });
@@ -1085,7 +1090,10 @@ try {
   );
   await page.screenshot({ path: output + '/setores-por-orgao.png', fullPage: true });
   // O gestor continua vendo apenas os setores autorizados e não recebe ação de cadastro.
-  const sectorContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const sectorContext = await browser.newContext({
+    timezoneId: 'UTC',
+    viewport: { width: 390, height: 844 },
+  });
   const sectorPage = await sectorContext.newPage();
   sectorPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
   try {
@@ -1168,6 +1176,7 @@ try {
     ])
   ).rows[0].id;
   const reviewContext = await browser.newContext({
+    timezoneId: 'UTC',
     viewport: { width: 1440, height: 1000 },
     reducedMotion: 'reduce',
   });
@@ -1333,6 +1342,7 @@ try {
     1,
   );
   const ficheContext = await browser.newContext({
+    timezoneId: 'UTC',
     viewport: { width: 390, height: 844 },
     reducedMotion: 'reduce',
   });
@@ -1476,6 +1486,7 @@ try {
     [attendeeId, attendeeName, '81999991234', 'evento-qa@example.com', ids.aurora, one[0].id],
   );
   const eventContext = await browser.newContext({
+    timezoneId: 'UTC',
     viewport: { width: 390, height: 844 },
     reducedMotion: 'reduce',
   });
@@ -1783,6 +1794,7 @@ try {
   assert.match(publicPinResult.code, /^\d{6}$/);
   await publicManager.getByRole('button', { name: 'Fechar', exact: true }).click();
   const publicPresenceContext = await browser.newContext({
+    timezoneId: 'UTC',
     viewport: { width: 390, height: 844 },
     reducedMotion: 'reduce',
   });
@@ -1841,6 +1853,7 @@ try {
     await publicPresenceContext.close();
   }
   const wrongEventContext = await browser.newContext({
+    timezoneId: 'UTC',
     viewport: { width: 1440, height: 1000 },
     reducedMotion: 'reduce',
   });
