@@ -75,9 +75,9 @@ export default function CommonWorkspace({
           </button>
         </div>
       }
-      renderNavigation={(horizontal, navigatePage, compact) => (
+      renderNavigation={(navigatePage) => (
         <nav className="common-events" aria-label="Navegação de eventos">
-          <details key={horizontal ? 'horizontal' : 'vertical'} open>
+          <details open>
             <summary>
               <CalendarDays size={18} />
               Eventos
@@ -85,7 +85,6 @@ export default function CommonWorkspace({
             <div>
               <button
                 className="secondary"
-                title={compact ? 'Eventos públicos' : undefined}
                 aria-current={view === 'overview' ? 'page' : undefined}
                 onClick={() => navigatePage('overview')}
               >
@@ -94,7 +93,6 @@ export default function CommonWorkspace({
               </button>
               <button
                 className="secondary"
-                title={compact ? 'Minhas inscrições' : undefined}
                 aria-current={view === 'minhas-inscricoes' ? 'page' : undefined}
                 onClick={() => navigatePage('minhas-inscricoes')}
               >

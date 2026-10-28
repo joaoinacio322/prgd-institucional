@@ -62,32 +62,16 @@ export function navigationLocation(view: string) {
 export default function SidebarNavigation({
   role,
   view,
-  horizontal = false,
-  compact = false,
-  expanded,
-  onToggle,
-  eventsExpanded,
-  onToggleEvents,
-  organizationsExpanded,
-  onToggleOrganizations,
   onNavigate,
 }: {
-  horizontal?: boolean;
-  compact?: boolean;
   role: Context['role'];
   view: string;
-  expanded: boolean;
-  onToggle: () => void;
-  eventsExpanded: boolean;
-  onToggleEvents: () => void;
-  organizationsExpanded: boolean;
-  onToggleOrganizations: () => void;
   onNavigate: (view: string) => void;
 }) {
   const [openGroup, setOpenGroup] = useState('');
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!horizontal || !openGroup) return;
+    if (!openGroup) return;
     function close(e: MouseEvent | KeyboardEvent) {
       if (e instanceof KeyboardEvent) {
         if (e.key !== 'Escape') return;
@@ -101,23 +85,13 @@ export default function SidebarNavigation({
       document.removeEventListener('click', close);
       document.removeEventListener('keydown', close);
     };
-  }, [horizontal, openGroup]);
-  function toggle(group: string, fallback: () => void) {
-    if (horizontal) setOpenGroup((old) => (old === group ? '' : group));
-    else {
-      const storedOpen =
-        group === 'events'
-          ? eventsExpanded
-          : group === 'organizations'
-            ? organizationsExpanded
-            : expanded;
-      if (!compact || !storedOpen) fallback();
-    }
+  }, [openGroup]);
+  function toggle(group: string) {
+    setOpenGroup((old) => (old === group ? '' : group));
   }
-  const accessOpen = !compact && (horizontal ? openGroup === 'access' : expanded);
-  const eventsOpen = !compact && (horizontal ? openGroup === 'events' : eventsExpanded);
-  const organizationsOpen =
-    !compact && (horizontal ? openGroup === 'organizations' : organizationsExpanded);
+  const accessOpen = openGroup === 'access';
+  const eventsOpen = openGroup === 'events';
+  const organizationsOpen = openGroup === 'organizations';
   const location = navigationLocation(view);
   const submenuId = useId();
   const eventsId = useId();
@@ -129,7 +103,6 @@ export default function SidebarNavigation({
       <button
         type="button"
         key={item.id}
-        title={compact ? item.name : undefined}
         className={view === item.id ? 'active' : ''}
         aria-current={view === item.id ? 'page' : undefined}
         onClick={() => {
@@ -149,10 +122,9 @@ export default function SidebarNavigation({
         <button
           type="button"
           className={'nav-group-toggle' + (location.group === 'Eventos' ? ' group-active' : '')}
-          title={compact ? 'Eventos' : undefined}
           aria-expanded={eventsOpen}
           aria-controls={eventsId}
-          onClick={() => toggle('events', onToggleEvents)}
+          onClick={() => toggle('events')}
         >
           <CalendarDays size={19} aria-hidden="true" />
           <span>Eventos</span>
@@ -166,10 +138,9 @@ export default function SidebarNavigation({
         <button
           type="button"
           className={'nav-group-toggle' + (location.group === 'Órgãos' ? ' group-active' : '')}
-          title={compact ? 'Órgãos' : undefined}
           aria-expanded={organizationsOpen}
           aria-controls={organizationsId}
-          onClick={() => toggle('organizations', onToggleOrganizations)}
+          onClick={() => toggle('organizations')}
         >
           <Building2 size={19} aria-hidden="true" />
           <span>Órgãos</span>
@@ -187,10 +158,9 @@ export default function SidebarNavigation({
           className={
             'nav-group-toggle' + (location.group === 'Acessos e segurança' ? ' group-active' : '')
           }
-          title={compact ? 'Acessos e segurança' : undefined}
           aria-expanded={accessOpen}
           aria-controls={submenuId}
-          onClick={() => toggle('access', onToggle)}
+          onClick={() => toggle('access')}
         >
           <ShieldCheck size={19} aria-hidden="true" />
           <span>Acessos e segurança</span>

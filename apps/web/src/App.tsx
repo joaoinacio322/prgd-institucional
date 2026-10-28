@@ -118,9 +118,6 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
     [view, setView] = useState('overview'),
-    [accessExpanded, setAccessExpanded] = useState(false),
-    [organizationsExpanded, setOrganizationsExpanded] = useState(false),
-    [eventsExpanded, setEventsExpanded] = useState(false),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true);
   async function reload() {
@@ -146,9 +143,6 @@ export default function App() {
     function accessChanged() {
       setCtx(null);
       setView('overview');
-      setAccessExpanded(false);
-      setOrganizationsExpanded(false);
-      setEventsExpanded(false);
       void reload();
     }
     window.addEventListener('prgd:access-changed', accessChanged);
@@ -167,9 +161,6 @@ export default function App() {
     try {
       await api('/auth/logout', {});
       setView('overview');
-      setAccessExpanded(false);
-      setOrganizationsExpanded(false);
-      setEventsExpanded(false);
       await reload();
     } catch (e) {
       setError((e as Error).message);
@@ -179,18 +170,12 @@ export default function App() {
     try {
       await api('/api/context', { membershipId });
       setView('overview');
-      setAccessExpanded(false);
-      setOrganizationsExpanded(false);
-      setEventsExpanded(false);
       await reload();
     } catch (e) {
       setError((e as Error).message);
     }
   }
   function navigate(value: string) {
-    if (navigationLocation(value).group === 'Eventos') setEventsExpanded(true);
-    if (navigationLocation(value).group === 'Acessos e segurança') setAccessExpanded(true);
-    if (navigationLocation(value).group === 'Órgãos') setOrganizationsExpanded(true);
     setView(value);
   }
   const currentLocation = navigationLocation(view);
@@ -278,20 +263,8 @@ export default function App() {
       ) : (
         <WorkspaceLayout
           navigate={navigate}
-          renderNavigation={(horizontal, go, compact) => (
-            <SidebarNavigation
-              role={ctx.role}
-              view={view}
-              horizontal={horizontal}
-              compact={compact}
-              expanded={accessExpanded}
-              onToggle={() => setAccessExpanded((value) => !value)}
-              organizationsExpanded={organizationsExpanded}
-              onToggleOrganizations={() => setOrganizationsExpanded((value) => !value)}
-              eventsExpanded={eventsExpanded}
-              onToggleEvents={() => setEventsExpanded((value) => !value)}
-              onNavigate={go}
-            />
+          renderNavigation={(go) => (
+            <SidebarNavigation role={ctx.role} view={view} onNavigate={go} />
           )}
           account={
             <div className="user-menu">
