@@ -1885,6 +1885,12 @@ try {
   } finally {
     await wrongEventContext.close();
   }
+  await navigateEvents(page);
+  const eventFilters = page.getByLabel('Filtros da página', { exact: true });
+  await eventFilters.getByLabel('Buscar evento', { exact: true }).fill('Evento inexistente QA');
+  await page.getByText('Nenhum evento disponível no seu escopo.', { exact: true }).waitFor();
+  await eventFilters.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
+  await page.locator('.event-card').first().waitFor();
   await pools.owner.query(
     await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),
   );
@@ -1892,7 +1898,7 @@ try {
   // A sessão administrativa deve continuar válida após a transferência para a ATI.
   await page.goto(base);
   await page
-    .locator('.workspace')
+    .locator('.context-line')
     .getByText('Agência Estadual de Tecnologia da Informação', { exact: true })
     .waitFor();
   await page.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
