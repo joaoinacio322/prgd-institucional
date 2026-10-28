@@ -2116,6 +2116,100 @@ tr:last-child td {
   padding-inline: 28px;
   z-index: 25;
 }
+.adaptive-workspace.with-sidebar .menu-toggle {
+  display: flex;
+}
+.adaptive-workspace.with-sidebar .content-shell {
+  margin-left: 98px;
+}
+.adaptive-workspace.with-sidebar .overlay {
+  position: fixed;
+  inset: calc(var(--government-bar-height) + var(--workspace-header-height)) 0 0;
+  background: #13253e40;
+  z-index: 19;
+}
+.adaptive-workspace .floating.open .mobile-close {
+  display: flex;
+  position: absolute;
+  right: 8px;
+  top: 8px;
+}
+.adaptive-workspace .floating.open > .nav-label {
+  padding-right: 30px;
+}
+.adaptive-workspace .workspace-navigation.floating.compact {
+  width: 64px;
+  padding: 14px 8px;
+}
+.adaptive-workspace .floating.compact > .nav-label,
+.adaptive-workspace .floating.compact > .mobile-close,
+.adaptive-workspace .floating.compact .nav-chevron,
+.adaptive-workspace .floating.compact .common-events summary {
+  display: none;
+}
+.adaptive-workspace .floating.compact nav button {
+  min-height: 46px;
+  width: 100%;
+  padding: 12px;
+  justify-content: center;
+}
+.adaptive-workspace .floating.compact nav button > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.adaptive-workspace .floating.compact .nav-group {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.adaptive-workspace .floating .common-events button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.adaptive-workspace.with-filters .workspace-header {
+  background: #084c94;
+  border-bottom-color: #084c94;
+  color: #fff;
+}
+.adaptive-workspace.with-filters .workspace-brand small,
+.adaptive-workspace.with-filters .user-menu small {
+  color: #dbeaff;
+}
+.adaptive-workspace.with-filters .workspace-header > .icon,
+.adaptive-workspace.with-filters .user-menu > .icon,
+.adaptive-workspace.with-filters .common-account > .icon,
+.adaptive-workspace.with-filters .common-settings summary {
+  color: #fff;
+}
+.adaptive-workspace.with-filters .workspace-header > .icon:hover,
+.adaptive-workspace.with-filters .user-menu > .icon:hover,
+.adaptive-workspace.with-filters .common-account > .icon:hover,
+.adaptive-workspace.with-filters .common-settings summary:hover {
+  background: #ffffff1a;
+}
+.adaptive-workspace.with-filters .horizontal nav > button,
+.adaptive-workspace.with-filters .horizontal nav .nav-group-toggle,
+.adaptive-workspace.with-filters .horizontal .common-events button {
+  color: #fff;
+}
+.adaptive-workspace.with-filters .horizontal nav > button:hover,
+.adaptive-workspace.with-filters .horizontal nav .nav-group-toggle:hover,
+.adaptive-workspace.with-filters .horizontal .common-events button:hover {
+  background: #ffffff1a;
+  color: #fff;
+}
+.adaptive-workspace.with-filters .horizontal nav > button.active,
+.adaptive-workspace.with-filters .horizontal nav .nav-group-toggle.group-active,
+.adaptive-workspace.with-filters .horizontal .common-events [aria-current='page'] {
+  color: #fff;
+  border-bottom-color: #a5d64e;
+}
 .workspace-brand {
   display: flex;
   align-items: center;
@@ -2545,5 +2639,139 @@ tr:last-child td {
     max-height: calc(100dvh - var(--government-bar-height) - var(--workspace-header-height) - 30px);
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+}
+
+/* Leitura confortável e uso da largura disponível, inclusive em monitores maiores. */
+.adaptive-workspace {
+  font-size: 1rem;
+}
+.adaptive-workspace .main-content {
+  max-width: none;
+  padding: clamp(20px, 2vw, 40px);
+}
+.adaptive-workspace.with-filters .page-body {
+  max-width: none;
+  padding: clamp(20px, 1.8vw, 36px);
+}
+.adaptive-workspace.with-filters .main-content {
+  padding: 0;
+}
+.adaptive-workspace .section-heading h1 {
+  font-size: clamp(1.8rem, 1.3rem + 0.8vw, 2.25rem);
+}
+.adaptive-workspace .section-heading p,
+.adaptive-workspace .welcome-panel p,
+.adaptive-workspace .event-content > p {
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.adaptive-workspace .section-heading p {
+  max-width: 85ch;
+}
+.adaptive-workspace .metric-label,
+.adaptive-workspace .event-details,
+.adaptive-workspace .event-content .secondary,
+.adaptive-workspace .primary,
+.adaptive-workspace .secondary,
+.adaptive-workspace label,
+.adaptive-workspace .sidebar nav button,
+.adaptive-workspace .sidebar nav .nav-group-toggle,
+.adaptive-workspace .sidebar nav .nav-submenu button {
+  font-size: 0.9rem;
+}
+.adaptive-workspace .primary,
+.adaptive-workspace .secondary {
+  white-space: normal;
+  min-height: 44px;
+}
+.adaptive-workspace input,
+.adaptive-workspace select,
+.adaptive-workspace textarea {
+  font-size: 0.9375rem;
+  min-height: 44px;
+}
+.adaptive-workspace .user-menu strong {
+  font-size: 0.875rem;
+}
+.adaptive-workspace .breadcrumb,
+.adaptive-workspace .context-line {
+  font-size: 0.825rem;
+}
+.adaptive-workspace .field-help,
+.adaptive-workspace .page-filter-rail .field-help,
+.adaptive-workspace .notice,
+.adaptive-workspace td small,
+.adaptive-workspace .event-audience-label,
+.adaptive-workspace .text-button {
+  font-size: 0.8125rem;
+}
+.adaptive-workspace .eyebrow,
+.adaptive-workspace .badge,
+.adaptive-workspace .user-menu small,
+.adaptive-workspace .page-footer,
+.adaptive-workspace .development-banner {
+  font-size: 0.75rem;
+}
+.adaptive-workspace td {
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.adaptive-workspace th {
+  font-size: 0.8125rem;
+}
+.adaptive-workspace .horizontal nav > button,
+.adaptive-workspace .horizontal nav .nav-group-toggle,
+.adaptive-workspace .horizontal nav .nav-submenu button {
+  font-size: clamp(0.875rem, 0.8vw, 1rem);
+}
+.adaptive-workspace .horizontal .common-events button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+@media (min-width: 901px) {
+  .adaptive-workspace.with-filters .page-body {
+    grid-template-columns: clamp(240px, 18vw, 300px) minmax(0, 1fr);
+  }
+}
+@media (min-width: 1500px) {
+  .adaptive-workspace.with-filters .event-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1100px) and (min-width: 901px) {
+  .adaptive-workspace .horizontal nav > button,
+  .adaptive-workspace .horizontal nav .nav-group-toggle {
+    font-size: 0.825rem;
+    padding-inline: 7px;
+  }
+  .adaptive-workspace.with-filters .workspace-brand small {
+    max-width: 110px;
+  }
+}
+@media (max-width: 700px) {
+  .adaptive-workspace.with-sidebar .content-shell {
+    margin-left: 0;
+  }
+  .adaptive-workspace .workspace-navigation.floating.compact {
+    visibility: hidden;
+  }
+  .adaptive-workspace.with-filters .page-body {
+    padding: 18px 16px;
+  }
+  .adaptive-workspace .main-content {
+    padding: 22px 17px;
+  }
+  .adaptive-workspace.with-filters .main-content {
+    padding: 0;
+  }
+  .adaptive-workspace .page-footer {
+    flex-wrap: wrap;
+  }
+  .adaptive-workspace input,
+  .adaptive-workspace select,
+  .adaptive-workspace textarea {
+    font-size: 1rem;
   }
 }

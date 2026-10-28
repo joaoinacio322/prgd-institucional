@@ -279,11 +279,12 @@ export default function App() {
       ) : (
         <WorkspaceLayout
           navigate={navigate}
-          renderNavigation={(horizontal, go) => (
+          renderNavigation={(horizontal, go, compact) => (
             <SidebarNavigation
               role={ctx.role}
               view={view}
               horizontal={horizontal}
+              compact={compact}
               expanded={accessExpanded}
               onToggle={() => setAccessExpanded((value) => !value)}
               organizationsExpanded={organizationsExpanded}
