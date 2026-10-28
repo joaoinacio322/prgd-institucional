@@ -12,10 +12,10 @@ export type AttendanceChartsData = {
   sectors: AttendanceGroup[];
 };
 const series = [
-  ['registered', 'Inscritos', '#244e85'],
-  ['present', 'Presentes', '#137a58'],
-  ['absent', 'Não presentes', '#ae3845'],
-  ['pending', 'Aguardando confirmação', '#976200'],
+  ['registered', 'Inscritos', 'var(--chart-registered)'],
+  ['present', 'Presentes', 'var(--chart-present)'],
+  ['absent', 'Não presentes', 'var(--chart-absent)'],
+  ['pending', 'Aguardando confirmação', 'var(--chart-pending)'],
 ] as const;
 function Bars({ groups, title }: { groups: AttendanceGroup[]; title: string }) {
   const max = Math.max(1, ...groups.map((g) => g.registered));

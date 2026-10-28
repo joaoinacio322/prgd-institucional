@@ -43,3 +43,9 @@ Abra http://localhost:3002. Este lote não adiciona dependências nem migraçõe
 4. Teste os submenus com mouse e teclado, rolagem da página e zoom de 125%.
 5. Em uma largura de celular, abra o menu, escolha um destino e confira filtros e tabelas sem ultrapassar a página.
 6. Repita com GRGD, gestor de órgão/setor e usuário comum, respeitando as opções de cada perfil.
+
+## Identidade visual e tema noturno
+
+A logo original da GRGD aparece no cabeçalho, no login e no carregamento, mantendo suas cores e proporções. O nome PRGD continua identificando o sistema provisoriamente. A base branca da marca preserva a leitura em ambos os temas.
+
+No tema claro, os menus superior e lateral compartilham o azul institucional `#084c94`, inclusive quando o menu lateral está recolhido em ícones. No tema noturno, os dois usam preto/cinza-escuro, com fundos e painéis neutros. O botão da lua ativa o tema noturno; depois mostra o sol para voltar ao tema claro. A preferência permanece ao atualizar a página. As cores de alertas e gráficos distinguem os estados também no tema noturno.

@@ -1,3 +1,4 @@
+import BrandLogo from './BrandLogo';
 import {
   createContext,
   useCallback,
@@ -108,9 +109,7 @@ export default function WorkspaceLayout({
               go('overview');
             }}
           >
-            <span className="logo small">
-              P<span>•</span>
-            </span>
+            <BrandLogo />
             <span>
               <strong>PRGD</strong>
               <small>Relacionamento do Governo Digital</small>
