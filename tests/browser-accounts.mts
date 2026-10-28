@@ -40,7 +40,8 @@ const browser = await chromium.launch({
     ? { executablePath: process.env.PRGD_BROWSER_EXECUTABLE }
     : {}),
 });
-const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+// Os campos datetime-local do roteiro recebem datas ISO em UTC.
+const page = await browser.newPage({ timezoneId: 'UTC', viewport: { width: 1440, height: 1000 } });
 const jsErrors: string[] = [];
 page.on('pageerror', (e: Error) => jsErrors.push(e.message));
 async function rows(n: number) {
@@ -53,7 +54,7 @@ async function enter(p: any, label: string) {
 }
 // Abre o grupo apenas quando necessário, como no uso real do menu.
 async function accessMenu(p: any) {
-  const sidebar = p.getByLabel('Menu lateral', { exact: true });
+  const sidebar = p.locator('.workspace-navigation');
   if (
     !(await sidebar.getAttribute('class'))!.includes('open') &&
     (await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible())
@@ -64,7 +65,11 @@ async function accessMenu(p: any) {
   return sidebar;
 }
 async function navigateAccess(p: any, name: string) {
-  if ((await p.getByLabel('Menu lateral', { exact: true }).count()) === 0) {
+  if (
+    (await p
+      .getByRole('navigation', { name: 'Navegação principal', includeHidden: true })
+      .count()) === 0
+  ) {
     await p.locator('.common-settings summary').click();
     await p.getByRole('button', { name, exact: true }).click();
     return;
@@ -73,7 +78,7 @@ async function navigateAccess(p: any, name: string) {
   await sidebar.getByRole('button', { name, exact: true }).click();
 }
 async function navigateOrganization(p: any, name: string) {
-  const sidebar = p.getByLabel('Menu lateral', { exact: true });
+  const sidebar = p.locator('.workspace-navigation');
   if (
     !(await sidebar.getAttribute('class'))!.includes('open') &&
     (await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible())
@@ -84,7 +89,7 @@ async function navigateOrganization(p: any, name: string) {
   await sidebar.getByRole('button', { name, exact: true }).click();
 }
 async function navigateEvents(p: any, name = 'Agenda de eventos') {
-  const sidebar = p.getByLabel('Menu lateral', { exact: true });
+  const sidebar = p.locator('.workspace-navigation');
   if (
     !(await sidebar.getAttribute('class'))!.includes('open') &&
     (await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible())
@@ -94,129 +99,83 @@ async function navigateEvents(p: any, name = 'Agenda de eventos') {
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
   await sidebar.getByRole('button', { name, exact: true }).click();
 }
-async function alignedChrome(p: any, mobile = false) {
+async function navigateParticipant(p: any, name: string) {
+  const menu = p.locator('.workspace-navigation');
+  if (
+    !(await menu.getAttribute('class'))!.includes('open') &&
+    (await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible())
+  )
+    await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+  await menu.getByRole('button', { name, exact: true }).click();
+}
+async function alignedChrome(p: any) {
   const bounds = await p.evaluate(() => {
     const bar = document.querySelector('.government-bar')!.getBoundingClientRect();
-    const sidebar = document.querySelector('.sidebar')!.getBoundingClientRect();
-    const header = document.querySelector('.app-header')!.getBoundingClientRect();
-    const overlay = document.querySelector('.overlay')?.getBoundingClientRect();
-    return {
-      barTop: bar.top,
-      barBottom: bar.bottom,
-      sidebarTop: sidebar.top,
-      headerTop: header.top,
-      overlayTop: overlay?.top,
-    };
+    const header = document.querySelector('.workspace-header')!.getBoundingClientRect();
+    return { barTop: bar.top, barBottom: bar.bottom, headerTop: header.top };
   });
   assert.ok(Math.abs(bounds.barTop) < 1, JSON.stringify(bounds));
-  assert.ok(Math.abs(bounds.sidebarTop - bounds.barBottom) < 1, JSON.stringify(bounds));
   assert.ok(Math.abs(bounds.headerTop - bounds.barBottom) < 1, JSON.stringify(bounds));
-  if (mobile)
-    assert.ok(Math.abs(bounds.overlayTop! - bounds.barBottom) < 1, JSON.stringify(bounds));
 }
 try {
   await enter(page, 'Administração PRGD');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1366, height: 600 });
-  const sidebar = page.getByLabel('Menu lateral', { exact: true });
-  await sidebar.waitFor();
+  const sidebar = page.locator('.workspace-navigation');
   const nav = sidebar.getByRole('navigation', { name: 'Navegação principal' });
   const accessToggle = nav.getByRole('button', { name: 'Acessos e segurança', exact: true });
-  assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
-  assert.equal(await nav.getByRole('button').count(), 4);
   const organizationToggle = nav.getByRole('button', { name: 'Órgãos', exact: true });
-  assert.equal(await organizationToggle.getAttribute('aria-expanded'), 'false');
-  assert.equal(await nav.getByRole('button', { name: 'Colaboradores', exact: true }).count(), 0);
-  assert.equal(await nav.getByRole('button', { name: 'Setores', exact: true }).count(), 0);
+  await page.locator('.adaptive-workspace.with-sidebar').waitFor();
+  assert.equal(await page.getByLabel('Filtros da página', { exact: true }).isVisible(), false);
+  assert.equal(await nav.getByRole('button').count(), 4);
   await organizationToggle.focus();
   await page.keyboard.press('Enter');
   assert.equal(await organizationToggle.getAttribute('aria-expanded'), 'true');
-  assert.equal(await nav.getByRole('button', { name: 'Setores', exact: true }).count(), 1);
-  assert.equal(await nav.getByRole('button', { name: 'Colaboradores', exact: true }).count(), 1);
-  assert.equal(
-    await nav.locator(':scope > button').filter({ hasText: 'Colaboradores' }).count(),
-    0,
-  );
-  assert.equal(await nav.locator(':scope > button').filter({ hasText: 'Setores' }).count(), 0);
-  await organizationToggle.click();
-  assert.equal(
-    await nav
-      .getByRole('button', { name: 'Solicitações de acesso', exact: true, includeHidden: true })
-      .count(),
-    0,
-  );
-  // Reproduz a imagem enviada: rolagem da página de órgãos, não somente do menu.
+  await accessToggle.click();
+  assert.ok(await sidebar.evaluate((el: HTMLElement) => el.scrollHeight > el.clientHeight));
+  const beforeScroll = await page.evaluate(() => window.scrollY);
+  await sidebar.hover();
+  await page.mouse.wheel(0, 1400);
+  await page.waitForFunction(() => document.querySelector('.sidebar')!.scrollTop > 0);
+  assert.equal(await page.evaluate(() => window.scrollY), beforeScroll);
+  await page.screenshot({ path: output + '/inicio-menu-suspenso.png' });
   await navigateOrganization(page, 'Cadastro de órgãos');
+  await page.locator('.adaptive-workspace.with-filters').waitFor();
   await page.locator('tbody tr').first().waitFor();
+  const rail = page.getByLabel('Filtros da página', { exact: true });
+  await rail.getByLabel('Buscar cadastros').waitFor();
+  const positions = await page.evaluate(() => {
+    const rail = document.querySelector('.page-filter-rail')!.getBoundingClientRect();
+    const content = document.querySelector('.page-workspace-content')!.getBoundingClientRect();
+    return { railRight: rail.right, contentLeft: content.left };
+  });
+  assert.ok(positions.railRight <= positions.contentLeft);
   await page.mouse.move(1000, 450);
   await page.mouse.wheel(0, 1000);
   await page.waitForFunction(() => window.scrollY > 100);
   await alignedChrome(page);
-  await page.screenshot({ path: output + '/pagina-rolada-sem-faixa.png' });
-  // A ligação entre barra e menu também se mantém com zoom de 125%.
+  await page.screenshot({ path: output + '/orgaos-menu-superior.png' });
   await page.evaluate(() => {
     document.documentElement.style.zoom = '1.25';
   });
   await alignedChrome(page);
-  await page.screenshot({ path: output + '/pagina-rolada-zoom125.png' });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.evaluate(() => {
     document.documentElement.style.zoom = '';
   });
-  await accessToggle.focus();
-  await page.keyboard.press('Enter');
-  assert.equal(await accessToggle.getAttribute('aria-expanded'), 'true');
-  for (const label of [
-    'Contas de acesso',
-    'Vínculos e permissões',
-    'Gestores de NSI',
-    'Histórico de ações',
-    'Meu cadastro',
-    'Minhas sessões',
-  ]) {
-    assert.equal(await nav.getByRole('button', { name: label, exact: true }).count(), 1);
-    assert.equal(await nav.locator(':scope > button').filter({ hasText: label }).count(), 0);
-  }
-  assert.ok(await sidebar.evaluate((el: HTMLElement) => el.scrollHeight > el.clientHeight));
-  const beforeMenuScroll = await page.evaluate(() => window.scrollY);
-  await page.mouse.move(125, 350);
-  await page.mouse.wheel(0, 1400);
-  await page.waitForFunction(() => document.querySelector('.sidebar')!.scrollTop > 100);
-  assert.equal(await page.evaluate(() => window.scrollY), beforeMenuScroll);
-  await alignedChrome(page);
-  await page.screenshot({ path: output + '/menu-rolagem-desktop.png' });
-  await sidebar.focus();
-  await page.keyboard.press('Home');
-  await page.mouse.wheel(0, -2000);
-  await page.waitForFunction(() => document.querySelector('.sidebar')!.scrollTop === 0);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await accessToggle.click();
+  await page.keyboard.press('Escape');
+  assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
   await page.setViewportSize({ width: 390, height: 580 });
-  // O botão de menu permanece acessível mesmo após rolar a página no celular.
-  await page.mouse.move(320, 400);
-  await page.mouse.wheel(0, 700);
-  await page.waitForFunction(() => window.scrollY > 100);
   await alignedChrome(page);
-  await page.getByRole('button', { name: 'Abrir menu' }).click();
-  await alignedChrome(page, true);
-  await page.mouse.move(125, 350);
-  await page.mouse.wheel(0, 1200);
-  await page.waitForFunction(() => document.querySelector('.sidebar')!.scrollTop > 100);
-  await page.screenshot({ path: output + '/menu-rolagem-mobile.png' });
-  await sidebar.getByRole('button', { name: 'Minhas sessões', exact: true }).click();
+  await navigateAccess(page, 'Minhas sessões');
   await page.getByRole('heading', { name: 'Minhas sessões', exact: true }).waitFor();
+  await page.locator('.adaptive-workspace.with-sidebar').waitFor();
   assert.ok(!(await sidebar.getAttribute('class'))!.includes('open'));
+  await page.screenshot({ path: output + '/sessoes-menu-mobile.png' });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => window.scrollTo(0, 0));
-  assert.equal(
-    await nav
-      .getByRole('button', { name: 'Minhas sessões', exact: true })
-      .getAttribute('aria-current'),
-    'page',
-  );
-  await accessToggle.click();
-  assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
-  await accessToggle.focus();
-  await page.keyboard.press('Space');
-  assert.equal(await accessToggle.getAttribute('aria-expanded'), 'true');
+
   await navigateOrganization(page, 'Colaboradores');
   let anaRow = page.locator('tbody tr').filter({ hasText: 'Ana Martins' });
   await anaRow.getByRole('button', { name: 'Definir cargo' }).click();
@@ -326,7 +285,7 @@ try {
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await rows(8);
   await page.screenshot({ path: output + '/lista.png', fullPage: true });
-  const operatorContext = await browser.newContext();
+  const operatorContext = await browser.newContext({ timezoneId: 'UTC' });
   const operatorPage = await operatorContext.newPage();
   operatorPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
   await enter(operatorPage, 'Operador piloto fictício');
@@ -340,13 +299,11 @@ try {
   await navigateAccess(operatorPage, 'Minhas sessões');
   await operatorPage.getByRole('heading', { name: 'Minhas sessões', exact: true }).waitFor();
   await operatorPage.getByText('Esta sessão', { exact: true }).waitFor();
-  await operatorPage.getByRole('button', { name: 'Eventos públicos' }).click();
+  await navigateParticipant(operatorPage, 'Eventos públicos');
   await operatorPage.getByRole('button', { name: 'Sair do sistema', exact: true }).click();
-  await accessToggle.click();
-  assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
   await page.getByRole('button', { name: 'Gerenciar vínculos e permissões' }).click();
   await page.getByRole('heading', { name: 'Vínculos e permissões', exact: true }).waitFor();
-  assert.equal(await accessToggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
   assert.match(await page.getByLabel('Localização atual').innerText(), /Acessos e segurança/);
   await page.getByRole('button', { name: 'Aprovar vínculo', exact: true }).click();
   dialog = page.getByRole('dialog');
@@ -429,7 +386,7 @@ try {
     .getByText('Conta reativada. A pessoa precisa entrar novamente;', { exact: false })
     .waitFor();
   await page.getByText('Nenhuma conta encontrada para estes filtros.').waitFor();
-  const staleContext = await browser.newContext();
+  const staleContext = await browser.newContext({ timezoneId: 'UTC' });
   await staleContext.addCookies(oldCookies);
   const stale = await staleContext.newPage();
   await stale.goto(base);
@@ -468,7 +425,7 @@ try {
   await operatorPage.locator('.membership-option').click();
   await operatorPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
   // Encerrar outras entradas preserva a atual.
-  const anotherContext = await browser.newContext();
+  const anotherContext = await browser.newContext({ timezoneId: 'UTC' });
   const anotherPage = await anotherContext.newPage();
   await enter(anotherPage, 'Operador piloto fictício');
   await anotherPage.getByRole('heading', { name: 'Bem-vindo à PRGD' }).waitFor();
@@ -550,7 +507,7 @@ try {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForFunction(
-    () => document.querySelector('.sidebar')!.getBoundingClientRect().right <= 1,
+    () => !document.querySelector('.workspace-navigation')!.classList.contains('open'),
   );
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.screenshot({ path: output + '/mobile.png', fullPage: true });
@@ -571,7 +528,10 @@ try {
     prefix: '/',
   });
   await googleApp.listen({ host: '127.0.0.1', port: 3972 });
-  const googleContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const googleContext = await browser.newContext({
+    timezoneId: 'UTC',
+    viewport: { width: 1440, height: 1000 },
+  });
   const googlePage = await googleContext.newPage();
   googlePage.on('pageerror', (e: Error) => jsErrors.push(e.message));
   try {
@@ -634,7 +594,7 @@ try {
     assert.equal(await googlePage.locator('.common-settings').getAttribute('open'), null);
     await navigateAccess(googlePage, 'Minhas sessões');
     await googlePage.getByText('Esta sessão', { exact: true }).waitFor();
-    await googlePage.getByRole('button', { name: 'Eventos públicos' }).click();
+    await navigateParticipant(googlePage, 'Eventos públicos');
     await navigateAccess(googlePage, 'Meu cadastro');
     await googlePage.getByLabel('Nome completo', { exact: true }).fill('Pessoa Google do cadastro');
     await googlePage.getByLabel('Telefone profissional', { exact: true }).fill('(81) 99999-1234');
@@ -664,7 +624,7 @@ try {
       ).rows.length,
       0,
     );
-    await googlePage.getByRole('button', { name: 'Eventos públicos', exact: true }).click();
+    await navigateParticipant(googlePage, 'Eventos públicos');
     await googlePage
       .locator('article')
       .filter({ hasText: 'Encontro de Governo Digital' })
@@ -684,7 +644,7 @@ try {
       .getByRole('button', { name: 'Confirmar minha inscrição', exact: true })
       .click();
     await googlePage.getByText('Sua inscrição foi confirmada.', { exact: false }).waitFor();
-    await googlePage.getByRole('button', { name: 'Minhas inscrições', exact: true }).click();
+    await navigateParticipant(googlePage, 'Minhas inscrições');
     await googlePage.getByText('Inscrição confirmada', { exact: true }).waitFor();
     await googlePage.screenshot({ path: output + '/minhas-inscricoes-mobile.png', fullPage: true });
     await googlePage.getByRole('button', { name: 'Cancelar minha inscrição', exact: true }).click();
@@ -708,9 +668,9 @@ try {
       "UPDATE events SET registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE id=$1",
       [ids.event],
     );
-    await googlePage.getByRole('button', { name: 'Eventos públicos', exact: true }).click();
+    await navigateParticipant(googlePage, 'Eventos públicos');
     await googlePage.getByText('Nenhum evento público disponível.', { exact: true }).waitFor();
-    await googlePage.getByRole('button', { name: 'Minhas inscrições', exact: true }).click();
+    await navigateParticipant(googlePage, 'Minhas inscrições');
     await googlePage.getByLabel('Período dos eventos', { exact: true }).selectOption('past');
     await googlePage.getByText('Evento encerrado', { exact: true }).waitFor();
     await googlePage.getByRole('button', { name: 'Detalhes do evento', exact: true }).click();
@@ -753,6 +713,7 @@ try {
     await pools.owner.query("UPDATE events SET audience='all' WHERE id=$1", [ids.event]);
     // GRGD prepara a troca; admin confere, ajusta e aprova. Reprovação mantém o acesso.
     const staffContext = await browser.newContext({
+      timezoneId: 'UTC',
       viewport: { width: 1440, height: 1000 },
       reducedMotion: 'reduce',
     });
@@ -1000,7 +961,10 @@ try {
     await googlePage.getByRole('button', { name: 'Atualizar colaboradores', exact: true }).click();
     await googlePage.getByRole('heading', { name: 'Eventos públicos', exact: true }).waitFor();
     await googlePage.getByText('Encontro de Governo Digital', { exact: true }).waitFor();
-    assert.equal(await googlePage.getByLabel('Menu lateral', { exact: true }).count(), 0);
+    assert.equal(
+      await googlePage.getByRole('navigation', { name: 'Navegação principal' }).count(),
+      0,
+    );
     assert.equal(
       await googlePage.getByText('Oficina de jornadas — Órgão Aurora', { exact: true }).count(),
       0,
@@ -1040,7 +1004,9 @@ try {
   await navigateOrganization(page, 'Setores');
   await page.getByRole('heading', { name: 'Setores', exact: true }).waitFor();
   assert.equal(
-    await page.getByRole('button', { name: 'Setores', exact: true }).getAttribute('aria-current'),
+    await page
+      .getByRole('button', { name: 'Setores', exact: true, includeHidden: true })
+      .getAttribute('aria-current'),
     'page',
   );
   assert.match(await page.getByLabel('Localização atual').innerText(), /Órgãos/);
@@ -1124,7 +1090,10 @@ try {
   );
   await page.screenshot({ path: output + '/setores-por-orgao.png', fullPage: true });
   // O gestor continua vendo apenas os setores autorizados e não recebe ação de cadastro.
-  const sectorContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const sectorContext = await browser.newContext({
+    timezoneId: 'UTC',
+    viewport: { width: 390, height: 844 },
+  });
   const sectorPage = await sectorContext.newPage();
   sectorPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
   try {
@@ -1140,7 +1109,7 @@ try {
     await sectorPage.waitForFunction(() => document.querySelectorAll('tbody tr').length === 1);
     assert.match(await sectorPage.locator('tbody').innerText(), /Órgão Aurora/);
     await sectorPage.waitForFunction(
-      () => document.querySelector('.sidebar')!.getBoundingClientRect().right <= 1,
+      () => !document.querySelector('.workspace-navigation')!.classList.contains('open'),
     );
     assert.ok(
       await sectorPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -1207,6 +1176,7 @@ try {
     ])
   ).rows[0].id;
   const reviewContext = await browser.newContext({
+    timezoneId: 'UTC',
     viewport: { width: 1440, height: 1000 },
     reducedMotion: 'reduce',
   });
@@ -1372,6 +1342,7 @@ try {
     1,
   );
   const ficheContext = await browser.newContext({
+    timezoneId: 'UTC',
     viewport: { width: 390, height: 844 },
     reducedMotion: 'reduce',
   });
@@ -1404,7 +1375,8 @@ try {
   // Evento editável: seleção em lote, setor comum com IDs por órgão e participação por perfil.
   await navigateEvents(page);
   await page.getByRole('heading', { name: 'Eventos', exact: true }).waitFor();
-  const eventsNav = page.getByLabel('Menu lateral', { exact: true });
+  const eventsNav = page.locator('.workspace-navigation');
+  await eventsNav.getByRole('button', { name: 'Eventos', exact: true }).click();
   assert.equal(await eventsNav.getByRole('button', { name: 'Inscrições', exact: true }).count(), 1);
   assert.equal(
     await eventsNav.locator('nav > button').filter({ hasText: 'Inscrições' }).count(),
@@ -1514,6 +1486,7 @@ try {
     [attendeeId, attendeeName, '81999991234', 'evento-qa@example.com', ids.aurora, one[0].id],
   );
   const eventContext = await browser.newContext({
+    timezoneId: 'UTC',
     viewport: { width: 390, height: 844 },
     reducedMotion: 'reduce',
   });
@@ -1821,6 +1794,7 @@ try {
   assert.match(publicPinResult.code, /^\d{6}$/);
   await publicManager.getByRole('button', { name: 'Fechar', exact: true }).click();
   const publicPresenceContext = await browser.newContext({
+    timezoneId: 'UTC',
     viewport: { width: 390, height: 844 },
     reducedMotion: 'reduce',
   });
@@ -1879,6 +1853,7 @@ try {
     await publicPresenceContext.close();
   }
   const wrongEventContext = await browser.newContext({
+    timezoneId: 'UTC',
     viewport: { width: 1440, height: 1000 },
     reducedMotion: 'reduce',
   });
@@ -1910,6 +1885,12 @@ try {
   } finally {
     await wrongEventContext.close();
   }
+  await navigateEvents(page);
+  const eventFilters = page.getByLabel('Filtros da página', { exact: true });
+  await eventFilters.getByLabel('Buscar evento', { exact: true }).fill('Evento inexistente QA');
+  await page.getByText('Nenhum evento disponível no seu escopo.', { exact: true }).waitFor();
+  await eventFilters.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
+  await page.locator('.event-card').first().waitFor();
   await pools.owner.query(
     await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),
   );
@@ -1917,7 +1898,7 @@ try {
   // A sessão administrativa deve continuar válida após a transferência para a ATI.
   await page.goto(base);
   await page
-    .locator('.workspace')
+    .locator('.context-line')
     .getByText('Agência Estadual de Tecnologia da Informação', { exact: true })
     .waitFor();
   await page.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();

@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useState } from 'react';
 import { Plus, Users, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '../api';
@@ -231,69 +232,71 @@ export default function Accounts({
         </p>
       )}
       {!action && notice}
-      <section className="panel membership-filters" aria-label="Filtros das contas">
-        <div className="membership-filter-row">
-          <label>
-            Buscar conta por nome ou e-mail
-            <input
-              type="search"
-              maxLength={100}
-              value={q}
-              placeholder="Digite parte do nome ou e-mail"
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </label>
-          <label>
-            Situação da conta
-            <select value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">Todas as contas</option>
-              <option value="active">Sem bloqueio no PRGD</option>
-              <option value="blocked">Bloqueadas no PRGD</option>
-            </select>
-          </label>
-          <label>
-            Vínculos aprovados no prazo
-            <select value={hasMembership} onChange={(e) => setHasMembership(e.target.value)}>
-              <option value="">Com ou sem vínculos</option>
-              <option value="true">Com vínculos válidos</option>
-              <option value="false">Sem vínculos válidos</option>
-            </select>
-          </label>
-          <label>
-            Tipo de acesso
-            <select
-              aria-label="Tipo de acesso"
-              value={accessProfile}
-              onChange={(e) => setAccessProfile(e.target.value)}
+      <PageFilters>
+        <section className="panel membership-filters" aria-label="Filtros das contas">
+          <div className="membership-filter-row">
+            <label>
+              Buscar conta por nome ou e-mail
+              <input
+                type="search"
+                maxLength={100}
+                value={q}
+                placeholder="Digite parte do nome ou e-mail"
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </label>
+            <label>
+              Situação da conta
+              <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="">Todas as contas</option>
+                <option value="active">Sem bloqueio no PRGD</option>
+                <option value="blocked">Bloqueadas no PRGD</option>
+              </select>
+            </label>
+            <label>
+              Vínculos aprovados no prazo
+              <select value={hasMembership} onChange={(e) => setHasMembership(e.target.value)}>
+                <option value="">Com ou sem vínculos</option>
+                <option value="true">Com vínculos válidos</option>
+                <option value="false">Sem vínculos válidos</option>
+              </select>
+            </label>
+            <label>
+              Tipo de acesso
+              <select
+                aria-label="Tipo de acesso"
+                value={accessProfile}
+                onChange={(e) => setAccessProfile(e.target.value)}
+              >
+                <option value="">Todos os perfis válidos</option>
+                {Object.entries(profileLabels).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="membership-actions">
+            <button
+              className="text-button"
+              onClick={() => {
+                setQ('');
+                setStatus('');
+                setHasMembership('');
+                setAccessProfile('');
+              }}
             >
-              <option value="">Todos os perfis válidos</option>
-              {Object.entries(profileLabels).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="membership-actions">
-          <button
-            className="text-button"
-            onClick={() => {
-              setQ('');
-              setStatus('');
-              setHasMembership('');
-              setAccessProfile('');
-            }}
-          >
-            Limpar filtros
-          </button>
-          {ctx.role === 'admin' && (
-            <button className="text-button" onClick={onMemberships}>
-              Gerenciar vínculos e permissões
+              Limpar filtros
             </button>
-          )}
-        </div>
-      </section>
+            {ctx.role === 'admin' && (
+              <button className="text-button" onClick={onMemberships}>
+                Gerenciar vínculos e permissões
+              </button>
+            )}
+          </div>
+        </section>
+      </PageFilters>
       <ErrorNotice message={result.error} />
       {result.error && (
         <button className="secondary" onClick={() => setRevision((r) => r + 1)}>

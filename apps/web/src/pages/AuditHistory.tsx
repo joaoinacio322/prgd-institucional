@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useState } from 'react';
 import { api } from '../api';
 import type { Audit, Organization } from '../types';
@@ -91,72 +92,78 @@ export default function AuditHistory() {
           <p>Pesquise alterações e confira quem executou, quando e com qual motivo.</p>
         </div>
       </div>
-      <section className="panel membership-filters" aria-label="Filtros do histórico">
-        <div className="membership-filter-row">
-          <label>
-            Buscar responsável, pessoa ou registro
-            <input
-              type="search"
-              maxLength={100}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Digite parte do nome"
-            />
-          </label>
-          <label>
-            Ação registrada
-            <select value={action} onChange={(e) => setAction(e.target.value)}>
-              <option value="">Todas as ações</option>
-              {Object.entries(actionLabels).map(([v, label]) => (
-                <option key={v} value={v}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="secondary" onClick={() => setRevision((v) => v + 1)}>
-            Atualizar histórico
-          </button>
-        </div>
-        <details>
-          <summary>Filtrar por período e órgão</summary>
-          <p className="field-help">
-            Para vínculos e cadastros, o órgão é o registrado na alteração. Nas demais ações, é a
-            referência do vínculo de quem executou. Ações pessoais sem vínculo podem ficar sem
-            órgão.
-          </p>
-          <div className="two-columns">
+      <PageFilters>
+        <section className="panel membership-filters" aria-label="Filtros do histórico">
+          <div className="membership-filter-row">
             <label>
-              Desde
-              <input type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
+              Buscar responsável, pessoa ou registro
+              <input
+                type="search"
+                maxLength={100}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Digite parte do nome"
+              />
             </label>
             <label>
-              Até
-              <input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
+              Ação registrada
+              <select value={action} onChange={(e) => setAction(e.target.value)}>
+                <option value="">Todas as ações</option>
+                {Object.entries(actionLabels).map(([v, label]) => (
+                  <option key={v} value={v}>
+                    {label}
+                  </option>
+                ))}
+              </select>
             </label>
+            <button className="secondary" onClick={() => setRevision((v) => v + 1)}>
+              Atualizar histórico
+            </button>
           </div>
-          <SearchSelect
-            label="Órgão de referência da ação"
-            endpoint="/api/orgaos"
-            value={organization}
-            getLabel={(o) => o.code + ' · ' + o.name}
-            onChange={setOrganization}
-            emptyLabel="Todos os órgãos"
-          />
-        </details>
-        <button
-          className="text-button"
-          onClick={() => {
-            setQ('');
-            setAction('');
-            setOrganization(null);
-            setFrom('');
-            setTo('');
-          }}
-        >
-          Limpar filtros
-        </button>
-      </section>
+          <details>
+            <summary>Filtrar por período e órgão</summary>
+            <p className="field-help">
+              Para vínculos e cadastros, o órgão é o registrado na alteração. Nas demais ações, é a
+              referência do vínculo de quem executou. Ações pessoais sem vínculo podem ficar sem
+              órgão.
+            </p>
+            <div className="two-columns">
+              <label>
+                Desde
+                <input
+                  type="datetime-local"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </label>
+              <label>
+                Até
+                <input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
+              </label>
+            </div>
+            <SearchSelect
+              label="Órgão de referência da ação"
+              endpoint="/api/orgaos"
+              value={organization}
+              getLabel={(o) => o.code + ' · ' + o.name}
+              onChange={setOrganization}
+              emptyLabel="Todos os órgãos"
+            />
+          </details>
+          <button
+            className="text-button"
+            onClick={() => {
+              setQ('');
+              setAction('');
+              setOrganization(null);
+              setFrom('');
+              setTo('');
+            }}
+          >
+            Limpar filtros
+          </button>
+        </section>
+      </PageFilters>
       <ErrorNotice message={error} />
       <ErrorNotice message={result.error} />
       <div className="panel table-scroll">

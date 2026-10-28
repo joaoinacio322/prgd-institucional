@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useState } from 'react';
 import { Plus, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '../api';
@@ -223,83 +224,85 @@ export default function Memberships({
       </div>
       <Success message={success} />
       {!(modal || revoke) && notice}
-      <section className="panel membership-filters" aria-label="Filtros dos vínculos">
-        <div className="membership-filter-row">
-          <label>
-            Buscar pessoa, órgão ou setor
-            <input
-              type="search"
-              maxLength={100}
-              placeholder="Digite parte do nome"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </label>
-          <label>
-            Perfil
-            <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
-              <option value="">Todos os perfis</option>
-              <option value="admin">Administrador PRGD</option>
-              <option value="grgd">Equipe GRGD</option>
-              <option value="manager">Gestor de órgão ou setor</option>
-            </select>
-          </label>
-          <label>
-            Situação do vínculo
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="">Todas as situações</option>
-              {Object.entries(statusLabel).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <details>
-          <summary>Filtrar por órgão e setor{filterOrg ? ` · ${filterOrg.code}` : ''}</summary>
-          <p className="field-help">
-            Para perfis globais, o filtro considera o órgão de referência do vínculo.
-          </p>
-          <div className="two-columns">
-            <SearchSelect
-              label="Órgão"
-              endpoint="/api/orgaos"
-              value={filterOrg}
-              getLabel={organizationLabel}
-              emptyLabel="Todos os órgãos"
-              onChange={(o) => {
-                setFilterOrg(o);
-                setFilterSector(null);
-              }}
-            />
-            {filterOrg && (
-              <SearchSelect
-                key={filterOrg.id}
-                label="Setor"
-                endpoint={'/api/setores?organizationId=' + filterOrg.id}
-                value={filterSector}
-                getLabel={sectorLabel}
-                emptyLabel="Todos os setores"
-                onChange={setFilterSector}
+      <PageFilters>
+        <section className="panel membership-filters" aria-label="Filtros dos vínculos">
+          <div className="membership-filter-row">
+            <label>
+              Buscar pessoa, órgão ou setor
+              <input
+                type="search"
+                maxLength={100}
+                placeholder="Digite parte do nome"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
               />
-            )}
+            </label>
+            <label>
+              Perfil
+              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+                <option value="">Todos os perfis</option>
+                <option value="admin">Administrador PRGD</option>
+                <option value="grgd">Equipe GRGD</option>
+                <option value="manager">Gestor de órgão ou setor</option>
+              </select>
+            </label>
+            <label>
+              Situação do vínculo
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="">Todas as situações</option>
+                {Object.entries(statusLabel).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-        </details>
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => {
-            setQ('');
-            setRoleFilter('');
-            setStatusFilter('');
-            setFilterOrg(null);
-            setFilterSector(null);
-          }}
-        >
-          Limpar filtros
-        </button>
-      </section>
+          <details>
+            <summary>Filtrar por órgão e setor{filterOrg ? ` · ${filterOrg.code}` : ''}</summary>
+            <p className="field-help">
+              Para perfis globais, o filtro considera o órgão de referência do vínculo.
+            </p>
+            <div className="two-columns">
+              <SearchSelect
+                label="Órgão"
+                endpoint="/api/orgaos"
+                value={filterOrg}
+                getLabel={organizationLabel}
+                emptyLabel="Todos os órgãos"
+                onChange={(o) => {
+                  setFilterOrg(o);
+                  setFilterSector(null);
+                }}
+              />
+              {filterOrg && (
+                <SearchSelect
+                  key={filterOrg.id}
+                  label="Setor"
+                  endpoint={'/api/setores?organizationId=' + filterOrg.id}
+                  value={filterSector}
+                  getLabel={sectorLabel}
+                  emptyLabel="Todos os setores"
+                  onChange={setFilterSector}
+                />
+              )}
+            </div>
+          </details>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              setQ('');
+              setRoleFilter('');
+              setStatusFilter('');
+              setFilterOrg(null);
+              setFilterSector(null);
+            }}
+          >
+            Limpar filtros
+          </button>
+        </section>
+      </PageFilters>
       <ErrorNotice message={result.error} />
       {result.error && (
         <button className="secondary" onClick={() => setRevision((r) => r + 1)}>

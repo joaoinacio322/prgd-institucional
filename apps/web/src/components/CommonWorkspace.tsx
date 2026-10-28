@@ -1,3 +1,4 @@
+import WorkspaceLayout from './WorkspaceLayout';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Settings, LogOut, CalendarDays, UserRound, ShieldCheck } from 'lucide-react';
 export default function CommonWorkspace({
@@ -35,18 +36,10 @@ export default function CommonWorkspace({
     navigate(value);
   }
   return (
-    <div className="common-workspace">
-      <header className="common-header">
-        <a
-          className="common-brand"
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            go('overview');
-          }}
-        >
-          PRGD <small>Área do participante</small>
-        </a>
+    <WorkspaceLayout
+      className="common-workspace"
+      navigate={go}
+      account={
         <div className="common-account">
           <span className="common-name">{name}</span>
           <details className="common-settings" ref={settings}>
@@ -74,32 +67,35 @@ export default function CommonWorkspace({
             <LogOut size={20} />
           </button>
         </div>
-      </header>
-      <nav className="common-events" aria-label="Navegação de eventos">
-        <details open>
-          <summary>
-            <CalendarDays size={18} />
-            Eventos
-          </summary>
-          <div>
-            <button
-              className="secondary"
-              aria-current={view === 'overview' ? 'page' : undefined}
-              onClick={() => go('overview')}
-            >
-              Eventos públicos
-            </button>
-            <button
-              className="secondary"
-              aria-current={view === 'minhas-inscricoes' ? 'page' : undefined}
-              onClick={() => go('minhas-inscricoes')}
-            >
-              Minhas inscrições
-            </button>
-          </div>
-        </details>
-      </nav>
+      }
+      renderNavigation={(horizontal, navigatePage) => (
+        <nav className="common-events" aria-label="Navegação de eventos">
+          <details key={horizontal ? 'horizontal' : 'vertical'} open>
+            <summary>
+              <CalendarDays size={18} />
+              Eventos
+            </summary>
+            <div>
+              <button
+                className="secondary"
+                aria-current={view === 'overview' ? 'page' : undefined}
+                onClick={() => navigatePage('overview')}
+              >
+                Eventos públicos
+              </button>
+              <button
+                className="secondary"
+                aria-current={view === 'minhas-inscricoes' ? 'page' : undefined}
+                onClick={() => navigatePage('minhas-inscricoes')}
+              >
+                Minhas inscrições
+              </button>
+            </div>
+          </details>
+        </nav>
+      )}
+    >
       {children}
-    </div>
+    </WorkspaceLayout>
   );
 }
