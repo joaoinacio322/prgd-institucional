@@ -2,14 +2,14 @@
 
 Este roteiro é para quem **já clonou o repositório no VS Code** e está com o sistema funcionando. Não é necessário baixar ZIP novamente.
 
-**Lote atual: ciclo dos eventos e submenu Relatórios.** A migração **016** adiciona o término sem inventar datas para eventos antigos. Execute `db:migrate` e `build` antes de reiniciar o Google. Veja [ciclo dos eventos e relatórios](eventos-relatorios.md).
+**Lote atual: menu adaptável e filtros por página.** Sem migração ou dependência nova neste lote. Veja o [roteiro de navegação e layout](navegacao-e-layout.md). Se o banco ainda não tiver recebido lotes anteriores, mantenha as migrações em dia antes de iniciar a aplicação.
 
 1. Abra a pasta `prgd-institucional` no VS Code.
 2. No terminal onde o sistema está rodando, pressione **Ctrl+C**. Se perguntar se deseja finalizar, confirme.
 3. No terminal dessa mesma pasta, execute cada comando abaixo e espere terminar antes de executar o próximo:
 
 ```powershell
-git pull --ff-only
+git pull --ff-only github main
 npm.cmd run db:migrate
 npm.cmd run dev
 ```

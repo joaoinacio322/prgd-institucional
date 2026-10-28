@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import type { AccessReview, Context, ProfileProposal, ProfileState, Session } from '../types';
@@ -268,28 +269,35 @@ export default function AccessReviews({
       </p>
       <Success message={success} />
       <ErrorNotice message={result.error} />
-      <section className="panel membership-filters" aria-label="Filtros das revisões de acesso">
-        <div className="membership-filter-row">
-          <label>
-            Buscar pessoa ou solicitante
-            <input type="search" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
-          </label>
-          <label>
-            Situação da revisão
-            <select value={status} onChange={(e) => setStatus(e.target.value)}>
-              {Object.entries(statuses).map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-              <option value="all">Todas</option>
-            </select>
-          </label>
-          <button className="secondary" onClick={() => setRevision((v) => v + 1)}>
-            Atualizar revisões de acesso
-          </button>
-        </div>
-      </section>
+      <PageFilters>
+        <section className="panel membership-filters" aria-label="Filtros das revisões de acesso">
+          <div className="membership-filter-row">
+            <label>
+              Buscar pessoa ou solicitante
+              <input
+                type="search"
+                value={q}
+                maxLength={100}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </label>
+            <label>
+              Situação da revisão
+              <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                {Object.entries(statuses).map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+                <option value="all">Todas</option>
+              </select>
+            </label>
+            <button className="secondary" onClick={() => setRevision((v) => v + 1)}>
+              Atualizar revisões de acesso
+            </button>
+          </div>
+        </section>
+      </PageFilters>
       <div className="panel table-scroll" aria-busy={result.loading}>
         <table>
           <thead>

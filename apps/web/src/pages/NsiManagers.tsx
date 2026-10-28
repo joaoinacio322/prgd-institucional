@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useState } from 'react';
 import { api, ApiError } from '../api';
 import type { Context, Organization, Sector, Session } from '../types';
@@ -115,12 +116,14 @@ export default function NsiManagers({
       </div>
       <Success message={success} />
       <ErrorNotice message={open ? '' : error || result.error} />
-      <section className="panel registration-panel">
-        <label>
-          Buscar gestor ou órgão
-          <input type="search" maxLength={100} value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-      </section>
+      <PageFilters>
+        <section className="panel registration-panel">
+          <label>
+            Buscar gestor ou órgão
+            <input type="search" maxLength={100} value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+        </section>
+      </PageFilters>
       <div className="panel table-scroll">
         <table>
           <thead>

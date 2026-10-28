@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useRef, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import AttendanceCharts, { type AttendanceChartsData } from '../components/AttendanceCharts';
@@ -239,93 +240,95 @@ export default function AttendanceReport() {
       <ErrorNotice message={error} />
       <Success message={success} />
       <div className="panel">
-        <div className="attendance-filters">
-          <label>
-            Evento
-            <select
-              aria-label="Evento do relatório"
-              value={event}
-              onChange={(e) => setEvent(e.target.value)}
-            >
-              <option value="">Todos os eventos</option>
-              {events.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Órgão
-            <select
-              aria-label="Órgão do relatório"
-              value={org}
-              onChange={(e) => {
-                setOrg(e.target.value);
-                setSector('');
-              }}
-            >
-              <option value="">Todos os órgãos do meu acesso</option>
-              {organizations.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Setor
-            <select
-              aria-label="Setor do relatório"
-              value={sector}
-              onChange={(e) => setSector(e.target.value)}
-            >
-              <option value="">Todos os setores do meu acesso</option>
-              {sectors
-                .filter((s) => !org || s.organization_id === org)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                    {!org
-                      ? ' · ' + organizations.find((o) => o.id === s.organization_id)?.name
-                      : ''}
+        <PageFilters>
+          <div className="attendance-filters">
+            <label>
+              Evento
+              <select
+                aria-label="Evento do relatório"
+                value={event}
+                onChange={(e) => setEvent(e.target.value)}
+              >
+                <option value="">Todos os eventos</option>
+                {events.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.title}
                   </option>
                 ))}
-            </select>
-          </label>
-          <label>
-            Presença
-            <select
-              aria-label="Situação de presença"
-              value={attendance}
-              onChange={(e) => setAttendance(e.target.value)}
+              </select>
+            </label>
+            <label>
+              Órgão
+              <select
+                aria-label="Órgão do relatório"
+                value={org}
+                onChange={(e) => {
+                  setOrg(e.target.value);
+                  setSector('');
+                }}
+              >
+                <option value="">Todos os órgãos do meu acesso</option>
+                {organizations.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Setor
+              <select
+                aria-label="Setor do relatório"
+                value={sector}
+                onChange={(e) => setSector(e.target.value)}
+              >
+                <option value="">Todos os setores do meu acesso</option>
+                {sectors
+                  .filter((s) => !org || s.organization_id === org)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                      {!org
+                        ? ' · ' + organizations.find((o) => o.id === s.organization_id)?.name
+                        : ''}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Presença
+              <select
+                aria-label="Situação de presença"
+                value={attendance}
+                onChange={(e) => setAttendance(e.target.value)}
+              >
+                <option value="">Todas as situações</option>
+                {Object.entries(attendanceLabels).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Buscar participante ou cargo
+              <input
+                aria-label="Buscar no relatório"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Nome, e-mail ou cargo"
+              />
+            </label>
+            <button
+              className="secondary"
+              disabled={loading}
+              onClick={() => setRevision((v) => v + 1)}
             >
-              <option value="">Todas as situações</option>
-              {Object.entries(attendanceLabels).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Buscar participante ou cargo
-            <input
-              aria-label="Buscar no relatório"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Nome, e-mail ou cargo"
-            />
-          </label>
-          <button
-            className="secondary"
-            disabled={loading}
-            onClick={() => setRevision((v) => v + 1)}
-          >
-            Atualizar relatório
-          </button>
-        </div>
+              Atualizar relatório
+            </button>
+          </div>
+        </PageFilters>
         {result && (
           <div className="attendance-totals" aria-label="Totais do relatório">
             <span>

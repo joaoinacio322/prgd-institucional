@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState, useRef } from 'react';
 import { CalendarDays, MapPin, Users, Plus, ArrowRight, Clock } from 'lucide-react';
 import EventEditor from '../components/EventEditor';
@@ -30,6 +31,9 @@ export default function Events({ ctx }: { ctx: Context }) {
       reason: string;
       registration: { id: string; status: string } | null;
     } | null>(null);
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const listRequest = useRef(0);
   const [participantSearch, setParticipantSearch] = useState('');
   const [editId, setEditId] = useState('');
   const [attendanceId, setAttendanceId] = useState('');
@@ -58,17 +62,28 @@ export default function Events({ ctx }: { ctx: Context }) {
     };
   }, [selected?.id, participantSearch]);
   async function load(offset = 0) {
+    const request = ++listRequest.current;
     try {
-      const d = await api<Page<Event>>('/api/eventos?limit=50&offset=' + offset);
+      const d = await api<Page<Event>>(
+        '/api/eventos?limit=50&offset=' + offset + '&q=' + encodeURIComponent(query),
+      );
+      if (request !== listRequest.current) return;
       setEvents((old) => (offset ? [...old, ...d.items] : d.items));
       setNext(d.nextOffset);
     } catch (e) {
-      setError((e as Error).message);
+      if (request === listRequest.current) setError((e as Error).message);
     }
   }
   useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+  useEffect(() => {
     void load();
-  }, []);
+    return () => {
+      listRequest.current++;
+    };
+  }, [query]);
   async function open(event: Event) {
     setError('');
     setParticipants([]);
@@ -173,6 +188,21 @@ export default function Events({ ctx }: { ctx: Context }) {
       </div>
       <ErrorNotice message={!(selected || create) ? error : ''} />
       <Success message={success} />
+      <PageFilters>
+        <label>
+          Buscar evento
+          <input
+            type="search"
+            maxLength={100}
+            value={search}
+            placeholder="Nome do evento"
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <button className="text-button" onClick={() => setSearch('')}>
+          Limpar filtros
+        </button>
+      </PageFilters>
       <div className="event-grid">
         {events.map((e, index) => (
           <article className="event-card" key={e.id}>

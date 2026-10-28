@@ -1,3 +1,4 @@
+import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState } from 'react';
 import { Download, ClipboardList } from 'lucide-react';
 import { api, exportRegistrations, catalogItems } from '../api';
@@ -85,29 +86,37 @@ export default function Registrations({ ctx }: { ctx: Context }) {
         <Success message={success} />
         <ErrorNotice message={!cancel ? error : ''} />
         <div className="panel">
-          <div className="toolbar">
-            <select
-              aria-label="Filtrar por evento"
-              value={eventId}
-              onChange={(e) => setEventId(e.target.value)}
-            >
-              <option value="">Todos os eventos</option>
-              {events.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.title}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filtrar por situação"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              <option value="">Todas as situações</option>
-              <option value="confirmed">Confirmadas</option>
-              <option value="cancelled">Canceladas</option>
-            </select>
-          </div>
+          <PageFilters>
+            <div className="toolbar">
+              <label>
+                Evento
+                <select
+                  aria-label="Filtrar por evento"
+                  value={eventId}
+                  onChange={(e) => setEventId(e.target.value)}
+                >
+                  <option value="">Todos os eventos</option>
+                  {events.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Situação
+                <select
+                  aria-label="Filtrar por situação"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                >
+                  <option value="">Todas as situações</option>
+                  <option value="confirmed">Confirmadas</option>
+                  <option value="cancelled">Canceladas</option>
+                </select>
+              </label>
+            </div>
+          </PageFilters>
           <div className="table-scroll">
             <table>
               <thead>
