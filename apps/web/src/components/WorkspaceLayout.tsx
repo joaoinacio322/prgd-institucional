@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Menu, SlidersHorizontal, X } from 'lucide-react';
+import { Menu, SlidersHorizontal } from 'lucide-react';
 
 const FilterContext = createContext<{
   target: HTMLDivElement | null;
@@ -37,21 +37,16 @@ export default function WorkspaceLayout({
   children: ReactNode;
   account: ReactNode;
   navigate: (view: string) => void;
-  renderNavigation: (
-    horizontal: boolean,
-    go: (view: string) => void,
-    compact: boolean,
-  ) => ReactNode;
+  renderNavigation: (go: (view: string) => void) => ReactNode;
   className?: string;
 }) {
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const [filterCount, setFilterCount] = useState(0);
   const [mobile, setMobile] = useState(false);
   const menuId = useId();
-  const menu = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const hasFilters = filterCount > 0;
-  const compact = !hasFilters && !mobile;
   const register = useCallback(() => {
     setFilterCount((n) => n + 1);
     return () => setFilterCount((n) => n - 1);
@@ -86,7 +81,7 @@ export default function WorkspaceLayout({
       <div
         className={
           'app-shell adaptive-workspace ' +
-          (hasFilters ? 'with-filters ' : 'with-sidebar ') +
+          (hasFilters ? 'with-filters ' : 'without-filters ') +
           className
         }
       >
@@ -115,33 +110,17 @@ export default function WorkspaceLayout({
               <small>Relacionamento do Governo Digital</small>
             </span>
           </a>
-          <aside
+          <div
             ref={menu}
             id={menuId}
-            className={
-              'sidebar workspace-navigation ' +
-              (hasFilters ? 'horizontal ' : 'floating ') +
-              (mobile ? 'open' : 'compact')
-            }
-            aria-label={hasFilters ? 'Menu superior' : 'Menu lateral'}
-            tabIndex={0}
-            onClickCapture={() => {
-              if (compact) setMobile(true);
-            }}
+            className={'workspace-navigation horizontal ' + (mobile ? 'open' : '')}
+            role="group"
+            aria-label="Menu superior"
           >
-            <button
-              className="mobile-close icon"
-              aria-label="Fechar menu"
-              onClick={() => setMobile(false)}
-            >
-              <X aria-hidden="true" />
-            </button>
-            <span className="nav-label">ESPAÇO DE TRABALHO</span>
-            {renderNavigation(hasFilters, go, compact)}
-          </aside>
+            {renderNavigation(go)}
+          </div>
           {account}
         </header>
-        {mobile && !hasFilters && <div className="overlay" onClick={() => setMobile(false)} />}
         <div className="content-shell">
           <div className="page-body">
             <aside className="page-filter-rail" aria-label="Filtros da página" hidden={!hasFilters}>

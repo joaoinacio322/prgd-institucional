@@ -125,7 +125,7 @@ try {
   const nav = sidebar.getByRole('navigation', { name: 'Navegação principal' });
   const accessToggle = nav.getByRole('button', { name: 'Acessos e segurança', exact: true });
   const organizationToggle = nav.getByRole('button', { name: 'Órgãos', exact: true });
-  await page.locator('.adaptive-workspace.with-sidebar').waitFor();
+  await page.locator('.adaptive-workspace.without-filters').waitFor();
   assert.equal(await page.getByLabel('Filtros da página', { exact: true }).isVisible(), false);
   assert.equal(await nav.getByRole('button').count(), 4);
   await page.waitForFunction(() =>
@@ -168,19 +168,19 @@ try {
   palette = await brandPalette();
   assert.equal(palette.preference, 'light');
   assert.equal(palette.menu, 'rgb(8, 76, 148)');
-  // O menu começa recolhido: ícones visíveis, sem ocupar uma coluna inteira.
-  assert.match((await sidebar.getAttribute('class'))!, /compact/);
-  assert.ok((await sidebar.boundingBox())!.width <= 80);
-  await nav.getByRole('button', { name: 'Eventos', exact: true }).locator('svg').first().waitFor();
+  assert.equal(await page.locator('.sidebar, .floating, .compact').count(), 0);
   assert.equal(
-    await nav.getByRole('button', { name: 'Eventos', exact: true }).getAttribute('title'),
-    'Eventos',
+    await page.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible(),
+    false,
   );
-  await page.screenshot({ path: output + '/inicio-icones-recolhidos.png' });
-  await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
-  assert.ok((await sidebar.boundingBox())!.width >= 220);
-  await page.getByRole('button', { name: 'Recolher menu', exact: true }).click();
-  assert.match((await sidebar.getAttribute('class'))!, /compact/);
+  const topLayout = await page.evaluate(() => ({
+    menuTop: document.querySelector('.workspace-navigation')!.getBoundingClientRect().top,
+    headerTop: document.querySelector('.workspace-header')!.getBoundingClientRect().top,
+    contentLeft: document.querySelector('.content-shell')!.getBoundingClientRect().left,
+  }));
+  assert.ok(Math.abs(topLayout.menuTop - topLayout.headerTop) < 1);
+  assert.equal(topLayout.contentLeft, 0);
+  await page.screenshot({ path: output + '/inicio-menu-apenas-superior.png' });
   await page.setViewportSize({ width: 1920, height: 1080 });
   const largeScreen = await page.evaluate(() => {
     const main = document.querySelector('.main-content')!.getBoundingClientRect();
@@ -199,15 +199,11 @@ try {
   await organizationToggle.focus();
   await page.keyboard.press('Enter');
   assert.equal(await organizationToggle.getAttribute('aria-expanded'), 'true');
-  assert.ok((await sidebar.getAttribute('class'))!.includes('open'));
   await accessToggle.click();
-  assert.ok(await sidebar.evaluate((el: HTMLElement) => el.scrollHeight > el.clientHeight));
-  const beforeScroll = await page.evaluate(() => window.scrollY);
-  await sidebar.hover();
-  await page.mouse.wheel(0, 1400);
-  await page.waitForFunction(() => document.querySelector('.sidebar')!.scrollTop > 0);
-  assert.equal(await page.evaluate(() => window.scrollY), beforeScroll);
-  await page.screenshot({ path: output + '/inicio-menu-suspenso.png' });
+  assert.equal(await organizationToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await accessToggle.getAttribute('aria-expanded'), 'true');
+  await page.keyboard.press('Escape');
+  assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
   await navigateOrganization(page, 'Cadastro de órgãos');
   await page.locator('.adaptive-workspace.with-filters').waitFor();
   await page.locator('tbody tr').first().waitFor();
@@ -262,7 +258,7 @@ try {
   await alignedChrome(page);
   await navigateAccess(page, 'Minhas sessões');
   await page.getByRole('heading', { name: 'Minhas sessões', exact: true }).waitFor();
-  await page.locator('.adaptive-workspace.with-sidebar').waitFor();
+  await page.locator('.adaptive-workspace.without-filters').waitFor();
   assert.ok(!(await sidebar.getAttribute('class'))!.includes('open'));
   await page.screenshot({ path: output + '/sessoes-menu-mobile.png' });
   await page.getByRole('button', { name: 'Alternar tema', exact: true }).click();
