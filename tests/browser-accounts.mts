@@ -98,6 +98,15 @@ async function navigateEvents(p: any, name = 'Agenda de eventos') {
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
   await sidebar.getByRole('button', { name, exact: true }).click();
 }
+async function navigateParticipant(p: any, name: string) {
+  const menu = p.locator('.workspace-navigation');
+  if (
+    !(await menu.getAttribute('class'))!.includes('open') &&
+    (await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible())
+  )
+    await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+  await menu.getByRole('button', { name, exact: true }).click();
+}
 async function alignedChrome(p: any) {
   const bounds = await p.evaluate(() => {
     const bar = document.querySelector('.government-bar')!.getBoundingClientRect();
@@ -289,7 +298,7 @@ try {
   await navigateAccess(operatorPage, 'Minhas sessões');
   await operatorPage.getByRole('heading', { name: 'Minhas sessões', exact: true }).waitFor();
   await operatorPage.getByText('Esta sessão', { exact: true }).waitFor();
-  await operatorPage.getByRole('button', { name: 'Eventos públicos' }).click();
+  await navigateParticipant(operatorPage, 'Eventos públicos');
   await operatorPage.getByRole('button', { name: 'Sair do sistema', exact: true }).click();
   await page.getByRole('button', { name: 'Gerenciar vínculos e permissões' }).click();
   await page.getByRole('heading', { name: 'Vínculos e permissões', exact: true }).waitFor();
@@ -581,7 +590,7 @@ try {
     assert.equal(await googlePage.locator('.common-settings').getAttribute('open'), null);
     await navigateAccess(googlePage, 'Minhas sessões');
     await googlePage.getByText('Esta sessão', { exact: true }).waitFor();
-    await googlePage.getByRole('button', { name: 'Eventos públicos' }).click();
+    await navigateParticipant(googlePage, 'Eventos públicos');
     await navigateAccess(googlePage, 'Meu cadastro');
     await googlePage.getByLabel('Nome completo', { exact: true }).fill('Pessoa Google do cadastro');
     await googlePage.getByLabel('Telefone profissional', { exact: true }).fill('(81) 99999-1234');
@@ -611,7 +620,7 @@ try {
       ).rows.length,
       0,
     );
-    await googlePage.getByRole('button', { name: 'Eventos públicos', exact: true }).click();
+    await navigateParticipant(googlePage, 'Eventos públicos');
     await googlePage
       .locator('article')
       .filter({ hasText: 'Encontro de Governo Digital' })
@@ -631,7 +640,7 @@ try {
       .getByRole('button', { name: 'Confirmar minha inscrição', exact: true })
       .click();
     await googlePage.getByText('Sua inscrição foi confirmada.', { exact: false }).waitFor();
-    await googlePage.getByRole('button', { name: 'Minhas inscrições', exact: true }).click();
+    await navigateParticipant(googlePage, 'Minhas inscrições');
     await googlePage.getByText('Inscrição confirmada', { exact: true }).waitFor();
     await googlePage.screenshot({ path: output + '/minhas-inscricoes-mobile.png', fullPage: true });
     await googlePage.getByRole('button', { name: 'Cancelar minha inscrição', exact: true }).click();
@@ -655,9 +664,9 @@ try {
       "UPDATE events SET registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE id=$1",
       [ids.event],
     );
-    await googlePage.getByRole('button', { name: 'Eventos públicos', exact: true }).click();
+    await navigateParticipant(googlePage, 'Eventos públicos');
     await googlePage.getByText('Nenhum evento público disponível.', { exact: true }).waitFor();
-    await googlePage.getByRole('button', { name: 'Minhas inscrições', exact: true }).click();
+    await navigateParticipant(googlePage, 'Minhas inscrições');
     await googlePage.getByLabel('Período dos eventos', { exact: true }).selectOption('past');
     await googlePage.getByText('Evento encerrado', { exact: true }).waitFor();
     await googlePage.getByRole('button', { name: 'Detalhes do evento', exact: true }).click();
