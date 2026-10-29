@@ -328,14 +328,12 @@ export default function Events({ ctx }: { ctx: Context }) {
                   {e.status === 'draft' ? 'Não publicado' : 'Publicado'}
                 </span>
               )}
-              <span
-                className={'badge ' + (openNow(e) && e.occupied < e.capacity ? 'green' : 'gray')}
-              >
-                {ctx.role === 'manager' &&
-                e.organization_quota_enabled &&
-                (e.quota_occupied || 0) >= (e.quota_capacity || 0) &&
-                openNow(e)
-                  ? 'Vagas do órgão esgotadas'
+              <span className={'badge ' + (openNow(e) && e.occupied < e.capacity ? 'green' : 'gray')}>
+                {ctx.role === 'manager' && e.organization_quota_enabled && openNow(e) &&
+                (ctx.sectorId
+                  ? (e.quota_occupied ?? 0) >= (e.quota_capacity ?? 0)
+                  : (e.direct_available ?? 0) === 0)
+                  ? ctx.sectorId ? 'Vagas do setor esgotadas' : 'Saldo do NSI esgotado'
                   : participantEventState(e)}
               </span>
               <small className="event-audience-label">
@@ -366,10 +364,12 @@ export default function Events({ ctx }: { ctx: Context }) {
                   <MapPin size={15} />
                   {e.location}
                 </span>
-                <span>
-                  <Users size={15} />
-                  {e.occupied} de {e.capacity} vagas ocupadas
-                </span>
+                {!(ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled) && (
+                  <span>
+                    <Users size={15} />
+                    {e.occupied} de {e.capacity} vagas ocupadas
+                  </span>
+                )}
                 {ctx.role === 'manager' && e.organization_quota_enabled && (
                   <span>
                     <Users size={15} />
@@ -377,6 +377,11 @@ export default function Events({ ctx }: { ctx: Context }) {
                       0,
                       (e.quota_capacity || 0) - (e.quota_occupied || 0),
                     )} de {e.quota_capacity || 0} vagas disponíveis
+                  </span>
+                )}{ctx.role === 'manager' && !ctx.sectorId && e.organization_quota_enabled && (
+                  <span>
+                    <Users size={15} />
+                    Inscrição direta NSI: {e.direct_available ?? 0} vagas disponíveis
                   </span>
                 )}
               </div>
@@ -451,7 +456,9 @@ export default function Events({ ctx }: { ctx: Context }) {
               <span>Responsável GRGD: {selected.responsible_name}</span>
             )}
             <span>Inscrições até {formatDate(selected.registration_closes_at)}</span>
-            <span>{Math.max(0, selected.capacity - selected.occupied)} vagas disponíveis</span>
+            {!(ctx.role === 'manager' && ctx.sectorId && selected.organization_quota_enabled) && (
+              <span>{Math.max(0, selected.capacity - selected.occupied)} vagas disponíveis no evento</span>
+            )}
             {ctx.role === 'manager' && selected.organization_quota_enabled && (
               <span>
                 {ctx.sectorId ? 'Seu setor' : 'Seu órgão'}:{' '}
@@ -461,7 +468,10 @@ export default function Events({ ctx }: { ctx: Context }) {
             )}
           </div>
           {ctx.role === 'manager' && selected.organization_quota_enabled && (
-            <SectorDistribution eventId={selected.id} ctx={ctx} onSaved={() => void load()} />
+            <SectorDistribution eventId={selected.id} ctx={ctx} onSaved={() => {
+              setSelected(null);
+              void load();
+            }} />
           )}
           {Boolean(selected.eligible_profiles?.length) && (
             <p className="notice">
@@ -510,7 +520,9 @@ export default function Events({ ctx }: { ctx: Context }) {
           {selected.organization_quota_enabled && staff ? null : openNow(selected) &&
             selected.occupied < selected.capacity &&
             (!selected.organization_quota_enabled ||
-              (selected.quota_occupied || 0) < (selected.quota_capacity || 0)) ? (
+              (ctx.sectorId
+                ? (selected.quota_occupied || 0) < (selected.quota_capacity || 0)
+                : (selected.direct_available ?? 0) > 0)) ? (
             <Form busy={busy} onSubmit={register} submitLabel="Confirmar inscrição">
               <label>
                 Buscar colaborador
