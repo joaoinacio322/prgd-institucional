@@ -167,6 +167,15 @@ async function save(
       ...new Map(data.jobTitles.map((title) => [title.toLocaleLowerCase('pt-BR'), title])).values(),
     ],
     profiles = [...new Set(data.eligibleProfiles)];
+  if (before && data.organizationQuotaEnabled && sectors.length) {
+    const reservedSectors = (await client.query(
+      'SELECT sector_id FROM event_sector_reservations WHERE event_id=$1 AND capacity>0',
+      [id],
+    )).rows;
+    ensure(reservedSectors.every((r) => sectors.includes(r.sector_id)),409,
+      'Libere as reservas dos setores que serão retirados do público antes de editar o evento.',
+      'SECTOR_RESERVATIONS_OUTSIDE_AUDIENCE');
+  }
   if (before && data.organizationQuotaEnabled) {
     const occupied = (
       await client.query(
@@ -180,6 +189,30 @@ async function save(
       'A cota de cada órgão deve comportar as inscrições já confirmadas.',
       'ORGANIZATION_QUOTA_OCCUPIED',
     );
+  }
+  if (before && before.organization_quota_enabled) {
+    const reservations = (await client.query(
+      'SELECT organization_id,sum(capacity)::int AS reserved FROM event_sector_reservations WHERE event_id=$1 GROUP BY organization_id',
+      [id],
+    )).rows;
+    const direct = (await client.query(
+      "SELECT organization_id,count(*)::int AS occupied FROM registrations WHERE event_id=$1 AND status='confirmed' AND registration_quota_sector_id IS NULL GROUP BY organization_id",
+      [id],
+    )).rows;
+    const sectorConfirmed = (await client.query(
+      "SELECT count(*)::int AS total FROM registrations WHERE event_id=$1 AND status='confirmed' AND registration_quota_sector_id IS NOT NULL",
+      [id],
+    )).rows[0].total as number;
+    ensure(data.organizationQuotaEnabled ||
+      (reservations.every((r) => r.reserved === 0) && sectorConfirmed === 0),409,
+      'Remova as reservas setoriais antes de desativar as cotas por órgão.',
+      'SECTOR_RESERVATIONS_EXIST');
+    if (data.organizationQuotaEnabled) ensure(
+      reservations.every((r) => (quotas.get(r.organization_id) ?? 0) >=
+        r.reserved + (direct.find((d) => d.organization_id === r.organization_id)?.occupied ?? 0)),
+      409,
+      'A nova cota do órgão não comporta as reservas setoriais e as inscrições diretas.',
+      'SECTOR_RESERVATIONS_EXCEED_QUOTA');
   }
   if (organizations.length)
     ensure(
