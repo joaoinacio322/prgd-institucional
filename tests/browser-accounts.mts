@@ -449,6 +449,23 @@ try {
   await dialog
     .getByLabel('Selecionar pessoa com identidade de login', { exact: true })
     .selectOption({ label: 'Operador piloto fictício' });
+  await page.mouse.click(4, 4);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+  assert.ok(
+    await dialog
+      .getByLabel('Selecionar pessoa com identidade de login', { exact: true })
+      .inputValue(),
+  );
+  await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
+  await page.getByRole('button', { name: 'Aprovar vínculo', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog
+    .getByLabel('Selecionar pessoa com identidade de login', { exact: true })
+    .selectOption({ label: 'Operador piloto fictício' });
   await dialog
     .getByRole('group', { name: 'Órgão autorizado', exact: true })
     .getByLabel('Buscar por nome')
