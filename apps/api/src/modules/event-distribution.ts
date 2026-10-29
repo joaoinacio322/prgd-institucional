@@ -30,14 +30,20 @@ async function eligibleEvent(db: Pool | PoolClient, id: string, ctx: AccessConte
 }
 async function reservationRows(db: Pool | PoolClient, id: string, ctx: AccessContext) {
   return (await db.query(
-    `SELECT s.id AS "sectorId",s.name,s.active,coalesce(v.capacity,0)::int AS capacity,
+    `SELECT s.id AS "sectorId",s.name,s.active,
+      (s.active AND (NOT EXISTS(SELECT 1 FROM event_sectors es WHERE es.event_id=$1)
+        OR EXISTS(SELECT 1 FROM event_sectors es WHERE es.event_id=$1 AND es.sector_id=s.id))) AS eligible,
+      coalesce(v.capacity,0)::int AS capacity,
       (SELECT count(*)::int FROM registrations r WHERE r.event_id=$1
         AND r.registration_quota_sector_id=s.id AND r.status='confirmed') AS occupied
      FROM sectors s LEFT JOIN event_sector_reservations v ON v.event_id=$1 AND v.sector_id=s.id
-     WHERE s.organization_id=$2 AND (s.active OR v.sector_id IS NOT NULL)
+     WHERE s.organization_id=$2 AND (
+       (s.active AND (NOT EXISTS(SELECT 1 FROM event_sectors es WHERE es.event_id=$1)
+         OR EXISTS(SELECT 1 FROM event_sectors es WHERE es.event_id=$1 AND es.sector_id=s.id)))
+       OR v.sector_id IS NOT NULL)
      ORDER BY s.active DESC,s.name,s.id`,
     [id,ctx.organizationId],
-  )).rows as {sectorId:string;name:string;active:boolean;capacity:number;occupied:number}[];
+  )).rows as {sectorId:string;name:string;active:boolean;eligible:boolean;capacity:number;occupied:number}[];
 }
 async function distribution(db: Pool | PoolClient,id:string,ctx:AccessContext,version:number) {
   const rows = await reservationRows(db,id,ctx);
@@ -97,8 +103,9 @@ export async function eventDistributionRoutes(app: FastifyInstance, db: Pool) {
         ensure(capacity>=row.occupied,409,
           'Não é permitido retirar vagas já ocupadas do setor '+row.name+'.',
           'SECTOR_RESERVATION_OCCUPIED');
-        ensure(row.active || capacity<=row.capacity,409,
-          'Não é possível aumentar a reserva de um setor inativo.','SECTOR_INACTIVE');
+        ensure(row.eligible || capacity<=row.capacity,409,
+          'Não é possível aumentar a reserva de um setor inativo ou fora do público do evento.',
+          'SECTOR_NOT_ELIGIBLE');
       }
       const quota=(await client.query(
         'SELECT capacity FROM event_organization_quotas WHERE event_id=$1 AND organization_id=$2',
