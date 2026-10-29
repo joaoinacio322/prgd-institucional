@@ -8,6 +8,7 @@ type Record = Event & {
   version: number;
   responsible_id: string;
   organization_ids: string[];
+  organization_quotas: { organizationId: string; capacity: number }[];
   sector_ids: string[];
   job_titles: string[];
   eligible_profiles: AccessProfile[];
@@ -26,6 +27,8 @@ type SavedDraft = {
     capacity: string;
     audience: 'all' | 'restricted';
     organizationIds: string[];
+    organizationQuotaEnabled?: boolean;
+    organizationQuotas?: { organizationId: string; capacity: string }[];
     sectorIds: string[];
     jobTitles: string;
     eligibleProfiles: AccessProfile[];
@@ -93,6 +96,9 @@ export default function EventEditor({
     [responsibles, setResponsibles] = useState<{ id: string; full_name: string }[]>([]),
     [audience, setAudience] = useState('all'),
     [orgIds, setOrgIds] = useState<string[]>([]),
+    [quotaEnabled, setQuotaEnabled] = useState(false),
+    [quotaByOrg, setQuotaByOrg] = useState<{ [organizationId: string]: string }>({}),
+    [capacity, setCapacity] = useState('20'),
     [sectorIds, setSectorIds] = useState<string[]>([]),
     [profiles, setProfiles] = useState<AccessProfile[]>([]),
     [orgSearch, setOrgSearch] = useState(''),
@@ -127,6 +133,19 @@ export default function EventEditor({
         setDraftRecord(savedDraft);
         setAudience(savedDraft?.data.audience || savedEvent?.audience || 'all');
         setOrgIds(savedDraft?.data.organizationIds || savedEvent?.organization_ids || []);
+        setQuotaEnabled(
+          savedDraft?.data.organizationQuotaEnabled ??
+            savedEvent?.organization_quota_enabled ??
+            false,
+        );
+        setQuotaByOrg(
+          Object.fromEntries(
+            (savedDraft?.data.organizationQuotas || savedEvent?.organization_quotas || []).map(
+              (q) => [q.organizationId, String(q.capacity)],
+            ),
+          ),
+        );
+        setCapacity(savedDraft?.data.capacity ?? String(savedEvent?.capacity ?? 20));
         setSectorIds(savedDraft?.data.sectorIds || savedEvent?.sector_ids || []);
         setProfiles(savedDraft?.data.eligibleProfiles || savedEvent?.eligible_profiles || []);
         setJobs(savedDraft?.data.jobTitles || savedEvent?.job_titles.join('\n') || '');
@@ -149,6 +168,16 @@ export default function EventEditor({
       setError('Selecione ao menos um órgão do público restrito.');
       return;
     }
+    const quotaTotal = orgIds.reduce((sum, org) => sum + Number(quotaByOrg[org] || 0), 0);
+    if (
+      quotaEnabled &&
+      (audience !== 'restricted' ||
+        orgIds.some((org) => !/^[1-9]\d*$/.test(quotaByOrg[org] || '')) ||
+        quotaTotal > Number(capacity))
+    ) {
+      setError('Informe uma cota positiva para cada órgão sem ultrapassar a capacidade total.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -163,6 +192,13 @@ export default function EventEditor({
         registrationClosesAt: new Date(inputValue(form, 'closesAt')).toISOString(),
         location: inputValue(form, 'location'),
         capacity: Number(inputValue(form, 'capacity')),
+        organizationQuotaEnabled: quotaEnabled,
+        organizationQuotas: quotaEnabled
+          ? orgIds.map((organizationId) => ({
+              organizationId,
+              capacity: Number(quotaByOrg[organizationId]),
+            }))
+          : [],
         responsibleId: inputValue(form, 'responsibleId'),
         status:
           id && record?.status !== 'draft'
@@ -235,6 +271,13 @@ export default function EventEditor({
         registrationClosesAt: inputValue(form, 'closesAt'),
         location: inputValue(form, 'location'),
         capacity: inputValue(form, 'capacity'),
+        organizationQuotaEnabled: quotaEnabled,
+        organizationQuotas: quotaEnabled
+          ? orgIds.map((organizationId) => ({
+              organizationId,
+              capacity: quotaByOrg[organizationId] || '',
+            }))
+          : [],
         responsibleId: inputValue(form, 'responsibleId'),
         audience,
         organizationIds: audience === 'restricted' ? orgIds : [],
@@ -361,7 +404,8 @@ export default function EventEditor({
                   required
                   min={Math.max(1, record?.occupied || 0)}
                   max={10000}
-                  defaultValue={draftRecord?.data.capacity || record?.capacity || 20}
+                  value={capacity}
+                  onChange={(e) => setCapacity(e.target.value)}
                 />
               </label>
               <label>
@@ -402,11 +446,25 @@ export default function EventEditor({
               <select
                 aria-label="Público"
                 value={audience}
-                onChange={(e) => setAudience(e.target.value)}
+                onChange={(e) => {
+                  setAudience(e.target.value);
+                  if (e.target.value === 'all') setQuotaEnabled(false);
+                }}
               >
                 <option value="all">Público — usuários autenticados</option>
                 <option value="restricted">Restrito por órgão, setor, cargo ou perfil</option>
               </select>
+            </label>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={quotaEnabled}
+                onChange={(e) => {
+                  setQuotaEnabled(e.target.checked);
+                  if (e.target.checked) setAudience('restricted');
+                }}
+              />
+              Limitar vagas por órgão (inscrições indicadas por gestores)
             </label>
             {audience === 'restricted' && (
               <>
@@ -468,6 +526,44 @@ export default function EventEditor({
                   </div>
                   <small>{orgIds.length} órgão(s) selecionado(s). Selecione ao menos um.</small>
                 </fieldset>
+                {quotaEnabled && (
+                  <fieldset className="lookup-field">
+                    <legend>Vagas destinadas aos órgãos</legend>
+                    <p className="field-help">
+                      Informe uma cota para cada órgão selecionado. A soma não pode exceder a
+                      capacidade total; vagas não distribuídas não ficam disponíveis para inscrição.
+                      Somente gestores de NSI ou de setor podem indicar colaboradores elegíveis.
+                    </p>
+                    <div className="quota-list">
+                      {organizations
+                        .filter((o) => orgIds.includes(o.id))
+                        .map((o) => (
+                          <label key={o.id}>
+                            {o.code} · {o.name}
+                            <input
+                              type="number"
+                              aria-label={'Vagas para ' + o.code}
+                              min={1}
+                              max={10000}
+                              required
+                              value={quotaByOrg[o.id] || ''}
+                              onChange={(e) =>
+                                setQuotaByOrg((previous) => ({
+                                  ...previous,
+                                  [o.id]: e.target.value,
+                                }))
+                              }
+                            />
+                          </label>
+                        ))}
+                    </div>
+                    <small>
+                      Distribuídas:{' '}
+                      {orgIds.reduce((sum, org) => sum + Number(quotaByOrg[org] || 0), 0)} de{' '}
+                      {Number(capacity) || 0} vagas.
+                    </small>
+                  </fieldset>
+                )}
                 <fieldset className="lookup-field">
                   <legend>Setores elegíveis (opcional)</legend>
                   <p className="field-help">

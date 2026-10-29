@@ -344,6 +344,34 @@ try {
   await deletion.getByRole('button', { name: 'Sim, excluir rascunho' }).click();
   await page.getByText('Rascunho atualizado para QA').waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  draftDialog = page.getByRole('dialog');
+  await draftDialog.getByLabel('Título', { exact: true }).fill('Cotas em rascunho para QA');
+  await draftDialog.getByRole('checkbox', { name: /Limitar vagas por órgão/ }).check();
+  assert.equal(await draftDialog.getByLabel('Público', { exact: true }).inputValue(), 'restricted');
+  await draftDialog.getByLabel('Buscar órgãos do público').fill('AURORA');
+  await draftDialog.getByRole('checkbox', { name: /AURORA.*Órgão Aurora/ }).check();
+  await draftDialog.getByLabel('Vagas para AURORA').fill('2');
+  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('Cotas em rascunho para QA')
+    .waitFor();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Editar rascunho' })
+    .click();
+  draftDialog = page.getByRole('dialog');
+  assert.equal(await draftDialog.getByLabel('Vagas para AURORA').inputValue(), '2');
+  await draftDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Excluir rascunho' })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Excluir rascunho?' })
+    .getByRole('button', { name: 'Sim, excluir rascunho' })
+    .click();
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   protectedDialog = page.getByRole('dialog');
   await protectedDialog.getByLabel('Título', { exact: true }).fill('Evento interrompido');
   await page.mouse.click(4, 4);

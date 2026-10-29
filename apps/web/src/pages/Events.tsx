@@ -330,7 +330,12 @@ export default function Events({ ctx }: { ctx: Context }) {
               <span
                 className={'badge ' + (openNow(e) && e.occupied < e.capacity ? 'green' : 'gray')}
               >
-                {participantEventState(e)}
+                {ctx.role === 'manager' &&
+                e.organization_quota_enabled &&
+                (e.quota_occupied || 0) >= (e.quota_capacity || 0) &&
+                openNow(e)
+                  ? 'Vagas do órgão esgotadas'
+                  : participantEventState(e)}
               </span>
               <small className="event-audience-label">
                 {e.audience === 'all' ? 'Evento público' : 'Evento restrito'}
@@ -364,6 +369,15 @@ export default function Events({ ctx }: { ctx: Context }) {
                   <Users size={15} />
                   {e.occupied} de {e.capacity} vagas ocupadas
                 </span>
+                {ctx.role === 'manager' && e.organization_quota_enabled && (
+                  <span>
+                    <Users size={15} />
+                    Seu órgão: {Math.max(
+                      0,
+                      (e.quota_capacity || 0) - (e.quota_occupied || 0),
+                    )} de {e.quota_capacity || 0} vagas disponíveis
+                  </span>
+                )}
               </div>
               <progress
                 className="event-progress"
@@ -437,6 +451,13 @@ export default function Events({ ctx }: { ctx: Context }) {
             )}
             <span>Inscrições até {formatDate(selected.registration_closes_at)}</span>
             <span>{Math.max(0, selected.capacity - selected.occupied)} vagas disponíveis</span>
+            {ctx.role === 'manager' && selected.organization_quota_enabled && (
+              <span>
+                Seu órgão:{' '}
+                {Math.max(0, (selected.quota_capacity || 0) - (selected.quota_occupied || 0))} de{' '}
+                {selected.quota_capacity || 0} vagas disponíveis.
+              </span>
+            )}
           </div>
           {Boolean(selected.eligible_profiles?.length) && (
             <p className="notice">
@@ -445,35 +466,47 @@ export default function Events({ ctx }: { ctx: Context }) {
             </p>
           )}
           <ErrorNotice message={error} />
-          <section className="personal-event-section">
-            <h3>Minha participação</h3>
-            {!personal ? (
-              <p role="status">Conferindo sua elegibilidade…</p>
-            ) : personal.registration?.status === 'confirmed' ? (
-              <>
-                <p className="notice success">Sua inscrição está confirmada neste evento.</p>
-                <AttendanceConfirmation registrationId={personal.registration.id} />
-              </>
-            ) : (
-              <>
-                {!personal.eligible && <p className="field-help">{personal.reason}</p>}
-                <button
-                  className="primary"
-                  disabled={
-                    busy ||
-                    !personal.eligible ||
-                    !openNow(selected) ||
-                    selected.occupied >= selected.capacity
-                  }
-                  onClick={() => void registerSelf()}
-                >
-                  Inscrever-me neste evento
-                </button>
-              </>
-            )}
-          </section>
-          <h3>Inscrever colaborador</h3>
-          {openNow(selected) && selected.occupied < selected.capacity ? (
+          {!selected.organization_quota_enabled && (
+            <section className="personal-event-section">
+              <h3>Minha participação</h3>
+              {!personal ? (
+                <p role="status">Conferindo sua elegibilidade…</p>
+              ) : personal.registration?.status === 'confirmed' ? (
+                <>
+                  <p className="notice success">Sua inscrição está confirmada neste evento.</p>
+                  <AttendanceConfirmation registrationId={personal.registration.id} />
+                </>
+              ) : (
+                <>
+                  {!personal.eligible && <p className="field-help">{personal.reason}</p>}
+                  <button
+                    className="primary"
+                    disabled={
+                      busy ||
+                      !personal.eligible ||
+                      !openNow(selected) ||
+                      selected.occupied >= selected.capacity
+                    }
+                    onClick={() => void registerSelf()}
+                  >
+                    Inscrever-me neste evento
+                  </button>
+                </>
+              )}
+            </section>
+          )}
+          {selected.organization_quota_enabled && staff ? (
+            <p className="notice">
+              As vagas por órgão são destinadas à indicação de colaboradores pelos gestores de NSI
+              ou de setor.
+            </p>
+          ) : (
+            <h3>Inscrever colaborador</h3>
+          )}
+          {selected.organization_quota_enabled && staff ? null : openNow(selected) &&
+            selected.occupied < selected.capacity &&
+            (!selected.organization_quota_enabled ||
+              (selected.quota_occupied || 0) < (selected.quota_capacity || 0)) ? (
             <Form busy={busy} onSubmit={register} submitLabel="Confirmar inscrição">
               <label>
                 Buscar colaborador

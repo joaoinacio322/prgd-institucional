@@ -1369,6 +1369,32 @@ tr:last-child td {
 .lookup-field .text-button {
   margin-top: 8px;
 }
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.checkbox-row input[type='checkbox'] {
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+}
+.quota-list {
+  max-height: 265px;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+.quota-list label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 105px;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0;
+}
+.quota-list input {
+  margin: 0;
+}
 .permission-summary {
   margin: 12px 0 20px;
   font-size: 0.85rem;

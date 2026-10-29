@@ -21,6 +21,18 @@ const draftData = z
     capacity: z.string().regex(/^(?:|[1-9]\d{0,4})$/),
     audience: z.enum(['all', 'restricted']),
     organizationIds: z.array(z.string().uuid()).max(1000),
+    organizationQuotaEnabled: z.boolean().default(false),
+    organizationQuotas: z
+      .array(
+        z
+          .object({
+            organizationId: z.string().uuid(),
+            capacity: z.string().regex(/^(?:|[1-9]\d{0,4})$/),
+          })
+          .strict(),
+      )
+      .max(1000)
+      .default([]),
     sectorIds: z.array(z.string().uuid()).max(5000),
     jobTitles: z.string().max(6050),
     eligibleProfiles: z.array(z.enum(eventProfiles)).max(4),
@@ -39,6 +51,18 @@ const eventData = z
     capacity: z.number().int().min(1).max(10000),
     audience: z.enum(['all', 'restricted']),
     organizationIds: z.array(z.string().uuid()).max(1000).default([]),
+    organizationQuotaEnabled: z.boolean().default(false),
+    organizationQuotas: z
+      .array(
+        z
+          .object({
+            organizationId: z.string().uuid(),
+            capacity: z.number().int().min(1).max(10000),
+          })
+          .strict(),
+      )
+      .max(1000)
+      .default([]),
     sectorIds: z.array(z.string().uuid()).max(5000).default([]),
     jobTitles: z.array(z.string().trim().min(2).max(120)).max(50).default([]),
     eligibleProfiles: z.array(z.enum(eventProfiles)).max(4).default([]),
@@ -53,6 +77,7 @@ async function recordFor(db: Pool | PoolClient, id: string) {
     await db.query(
       `SELECT e.*,
     ARRAY(SELECT organization_id FROM event_organizations WHERE event_id=e.id ORDER BY organization_id) AS organization_ids,
+    COALESCE((SELECT json_agg(json_build_object('organizationId',organization_id,'capacity',capacity) ORDER BY organization_id) FROM event_organization_quotas WHERE event_id=e.id),'[]'::json) AS organization_quotas,
     ARRAY(SELECT sector_id FROM event_sectors WHERE event_id=e.id ORDER BY sector_id) AS sector_ids,
     ARRAY(SELECT job_title FROM event_job_titles WHERE event_id=e.id ORDER BY job_title) AS job_titles,
     ARRAY(SELECT profile FROM event_profiles WHERE event_id=e.id ORDER BY profile) AS eligible_profiles,
@@ -83,6 +108,24 @@ async function save(
     data.audience === 'all' || data.organizationIds.length > 0,
     400,
     'Selecione os órgãos do público restrito.',
+  );
+  ensure(
+    !data.organizationQuotaEnabled || data.audience === 'restricted',
+    400,
+    'As vagas por órgão exigem um evento restrito.',
+  );
+  const organizations = [...new Set(data.organizationIds)],
+    quotas = new Map(data.organizationQuotas.map((q) => [q.organizationId, q.capacity]));
+  ensure(
+    data.organizationQuotaEnabled
+      ? data.organizationQuotas.length === organizations.length &&
+          quotas.size === organizations.length &&
+          organizations.every((org) => quotas.has(org)) &&
+          [...quotas.values()].reduce((sum, n) => sum + n, 0) <= data.capacity
+      : data.organizationQuotas.length === 0,
+    400,
+    'Informe uma cota positiva para cada órgão, sem ultrapassar a capacidade total.',
+    'INVALID_ORGANIZATION_QUOTAS',
   );
   ensure(
     data.audience === 'restricted' ||
@@ -119,12 +162,25 @@ async function save(
     400,
     'O responsável precisa de um vínculo GRGD ativo.',
   );
-  const organizations = [...new Set(data.organizationIds)],
-    sectors = [...new Set(data.sectorIds)],
+  const sectors = [...new Set(data.sectorIds)],
     jobs = [
       ...new Map(data.jobTitles.map((title) => [title.toLocaleLowerCase('pt-BR'), title])).values(),
     ],
     profiles = [...new Set(data.eligibleProfiles)];
+  if (before && data.organizationQuotaEnabled) {
+    const occupied = (
+      await client.query(
+        "SELECT organization_id,count(*)::int AS total FROM registrations WHERE event_id=$1 AND status='confirmed' GROUP BY organization_id",
+        [id],
+      )
+    ).rows;
+    ensure(
+      occupied.every((row) => (quotas.get(row.organization_id) ?? 0) >= row.total),
+      409,
+      'A cota de cada órgão deve comportar as inscrições já confirmadas.',
+      'ORGANIZATION_QUOTA_OCCUPIED',
+    );
+  }
   if (organizations.length)
     ensure(
       (
@@ -193,7 +249,7 @@ async function save(
     }
     await client.query(
       `UPDATE events SET title=$1,description=$2,starts_at=$3,registration_opens_at=$4,registration_closes_at=$5,
-      location=$6,capacity=$7,status=$8,audience=$9,responsible_id=$10,version=version+1,ends_at=$12 WHERE id=$11`,
+      location=$6,capacity=$7,status=$8,audience=$9,responsible_id=$10,version=version+1,ends_at=$12,organization_quota_enabled=$13 WHERE id=$11`,
       [
         data.title,
         data.description,
@@ -207,10 +263,12 @@ async function save(
         data.responsibleId,
         id,
         endsAt,
+        data.organizationQuotaEnabled,
       ],
     );
     for (const table of [
       'event_sectors',
+      'event_organization_quotas',
       'event_organizations',
       'event_job_titles',
       'event_profiles',
@@ -218,7 +276,7 @@ async function save(
       await client.query('DELETE FROM ' + table + ' WHERE event_id=$1', [id]);
   } else {
     await client.query(
-      'INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+      'INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by,organization_quota_enabled)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
       [
         id,
         data.title,
@@ -232,6 +290,7 @@ async function save(
         data.audience,
         data.responsibleId,
         ctx.personId,
+        data.organizationQuotaEnabled,
       ],
     );
   }
@@ -241,6 +300,11 @@ async function save(
       id,
       org,
     ]);
+  for (const [org, capacity] of quotas)
+    await client.query(
+      'INSERT INTO event_organization_quotas(event_id,organization_id,capacity)VALUES($1,$2,$3)',
+      [id, org, capacity],
+    );
   for (const sector of sectors)
     await client.query(
       'INSERT INTO event_sectors(event_id,organization_id,sector_id)SELECT $1,organization_id,id FROM sectors WHERE id=$2',
@@ -266,6 +330,7 @@ async function save(
       ...(before ? { reason: why, before, after: await recordFor(client, id) } : {}),
       audience: data.audience,
       capacity: data.capacity,
+      organizationQuotas: data.organizationQuotas,
       organizationIds: organizations,
       sectorIds: sectors,
       jobTitles: jobs,
