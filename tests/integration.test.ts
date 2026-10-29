@@ -496,7 +496,7 @@ void test('API institucional com PostgreSQL e papel limitado', async (t) => {
       const startsAt = new Date(Date.now() + 86400000).toISOString(),
         registrationClosesAt = new Date(Date.now() + 80000000).toISOString(),
         registrationOpensAt = new Date(Date.now() - 10000).toISOString();
-      const event = await call(admin, '/api/eventos', {
+      const event = await call(admin, '/api/eventos/publicar', {
         title: 'Concorrência de inscrição',
         description: 'Teste isolado da disputa pela última vaga no banco real.',
         startsAt,

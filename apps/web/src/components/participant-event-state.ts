@@ -1,6 +1,6 @@
 import type { Event } from '../types';
 export function participantEventState(e: Event, now = Date.now()) {
-  if (e.status === 'draft') return 'Rascunho';
+  if (e.status === 'draft') return 'Não publicado';
   if (e.status === 'cancelled') return 'Evento cancelado';
   if (
     e.lifecycle === 'finished' ||

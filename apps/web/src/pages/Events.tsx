@@ -21,6 +21,8 @@ export default function Events({ ctx }: { ctx: Context }) {
   type DraftSummary = { id: string; title: string; version: number; updated_at: string };
   const [events, setEvents] = useState<Event[]>([]),
     [drafts, setDrafts] = useState<DraftSummary[]>([]),
+    [draftToDelete, setDraftToDelete] = useState<DraftSummary | null>(null),
+    [publication, setPublication] = useState<'all' | 'published' | 'unpublished'>('all'),
     [next, setNext] = useState<number | null>(null),
     [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
@@ -79,7 +81,12 @@ export default function Events({ ctx }: { ctx: Context }) {
     const request = ++listRequest.current;
     try {
       const d = await api<Page<Event>>(
-        '/api/eventos?limit=50&offset=' + offset + '&q=' + encodeURIComponent(query),
+        '/api/eventos?limit=50&offset=' +
+          offset +
+          '&publication=' +
+          publication +
+          '&q=' +
+          encodeURIComponent(query),
       );
       if (request !== listRequest.current) return;
       setEvents((old) => (offset ? [...old, ...d.items] : d.items));
@@ -97,7 +104,25 @@ export default function Events({ ctx }: { ctx: Context }) {
     return () => {
       listRequest.current++;
     };
-  }, [query]);
+  }, [query, publication]);
+  async function deleteDraft() {
+    if (!draftToDelete || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api('/api/eventos/rascunhos/' + draftToDelete.id + '/excluir', {
+        expectedVersion: draftToDelete.version,
+      });
+      setDraftToDelete(null);
+      setSuccess('Rascunho excluído.');
+      await loadDrafts();
+    } catch (e) {
+      setError((e as Error).message);
+      await loadDrafts();
+    } finally {
+      setBusy(false);
+    }
+  }
   async function open(event: Event) {
     setError('');
     setParticipants([]);
@@ -186,6 +211,14 @@ export default function Events({ ctx }: { ctx: Context }) {
       new Date(event.registration_closes_at).getTime() > now
     );
   }
+  const visibleDrafts =
+    publication === 'published'
+      ? []
+      : drafts.filter((draft) =>
+          (draft.title || 'Evento sem título')
+            .toLocaleLowerCase('pt-BR')
+            .includes(query.toLocaleLowerCase('pt-BR')),
+        );
   return (
     <>
       <div className="section-heading">
@@ -203,33 +236,58 @@ export default function Events({ ctx }: { ctx: Context }) {
       </div>
       <ErrorNotice message={!(selected || create) ? error : ''} />
       <Success message={success} />
-      {staff && drafts.length > 0 && (
+      {staff && visibleDrafts.length > 0 && (
         <section className="panel" aria-label="Rascunhos de eventos">
           <h2>Rascunhos de eventos</h2>
           <p className="field-help">Visíveis apenas para a equipe GRGD e administradores.</p>
-          {drafts.map((draft) => (
+          {visibleDrafts.map((draft) => (
             <div className="draft-row" key={draft.id}>
               <span>
                 <span className="badge gray">Rascunho</span>{' '}
                 <strong>{draft.title || 'Evento sem título'}</strong>
                 <small> · Salvo em {formatDate(draft.updated_at)}</small>
               </span>
-              <button
-                className="secondary"
-                onClick={() => {
-                  setError('');
-                  setEditId('');
-                  setDraftEditId(draft.id);
-                  setCreate(true);
-                }}
-              >
-                Editar rascunho
-              </button>
+              <span className="draft-actions">
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    setError('');
+                    setEditId('');
+                    setDraftEditId(draft.id);
+                    setCreate(true);
+                  }}
+                >
+                  Editar rascunho
+                </button>
+                <button
+                  className="text-button"
+                  onClick={() => {
+                    setError('');
+                    setDraftToDelete(draft);
+                  }}
+                >
+                  Excluir rascunho
+                </button>
+              </span>
             </div>
           ))}
         </section>
       )}
       <PageFilters>
+        {staff && (
+          <label>
+            Publicação
+            <select
+              aria-label="Filtrar publicação"
+              value={publication}
+              onChange={(e) => setPublication(e.target.value as typeof publication)}
+            >
+              <option value="all">Todos</option>
+              <option value="published">Publicados</option>
+              <option value="unpublished">Não publicados</option>
+            </select>
+          </label>
+        )}
         <label>
           Buscar evento
           <input
@@ -240,7 +298,13 @@ export default function Events({ ctx }: { ctx: Context }) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
-        <button className="text-button" onClick={() => setSearch('')}>
+        <button
+          className="text-button"
+          onClick={() => {
+            setSearch('');
+            setPublication('all');
+          }}
+        >
           Limpar filtros
         </button>
       </PageFilters>
@@ -258,6 +322,11 @@ export default function Events({ ctx }: { ctx: Context }) {
               </span>
             </div>
             <div className="event-content">
+              {staff && (
+                <span className={'badge ' + (e.status === 'draft' ? 'gray' : 'green')}>
+                  {e.status === 'draft' ? 'Não publicado' : 'Publicado'}
+                </span>
+              )}
               <span
                 className={'badge ' + (openNow(e) && e.occupied < e.capacity ? 'green' : 'gray')}
               >
@@ -266,19 +335,20 @@ export default function Events({ ctx }: { ctx: Context }) {
               <small className="event-audience-label">
                 {e.audience === 'all' ? 'Evento público' : 'Evento restrito'}
               </small>
-              <span className="badge gray">
-                {
-                  (
-                    {
-                      scheduled: 'Agendado',
-                      in_progress: 'Em andamento',
-                      finished: 'Finalizado',
-                      draft: 'Rascunho',
-                      cancelled: 'Cancelado',
-                    } as Record<string, string>
-                  )[e.lifecycle ?? 'scheduled']
-                }
-              </span>
+              {e.status !== 'draft' && (
+                <span className="badge gray">
+                  {
+                    (
+                      {
+                        scheduled: 'Agendado',
+                        in_progress: 'Em andamento',
+                        finished: 'Finalizado',
+                        cancelled: 'Cancelado',
+                      } as Record<string, string>
+                    )[e.lifecycle ?? 'scheduled']
+                  }
+                </span>
+              )}
               <h2>{e.title}</h2>
               <p>{e.description}</p>
               <div className="event-details">
@@ -305,7 +375,7 @@ export default function Events({ ctx }: { ctx: Context }) {
                 Ver evento
                 <ArrowRight size={15} />
               </button>
-              {staff && (
+              {staff && e.status !== 'draft' && (
                 <a
                   className="secondary wide attendance-project-link"
                   href={'/?projetarPresenca=' + e.id}
@@ -315,7 +385,7 @@ export default function Events({ ctx }: { ctx: Context }) {
                   Gerar código do evento
                 </a>
               )}
-              {staff && (
+              {staff && e.status !== 'draft' && (
                 <button className="text-button event-edit" onClick={() => setAttendanceId(e.id)}>
                   Gerenciar presença
                 </button>
@@ -457,6 +527,33 @@ export default function Events({ ctx }: { ctx: Context }) {
             void loadDrafts();
           }}
         />
+      )}
+      {draftToDelete && (
+        <Modal title="Excluir rascunho?" onClose={() => !busy && setDraftToDelete(null)}>
+          <p>
+            O rascunho {draftToDelete.title || 'sem título'} será removido. Esta ação não afeta
+            eventos já publicados.
+          </p>
+          <ErrorNotice message={error} />
+          <div className="form-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => setDraftToDelete(null)}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void deleteDraft()}
+            >
+              Sim, excluir rascunho
+            </button>
+          </div>
+        </Modal>
       )}
       {attendanceId && (
         <AttendanceManager eventId={attendanceId} onClose={() => setAttendanceId('')} />

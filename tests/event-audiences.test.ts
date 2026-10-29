@@ -83,7 +83,7 @@ void test('Órgãos reais, retirada da demonstração e público de eventos', as
     call(u, '/api/eventos/' + eventId + '/inscricoes', { participantId, requestKey: randomUUID() });
   const created: string[] = [];
   async function create(extra: Record<string, unknown> = {}) {
-    const r = await call(admin, '/api/eventos', event(extra));
+    const r = await call(admin, '/api/eventos/publicar', event(extra));
     assert.equal(r.statusCode, 200, r.body);
     created.push(r.json().id);
     return r.json().id as string;

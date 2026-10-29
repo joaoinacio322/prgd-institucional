@@ -143,7 +143,7 @@ export default function EventEditor({
       old.filter((id) => sectors.some((s) => s.id === id && ids.includes(s.organization_id))),
     );
   }
-  async function save(form: FormData) {
+  async function save(form: FormData, publish = false) {
     if (busy || loading) return;
     if (audience === 'restricted' && !orgIds.length) {
       setError('Selecione ao menos um órgão do público restrito.');
@@ -164,7 +164,12 @@ export default function EventEditor({
         location: inputValue(form, 'location'),
         capacity: Number(inputValue(form, 'capacity')),
         responsibleId: inputValue(form, 'responsibleId'),
-        status: inputValue(form, 'status'),
+        status:
+          id && record?.status !== 'draft'
+            ? inputValue(form, 'status')
+            : publish
+              ? 'open'
+              : 'draft',
         audience,
         organizationIds: audience === 'restricted' ? orgIds : [],
         sectorIds: audience === 'restricted' ? sectorIds : [],
@@ -177,14 +182,38 @@ export default function EventEditor({
                 .filter(Boolean)
             : [],
       };
-      await api(
-        id ? '/api/eventos/' + id + '/editar' : '/api/eventos',
-        id ? { expectedVersion: record!.version, reason: inputValue(form, 'reason'), data } : data,
-      );
+      const { status: _status, ...publication } = data;
+      if (draftId) {
+        await api('/api/eventos/rascunhos/' + draftId + (publish ? '/publicar' : '/criar'), {
+          expectedVersion: draftRecord!.version,
+          data: publication,
+        });
+      } else if (id && record?.status === 'draft') {
+        await api(
+          '/api/eventos/' + id + (publish ? '/publicar' : '/editar'),
+          publish
+            ? { expectedVersion: record.version, data: publication }
+            : {
+                expectedVersion: record.version,
+                reason: 'Preparação do evento não publicado',
+                data,
+              },
+        );
+      } else if (id) {
+        await api('/api/eventos/' + id + '/editar', {
+          expectedVersion: record!.version,
+          reason: inputValue(form, 'reason'),
+          data,
+        });
+      } else {
+        await api(publish ? '/api/eventos/publicar' : '/api/eventos', publish ? publication : data);
+      }
       onSaved(
-        id
-          ? 'Evento atualizado. As inscrições existentes e o histórico foram preservados.'
-          : 'Evento criado.',
+        publish
+          ? 'Evento publicado para o público definido.'
+          : id && record?.status !== 'draft'
+            ? 'Evento atualizado. As inscrições existentes e o histórico foram preservados.'
+            : 'Evento criado, ainda não publicado.',
       );
     } catch (e) {
       setError((e as Error).message);
@@ -241,7 +270,7 @@ export default function EventEditor({
             busy={busy}
             onSubmit={save}
             submitLabel={id ? 'Salvar alterações' : 'Criar evento'}
-            hideSubmit={!!draftId}
+            hideSubmit={!id || record?.status === 'draft'}
           >
             <label>
               Título
@@ -353,24 +382,20 @@ export default function EventEditor({
                 </select>
               </label>
             </div>
-            {!draftId && (
+            {id && record?.status !== 'draft' && (
               <label>
-                Publicação e inscrições
-                <select
-                  aria-label="Publicação e inscrições"
-                  name="status"
-                  defaultValue={record?.status || 'open'}
-                >
+                Situação do evento
+                <select aria-label="Situação do evento" name="status" defaultValue={record?.status}>
                   <option value="open">Publicado</option>
-                  {record?.status === 'draft' && <option value="draft">Rascunho</option>}
-                  {id && (
-                    <>
-                      <option value="closed">Encerrado</option>
-                      <option value="cancelled">Cancelado</option>
-                    </>
-                  )}
+                  <option value="closed">Encerrado</option>
+                  <option value="cancelled">Cancelado</option>
                 </select>
               </label>
+            )}
+            {id && record?.status === 'draft' && (
+              <p className="notice">
+                Não publicado: este evento ainda não aparece para os participantes.
+              </p>
             )}
             <label>
               Público
@@ -527,7 +552,7 @@ export default function EventEditor({
                 </p>
               </>
             )}
-            {id && (
+            {id && record?.status !== 'draft' && (
               <>
                 <p className="notice">
                   A edição altera as próximas inscrições. Não cancela inscrições existentes. A
@@ -539,15 +564,31 @@ export default function EventEditor({
                 </label>
               </>
             )}
-            {!id && (
+            {(!id || record?.status === 'draft') && (
               <div className="form-actions">
+                {!id && (
+                  <button
+                    className="secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={(e) => void saveDraft(new FormData(e.currentTarget.form!))}
+                  >
+                    Salvar rascunho
+                  </button>
+                )}
+                <button className="secondary" type="submit" disabled={busy}>
+                  {id ? 'Salvar alterações' : 'Criar evento'}
+                </button>
                 <button
-                  className="secondary"
+                  className="primary"
                   type="button"
                   disabled={busy}
-                  onClick={(e) => void saveDraft(new FormData(e.currentTarget.form!))}
+                  onClick={(e) => {
+                    if (e.currentTarget.form?.reportValidity())
+                      void save(new FormData(e.currentTarget.form), true);
+                  }}
                 >
-                  {busy ? 'Salvando…' : 'Salvar rascunho e fechar'}
+                  Publicar evento
                 </button>
               </div>
             )}

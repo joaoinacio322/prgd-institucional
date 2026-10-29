@@ -959,11 +959,35 @@ tr:last-child td {
 }
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 11px;
   border-top: 1px solid var(--line);
   padding-top: 19px;
   margin-top: 23px;
+}
+.draft-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.draft-row > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-width: 600px) {
+  .draft-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 .two-columns {
   display: grid;
