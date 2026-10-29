@@ -5,6 +5,7 @@ import { api, ApiError } from '../api';
 import type { Grant, EffectiveStatus, Organization, Sector, Membership, Session } from '../types';
 import {
   Modal,
+  ProtectedModal,
   Form,
   inputValue,
   ErrorNotice,
@@ -414,11 +415,10 @@ export default function Memberships({
         </Modal>
       )}
       {modal && (
-        <Modal
+        <ProtectedModal
           title={draft ? 'Confirmar concessão de acesso' : 'Aprovar vínculo'}
-          onClose={() => {
-            if (!busy) setModal(false);
-          }}
+          busy={busy}
+          onClose={() => setModal(false)}
         >
           {notice}
           {draft ? (
@@ -531,7 +531,7 @@ export default function Memberships({
               </p>
             </Form>
           )}
-        </Modal>
+        </ProtectedModal>
       )}
       {revoke && (
         <Modal
