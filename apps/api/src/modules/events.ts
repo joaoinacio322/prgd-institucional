@@ -32,11 +32,13 @@ export function csvCell(value: unknown) {
 export async function eventRoutes(app: FastifyInstance, db: Pool) {
   app.get('/api/eventos', async (req) => {
     const ctx = await current(db, req),
-      p = pagination.parse(req.query);
+      p = pagination
+        .extend({ publication: z.enum(['all', 'published', 'unpublished']).default('all') })
+        .parse(req.query);
     const rows = (
       await db.query(
         `SELECT e.*,${eventEndSql} AS effective_ends_at,ARRAY(SELECT profile FROM event_profiles ep WHERE ep.event_id=e.id ORDER BY profile) AS eligible_profiles,p.full_name AS responsible_name,ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,ARRAY(SELECT j.job_title FROM event_job_titles j WHERE j.event_id=e.id ORDER BY j.job_title) AS audience_job_titles,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
- FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND ($1::boolean OR ${eventUpcomingSql}) AND e.title ILIKE $3 ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
+ FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND ($1::boolean OR ${eventUpcomingSql}) AND e.title ILIKE $3 AND($8='all' OR($8='published' AND e.status<>'draft') OR($8='unpublished' AND e.status='draft')) ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
         [
           isGrgd(ctx),
           ctx.organizationId,
@@ -45,6 +47,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
           p.offset,
           ctx.sectorId,
           ctx.role,
+          p.publication,
         ],
       )
     ).rows;

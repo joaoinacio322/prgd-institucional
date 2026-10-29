@@ -86,7 +86,8 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
     ...extra,
   });
   async function create(extra: Record<string, unknown> = {}) {
-    const r = await call(staff, '/api/eventos', data(extra));
+    const { status: _status, ...body } = data(extra);
+    const r = await call(staff, '/api/eventos/publicar', body);
     assert.equal(r.statusCode, 200, r.body);
     return r.json().id as string;
   }
@@ -241,6 +242,195 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
       assert.equal(response.statusCode, 409, response.body);
       assert.equal((await record(id)).status, 'open');
     });
+    await t.test('criar mantém o evento invisível até a publicação explícita', async () => {
+      const { status: _status, ...body } = data({
+        audience: 'all',
+        organizationIds: [],
+        eligibleProfiles: [],
+      });
+      const created = await call(staff, '/api/eventos', body);
+      assert.equal(created.statusCode, 200, created.body);
+      const id = created.json().id;
+      assert.equal((await record(id)).status, 'draft');
+      assert.equal(
+        (
+          await call(
+            staff,
+            '/api/eventos?publication=unpublished&q=' + encodeURIComponent(body.title),
+          )
+        ).json().items[0].id,
+        id,
+      );
+      assert.equal(
+        (
+          await call(
+            staff,
+            '/api/eventos?publication=published&q=' + encodeURIComponent(body.title),
+          )
+        ).json().items.length,
+        0,
+      );
+      assert.equal(
+        (await call(manager, '/api/eventos?q=' + encodeURIComponent(body.title))).json().items
+          .length,
+        0,
+      );
+      assert.equal(
+        (await call(common, '/api/area-eventos?q=' + encodeURIComponent(body.title))).json().items
+          .length,
+        0,
+      );
+      assert.equal((await call(common, '/api/area-eventos/' + id)).statusCode, 404);
+      assert.equal((await own(manager, id)).statusCode, 403);
+      assert.equal(
+        (await call(staff, '/api/eventos', { ...body, status: 'open' })).statusCode,
+        400,
+      );
+      const before = await record(id);
+      assert.equal(
+        (
+          await call(staff, '/api/eventos/' + id + '/editar', {
+            expectedVersion: before.version,
+            reason: 'Tentativa de divulgação pela edição',
+            data: { ...body, status: 'open' },
+          })
+        ).statusCode,
+        409,
+      );
+      assert.equal(
+        (
+          await call(manager, '/api/eventos/' + id + '/publicar', {
+            expectedVersion: before.version,
+            data: body,
+          })
+        ).statusCode,
+        403,
+      );
+      assert.equal(
+        (
+          await call(staff, '/api/eventos/' + id + '/publicar', {
+            expectedVersion: before.version + 1,
+            data: body,
+          })
+        ).statusCode,
+        409,
+      );
+      const published = await call(staff, '/api/eventos/' + id + '/publicar', {
+        expectedVersion: before.version,
+        data: body,
+      });
+      assert.equal(published.statusCode, 200, published.body);
+      assert.equal((await record(id)).status, 'open');
+      assert.equal(
+        (
+          await call(
+            staff,
+            '/api/eventos?publication=published&q=' + encodeURIComponent(body.title),
+          )
+        ).json().items[0].id,
+        id,
+      );
+      assert.equal(
+        (await call(manager, '/api/eventos?q=' + encodeURIComponent(body.title))).json().items[0]
+          .id,
+        id,
+      );
+      assert.equal(
+        (await call(common, '/api/area-eventos?q=' + encodeURIComponent(body.title))).json()
+          .items[0].id,
+        id,
+      );
+      assert.equal(
+        (
+          await call(staff, '/api/eventos/' + id + '/publicar', {
+            expectedVersion: before.version,
+            data: body,
+          })
+        ).statusCode,
+        409,
+      );
+      assert.equal((await edit(id, { status: 'draft' })).statusCode, 409);
+    });
+    await t.test('rascunho pode ser excluído ou convertido de modo atômico', async () => {
+      const draft = {
+        title: 'Rascunho de publicação',
+        description: '',
+        startsAt: '',
+        endsAt: '',
+        registrationOpensAt: '',
+        registrationClosesAt: '',
+        location: '',
+        capacity: '',
+        audience: 'all',
+        organizationIds: [],
+        sectorIds: [],
+        jobTitles: '',
+        eligibleProfiles: [],
+        responsibleId: ids.staff,
+      };
+      const { status: _status, ...body } = data({
+        audience: 'all',
+        organizationIds: [],
+        eligibleProfiles: [],
+      });
+      const deletion = await call(staff, '/api/eventos/rascunhos', draft);
+      const id = deletion.json().id;
+      assert.equal(
+        (await call(manager, '/api/eventos/rascunhos/' + id + '/excluir', { expectedVersion: 1 }))
+          .statusCode,
+        403,
+      );
+      assert.equal(
+        (await call(staff, '/api/eventos/rascunhos/' + id + '/excluir', { expectedVersion: 2 }))
+          .statusCode,
+        409,
+      );
+      assert.equal((await call(staff, '/api/eventos/rascunhos/' + id)).statusCode, 200);
+      assert.equal(
+        (await call(staff, '/api/eventos/rascunhos/' + id + '/excluir', { expectedVersion: 1 }))
+          .statusCode,
+        200,
+      );
+      assert.equal((await call(staff, '/api/eventos/rascunhos/' + id)).statusCode, 404);
+      const staged = await call(staff, '/api/eventos/rascunhos', draft);
+      const stagedId = staged.json().id;
+      assert.equal(
+        (
+          await call(staff, '/api/eventos/rascunhos/' + stagedId + '/publicar', {
+            expectedVersion: 1,
+            data: { ...body, title: '' },
+          })
+        ).statusCode,
+        400,
+      );
+      assert.equal((await call(staff, '/api/eventos/rascunhos/' + stagedId)).statusCode, 200);
+      const created = await call(staff, '/api/eventos/rascunhos/' + stagedId + '/criar', {
+        expectedVersion: 1,
+        data: body,
+      });
+      assert.equal(created.statusCode, 200, created.body);
+      assert.equal(created.json().id, stagedId);
+      assert.equal((await record(stagedId)).status, 'draft');
+      assert.equal((await call(staff, '/api/eventos/rascunhos/' + stagedId)).statusCode, 404);
+      const direct = await call(staff, '/api/eventos/rascunhos', draft);
+      const directId = direct.json().id;
+      assert.equal(
+        (
+          await call(staff, '/api/eventos/rascunhos/' + directId + '/publicar', {
+            expectedVersion: 2,
+            data: body,
+          })
+        ).statusCode,
+        409,
+      );
+      const published = await call(staff, '/api/eventos/rascunhos/' + directId + '/publicar', {
+        expectedVersion: 1,
+        data: { ...body, title: 'Publicado do rascunho' },
+      });
+      assert.equal(published.statusCode, 200, published.body);
+      assert.equal((await record(directId)).status, 'open');
+      assert.equal((await call(staff, '/api/eventos/rascunhos/' + directId)).statusCode, 404);
+    });
     await t.test(
       'migração preserva eventos anteriores sem restringir perfis automaticamente',
       async () => {
@@ -262,9 +452,12 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
           { organizationIds: [] },
           { sectorIds: [ids.sectorB] },
           { role: 'admin' },
-        ])
-          assert.equal((await call(staff, '/api/eventos', data(patch))).statusCode, 400);
-        assert.equal((await call(manager, '/api/eventos', data())).statusCode, 403);
+        ]) {
+          const { status: _status, ...body } = data(patch);
+          assert.equal((await call(staff, '/api/eventos/publicar', body)).statusCode, 400);
+        }
+        const { status: _status, ...managerBody } = data();
+        assert.equal((await call(manager, '/api/eventos', managerBody)).statusCode, 403);
       },
     );
     await t.test('catálogo, resumo e seletor respeitam o perfil e o escopo do gestor', async () => {

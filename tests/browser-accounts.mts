@@ -309,7 +309,7 @@ try {
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   let draftDialog = page.getByRole('dialog');
   await draftDialog.getByLabel('Título', { exact: true }).fill('Rascunho incompleto para QA');
-  await draftDialog.getByRole('button', { name: 'Salvar rascunho e fechar' }).click();
+  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
   await page
     .getByRole('region', { name: 'Rascunhos de eventos' })
     .getByText('Rascunho incompleto para QA')
@@ -324,11 +324,25 @@ try {
     'Rascunho incompleto para QA',
   );
   await draftDialog.getByLabel('Título', { exact: true }).fill('Rascunho atualizado para QA');
-  await draftDialog.getByRole('button', { name: 'Salvar rascunho e fechar' }).click();
+  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
   await page
     .getByRole('region', { name: 'Rascunhos de eventos' })
     .getByText('Rascunho atualizado para QA')
     .waitFor();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Excluir rascunho' })
+    .click();
+  let deletion = page.getByRole('dialog', { name: 'Excluir rascunho?' });
+  await deletion.getByRole('button', { name: 'Cancelar' }).click();
+  assert.equal(await page.getByText('Rascunho atualizado para QA').count(), 1);
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Excluir rascunho' })
+    .click();
+  deletion = page.getByRole('dialog', { name: 'Excluir rascunho?' });
+  await deletion.getByRole('button', { name: 'Sim, excluir rascunho' }).click();
+  await page.getByText('Rascunho atualizado para QA').waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   protectedDialog = page.getByRole('dialog');
   await protectedDialog.getByLabel('Título', { exact: true }).fill('Evento interrompido');
@@ -377,8 +391,8 @@ try {
     .getByLabel('Cargos elegíveis (opcional)', { exact: true })
     .fill('Analista de TIC');
   await audienceDialog.screenshot({ path: output + '/publico-evento-restrito.png' });
-  await audienceDialog.getByRole('button', { name: 'Criar evento', exact: true }).click();
-  await page.getByText('Evento criado.', { exact: true }).waitFor();
+  await audienceDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
+  await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
   const restrictedCard = page
     .locator('.event-card')
     .filter({ hasText: 'Oficina restrita por setor e cargo' });
@@ -1617,9 +1631,12 @@ try {
   await eventEditor.getByRole('button', { name: 'Criar evento', exact: true }).click();
   await eventEditor.waitFor({ state: 'hidden' });
   const profileEvent = (
-    await pools.owner.query('SELECT id,version FROM events WHERE title=$1', [profileEventTitle])
+    await pools.owner.query('SELECT id,version,status FROM events WHERE title=$1', [
+      profileEventTitle,
+    ])
   ).rows[0];
   assert.equal(profileEvent.version, 1);
+  assert.equal(profileEvent.status, 'draft');
   let profileSectors = (
     await pools.owner.query(
       'SELECT organization_id,sector_id FROM event_sectors WHERE event_id=$1',
@@ -1629,6 +1646,22 @@ try {
   assert.equal(profileSectors.length, 2);
   assert.ok(
     profileSectors.some((r: any) => r.organization_id === ids.aurora && r.sector_id === one[0].id),
+  );
+  const unpublishedCard = page.locator('.event-card').filter({ hasText: profileEventTitle });
+  await unpublishedCard.getByText('Não publicado', { exact: true }).first().waitFor();
+  await unpublishedCard.getByRole('button', { name: 'Editar evento', exact: true }).click();
+  eventEditor = page.getByRole('dialog');
+  await eventEditor.getByRole('button', { name: 'Publicar evento', exact: true }).click();
+  await eventEditor.waitFor({ state: 'hidden' });
+  assert.equal(
+    (await pools.owner.query('SELECT status,version FROM events WHERE id=$1', [profileEvent.id]))
+      .rows[0].status,
+    'open',
+  );
+  assert.equal(
+    (await pools.owner.query('SELECT version FROM events WHERE id=$1', [profileEvent.id])).rows[0]
+      .version,
+    2,
   );
   await page
     .locator('.event-card')
@@ -1657,7 +1690,7 @@ try {
   assert.equal(
     (await pools.owner.query('SELECT version FROM events WHERE id=$1', [profileEvent.id])).rows[0]
       .version,
-    2,
+    3,
   );
   const attendeeId = randomUUID(),
     attendeeName = 'NSI participante do evento QA';

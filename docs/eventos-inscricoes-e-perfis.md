@@ -21,6 +21,8 @@ Atualize http://localhost:3002 com Ctrl+F5. A migração **013** acrescenta vers
 
 Administrador e GRGD podem criar eventos e usar **Editar evento** em seus cartões. O formulário carrega dados e público atuais, exige motivo na edição e impede salvar uma versão antiga após outra alteração.
 
+No rodapé do formulário, **Salvar rascunho** guarda dados incompletos para continuar depois. O rascunho aparece apenas para GRGD e administração e pode ser reaberto ou excluído mediante confirmação. **Criar evento** exige o formulário completo, mas deixa o evento **Não publicado**, visível apenas para GRGD e administração. **Publicar evento** valida o formulário completo e libera o evento ao público configurado; a equipe também pode publicar um evento não publicado mais tarde. Depois da publicação não há retorno a rascunho. O filtro **Publicação** separa publicados e não publicados no painel gerencial. A exclusão aqui se aplica somente aos rascunhos parciais; um evento completo já criado permanece como registro próprio.
+
 A capacidade não pode ficar abaixo do total confirmado. Mudar data, público, perfis ou situação não apaga nem cancela inscrições existentes. As novas inscrições usam as regras atuais do evento. Evento encerrado, cancelado, em rascunho, fora do prazo ou sem vagas não recebe novas inscrições. Toda edição e a atualização de seus filtros confirmam junto com a auditoria; uma falha desfaz a transação.
 
 ## Público restrito

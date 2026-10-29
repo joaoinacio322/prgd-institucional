@@ -47,6 +47,7 @@ const eventData = z
   })
   .strict();
 type Data = z.infer<typeof eventData>;
+const publicationData = eventData.omit({ status: true }).strict();
 async function recordFor(db: Pool | PoolClient, id: string) {
   return (
     await db.query(
@@ -249,16 +250,29 @@ async function save(
     await client.query('INSERT INTO event_job_titles(event_id,job_title)VALUES($1,$2)', [id, job]);
   for (const profile of profiles)
     await client.query('INSERT INTO event_profiles(event_id,profile)VALUES($1,$2)', [id, profile]);
-  await audit(client, ctx, before ? 'event.updated' : 'event.created', 'event', id, {
-    ...(before ? { reason: why, before, after: await recordFor(client, id) } : {}),
-    audience: data.audience,
-    capacity: data.capacity,
-    organizationIds: organizations,
-    sectorIds: sectors,
-    jobTitles: jobs,
-    eligibleProfiles: profiles,
-    responsibleId: data.responsibleId,
-  });
+  await audit(
+    client,
+    ctx,
+    before?.status === 'draft' && data.status === 'open'
+      ? 'event.published'
+      : before
+        ? 'event.updated'
+        : data.status === 'open'
+          ? 'event.published'
+          : 'event.created',
+    'event',
+    id,
+    {
+      ...(before ? { reason: why, before, after: await recordFor(client, id) } : {}),
+      audience: data.audience,
+      capacity: data.capacity,
+      organizationIds: organizations,
+      sectorIds: sectors,
+      jobTitles: jobs,
+      eligibleProfiles: profiles,
+      responsibleId: data.responsibleId,
+    },
+  );
   return { id };
 }
 export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
@@ -325,11 +339,87 @@ export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
       return { id, version: updated.rows[0].version };
     });
   });
-  app.post('/api/eventos', { bodyLimit: 262144 }, async (req) => {
-    const data = eventData
-      .extend({ status: z.enum(['open', 'draft']).default('open') })
+  app.post('/api/eventos/rascunhos/:id/excluir', async (req) => {
+    const id = z
+      .string()
+      .uuid()
+      .parse((req.params as { id: string }).id);
+    const { expectedVersion } = z
+      .object({ expectedVersion: z.number().int().positive() })
+      .strict()
       .parse(req.body);
+    return catalogWrite(db, req, async (client, ctx) => {
+      const deleted = await client.query(
+        'DELETE FROM event_drafts WHERE id=$1 AND version=$2 RETURNING id',
+        [id, expectedVersion],
+      );
+      ensure(
+        deleted.rows[0],
+        409,
+        'O rascunho mudou ou já foi excluído. Atualize a lista.',
+        'DRAFT_CHANGED',
+      );
+      await audit(client, ctx, 'event_draft.deleted', 'event_draft', id);
+      return { ok: true };
+    });
+  });
+  app.post('/api/eventos/rascunhos/:id/publicar', { bodyLimit: 262144 }, async (req) => {
+    const id = z
+      .string()
+      .uuid()
+      .parse((req.params as { id: string }).id);
+    const body = z
+      .object({ expectedVersion: z.number().int().positive(), data: publicationData })
+      .strict()
+      .parse(req.body);
+    return catalogWrite(db, req, async (client, ctx) => {
+      const draft = (
+        await client.query('SELECT version FROM event_drafts WHERE id=$1 FOR UPDATE', [id])
+      ).rows[0];
+      ensure(
+        draft?.version === body.expectedVersion,
+        409,
+        'O rascunho mudou. Reabra a versão mais recente.',
+        'DRAFT_CHANGED',
+      );
+      const result = await save(client, ctx, { ...body.data, status: 'open' }, id);
+      await client.query('DELETE FROM event_drafts WHERE id=$1', [id]);
+      return result;
+    });
+  });
+  app.post('/api/eventos/rascunhos/:id/criar', { bodyLimit: 262144 }, async (req) => {
+    const id = z
+      .string()
+      .uuid()
+      .parse((req.params as { id: string }).id);
+    const body = z
+      .object({ expectedVersion: z.number().int().positive(), data: publicationData })
+      .strict()
+      .parse(req.body);
+    return catalogWrite(db, req, async (client, ctx) => {
+      const draft = (
+        await client.query('SELECT version FROM event_drafts WHERE id=$1 FOR UPDATE', [id])
+      ).rows[0];
+      ensure(
+        draft?.version === body.expectedVersion,
+        409,
+        'O rascunho mudou. Reabra a versão mais recente.',
+        'DRAFT_CHANGED',
+      );
+      const result = await save(client, ctx, { ...body.data, status: 'draft' }, id);
+      await client.query('DELETE FROM event_drafts WHERE id=$1', [id]);
+      return result;
+    });
+  });
+  app.post('/api/eventos', { bodyLimit: 262144 }, async (req) => {
+    const data = eventData.extend({ status: z.literal('draft').default('draft') }).parse(req.body);
     return catalogWrite(db, req, (client, ctx) => save(client, ctx, data, randomUUID()));
+  });
+  app.post('/api/eventos/publicar', { bodyLimit: 262144 }, async (req) => {
+    const data = publicationData.parse(req.body);
+    return catalogWrite(db, req, (client, ctx) =>
+      save(client, ctx, { ...data, status: 'open' }, randomUUID()),
+    );
   });
   app.get('/api/eventos/:id/edicao', async (req) => {
     await staffContext(db, req);
@@ -366,7 +456,52 @@ export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
           'O evento mudou. Recarregue os dados antes de editar.',
           'EVENT_CHANGED',
         );
+        ensure(
+          before.status !== 'draft' || body.data.status === 'draft',
+          409,
+          'Use Publicar evento para disponibilizar o evento.',
+          'PUBLISH_REQUIRED',
+        );
         return save(client, ctx, body.data, id, before, body.reason);
+      },
+      (client) => client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [id]),
+    );
+  });
+  app.post('/api/eventos/:id/publicar', { bodyLimit: 262144 }, async (req) => {
+    const id = z
+      .string()
+      .uuid()
+      .parse((req.params as { id: string }).id);
+    const body = z
+      .object({ expectedVersion: z.number().int().positive(), data: publicationData })
+      .strict()
+      .parse(req.body);
+    return catalogWrite(
+      db,
+      req,
+      async (client, ctx) => {
+        const before = await recordFor(client, id);
+        ensure(before, 404, 'Evento não encontrado.');
+        ensure(
+          before.status === 'draft',
+          409,
+          'Este evento já foi publicado.',
+          'ALREADY_PUBLISHED',
+        );
+        ensure(
+          before.version === body.expectedVersion,
+          409,
+          'O evento mudou. Recarregue antes de publicar.',
+          'EVENT_CHANGED',
+        );
+        return save(
+          client,
+          ctx,
+          { ...body.data, status: 'open' },
+          id,
+          before,
+          'Publicação do evento',
+        );
       },
       (client) => client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [id]),
     );

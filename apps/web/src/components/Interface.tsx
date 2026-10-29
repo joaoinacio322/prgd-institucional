@@ -105,6 +105,7 @@ export function Modal({
         ref={dialog}
         className="modal"
         role={role}
+        aria-label={title}
         onCancel={(event) => {
           event.preventDefault();
           if (dismissOnEscape) requestClose();
