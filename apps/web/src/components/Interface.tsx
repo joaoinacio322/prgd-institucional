@@ -70,9 +70,9 @@ export function Modal({
   title,
   children,
   onClose,
-  dismissOnBackdrop = true,
-  dismissOnEscape = true,
-  onUserEdit,
+  dismissOnBackdrop = false,
+  dismissOnEscape = false,
+  confirmOnDirty = true,
   role,
 }: {
   title: string;
@@ -80,11 +80,17 @@ export function Modal({
   onClose: () => void;
   dismissOnBackdrop?: boolean;
   dismissOnEscape?: boolean;
-  onUserEdit?: () => void;
+  confirmOnDirty?: boolean;
   role?: 'dialog' | 'alertdialog';
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     previous = useRef<HTMLElement | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  function requestClose() {
+    if (confirmOnDirty && dirty) setConfirmDiscard(true);
+    else onClose();
+  }
   useEffect(() => {
     previous.current = document.activeElement as HTMLElement;
     dialog.current?.showModal();
@@ -94,70 +100,55 @@ export function Modal({
     };
   }, []);
   return (
-    <dialog
-      ref={dialog}
-      className="modal"
-      role={role}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (dismissOnEscape) onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === dialog.current && dismissOnBackdrop) onClose();
-        if (e.target instanceof Element && e.target.closest('[data-form-change]')) onUserEdit?.();
-      }}
-      onInputCapture={(e) => {
-        if (!(e.target instanceof HTMLInputElement && e.target.type === 'search')) onUserEdit?.();
-      }}
-      onChangeCapture={(e) => {
-        if (!(e.target instanceof HTMLInputElement && e.target.type === 'search')) onUserEdit?.();
-      }}
-    >
-      <div className="modal-title">
-        <h2>{title}</h2>
-        <button aria-label="Fechar" className="icon" onClick={onClose}>
-          <X size={20} />
-        </button>
-      </div>
-      {children}
-    </dialog>
-  );
-}
-export function ProtectedModal({
-  title,
-  children,
-  onClose,
-  busy = false,
-}: {
-  title: string;
-  children: ReactNode;
-  onClose: () => void;
-  busy?: boolean;
-}) {
-  const [dirty, setDirty] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  function requestClose() {
-    if (busy) return;
-    if (dirty) setConfirmDiscard(true);
-    else onClose();
-  }
-  return (
     <>
-      <Modal
-        title={title}
-        onClose={requestClose}
-        dismissOnBackdrop={false}
-        dismissOnEscape={false}
-        onUserEdit={() => setDirty(true)}
+      <dialog
+        ref={dialog}
+        className="modal"
+        role={role}
+        onCancel={(event) => {
+          event.preventDefault();
+          if (dismissOnEscape) requestClose();
+        }}
+        onClick={(e) => {
+          if (e.target === dialog.current && dismissOnBackdrop) requestClose();
+          if (
+            e.target instanceof Element &&
+            e.target.closest('dialog') === dialog.current &&
+            e.target.closest('[data-form-change]')
+          )
+            setDirty(true);
+        }}
+        onInputCapture={(e) => {
+          if (
+            e.target instanceof Element &&
+            e.target.closest('dialog') === dialog.current &&
+            !(e.target instanceof HTMLInputElement && e.target.type === 'search')
+          )
+            setDirty(true);
+        }}
+        onChangeCapture={(e) => {
+          if (
+            e.target instanceof Element &&
+            e.target.closest('dialog') === dialog.current &&
+            !(e.target instanceof HTMLInputElement && e.target.type === 'search')
+          )
+            setDirty(true);
+        }}
       >
+        <div className="modal-title">
+          <h2>{title}</h2>
+          <button aria-label="Fechar" className="icon" onClick={requestClose}>
+            <X size={20} />
+          </button>
+        </div>
         {children}
-      </Modal>
+      </dialog>
       {confirmDiscard && (
         <Modal
           title="Descartar alterações?"
           role="alertdialog"
+          confirmOnDirty={false}
           onClose={() => setConfirmDiscard(false)}
-          dismissOnBackdrop={false}
         >
           <p>Tem certeza de que deseja fechar? As informações preenchidas serão perdidas.</p>
           <div className="form-actions">
@@ -173,18 +164,37 @@ export function ProtectedModal({
     </>
   );
 }
+export function ProtectedModal({
+  title,
+  children,
+  onClose,
+  busy = false,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+  busy?: boolean;
+}) {
+  return (
+    <Modal title={title} onClose={() => !busy && onClose()}>
+      {children}
+    </Modal>
+  );
+}
 export function Form({
   children,
   onSubmit,
   busy,
   submitLabel = 'Salvar',
   disabled = false,
+  hideSubmit = false,
 }: {
   children: ReactNode;
   onSubmit: (data: FormData) => Promise<void>;
   busy: boolean;
   submitLabel?: string;
   disabled?: boolean;
+  hideSubmit?: boolean;
 }) {
   return (
     <form
@@ -194,11 +204,13 @@ export function Form({
       }}
     >
       {children}
-      <div className="form-actions">
-        <button className="primary" disabled={busy || disabled}>
-          {busy ? 'Salvando…' : submitLabel}
-        </button>
-      </div>
+      {!hideSubmit && (
+        <div className="form-actions">
+          <button className="primary" disabled={busy || disabled}>
+            {busy ? 'Salvando…' : submitLabel}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

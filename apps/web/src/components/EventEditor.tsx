@@ -12,6 +12,26 @@ type Record = Event & {
   job_titles: string[];
   eligible_profiles: AccessProfile[];
 };
+type SavedDraft = {
+  id: string;
+  version: number;
+  data: {
+    title: string;
+    description: string;
+    startsAt: string;
+    endsAt: string;
+    registrationOpensAt: string;
+    registrationClosesAt: string;
+    location: string;
+    capacity: string;
+    audience: 'all' | 'restricted';
+    organizationIds: string[];
+    sectorIds: string[];
+    jobTitles: string;
+    eligibleProfiles: AccessProfile[];
+    responsibleId: string;
+  };
+};
 function dateInput(s?: string) {
   if (!s) return '';
   const d = new Date(s);
@@ -55,16 +75,19 @@ function SectorCheckbox({
 }
 export default function EventEditor({
   id,
+  draftId,
   ctx,
   onClose,
   onSaved,
 }: {
   id?: string;
+  draftId?: string;
   ctx: Context;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
   const [record, setRecord] = useState<Record | null>(null),
+    [draftRecord, setDraftRecord] = useState<SavedDraft | null>(null),
     [organizations, setOrganizations] = useState<Organization[]>([]),
     [sectors, setSectors] = useState<Sector[]>([]),
     [responsibles, setResponsibles] = useState<{ id: string; full_name: string }[]>([]),
@@ -87,26 +110,33 @@ export default function EventEditor({
       catalogItems<Organization>('/api/orgaos'),
       catalogItems<Sector>('/api/setores'),
       api<{ items: { id: string; full_name: string }[] }>('/api/responsaveis'),
-      id ? api<Record>('/api/eventos/' + id + '/edicao') : Promise.resolve(null),
+      id
+        ? api<Record>('/api/eventos/' + id + '/edicao')
+        : draftId
+          ? api<SavedDraft>('/api/eventos/rascunhos/' + draftId)
+          : Promise.resolve(null),
     ])
       .then(([o, s, r, e]) => {
         if (!active) return;
         setOrganizations(o);
         setSectors(s);
         setResponsibles(r.items);
-        setRecord(e);
-        setAudience(e?.audience || 'all');
-        setOrgIds(e?.organization_ids || []);
-        setSectorIds(e?.sector_ids || []);
-        setProfiles(e?.eligible_profiles || []);
-        setJobs(e?.job_titles.join('\n') || '');
+        const savedEvent = id ? (e as Record | null) : null;
+        const savedDraft = draftId ? (e as SavedDraft | null) : null;
+        setRecord(savedEvent);
+        setDraftRecord(savedDraft);
+        setAudience(savedDraft?.data.audience || savedEvent?.audience || 'all');
+        setOrgIds(savedDraft?.data.organizationIds || savedEvent?.organization_ids || []);
+        setSectorIds(savedDraft?.data.sectorIds || savedEvent?.sector_ids || []);
+        setProfiles(savedDraft?.data.eligibleProfiles || savedEvent?.eligible_profiles || []);
+        setJobs(savedDraft?.data.jobTitles || savedEvent?.job_titles.join('\n') || '');
       })
       .catch((e) => active && setError(e.message))
       .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
-  }, [id, revision]);
+  }, [id, draftId, revision]);
   function chooseOrganizations(ids: string[]) {
     setOrgIds(ids);
     setSectorIds((old) =>
@@ -162,19 +192,56 @@ export default function EventEditor({
       setBusy(false);
     }
   }
+  async function saveDraft(form: FormData) {
+    if (busy || loading || id) return;
+    setBusy(true);
+    setError('');
+    try {
+      const data = {
+        title: inputValue(form, 'title'),
+        description: inputValue(form, 'description'),
+        startsAt: inputValue(form, 'startsAt'),
+        endsAt: inputValue(form, 'endsAt'),
+        registrationOpensAt: inputValue(form, 'opensAt'),
+        registrationClosesAt: inputValue(form, 'closesAt'),
+        location: inputValue(form, 'location'),
+        capacity: inputValue(form, 'capacity'),
+        responsibleId: inputValue(form, 'responsibleId'),
+        audience,
+        organizationIds: audience === 'restricted' ? orgIds : [],
+        sectorIds: audience === 'restricted' ? sectorIds : [],
+        eligibleProfiles: audience === 'restricted' ? profiles : [],
+        jobTitles: audience === 'restricted' ? jobs : '',
+      };
+      await api(
+        draftId ? '/api/eventos/rascunhos/' + draftId : '/api/eventos/rascunhos',
+        draftId ? { expectedVersion: draftRecord!.version, data } : data,
+      );
+      onSaved('Rascunho salvo. Você pode reabri-lo e continuar a edição.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const options = sectorOptions(organizations, sectors, orgIds);
   return (
-    <ProtectedModal title={id ? 'Editar evento' : 'Criar evento'} busy={busy} onClose={onClose}>
+    <ProtectedModal
+      title={draftId ? 'Editar rascunho' : id ? 'Editar evento' : 'Criar evento'}
+      busy={busy}
+      onClose={onClose}
+    >
       <ErrorNotice message={error} />
       {loading ? (
         <p role="status">Carregando dados do evento…</p>
       ) : (
-        (!id || record) && (
+        ((!id && !draftId) || record || draftRecord) && (
           <Form
-            key={record?.version || 'new'}
+            key={draftRecord?.version || record?.version || 'new'}
             busy={busy}
             onSubmit={save}
             submitLabel={id ? 'Salvar alterações' : 'Criar evento'}
+            hideSubmit={!!draftId}
           >
             <label>
               Título
@@ -183,7 +250,7 @@ export default function EventEditor({
                 minLength={5}
                 maxLength={180}
                 required
-                defaultValue={record?.title || ''}
+                defaultValue={draftRecord?.data.title || record?.title || ''}
               />
             </label>
             <label>
@@ -193,7 +260,7 @@ export default function EventEditor({
                 minLength={10}
                 maxLength={3000}
                 required
-                defaultValue={record?.description || ''}
+                defaultValue={draftRecord?.data.description || record?.description || ''}
               />
             </label>
             <label>
@@ -202,7 +269,7 @@ export default function EventEditor({
                 type="datetime-local"
                 name="startsAt"
                 required
-                defaultValue={dateInput(record?.starts_at)}
+                defaultValue={draftRecord?.data.startsAt || dateInput(record?.starts_at)}
               />
             </label>
             <label>
@@ -211,8 +278,8 @@ export default function EventEditor({
                 type="datetime-local"
                 name="endsAt"
                 aria-label="Término do evento"
-                required={!id}
-                defaultValue={dateInput(record?.ends_at ?? undefined)}
+                required={!id && !draftId}
+                defaultValue={draftRecord?.data.endsAt || dateInput(record?.ends_at ?? undefined)}
               />
               <small>
                 Após o término, o evento sai da agenda dos participantes e fica no histórico dos
@@ -226,7 +293,10 @@ export default function EventEditor({
                   type="datetime-local"
                   name="opensAt"
                   required
-                  defaultValue={dateInput(record?.registration_opens_at)}
+                  defaultValue={
+                    draftRecord?.data.registrationOpensAt ||
+                    dateInput(record?.registration_opens_at)
+                  }
                 />
               </label>
               <label>
@@ -235,7 +305,10 @@ export default function EventEditor({
                   type="datetime-local"
                   name="closesAt"
                   required
-                  defaultValue={dateInput(record?.registration_closes_at)}
+                  defaultValue={
+                    draftRecord?.data.registrationClosesAt ||
+                    dateInput(record?.registration_closes_at)
+                  }
                 />
               </label>
             </div>
@@ -247,7 +320,7 @@ export default function EventEditor({
                 minLength={3}
                 maxLength={200}
                 required
-                defaultValue={record?.location || ''}
+                defaultValue={draftRecord?.data.location || record?.location || ''}
               />
             </label>
             <div className="two-columns">
@@ -259,7 +332,7 @@ export default function EventEditor({
                   required
                   min={Math.max(1, record?.occupied || 0)}
                   max={10000}
-                  defaultValue={record?.capacity || 20}
+                  defaultValue={draftRecord?.data.capacity || record?.capacity || 20}
                 />
               </label>
               <label>
@@ -268,7 +341,9 @@ export default function EventEditor({
                   aria-label="Responsável GRGD"
                   name="responsibleId"
                   required
-                  defaultValue={record?.responsible_id || ctx.personId}
+                  defaultValue={
+                    draftRecord?.data.responsibleId || record?.responsible_id || ctx.personId
+                  }
                 >
                   {responsibles.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -278,23 +353,25 @@ export default function EventEditor({
                 </select>
               </label>
             </div>
-            <label>
-              Publicação e inscrições
-              <select
-                aria-label="Publicação e inscrições"
-                name="status"
-                defaultValue={record?.status || 'open'}
-              >
-                <option value="open">Publicado</option>
-                <option value="draft">Rascunho</option>
-                {id && (
-                  <>
-                    <option value="closed">Encerrado</option>
-                    <option value="cancelled">Cancelado</option>
-                  </>
-                )}
-              </select>
-            </label>
+            {!draftId && (
+              <label>
+                Publicação e inscrições
+                <select
+                  aria-label="Publicação e inscrições"
+                  name="status"
+                  defaultValue={record?.status || 'open'}
+                >
+                  <option value="open">Publicado</option>
+                  {record?.status === 'draft' && <option value="draft">Rascunho</option>}
+                  {id && (
+                    <>
+                      <option value="closed">Encerrado</option>
+                      <option value="cancelled">Cancelado</option>
+                    </>
+                  )}
+                </select>
+              </label>
+            )}
             <label>
               Público
               <select
@@ -461,6 +538,18 @@ export default function EventEditor({
                   <textarea name="reason" required minLength={3} maxLength={300} rows={3} />
                 </label>
               </>
+            )}
+            {!id && (
+              <div className="form-actions">
+                <button
+                  className="secondary"
+                  type="button"
+                  disabled={busy}
+                  onClick={(e) => void saveDraft(new FormData(e.currentTarget.form!))}
+                >
+                  {busy ? 'Salvando…' : 'Salvar rascunho e fechar'}
+                </button>
+              </div>
             )}
           </Form>
         )

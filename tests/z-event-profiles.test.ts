@@ -182,6 +182,66 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
     call(u, '/api/eventos/' + id + '/inscricoes', { participantId: p, requestKey: randomUUID() });
   try {
     await t.test(
+      'rascunho incompleto só é acessível à equipe e exige versão atual na edição',
+      async () => {
+        const draft = {
+          title: 'Ideia inicial',
+          description: '',
+          startsAt: '',
+          endsAt: '',
+          registrationOpensAt: '',
+          registrationClosesAt: '',
+          location: '',
+          capacity: '',
+          audience: 'all',
+          organizationIds: [],
+          sectorIds: [],
+          jobTitles: '',
+          eligibleProfiles: [],
+          responsibleId: ids.staff,
+        };
+        const created = await call(staff, '/api/eventos/rascunhos', draft);
+        assert.equal(created.statusCode, 200, created.body);
+        const id = created.json().id;
+        assert.equal((await call(manager, '/api/eventos/rascunhos')).statusCode, 403);
+        assert.equal((await call(common, '/api/eventos/rascunhos/' + id)).statusCode, 403);
+        assert.equal((await call(manager, '/api/eventos/rascunhos', draft)).statusCode, 403);
+        assert.equal((await call(staff, '/api/eventos/' + id + '/edicao')).statusCode, 404);
+        assert.ok(
+          (await call(admin, '/api/eventos/rascunhos')).json().items.some((r: any) => r.id === id),
+        );
+        const updated = await call(admin, '/api/eventos/rascunhos/' + id, {
+          expectedVersion: 1,
+          data: { ...draft, title: 'Planejamento atualizado' },
+        });
+        assert.equal(updated.statusCode, 200, updated.body);
+        assert.equal(updated.json().version, 2);
+        assert.equal(
+          (await call(staff, '/api/eventos/rascunhos/' + id)).json().data.title,
+          'Planejamento atualizado',
+        );
+        assert.equal(
+          (await call(staff, '/api/eventos/rascunhos/' + id, { expectedVersion: 1, data: draft }))
+            .statusCode,
+          409,
+        );
+        assert.equal(
+          (await call(common, '/api/area-eventos')).json().items.some((e: any) => e.id === id),
+          false,
+        );
+        assert.equal(
+          (await call(staff, '/api/eventos')).json().items.some((e: any) => e.id === id),
+          false,
+        );
+      },
+    );
+    await t.test('evento publicado não retorna a rascunho', async () => {
+      const id = await create();
+      const response = await edit(id, { status: 'draft' });
+      assert.equal(response.statusCode, 409, response.body);
+      assert.equal((await record(id)).status, 'open');
+    });
+    await t.test(
       'migração preserva eventos anteriores sem restringir perfis automaticamente',
       async () => {
         const r = await record(ids.event);

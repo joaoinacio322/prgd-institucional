@@ -207,6 +207,20 @@ try {
   await navigateOrganization(page, 'Cadastro de órgãos');
   await page.locator('.adaptive-workspace.with-filters').waitFor();
   await page.locator('tbody tr').first().waitFor();
+  await page.getByRole('button', { name: 'Novo órgão', exact: true }).click();
+  const organizationDialog = page.getByRole('dialog');
+  await organizationDialog.getByLabel('Nome do órgão').fill('Órgão ainda não cadastrado');
+  await page.mouse.click(4, 4);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await organizationDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+  assert.equal(
+    await organizationDialog.getByLabel('Nome do órgão').inputValue(),
+    'Órgão ainda não cadastrado',
+  );
+  await organizationDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
   const rail = page.getByLabel('Filtros da página', { exact: true });
   await rail.getByLabel('Buscar cadastros').waitFor();
   const topColors = await page.evaluate(() => ({
@@ -292,6 +306,29 @@ try {
   await audienceDialog.getByRole('button', { name: 'Salvar', exact: true }).click();
   await anaRow.getByText('Analista de TIC', { exact: true }).waitFor();
   await navigateEvents(page);
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  let draftDialog = page.getByRole('dialog');
+  await draftDialog.getByLabel('Título', { exact: true }).fill('Rascunho incompleto para QA');
+  await draftDialog.getByRole('button', { name: 'Salvar rascunho e fechar' }).click();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('Rascunho incompleto para QA')
+    .waitFor();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Editar rascunho' })
+    .click();
+  draftDialog = page.getByRole('dialog');
+  assert.equal(
+    await draftDialog.getByLabel('Título', { exact: true }).inputValue(),
+    'Rascunho incompleto para QA',
+  );
+  await draftDialog.getByLabel('Título', { exact: true }).fill('Rascunho atualizado para QA');
+  await draftDialog.getByRole('button', { name: 'Salvar rascunho e fechar' }).click();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('Rascunho atualizado para QA')
+    .waitFor();
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   protectedDialog = page.getByRole('dialog');
   await protectedDialog.getByLabel('Título', { exact: true }).fill('Evento interrompido');
@@ -1760,6 +1797,7 @@ try {
     );
 
     await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
     await attendeePage.getByRole('button', { name: 'Atualizar presença', exact: true }).click();
     await attendeePage.getByRole('button', { name: 'Confirmar presença', exact: true }).click();
     await attendeePage
@@ -1833,6 +1871,8 @@ try {
       .click();
     await presenceManager.getByText('Período de presença encerrado.', { exact: false }).waitFor();
     await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
+    if (await page.getByRole('alertdialog').count())
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
     await navigateEvents(page, 'Inscrições');
     await navigateEvents(page, 'Relatórios');
     await page.getByRole('region', { name: 'Participação por evento', exact: true }).waitFor();
@@ -1949,6 +1989,7 @@ try {
   );
   assert.match(publicPinResult.code, /^\d{6}$/);
   await publicManager.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
   const publicPresenceContext = await browser.newContext({
     timezoneId: 'UTC',
     viewport: { width: 390, height: 844 },
