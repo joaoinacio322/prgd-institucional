@@ -167,6 +167,20 @@ async function save(
       ...new Map(data.jobTitles.map((title) => [title.toLocaleLowerCase('pt-BR'), title])).values(),
     ],
     profiles = [...new Set(data.eligibleProfiles)];
+  if (before && data.organizationQuotaEnabled) {
+    const occupied = (
+      await client.query(
+        "SELECT organization_id,count(*)::int AS total FROM registrations WHERE event_id=$1 AND status='confirmed' GROUP BY organization_id",
+        [id],
+      )
+    ).rows;
+    ensure(
+      occupied.every((row) => (quotas.get(row.organization_id) ?? 0) >= row.total),
+      409,
+      'A cota de cada órgão deve comportar as inscrições já confirmadas.',
+      'ORGANIZATION_QUOTA_OCCUPIED',
+    );
+  }
   if (before && before.organization_quota_enabled) {
     const reservations = (await client.query(
       'SELECT organization_id,sum(capacity)::int AS reserved FROM event_sector_reservations WHERE event_id=$1 GROUP BY organization_id',
@@ -190,20 +204,6 @@ async function save(
       409,
       'A nova cota do órgão não comporta as reservas setoriais e as inscrições diretas.',
       'SECTOR_RESERVATIONS_EXCEED_QUOTA');
-  }
-  if (before && data.organizationQuotaEnabled) {
-    const occupied = (
-      await client.query(
-        "SELECT organization_id,count(*)::int AS total FROM registrations WHERE event_id=$1 AND status='confirmed' GROUP BY organization_id",
-        [id],
-      )
-    ).rows;
-    ensure(
-      occupied.every((row) => (quotas.get(row.organization_id) ?? 0) >= row.total),
-      409,
-      'A cota de cada órgão deve comportar as inscrições já confirmadas.',
-      'ORGANIZATION_QUOTA_OCCUPIED',
-    );
   }
   if (organizations.length)
     ensure(
