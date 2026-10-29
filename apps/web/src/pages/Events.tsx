@@ -2,6 +2,7 @@ import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState, useRef } from 'react';
 import { CalendarDays, MapPin, Users, Plus, ArrowRight, Clock } from 'lucide-react';
 import EventEditor from '../components/EventEditor';
+import SectorDistribution from '../components/SectorDistribution';
 import AttendanceManager from '../components/AttendanceManager';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
 import { participantEventState } from '../components/participant-event-state';
@@ -372,7 +373,7 @@ export default function Events({ ctx }: { ctx: Context }) {
                 {ctx.role === 'manager' && e.organization_quota_enabled && (
                   <span>
                     <Users size={15} />
-                    Seu órgão: {Math.max(
+                    {ctx.sectorId ? 'Seu setor' : 'Seu órgão'}: {Math.max(
                       0,
                       (e.quota_capacity || 0) - (e.quota_occupied || 0),
                     )} de {e.quota_capacity || 0} vagas disponíveis
@@ -381,9 +382,9 @@ export default function Events({ ctx }: { ctx: Context }) {
               </div>
               <progress
                 className="event-progress"
-                value={e.occupied}
-                max={e.capacity}
-                aria-label="Vagas ocupadas"
+                value={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? (e.quota_occupied ?? 0) : e.occupied}
+                max={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? Math.max(1, e.quota_capacity ?? 0) : e.capacity}
+                aria-label={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? 'Vagas ocupadas no seu setor' : 'Vagas ocupadas'}
               />
               <button className="secondary wide" onClick={() => open(e)}>
                 Ver evento
@@ -453,12 +454,15 @@ export default function Events({ ctx }: { ctx: Context }) {
             <span>{Math.max(0, selected.capacity - selected.occupied)} vagas disponíveis</span>
             {ctx.role === 'manager' && selected.organization_quota_enabled && (
               <span>
-                Seu órgão:{' '}
+                {ctx.sectorId ? 'Seu setor' : 'Seu órgão'}:{' '}
                 {Math.max(0, (selected.quota_capacity || 0) - (selected.quota_occupied || 0))} de{' '}
                 {selected.quota_capacity || 0} vagas disponíveis.
               </span>
             )}
           </div>
+          {ctx.role === 'manager' && selected.organization_quota_enabled && (
+            <SectorDistribution eventId={selected.id} ctx={ctx} onSaved={() => void load()} />
+          )}
           {Boolean(selected.eligible_profiles?.length) && (
             <p className="notice">
               Perfis elegíveis:{' '}
