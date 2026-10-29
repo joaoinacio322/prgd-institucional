@@ -378,7 +378,8 @@ export default function Events({ ctx }: { ctx: Context }) {
                       (e.quota_capacity || 0) - (e.quota_occupied || 0),
                     )} de {e.quota_capacity || 0} vagas disponíveis
                   </span>
-                )}{ctx.role === 'manager' && !ctx.sectorId && e.organization_quota_enabled && (
+                )}
+                {ctx.role === 'manager' && !ctx.sectorId && e.organization_quota_enabled && (
                   <span>
                     <Users size={15} />
                     Inscrição direta NSI: {e.direct_available ?? 0} vagas disponíveis
@@ -470,6 +471,7 @@ export default function Events({ ctx }: { ctx: Context }) {
           {ctx.role === 'manager' && selected.organization_quota_enabled && (
             <SectorDistribution eventId={selected.id} ctx={ctx} onSaved={() => {
               setSelected(null);
+              setSuccess('Distribuição salva. Consulte a agenda para conferir os novos saldos.');
               void load();
             }} />
           )}
