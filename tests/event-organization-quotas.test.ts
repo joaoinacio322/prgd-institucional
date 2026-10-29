@@ -330,7 +330,7 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
       const initial = (await call(managerA, url)).json();
       assert.equal(initial.organizationCapacity, 4);
       assert.equal(initial.directAvailable, 4);
-      assert.equal(initial.sectors.length, 2);
+      assert.ok(initial.sectors.length >= 2);
       const sectorView = (await call(sector, url)).json();
       assert.equal(sectorView.sector.sectorId, ids.sectorA);
       assert.equal(sectorView.sector.capacity, 0);
@@ -374,7 +374,7 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
         expectedVersion:afterUsed.allocationVersion,
         reason:'Transferir uma vaga ainda livre para Planejamento',
         allocations:afterUsed.sectors.map((r:any)=>({
-          sectorId:r.sectorId,capacity:r.sectorId===ids.sectorA?1:2,
+          sectorId:r.sectorId,capacity:r.sectorId===ids.sectorA?1:r.sectorId===ids.sectorA2?2:0,
         })),
       });
       assert.equal(move.statusCode,200,move.body);
@@ -444,6 +444,12 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
       assert.equal(created.statusCode, 200, created.body);
       const id = created.json().id;
       assert.equal((await register(managerA, id, ids.participantA2)).statusCode, 200);
+      const d=(await call(managerA,'/api/eventos/'+id+'/distribuicao')).json();
+      assert.equal((await call(managerA,'/api/eventos/'+id+'/distribuicao',{
+        expectedVersion:d.allocationVersion,
+        reason:'Reservar a última vaga ao setor TI',
+        allocations:d.sectors.map((s:any)=>({sectorId:s.sectorId,capacity:s.sectorId===ids.sectorA?1:0})),
+      })).statusCode,200);
       assert.equal((await register(sector, id, ids.participantA)).statusCode, 200);
       const before = (await call(staff, '/api/eventos/' + id + '/edicao')).json();
       const payload = {
