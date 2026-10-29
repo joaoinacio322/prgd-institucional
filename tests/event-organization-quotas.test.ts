@@ -128,6 +128,24 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
       }
       assert.equal((await call(managerA, '/api/eventos/publicar', data())).statusCode, 403);
     });
+    await t.test('NSI só pode reservar vagas para setores elegíveis no público', async () => {
+      const created=await call(staff,'/api/eventos/publicar',data({
+        organizationIds:[ids.aurora],
+        organizationQuotas:[{organizationId:ids.aurora,capacity:2}],
+        sectorIds:[ids.sectorA],
+      }));
+      assert.equal(created.statusCode,200,created.body);
+      const id=created.json().id, url='/api/eventos/'+id+'/distribuicao';
+      const distribution=(await call(managerA,url)).json();
+      assert.deepEqual(distribution.sectors.map((s:any)=>s.sectorId),[ids.sectorA]);
+      const outside=await call(managerA,url,{
+        expectedVersion:distribution.allocationVersion,
+        reason:'Tentativa de reservar fora do público',
+        allocations:[{sectorId:ids.sectorA,capacity:1},{sectorId:ids.sectorA2,capacity:1}],
+      });
+      assert.equal(outside.statusCode,400,outside.body);
+      assert.equal(outside.json().code,'INVALID_SECTOR_ALLOCATIONS');
+    });
     await t.test('rascunho conserva cotas e publicação valida novamente os valores', async () => {
       const draft = {
         title: 'Cotas em planejamento',
@@ -428,6 +446,18 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
         },
       });
       assert.equal(edited.json().code,'SECTOR_RESERVATIONS_EXCEED_QUOTA');
+      const hidden=await call(staff,'/api/eventos/'+id+'/editar',{
+        expectedVersion:edit.version,
+        reason:'Tentar ocultar setor com vagas reservadas',
+        data:{...data({title,capacity:5,organizationIds:[ids.aurora],
+          organizationQuotas:[{organizationId:ids.aurora,capacity:4}],
+          sectorIds:[ids.sectorA]}),
+          startsAt:edit.starts_at,endsAt:edit.ends_at,
+          registrationOpensAt:edit.registration_opens_at,
+          registrationClosesAt:edit.registration_closes_at,status:'open',
+        },
+      });
+      assert.equal(hidden.json().code,'SECTOR_RESERVATIONS_OUTSIDE_AUDIENCE');
     });
     await t.test(
       'duas inscrições simultâneas disputam somente a cota do próprio órgão',
