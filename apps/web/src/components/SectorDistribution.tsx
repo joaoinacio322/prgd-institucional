@@ -7,6 +7,7 @@ type Sector = {
   sectorId: string;
   name: string;
   active?: boolean;
+  eligible?: boolean;
   capacity: number;
   occupied: number;
   available?: number;
@@ -143,7 +144,7 @@ export default function SectorDistribution({
                 <span>
                   <strong>{s.name}</strong>
                   <small>
-                    {s.occupied} ocupadas · {s.active ? 'Setor ativo' : 'Setor inativo'}
+                    {s.occupied} ocupadas · {s.eligible ? 'Setor elegível' : 'Setor inativo ou fora do público'}
                   </small>
                 </span>
                 <input
@@ -153,7 +154,7 @@ export default function SectorDistribution({
                   max={data.organizationCapacity ?? 10000}
                   step="1"
                   inputMode="numeric"
-                  disabled={busy || !s.active}
+                  disabled={busy || !s.eligible}
                   value={values[s.sectorId] ?? '0'}
                   onChange={(e) => setValues((old) => ({ ...old, [s.sectorId]: e.target.value }))}
                 />
