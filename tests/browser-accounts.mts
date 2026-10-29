@@ -269,6 +269,22 @@ try {
   await page.evaluate(() => window.scrollTo(0, 0));
 
   await navigateOrganization(page, 'Colaboradores');
+  await page.getByRole('button', { name: 'Novo colaborador', exact: true }).click();
+  let protectedDialog = page.getByRole('dialog');
+  await protectedDialog.getByLabel('Nome completo', { exact: true }).fill('Cadastro interrompido');
+  await page.mouse.click(4, 4);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+  assert.equal(
+    await protectedDialog.getByLabel('Nome completo', { exact: true }).inputValue(),
+    'Cadastro interrompido',
+  );
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+
   let anaRow = page.locator('tbody tr').filter({ hasText: 'Ana Martins' });
   await anaRow.getByRole('button', { name: 'Definir cargo' }).click();
   let audienceDialog = page.getByRole('dialog');
@@ -276,6 +292,23 @@ try {
   await audienceDialog.getByRole('button', { name: 'Salvar', exact: true }).click();
   await anaRow.getByText('Analista de TIC', { exact: true }).waitFor();
   await navigateEvents(page);
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  protectedDialog = page.getByRole('dialog');
+  await protectedDialog.getByLabel('Título', { exact: true }).fill('Evento interrompido');
+  await page.mouse.click(4, 4);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+  assert.equal(
+    await protectedDialog.getByLabel('Título', { exact: true }).inputValue(),
+    'Evento interrompido',
+  );
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Fechar', exact: true }).click();
+  assert.equal(await page.getByRole('dialog').count(), 0);
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   audienceDialog = page.getByRole('dialog');
   await audienceDialog
@@ -332,6 +365,20 @@ try {
   await rows(6);
   const own = page.locator('tbody tr').filter({ hasText: 'Administração PRGD' });
   assert.equal(await own.getByRole('button', { name: 'Bloquear', exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Nova conta', exact: true }).click();
+  protectedDialog = page.getByRole('dialog');
+  await protectedDialog.getByLabel('Nome completo', { exact: true }).fill('Conta interrompida');
+  await page.mouse.click(4, 4);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+  assert.equal(
+    await protectedDialog.getByLabel('Nome completo', { exact: true }).inputValue(),
+    'Conta interrompida',
+  );
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
   await page.getByRole('button', { name: 'Nova conta', exact: true }).click();
   let dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nome completo').fill('Operador piloto fictício');

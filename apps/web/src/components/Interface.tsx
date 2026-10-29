@@ -70,10 +70,18 @@ export function Modal({
   title,
   children,
   onClose,
+  dismissOnBackdrop = true,
+  dismissOnEscape = true,
+  onUserEdit,
+  role,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  dismissOnBackdrop?: boolean;
+  dismissOnEscape?: boolean;
+  onUserEdit?: () => void;
+  role?: 'dialog' | 'alertdialog';
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     previous = useRef<HTMLElement | null>(null);
@@ -89,12 +97,20 @@ export function Modal({
     <dialog
       ref={dialog}
       className="modal"
+      role={role}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (dismissOnEscape) onClose();
       }}
       onClick={(e) => {
-        if (e.target === dialog.current) onClose();
+        if (e.target === dialog.current && dismissOnBackdrop) onClose();
+        if (e.target instanceof Element && e.target.closest('[data-form-change]')) onUserEdit?.();
+      }}
+      onInputCapture={(e) => {
+        if (!(e.target instanceof HTMLInputElement && e.target.type === 'search')) onUserEdit?.();
+      }}
+      onChangeCapture={(e) => {
+        if (!(e.target instanceof HTMLInputElement && e.target.type === 'search')) onUserEdit?.();
       }}
     >
       <div className="modal-title">
@@ -105,6 +121,56 @@ export function Modal({
       </div>
       {children}
     </dialog>
+  );
+}
+export function ProtectedModal({
+  title,
+  children,
+  onClose,
+  busy = false,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+  busy?: boolean;
+}) {
+  const [dirty, setDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  function requestClose() {
+    if (busy) return;
+    if (dirty) setConfirmDiscard(true);
+    else onClose();
+  }
+  return (
+    <>
+      <Modal
+        title={title}
+        onClose={requestClose}
+        dismissOnBackdrop={false}
+        dismissOnEscape={false}
+        onUserEdit={() => setDirty(true)}
+      >
+        {children}
+      </Modal>
+      {confirmDiscard && (
+        <Modal
+          title="Descartar alterações?"
+          role="alertdialog"
+          onClose={() => setConfirmDiscard(false)}
+          dismissOnBackdrop={false}
+        >
+          <p>Tem certeza de que deseja fechar? As informações preenchidas serão perdidas.</p>
+          <div className="form-actions">
+            <button className="secondary" type="button" onClick={() => setConfirmDiscard(false)}>
+              Cancelar
+            </button>
+            <button className="primary" type="button" onClick={onClose}>
+              Sim, fechar
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
 export function Form({

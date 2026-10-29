@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, catalogItems } from '../api';
 import type { Context, Organization, Sector, Event, AccessProfile } from '../types';
-import { Modal, Form, inputValue, ErrorNotice } from './Interface';
+import { ProtectedModal, Form, inputValue, ErrorNotice } from './Interface';
 import { profileLabels } from './AccessProfiles';
 import { sectorOptions } from './event-sector-options';
 type Record = Event & {
@@ -164,7 +164,7 @@ export default function EventEditor({
   }
   const options = sectorOptions(organizations, sectors, orgIds);
   return (
-    <Modal title={id ? 'Editar evento' : 'Criar evento'} onClose={() => !busy && onClose()}>
+    <ProtectedModal title={id ? 'Editar evento' : 'Criar evento'} busy={busy} onClose={onClose}>
       <ErrorNotice message={error} />
       {loading ? (
         <p role="status">Carregando dados do evento…</p>
@@ -321,6 +321,7 @@ export default function EventEditor({
                     <button
                       type="button"
                       className="text-button"
+                      data-form-change
                       onClick={() => chooseOrganizations(organizations.map((o) => o.id))}
                     >
                       Marcar todos os órgãos
@@ -328,6 +329,7 @@ export default function EventEditor({
                     <button
                       type="button"
                       className="text-button"
+                      data-form-change
                       onClick={() => chooseOrganizations([])}
                     >
                       Desmarcar todos os órgãos
@@ -473,6 +475,6 @@ export default function EventEditor({
           Recarregar dados do evento
         </button>
       )}
-    </Modal>
+    </ProtectedModal>
   );
 }
