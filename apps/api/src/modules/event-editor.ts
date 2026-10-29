@@ -167,6 +167,15 @@ async function save(
       ...new Map(data.jobTitles.map((title) => [title.toLocaleLowerCase('pt-BR'), title])).values(),
     ],
     profiles = [...new Set(data.eligibleProfiles)];
+  if (before && data.organizationQuotaEnabled && sectors.length) {
+    const reservedSectors = (await client.query(
+      'SELECT sector_id FROM event_sector_reservations WHERE event_id=$1 AND capacity>0',
+      [id],
+    )).rows;
+    ensure(reservedSectors.every((r) => sectors.includes(r.sector_id)),409,
+      'Libere as reservas dos setores que serão retirados do público antes de editar o evento.',
+      'SECTOR_RESERVATIONS_OUTSIDE_AUDIENCE');
+  }
   if (before && data.organizationQuotaEnabled) {
     const occupied = (
       await client.query(
