@@ -27,6 +27,14 @@ A capacidade não pode ficar abaixo do total confirmado. Mudar data, público, p
 
 ## Público restrito
 
+### Vagas por órgão
+
+No formulário, a equipe GRGD ou a administração pode marcar **Limitar vagas por órgão**. Essa escolha torna o evento restrito. Selecione os órgãos e informe uma cota positiva para cada um; a soma não pode ultrapassar a capacidade total. Uma vaga não distribuída permanece indisponível. Rascunhos guardam as cotas parciais, mas criar/publicar exige todos os valores válidos.
+
+Quando essa opção está ativa, somente gestores de NSI ou gestores de setor dos órgãos selecionados podem inscrever colaboradores de seu escopo, observados os filtros de setor, cargo e perfil do evento. Usuários comuns não veem o evento na agenda e não podem se inscrever diretamente. A pessoa indicada continua vendo a inscrição em **Minhas inscrições**. A GRGD e a administração acompanham o evento e suas inscrições, mas a indicação de participantes por essa modalidade cabe aos gestores. A API verifica a cota do órgão e a capacidade global na mesma transação para proteger a última vaga concorrida. Ao editar, não se pode reduzir uma cota abaixo das inscrições confirmadas naquele órgão; cancelar uma inscrição libera sua vaga.
+
+Com a opção desmarcada, permanece o funcionamento anterior de vagas compartilhadas. Eventos já existentes ficam nesse modo após a migração `018_event_organization_quotas.sql`.
+
 1. Selecione **Restrito por órgão, setor, cargo ou perfil**.
 2. Escolha os órgãos ou use **Marcar todos os órgãos** / **Desmarcar todos os órgãos**. Essas ações abrangem todos os órgãos ativos, inclusive fora do filtro de busca. A seleção representa os órgãos existentes naquele momento; órgãos criados depois precisam ser incluídos em uma edição.
 3. Opcionalmente, selecione setores cadastrados nos órgãos escolhidos.

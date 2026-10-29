@@ -4,7 +4,7 @@ export const eventProfiles = ['admin', 'grgd', 'nsi_manager', 'sector_manager'] 
 export function managerAudience(org: string, sector: string, role = "'manager'") {
   return `(e.status<>'draft' AND (e.audience='all' OR (
     EXISTS(SELECT 1 FROM event_organizations a WHERE a.event_id=e.id AND a.organization_id=${org})
-    AND (NOT EXISTS(SELECT 1 FROM event_profiles ep WHERE ep.event_id=e.id)
+    AND (e.organization_quota_enabled OR NOT EXISTS(SELECT 1 FROM event_profiles ep WHERE ep.event_id=e.id)
       OR EXISTS(SELECT 1 FROM event_profiles ep WHERE ep.event_id=e.id AND ep.profile=
         CASE WHEN ${role}='manager' THEN CASE WHEN ${sector}::uuid IS NULL THEN 'nsi_manager' ELSE 'sector_manager' END ELSE ${role} END))
     AND (NOT EXISTS(SELECT 1 FROM event_sectors es WHERE es.event_id=e.id)
