@@ -361,7 +361,8 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
       assert.equal(sectorList.quota_capacity,1);
       assert.equal(sectorList.quota_occupied,0);
       assert.equal((await register(managerA, id, ids.participantA2)).statusCode,200);
-      assert.equal((await register(sector, id, ids.participantA)).statusCode,200);
+      const reservedRegistration=await register(sector, id, ids.participantA);
+      assert.equal(reservedRegistration.statusCode,200,reservedRegistration.body);
       const afterUsed=(await call(managerA,url)).json();
       assert.equal(afterUsed.directOccupied,1);
       assert.equal(afterUsed.sectors.find((s:any)=>s.sectorId===ids.sectorA).occupied,1);
@@ -383,11 +384,38 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
       assert.equal(moved.directAvailable,0);
       const noDirect=await register(managerA,id,ids.participantA);
       assert.equal(noDirect.json().code,'DUPLICATE_REGISTRATION');
+      const extraPerson=randomUUID(),extraParticipant=randomUUID();
+      await owner.query('INSERT INTO people(id,full_name)VALUES($1,$2)',[extraPerson,'Participante teste de reserva']);
+      await owner.query(
+        'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email,affiliation_verified)VALUES($1,$2,$3,$4,$5,true)',
+        [extraParticipant,extraPerson,ids.aurora,ids.sectorA,randomUUID()+'@aurora.example'],
+      );
+      const directFull=await register(managerA,id,extraParticipant);
+      assert.equal(directFull.json().code,'ORGANIZATION_DIRECT_FULL');
+      assert.equal((await call(managerA,'/api/inscricoes/'+reservedRegistration.json().id+'/cancelar',{})).statusCode,200);
+      const competing=await Promise.all([
+        register(sector,id,ids.participantA),
+        register(sector,id,extraParticipant),
+      ]);
+      assert.deepEqual(competing.map((r)=>r.statusCode).sort(),[200,409]);
+      const winner=competing.find((r)=>r.statusCode===200)!;
+      assert.equal((await call(managerA,'/api/inscricoes/'+winner.json().id+'/cancelar',{})).statusCode,200);
+      const beforeTransfer=(await call(managerA,url)).json();
+      const transferred=await call(managerA,url,{
+        expectedVersion:beforeTransfer.allocationVersion,
+        reason:'Transferir vaga livre de TI para Planejamento',
+        allocations:beforeTransfer.sectors.map((r:any)=>({
+          sectorId:r.sectorId,
+          capacity:r.sectorId===ids.sectorA?0:r.sectorId===ids.sectorA2?3:0,
+        })),
+      });
+      assert.equal(transferred.statusCode,200,transferred.body);
+      assert.equal((await call(sector,url)).json().sector.capacity,0);
       const journal=(await owner.query(
         "SELECT actor_id,details FROM audit_events WHERE action='event.sector_reservations_updated' AND resource_id=$1 ORDER BY created_at DESC",
         [id],
       )).rows;
-      assert.equal(journal.length,2);
+      assert.equal(journal.length,3);
       assert.equal(journal[0].actor_id,ids.managerA);
       assert.ok(journal.some((r:any)=>r.details.reason.includes('Transferir')));
       const edit=(await call(staff,'/api/eventos/'+id+'/edicao')).json();
