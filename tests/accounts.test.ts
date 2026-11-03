@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Pool } from 'pg';
@@ -115,9 +115,12 @@ void test('Contas de acesso e preservação dos dados institucionais', async (t)
         'active',
       );
       await migrate(owner);
+      const migrationFiles = (await readdir('db/migrations')).filter((name) =>
+        /^\d+.*\.sql$/.test(name),
+      );
       assert.equal(
         Number((await owner.query('SELECT count(*) FROM schema_migrations')).rows[0].count),
-        16,
+        migrationFiles.length,
       );
     });
     await t.test(

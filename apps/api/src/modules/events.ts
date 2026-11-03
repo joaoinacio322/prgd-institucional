@@ -32,11 +32,26 @@ export function csvCell(value: unknown) {
 export async function eventRoutes(app: FastifyInstance, db: Pool) {
   app.get('/api/eventos', async (req) => {
     const ctx = await current(db, req),
-      p = pagination.parse(req.query);
+      p = pagination
+        .extend({ publication: z.enum(['all', 'published', 'unpublished']).default('all') })
+        .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT e.*,${eventEndSql} AS effective_ends_at,ARRAY(SELECT profile FROM event_profiles ep WHERE ep.event_id=e.id ORDER BY profile) AS eligible_profiles,p.full_name AS responsible_name,ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,ARRAY(SELECT j.job_title FROM event_job_titles j WHERE j.event_id=e.id ORDER BY j.job_title) AS audience_job_titles,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
- FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND ($1::boolean OR ${eventUpcomingSql}) AND e.title ILIKE $3 ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
+        `SELECT e.*,${eventEndSql} AS effective_ends_at,ARRAY(SELECT profile FROM event_profiles ep WHERE ep.event_id=e.id ORDER BY profile) AS eligible_profiles,p.full_name AS responsible_name,ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,ARRAY(SELECT j.job_title FROM event_job_titles j WHERE j.event_id=e.id ORDER BY j.job_title) AS audience_job_titles,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied,
+ (CASE WHEN $6::uuid IS NULL
+   THEN (SELECT q.capacity FROM event_organization_quotas q WHERE q.event_id=e.id AND q.organization_id=$2)
+   ELSE (SELECT v.capacity FROM event_sector_reservations v WHERE v.event_id=e.id AND v.sector_id=$6)
+ END) AS quota_capacity,
+ (CASE WHEN $6::uuid IS NULL
+   THEN (SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$2 AND r.status='confirmed')
+   ELSE (SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.registration_quota_sector_id=$6 AND r.status='confirmed')
+ END) AS quota_occupied,
+ (CASE WHEN $6::uuid IS NULL THEN
+   greatest(0,coalesce((SELECT q.capacity FROM event_organization_quotas q WHERE q.event_id=e.id AND q.organization_id=$2),0)
+   -coalesce((SELECT sum(v.capacity) FROM event_sector_reservations v WHERE v.event_id=e.id AND v.organization_id=$2),0)
+   -(SELECT count(*) FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$2 AND r.status='confirmed' AND r.registration_quota_sector_id IS NULL))
+ ELSE NULL END)::int AS direct_available
+ FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND ($1::boolean OR ${eventUpcomingSql}) AND e.title ILIKE $3 AND($8='all' OR($8='published' AND e.status<>'draft') OR($8='unpublished' AND e.status='draft')) ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
         [
           isGrgd(ctx),
           ctx.organizationId,
@@ -45,6 +60,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
           p.offset,
           ctx.sectorId,
           ctx.role,
+          p.publication,
         ],
       )
     ).rows;
@@ -69,6 +85,12 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
         .rows[0];
       ensure(event, 404, 'Evento não encontrado.');
       ensure(isGrgd(ctx) || event.status !== 'draft', 403, 'Evento fora do público autorizado.');
+      ensure(
+        !event.organization_quota_enabled || ctx.role === 'manager',
+        403,
+        'Eventos com vagas por órgão recebem inscrições somente de gestores de NSI ou setor.',
+        'MANAGER_REGISTRATION_REQUIRED',
+      );
       const participant = (
         await client.query(
           `SELECT t.* FROM participants t JOIN people p ON p.id=t.person_id JOIN sectors s ON s.id=t.sector_id JOIN organizations o ON o.id=t.organization_id WHERE t.id=$1 AND t.active AND p.active AND s.active AND o.active FOR SHARE OF t,p,s,o`,
@@ -139,9 +161,70 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
         ).rows[0].count,
       );
       ensure(count < event.capacity, 409, 'Todas as vagas foram preenchidas.', 'EVENT_FULL');
+      if (event.organization_quota_enabled) {
+        const quota = (
+          await client.query(
+            'SELECT capacity FROM event_organization_quotas WHERE event_id=$1 AND organization_id=$2',
+            [eventId, participant.organization_id],
+          )
+        ).rows[0];
+        ensure(
+          quota,
+          403,
+          'Seu órgão não recebeu vagas neste evento.',
+          'ORGANIZATION_NOT_ALLOCATED',
+        );
+        const occupied = Number(
+          (
+            await client.query(
+              "SELECT count(*) FROM registrations WHERE event_id=$1 AND organization_id=$2 AND status='confirmed'",
+              [eventId, participant.organization_id],
+            )
+          ).rows[0].count,
+        );
+        ensure(
+          occupied < quota.capacity,
+          409,
+          'As vagas destinadas a este órgão foram preenchidas.',
+          'ORGANIZATION_QUOTA_FULL',
+        );
+        if (ctx.sectorId) {
+          const reserved = (
+            await client.query(
+              'SELECT capacity FROM event_sector_reservations WHERE event_id=$1 AND sector_id=$2 AND organization_id=$3',
+              [eventId, ctx.sectorId, ctx.organizationId],
+            )
+          ).rows[0];
+          const sectorOccupied = Number((
+            await client.query(
+              "SELECT count(*) FROM registrations WHERE event_id=$1 AND registration_quota_sector_id=$2 AND status='confirmed'",
+              [eventId, ctx.sectorId],
+            )
+          ).rows[0].count);
+          ensure(reserved && sectorOccupied < reserved.capacity,409,
+            'O setor não possui vagas reservadas disponíveis. Procure o gestor de NSI.',
+            'SECTOR_RESERVATION_FULL');
+        } else {
+          const reserved = Number((
+            await client.query(
+              'SELECT coalesce(sum(capacity),0)::int AS total FROM event_sector_reservations WHERE event_id=$1 AND organization_id=$2',
+              [eventId, ctx.organizationId],
+            )
+          ).rows[0].total);
+          const direct = Number((
+            await client.query(
+              "SELECT count(*) FROM registrations WHERE event_id=$1 AND organization_id=$2 AND registration_quota_sector_id IS NULL AND status='confirmed'",
+              [eventId, ctx.organizationId],
+            )
+          ).rows[0].count);
+          ensure(direct < quota.capacity-reserved,409,
+            'As vagas não reservadas do órgão foram preenchidas. Reorganize as reservas setoriais.',
+            'ORGANIZATION_DIRECT_FULL');
+        }
+      }
       const id = randomUUID();
       await client.query(
-        'INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key)VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+        'INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key,registration_quota_sector_id)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
         [
           id,
           eventId,
@@ -151,12 +234,14 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
           ctx.personId,
           ctx.membershipId,
           body.requestKey,
+          event.organization_quota_enabled ? ctx.sectorId : null,
         ],
       );
       await audit(client, ctx, 'registration.confirmed', 'registration', id, {
         eventId,
         participantId: body.participantId,
         organizationId: participant.organization_id,
+        reservationSectorId: event.organization_quota_enabled ? ctx.sectorId : null,
       });
       return { id, status: 'confirmed', replayed: false };
     });

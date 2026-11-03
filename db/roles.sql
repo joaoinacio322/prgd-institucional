@@ -3,6 +3,9 @@
 -- Exemplo inicial: CREATE ROLE prgd_app LOGIN; depois definir senha pelo comando \password no psql.
 GRANT USAGE ON SCHEMA public TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON organizations,sectors,people,memberships,participants,events,event_organizations,registrations TO prgd_app;
+GRANT SELECT,INSERT,UPDATE,DELETE ON event_drafts TO prgd_app;
+GRANT SELECT,INSERT,DELETE ON event_organization_quotas TO prgd_app;
+GRANT SELECT,INSERT,UPDATE ON event_sector_reservations TO prgd_app;
 GRANT SELECT,INSERT ON event_sectors,event_job_titles TO prgd_app;
 GRANT DELETE ON event_organizations,event_sectors,event_job_titles TO prgd_app;
 GRANT SELECT,INSERT,DELETE ON event_profiles TO prgd_app;

@@ -22,6 +22,7 @@ import { catalogChangeRoutes } from './modules/catalog-changes.js';
 import { eventEditorRoutes } from './modules/event-editor.js';
 import { attendanceRoutes } from './modules/attendance.js';
 import { eventRoutes } from './modules/events.js';
+import { eventDistributionRoutes } from './modules/event-distribution.js';
 import { registrationRequestRoutes } from './modules/registration-requests.js';
 import { selfEventRoutes } from './modules/self-events.js';
 import { nsiManagerRoutes } from './modules/nsi-managers.js';
@@ -136,6 +137,7 @@ export async function buildApp(config: Config, db: Pool) {
   await sessionRoutes(app, db);
   await auditHistoryRoutes(app, db);
   await eventRoutes(app, db);
+  await eventDistributionRoutes(app, db);
   await eventEditorRoutes(app, db);
   await attendanceRoutes(app, db, config);
   await registrationRequestRoutes(app, db);

@@ -65,6 +65,10 @@ export type Event = {
   registration_closes_at: string;
   location: string;
   capacity: number;
+  organization_quota_enabled?: boolean;
+  quota_capacity?: number | null;
+  quota_occupied?: number;
+  direct_available?: number | null;
   occupied: number;
   status: string;
   audience: string;

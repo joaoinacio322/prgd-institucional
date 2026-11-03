@@ -94,7 +94,7 @@ void test('Presença por código, encerramento e relatório com escopo', async (
   }
   const registrationEvents = new Map<string, string>();
   async function event(users: Awaited<ReturnType<typeof user>>[], restricted = false, past = true) {
-    const created = await call(staff, '/api/eventos', {
+    const created = await call(staff, '/api/eventos/publicar', {
       title: 'Presença do evento ' + randomUUID(),
       description: 'Conferência da confirmação de presença por inscrição.',
       startsAt: new Date(Date.now() + hour * 48).toISOString(),
@@ -906,7 +906,7 @@ void test('Presença por código, encerramento e relatório com escopo', async (
         responsibleId: ids.staff,
       };
       assert.equal((await call(staff, '/api/eventos', body)).statusCode, 400);
-      const valid = await call(staff, '/api/eventos', {
+      const valid = await call(staff, '/api/eventos/publicar', {
         ...body,
         endsAt: new Date(Date.now() + hour * 3).toISOString(),
       });
