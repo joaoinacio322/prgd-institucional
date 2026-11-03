@@ -33,6 +33,7 @@ import {
 } from './components/attendance-destination';
 import NsiManagers from './pages/NsiManagers';
 import WorkspaceLayout from './components/WorkspaceLayout';
+import ManagerEventCards from './components/ManagerEventCards';
 import SidebarNavigation, { navigationLocation } from './components/SidebarNavigation';
 function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) => void }) {
   const [summary, setSummary] = useState<{
@@ -75,6 +76,9 @@ function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) =>
           </div>
         ))}
       </div>
+      {ctx.role === 'manager' && (
+        <ManagerEventCards ctx={ctx} onOpenEvents={() => navigate('eventos')} />
+      )}
       <section className="welcome-panel">
         <div>
           <span className="eyebrow">SEU ESPAÇO INSTITUCIONAL</span>

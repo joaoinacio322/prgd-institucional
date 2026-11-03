@@ -70,13 +70,27 @@ export function Modal({
   title,
   children,
   onClose,
+  dismissOnBackdrop = false,
+  dismissOnEscape = false,
+  confirmOnDirty = true,
+  role,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  dismissOnBackdrop?: boolean;
+  dismissOnEscape?: boolean;
+  confirmOnDirty?: boolean;
+  role?: 'dialog' | 'alertdialog';
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     previous = useRef<HTMLElement | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  function requestClose() {
+    if (confirmOnDirty && dirty) setConfirmDiscard(true);
+    else onClose();
+  }
   useEffect(() => {
     previous.current = document.activeElement as HTMLElement;
     dialog.current?.showModal();
@@ -86,25 +100,86 @@ export function Modal({
     };
   }, []);
   return (
-    <dialog
-      ref={dialog}
-      className="modal"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === dialog.current) onClose();
-      }}
-    >
-      <div className="modal-title">
-        <h2>{title}</h2>
-        <button aria-label="Fechar" className="icon" onClick={onClose}>
-          <X size={20} />
-        </button>
-      </div>
+    <>
+      <dialog
+        ref={dialog}
+        className="modal"
+        role={role}
+        aria-label={title}
+        onCancel={(event) => {
+          event.preventDefault();
+          if (dismissOnEscape) requestClose();
+        }}
+        onClick={(e) => {
+          if (e.target === dialog.current && dismissOnBackdrop) requestClose();
+          if (
+            e.target instanceof Element &&
+            e.target.closest('dialog') === dialog.current &&
+            e.target.closest('[data-form-change]')
+          )
+            setDirty(true);
+        }}
+        onInputCapture={(e) => {
+          if (
+            e.target instanceof Element &&
+            e.target.closest('dialog') === dialog.current &&
+            !(e.target instanceof HTMLInputElement && e.target.type === 'search')
+          )
+            setDirty(true);
+        }}
+        onChangeCapture={(e) => {
+          if (
+            e.target instanceof Element &&
+            e.target.closest('dialog') === dialog.current &&
+            !(e.target instanceof HTMLInputElement && e.target.type === 'search')
+          )
+            setDirty(true);
+        }}
+      >
+        <div className="modal-title">
+          <h2>{title}</h2>
+          <button aria-label="Fechar" className="icon" onClick={requestClose}>
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </dialog>
+      {confirmDiscard && (
+        <Modal
+          title="Descartar alterações?"
+          role="alertdialog"
+          confirmOnDirty={false}
+          onClose={() => setConfirmDiscard(false)}
+        >
+          <p>Tem certeza de que deseja fechar? As informações preenchidas serão perdidas.</p>
+          <div className="form-actions">
+            <button className="secondary" type="button" onClick={() => setConfirmDiscard(false)}>
+              Cancelar
+            </button>
+            <button className="primary" type="button" onClick={onClose}>
+              Sim, fechar
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+export function ProtectedModal({
+  title,
+  children,
+  onClose,
+  busy = false,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+  busy?: boolean;
+}) {
+  return (
+    <Modal title={title} onClose={() => !busy && onClose()}>
       {children}
-    </dialog>
+    </Modal>
   );
 }
 export function Form({
@@ -113,12 +188,14 @@ export function Form({
   busy,
   submitLabel = 'Salvar',
   disabled = false,
+  hideSubmit = false,
 }: {
   children: ReactNode;
   onSubmit: (data: FormData) => Promise<void>;
   busy: boolean;
   submitLabel?: string;
   disabled?: boolean;
+  hideSubmit?: boolean;
 }) {
   return (
     <form
@@ -128,11 +205,13 @@ export function Form({
       }}
     >
       {children}
-      <div className="form-actions">
-        <button className="primary" disabled={busy || disabled}>
-          {busy ? 'Salvando…' : submitLabel}
-        </button>
-      </div>
+      {!hideSubmit && (
+        <div className="form-actions">
+          <button className="primary" disabled={busy || disabled}>
+            {busy ? 'Salvando…' : submitLabel}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

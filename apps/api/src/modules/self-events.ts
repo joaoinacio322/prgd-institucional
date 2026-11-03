@@ -32,6 +32,12 @@ async function eventFor(
   const e = (await client.query('SELECT * FROM events WHERE id=$1 FOR UPDATE', [eventId])).rows[0];
   ensure(e, 404, 'Evento não encontrado.');
   ensure(e.status !== 'draft', 403, 'Evento fora do público autorizado.');
+  ensure(
+    !e.organization_quota_enabled,
+    403,
+    'As vagas deste evento são indicadas pelos gestores.',
+    'MANAGER_REGISTRATION_REQUIRED',
+  );
   if (publicOnly) ensure(e.audience === 'all', 403, 'Evento fora do público autorizado.');
   else
     ensure(
@@ -58,7 +64,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       mr.id AS registration_id,mr.status AS registration_status,
       (SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
       FROM events e JOIN people p ON p.id=e.responsible_id
-      LEFT JOIN LATERAL(SELECT r.id,r.status FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=e.id AND t.person_id=$4 ORDER BY r.created_at DESC,r.id DESC LIMIT 1) mr ON true WHERE e.status<>'draft' AND e.audience='all'
+      LEFT JOIN LATERAL(SELECT r.id,r.status FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=e.id AND t.person_id=$4 ORDER BY r.created_at DESC,r.id DESC LIMIT 1) mr ON true WHERE e.status<>'draft' AND e.audience='all' AND NOT e.organization_quota_enabled
       AND ${eventUpcomingSql} AND e.title ILIKE $1 ORDER BY e.starts_at,e.id LIMIT $2 OFFSET $3`,
         ['%' + f.q.trim() + '%', f.limit + 1, f.offset, v.personId],
       )
@@ -85,7 +91,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
         ${eventEndSql} AS effective_ends_at,
         (SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
         FROM events e JOIN people p ON p.id=e.responsible_id WHERE e.id=$1 AND e.status<>'draft'
-        AND ($3::boolean OR (e.audience='all' AND ${eventUpcomingSql}) OR ${ownEvent('$2')})`,
+        AND ($3::boolean OR (e.audience='all' AND NOT e.organization_quota_enabled AND ${eventUpcomingSql}) OR ${ownEvent('$2')})`,
         [id, v.personId, staff],
       )
     ).rows[0];
@@ -117,7 +123,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
         .parse((req.params as { id: string }).id);
     const e = (
       await db.query(
-        `SELECT e.id FROM events e WHERE e.id=$1 AND e.status<>'draft' AND($2::boolean OR ${managerAudience('$3', '$4', '$5')}) AND($2::boolean OR ${eventUpcomingSql} OR ${ownEvent('$6')})`,
+        `SELECT e.id,e.organization_quota_enabled FROM events e WHERE e.id=$1 AND e.status<>'draft' AND($2::boolean OR ${managerAudience('$3', '$4', '$5')}) AND($2::boolean OR ${eventUpcomingSql} OR ${ownEvent('$6')})`,
         [id, isGrgd(ctx), ctx.organizationId, ctx.sectorId, ctx.role, ctx.personId],
       )
     ).rows[0];
@@ -136,7 +142,9 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       (isGrgd(ctx) ||
         (p.organization_id === ctx.organizationId &&
           (!ctx.sectorId || p.sector_id === ctx.sectorId)));
-    const eligible = Boolean(inScope && (await candidateEligible(db, id, p)));
+    const eligible = Boolean(
+      !e.organization_quota_enabled && inScope && (await candidateEligible(db, id, p)),
+    );
     const registration =
       (
         await db.query(
@@ -147,13 +155,15 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
     return {
       eligible,
       registration,
-      reason: eligible
-        ? ''
-        : !p
-          ? 'Complete seu cadastro profissional antes de se inscrever.'
-          : !inScope
-            ? 'Seu cadastro profissional precisa corresponder ao órgão/setor do acesso selecionado.'
-            : 'Seu perfil, órgão, setor ou cargo não pertence ao público deste evento.',
+      reason: e.organization_quota_enabled
+        ? 'As vagas deste evento são indicadas pelos gestores de NSI ou de setor.'
+        : eligible
+          ? ''
+          : !p
+            ? 'Complete seu cadastro profissional antes de se inscrever.'
+            : !inScope
+              ? 'Seu cadastro profissional precisa corresponder ao órgão/setor do acesso selecionado.'
+              : 'Seu perfil, órgão, setor ou cargo não pertence ao público deste evento.',
     };
   });
   app.get('/api/minhas-inscricoes', async (req) => {

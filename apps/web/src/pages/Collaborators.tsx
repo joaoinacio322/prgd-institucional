@@ -3,7 +3,15 @@ import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { api, catalogItems } from '../api';
 import type { Context, Organization, Participant, Sector, Session } from '../types';
-import { Empty, ErrorNotice, Form, inputValue, Modal, Success } from '../components/Interface';
+import {
+  Empty,
+  ErrorNotice,
+  Form,
+  inputValue,
+  Modal,
+  ProtectedModal,
+  Success,
+} from '../components/Interface';
 import { AccessBadges, profileLabels } from '../components/AccessProfiles';
 import PermissionChangeModal from '../components/PermissionChangeModal';
 import { usePagedSearch } from '../components/usePagedSearch';
@@ -278,7 +286,7 @@ export default function Collaborators({
         />
       )}
       {create && (
-        <Modal title="Novo colaborador" onClose={() => !busy && setCreate(false)}>
+        <ProtectedModal title="Novo colaborador" busy={busy} onClose={() => setCreate(false)}>
           <ErrorNotice message={error} />
           <Form
             busy={busy}
@@ -342,7 +350,7 @@ export default function Collaborators({
               <input name="email" type="email" required maxLength={200} />
             </label>
           </Form>
-        </Modal>
+        </ProtectedModal>
       )}
       {jobPerson && (
         <Modal title="Definir cargo do colaborador" onClose={() => !busy && setJobPerson(null)}>

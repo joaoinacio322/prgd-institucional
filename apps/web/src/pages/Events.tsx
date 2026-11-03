@@ -2,11 +2,12 @@ import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState, useRef } from 'react';
 import { CalendarDays, MapPin, Users, Plus, ArrowRight, Clock } from 'lucide-react';
 import EventEditor from '../components/EventEditor';
+import SectorDistribution from '../components/SectorDistribution';
 import AttendanceManager from '../components/AttendanceManager';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
 import { participantEventState } from '../components/participant-event-state';
 import { profileLabels } from '../components/AccessProfiles';
-import { api } from '../api';
+import { api, catalogItems } from '../api';
 import type { Context, Event, Participant, Page } from '../types';
 import {
   Modal,
@@ -18,7 +19,11 @@ import {
   formatDate,
 } from '../components/Interface';
 export default function Events({ ctx }: { ctx: Context }) {
+  type DraftSummary = { id: string; title: string; version: number; updated_at: string };
   const [events, setEvents] = useState<Event[]>([]),
+    [drafts, setDrafts] = useState<DraftSummary[]>([]),
+    [draftToDelete, setDraftToDelete] = useState<DraftSummary | null>(null),
+    [publication, setPublication] = useState<'all' | 'published' | 'unpublished'>('all'),
     [next, setNext] = useState<number | null>(null),
     [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
@@ -36,9 +41,21 @@ export default function Events({ ctx }: { ctx: Context }) {
   const listRequest = useRef(0);
   const [participantSearch, setParticipantSearch] = useState('');
   const [editId, setEditId] = useState('');
+  const [draftEditId, setDraftEditId] = useState('');
   const [attendanceId, setAttendanceId] = useState('');
   const requestKeys = useRef(new Map<string, string>());
   const staff = ctx.role !== 'manager';
+  async function loadDrafts() {
+    if (!staff) return;
+    try {
+      setDrafts(await catalogItems<DraftSummary>('/api/eventos/rascunhos'));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  useEffect(() => {
+    void loadDrafts();
+  }, [staff]);
   useEffect(() => {
     if (!selected) return;
     let active = true;
@@ -65,7 +82,12 @@ export default function Events({ ctx }: { ctx: Context }) {
     const request = ++listRequest.current;
     try {
       const d = await api<Page<Event>>(
-        '/api/eventos?limit=50&offset=' + offset + '&q=' + encodeURIComponent(query),
+        '/api/eventos?limit=50&offset=' +
+          offset +
+          '&publication=' +
+          publication +
+          '&q=' +
+          encodeURIComponent(query),
       );
       if (request !== listRequest.current) return;
       setEvents((old) => (offset ? [...old, ...d.items] : d.items));
@@ -83,7 +105,25 @@ export default function Events({ ctx }: { ctx: Context }) {
     return () => {
       listRequest.current++;
     };
-  }, [query]);
+  }, [query, publication]);
+  async function deleteDraft() {
+    if (!draftToDelete || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api('/api/eventos/rascunhos/' + draftToDelete.id + '/excluir', {
+        expectedVersion: draftToDelete.version,
+      });
+      setDraftToDelete(null);
+      setSuccess('Rascunho excluído.');
+      await loadDrafts();
+    } catch (e) {
+      setError((e as Error).message);
+      await loadDrafts();
+    } finally {
+      setBusy(false);
+    }
+  }
   async function open(event: Event) {
     setError('');
     setParticipants([]);
@@ -94,6 +134,7 @@ export default function Events({ ctx }: { ctx: Context }) {
   function newEvent() {
     setError('');
     setEditId('');
+    setDraftEditId('');
     setCreate(true);
   }
   useEffect(() => {
@@ -171,6 +212,14 @@ export default function Events({ ctx }: { ctx: Context }) {
       new Date(event.registration_closes_at).getTime() > now
     );
   }
+  const visibleDrafts =
+    publication === 'published'
+      ? []
+      : drafts.filter((draft) =>
+          (draft.title || 'Evento sem título')
+            .toLocaleLowerCase('pt-BR')
+            .includes(query.toLocaleLowerCase('pt-BR')),
+        );
   return (
     <>
       <div className="section-heading">
@@ -188,7 +237,58 @@ export default function Events({ ctx }: { ctx: Context }) {
       </div>
       <ErrorNotice message={!(selected || create) ? error : ''} />
       <Success message={success} />
+      {staff && visibleDrafts.length > 0 && (
+        <section className="panel" aria-label="Rascunhos de eventos">
+          <h2>Rascunhos de eventos</h2>
+          <p className="field-help">Visíveis apenas para a equipe GRGD e administradores.</p>
+          {visibleDrafts.map((draft) => (
+            <div className="draft-row" key={draft.id}>
+              <span>
+                <span className="badge gray">Rascunho</span>{' '}
+                <strong>{draft.title || 'Evento sem título'}</strong>
+                <small> · Salvo em {formatDate(draft.updated_at)}</small>
+              </span>
+              <span className="draft-actions">
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    setError('');
+                    setEditId('');
+                    setDraftEditId(draft.id);
+                    setCreate(true);
+                  }}
+                >
+                  Editar rascunho
+                </button>
+                <button
+                  className="text-button"
+                  onClick={() => {
+                    setError('');
+                    setDraftToDelete(draft);
+                  }}
+                >
+                  Excluir rascunho
+                </button>
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
       <PageFilters>
+        {staff && (
+          <label>
+            Publicação
+            <select
+              aria-label="Filtrar publicação"
+              value={publication}
+              onChange={(e) => setPublication(e.target.value as typeof publication)}
+            >
+              <option value="all">Todos</option>
+              <option value="published">Publicados</option>
+              <option value="unpublished">Não publicados</option>
+            </select>
+          </label>
+        )}
         <label>
           Buscar evento
           <input
@@ -199,7 +299,13 @@ export default function Events({ ctx }: { ctx: Context }) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
-        <button className="text-button" onClick={() => setSearch('')}>
+        <button
+          className="text-button"
+          onClick={() => {
+            setSearch('');
+            setPublication('all');
+          }}
+        >
           Limpar filtros
         </button>
       </PageFilters>
@@ -217,27 +323,36 @@ export default function Events({ ctx }: { ctx: Context }) {
               </span>
             </div>
             <div className="event-content">
-              <span
-                className={'badge ' + (openNow(e) && e.occupied < e.capacity ? 'green' : 'gray')}
-              >
-                {participantEventState(e)}
+              {staff && (
+                <span className={'badge ' + (e.status === 'draft' ? 'gray' : 'green')}>
+                  {e.status === 'draft' ? 'Não publicado' : 'Publicado'}
+                </span>
+              )}
+              <span className={'badge ' + (openNow(e) && e.occupied < e.capacity ? 'green' : 'gray')}>
+                {ctx.role === 'manager' && e.organization_quota_enabled && openNow(e) &&
+                (ctx.sectorId
+                  ? (e.quota_occupied ?? 0) >= (e.quota_capacity ?? 0)
+                  : (e.direct_available ?? 0) === 0)
+                  ? ctx.sectorId ? 'Vagas do setor esgotadas' : 'Saldo do NSI esgotado'
+                  : participantEventState(e)}
               </span>
               <small className="event-audience-label">
                 {e.audience === 'all' ? 'Evento público' : 'Evento restrito'}
               </small>
-              <span className="badge gray">
-                {
-                  (
-                    {
-                      scheduled: 'Agendado',
-                      in_progress: 'Em andamento',
-                      finished: 'Finalizado',
-                      draft: 'Rascunho',
-                      cancelled: 'Cancelado',
-                    } as Record<string, string>
-                  )[e.lifecycle ?? 'scheduled']
-                }
-              </span>
+              {e.status !== 'draft' && (
+                <span className="badge gray">
+                  {
+                    (
+                      {
+                        scheduled: 'Agendado',
+                        in_progress: 'Em andamento',
+                        finished: 'Finalizado',
+                        cancelled: 'Cancelado',
+                      } as Record<string, string>
+                    )[e.lifecycle ?? 'scheduled']
+                  }
+                </span>
+              )}
               <h2>{e.title}</h2>
               <p>{e.description}</p>
               <div className="event-details">
@@ -249,22 +364,39 @@ export default function Events({ ctx }: { ctx: Context }) {
                   <MapPin size={15} />
                   {e.location}
                 </span>
-                <span>
-                  <Users size={15} />
-                  {e.occupied} de {e.capacity} vagas ocupadas
-                </span>
+                {!(ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled) && (
+                  <span>
+                    <Users size={15} />
+                    {e.occupied} de {e.capacity} vagas ocupadas
+                  </span>
+                )}
+                {ctx.role === 'manager' && e.organization_quota_enabled && (
+                  <span>
+                    <Users size={15} />
+                    {ctx.sectorId ? 'Seu setor' : 'Seu órgão'}: {Math.max(
+                      0,
+                      (e.quota_capacity || 0) - (e.quota_occupied || 0),
+                    )} de {e.quota_capacity || 0} vagas disponíveis
+                  </span>
+                )}
+                {ctx.role === 'manager' && !ctx.sectorId && e.organization_quota_enabled && (
+                  <span>
+                    <Users size={15} />
+                    Inscrição direta NSI: {e.direct_available ?? 0} vagas disponíveis
+                  </span>
+                )}
               </div>
               <progress
                 className="event-progress"
-                value={e.occupied}
-                max={e.capacity}
-                aria-label="Vagas ocupadas"
+                value={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? (e.quota_occupied ?? 0) : e.occupied}
+                max={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? Math.max(1, e.quota_capacity ?? 0) : e.capacity}
+                aria-label={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? 'Vagas ocupadas no seu setor' : 'Vagas ocupadas'}
               />
               <button className="secondary wide" onClick={() => open(e)}>
                 Ver evento
                 <ArrowRight size={15} />
               </button>
-              {staff && (
+              {staff && e.status !== 'draft' && (
                 <a
                   className="secondary wide attendance-project-link"
                   href={'/?projetarPresenca=' + e.id}
@@ -274,7 +406,7 @@ export default function Events({ ctx }: { ctx: Context }) {
                   Gerar código do evento
                 </a>
               )}
-              {staff && (
+              {staff && e.status !== 'draft' && (
                 <button className="text-button event-edit" onClick={() => setAttendanceId(e.id)}>
                   Gerenciar presença
                 </button>
@@ -325,8 +457,24 @@ export default function Events({ ctx }: { ctx: Context }) {
               <span>Responsável GRGD: {selected.responsible_name}</span>
             )}
             <span>Inscrições até {formatDate(selected.registration_closes_at)}</span>
-            <span>{Math.max(0, selected.capacity - selected.occupied)} vagas disponíveis</span>
+            {!(ctx.role === 'manager' && ctx.sectorId && selected.organization_quota_enabled) && (
+              <span>{Math.max(0, selected.capacity - selected.occupied)} vagas disponíveis no evento</span>
+            )}
+            {ctx.role === 'manager' && selected.organization_quota_enabled && (
+              <span>
+                {ctx.sectorId ? 'Seu setor' : 'Seu órgão'}:{' '}
+                {Math.max(0, (selected.quota_capacity || 0) - (selected.quota_occupied || 0))} de{' '}
+                {selected.quota_capacity || 0} vagas disponíveis.
+              </span>
+            )}
           </div>
+          {ctx.role === 'manager' && selected.organization_quota_enabled && (
+            <SectorDistribution eventId={selected.id} ctx={ctx} onSaved={() => {
+              setSelected(null);
+              setSuccess('Distribuição salva. Consulte a agenda para conferir os novos saldos.');
+              void load();
+            }} />
+          )}
           {Boolean(selected.eligible_profiles?.length) && (
             <p className="notice">
               Perfis elegíveis:{' '}
@@ -334,35 +482,49 @@ export default function Events({ ctx }: { ctx: Context }) {
             </p>
           )}
           <ErrorNotice message={error} />
-          <section className="personal-event-section">
-            <h3>Minha participação</h3>
-            {!personal ? (
-              <p role="status">Conferindo sua elegibilidade…</p>
-            ) : personal.registration?.status === 'confirmed' ? (
-              <>
-                <p className="notice success">Sua inscrição está confirmada neste evento.</p>
-                <AttendanceConfirmation registrationId={personal.registration.id} />
-              </>
-            ) : (
-              <>
-                {!personal.eligible && <p className="field-help">{personal.reason}</p>}
-                <button
-                  className="primary"
-                  disabled={
-                    busy ||
-                    !personal.eligible ||
-                    !openNow(selected) ||
-                    selected.occupied >= selected.capacity
-                  }
-                  onClick={() => void registerSelf()}
-                >
-                  Inscrever-me neste evento
-                </button>
-              </>
-            )}
-          </section>
-          <h3>Inscrever colaborador</h3>
-          {openNow(selected) && selected.occupied < selected.capacity ? (
+          {!selected.organization_quota_enabled && (
+            <section className="personal-event-section">
+              <h3>Minha participação</h3>
+              {!personal ? (
+                <p role="status">Conferindo sua elegibilidade…</p>
+              ) : personal.registration?.status === 'confirmed' ? (
+                <>
+                  <p className="notice success">Sua inscrição está confirmada neste evento.</p>
+                  <AttendanceConfirmation registrationId={personal.registration.id} />
+                </>
+              ) : (
+                <>
+                  {!personal.eligible && <p className="field-help">{personal.reason}</p>}
+                  <button
+                    className="primary"
+                    disabled={
+                      busy ||
+                      !personal.eligible ||
+                      !openNow(selected) ||
+                      selected.occupied >= selected.capacity
+                    }
+                    onClick={() => void registerSelf()}
+                  >
+                    Inscrever-me neste evento
+                  </button>
+                </>
+              )}
+            </section>
+          )}
+          {selected.organization_quota_enabled && staff ? (
+            <p className="notice">
+              As vagas por órgão são destinadas à indicação de colaboradores pelos gestores de NSI
+              ou de setor.
+            </p>
+          ) : (
+            <h3>Inscrever colaborador</h3>
+          )}
+          {selected.organization_quota_enabled && staff ? null : openNow(selected) &&
+            selected.occupied < selected.capacity &&
+            (!selected.organization_quota_enabled ||
+              (ctx.sectorId
+                ? (selected.quota_occupied || 0) < (selected.quota_capacity || 0)
+                : (selected.direct_available ?? 0) > 0)) ? (
             <Form busy={busy} onSubmit={register} submitLabel="Confirmar inscrição">
               <label>
                 Buscar colaborador
@@ -406,14 +568,43 @@ export default function Events({ ctx }: { ctx: Context }) {
       {create && (
         <EventEditor
           id={editId || undefined}
+          draftId={draftEditId || undefined}
           ctx={ctx}
           onClose={() => setCreate(false)}
           onSaved={(message) => {
             setCreate(false);
             setSuccess(message);
             void load();
+            void loadDrafts();
           }}
         />
+      )}
+      {draftToDelete && (
+        <Modal title="Excluir rascunho?" onClose={() => !busy && setDraftToDelete(null)}>
+          <p>
+            O rascunho {draftToDelete.title || 'sem título'} será removido. Esta ação não afeta
+            eventos já publicados.
+          </p>
+          <ErrorNotice message={error} />
+          <div className="form-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => setDraftToDelete(null)}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void deleteDraft()}
+            >
+              Sim, excluir rascunho
+            </button>
+          </div>
+        </Modal>
       )}
       {attendanceId && (
         <AttendanceManager eventId={attendanceId} onClose={() => setAttendanceId('')} />
