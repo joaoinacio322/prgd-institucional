@@ -1,0 +1,27 @@
+# PRGD API
+
+Servidor e regras do PRGD (nome provisório), desenvolvido pela equipe **GRGD** da ATI/PE. Este projeto reúne API Node.js/Fastify, migrações PostgreSQL e testes das regras. A interface está no projeto privado [prgd-web](https://gitlab.pe.gov.br/ati/grgd-dpg/prgd/prgd-web).
+
+## Desenvolvimento local
+
+Requer Node.js 24, npm e acesso a um PostgreSQL local. Crie `.env` a partir de `.env.example` e ajuste `DATABASE_URL` para o seu banco. Se já usa um banco de desenvolvimento do PRGD, pode reutilizar sua configuração local. Guarde `.env` fora do Git; não compartilhe senhas.
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd run dev
+```
+
+A API escuta em `127.0.0.1:3000`. Com o web em `http://localhost:5173`, configure `APP_ORIGIN` com esse endereço e use o login demonstrativo **somente em loopback e fora de produção**. Execute `npm.cmd run db:migrate` apenas após conferir o banco de destino; em banco já usado, são aplicadas somente migrações novas. Não execute `db:seed` em banco com pessoas ou dados reais.
+
+`npm.cmd run test:wasm` executa testes integrados de regras sem VM de banco na pipeline. A verificação de navegador e a validação conjunta web/API/PostgreSQL devem ser feitas separadamente; um build verde não substitui esses testes.
+
+## Publicação institucional
+
+A pipeline `.gitlab-ci.yml` testa e constrói a imagem da API no registro do projeto; ela não instala a imagem automaticamente nas VMs. A API escuta na porta 3000 e deve ser acessada pelo web em rede interna. PostgreSQL permanece em serviço/VM separado. Configure em ambiente seguro `DATABASE_URL`, `APP_ORIGIN`, provedor de identidade e demais variáveis necessárias; a origem web deve usar HTTPS na implantação institucional.
+
+Antes de ativar uma versão com mudanças de banco, execute backup e migrações com credencial própria de proprietário. A execução normal da API deve usar um papel de banco limitado. O provedor OIDC integrado ao LDAP institucional e os endereços/certificados dependem do alinhamento com a ATI. Não publique a API diretamente para os usuários nem registre segredos no Git.
+
+## Origem e atualização
+
+O projeto foi extraído de [prgd-institucional no GitHub](https://github.com/joaoinacio322/prgd-institucional) no commit `6a161db`. Os lotes são desenvolvidos e testados no projeto integrado; as alterações de API e banco são levadas para cá após aprovação. **Não há sincronização automática.** Quando o lote também alterar a interface, atualize `prgd-web`, confira as duas pipelines e teste a integração local.
