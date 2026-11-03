@@ -10,7 +10,8 @@ COPY tsconfig.json ./
 COPY apps ./apps
 COPY scripts ./scripts
 COPY tests ./tests
-RUN npm run build && npm prune --omit=dev
+COPY db ./db
+RUN npm run build && npm run test:wasm && npm prune --omit=dev
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \
