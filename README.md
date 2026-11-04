@@ -19,6 +19,8 @@ Este repositório privado no GitHub reúne web, API, banco, testes integrados e 
 
 O trabalho começa aqui: implementar o lote, executar os testes e validar localmente. Depois de integrar a alteração à `main` do GitHub, transportar as mudanças correspondentes aos projetos `prgd-web` e `prgd-api`, testar as duas partes juntas e conferir as pipelines de ambos. A configuração do Nginx será entregue em seu projeto quando o template estiver definido. **A sincronização entre os repositórios não é automática.** Não copie `.env`, credenciais, dados locais nem configurações exclusivas do Render para o GitLab.
 
+Para cada nova entrega: concluir e testar o lote neste GitHub; atualizar somente as partes afetadas nos projetos web e API do GitLab; conferir os builds e os testes de integração; registrar qual versão de cada projeto forma o mesmo lote. O projeto `prgd-nginx` receberá configuração própria depois do template, com as rotas, portas e o destino dos arquivos estáticos definidos com DevOps. Não copiar o Nginx atual do web às cegas, pois ele ainda entrega a interface.
+
 O modelo com Podman na VM e Nginx separado foi discutido com DevOps, mas ainda depende da escolha institucional, do template e da liberação das VMs. Os `Dockerfile` continuam necessários para construir as imagens nas pipelines; Docker Desktop não é o runtime previsto nos computadores institucionais.
 
 O Render usa a branch exclusiva `render/homologacao`, com deploy automático desligado; sua atualização para demonstrações é deliberada. A separação de repositórios e as pipelines verdes não representam a implantação nas VMs.
