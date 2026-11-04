@@ -47,6 +47,8 @@ L6 e L7 podem ter **preparação documental** enquanto L1–L5 avançam, sem dec
 
 ### L1 — provar o percurso existente
 
+O [roteiro verificável do L1](mvp-l1-validacao.md) contém os cenários e a ficha de evidências; todos começam como `Não executado`.
+
 Usar um banco **exclusivo de testes** com dados fictícios. Roteiro mínimo: (a) administrador cadastra ou verifica órgão, setor e vínculos; (b) GRGD cria rascunho, publica evento público e evento restrito; (c) pessoa comum consulta, preenche cadastro, inscreve-se e cancela; (d) gestor só opera órgão/setor autorizado, inclusive cota; (e) outro órgão e pessoa anônima são recusados onde necessário; (f) GRGD registra presença e confere relatório; (g) evento encerrado sai da agenda e histórico próprio permanece. Comparar comportamento com regras documentadas, abrir correções pequenas para divergências. Não executar `db:seed` em banco institucional.
 
 ### L2 — uma página para divulgar cada evento
