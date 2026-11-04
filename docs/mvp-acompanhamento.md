@@ -4,8 +4,8 @@ Este quadro acompanha o [mapa de execução](mvp-plano.md). **Uma linha de códi
 
 | Lote | Estado | Evidência e próximo desbloqueio |
 | --- | --- | --- |
-| L0 — controle do trabalho | Em revisão | Plano, instruções e quadro propostos em PR; concluir após revisão/integração |
-| L1 — linha de base funcional | Pendente | Iniciar após L0: testar fluxo integral local e registrar falhas reais |
+| L0 — controle do trabalho | Concluído | [PR #43](https://github.com/joaoinacio322/prgd-institucional/pull/43) integrado em `3a5155f`; [CI do PR](https://github.com/joaoinacio322/prgd-institucional/actions/runs/41899023651): 3 jobs aprovados |
+| L1 — linha de base funcional | Em execução | CI técnico da base aprovado no PR #43; os 11 cenários do [roteiro L1](mvp-l1-validacao.md) ainda precisam de execução e aceite GRGD |
 | L2 — página compartilhável | Pendente | Após L1: definir projeção pública mínima e rota permanente |
 | L3 — publicação e inscrições | Pendente | Após L2: validar regras e concorrência nativa |
 | L4 — presença e relatórios | Pendente | Após L3: percorrer e aceitar os resultados |
@@ -21,6 +21,13 @@ Este quadro acompanha o [mapa de execução](mvp-plano.md). **Uma linha de códi
 - **Local:** João confirmou PRGD em `http://localhost:5173` com identidade demonstrativa e PostgreSQL local; Podman 6.1.4 funciona, Docker Desktop foi desinstalado. O piloto Authenticator não faz parte do fluxo decidido; o código OIDC ainda exige OTP e deverá ser compatibilizado.
 - **Institucional:** web/API têm projetos GitLab e pipelines anteriores relatadas verdes; nenhum SHA atual de sincronização destes lotes foi auditado aqui. `prgd-nginx` aguarda template. VMs, LDAP e banco institucional ainda não foram liberados/contratados; chamados de VMs ainda não abertos conforme informação de João.
 - **Próxima ação executável:** após este PR, abrir L1 e registrar em uma matriz simples cada cenário testado (`passou`, `falhou`, `não executado`), navegador/ambiente, evidência e correção. Não preencher resultados presumidos.
+
+## Abertura do L1 — 04/11/2026
+
+- **Código de referência:** `main` em `3a5155f9e76b514967ea2dad852c50a6fcc42979` (integração documental; o código da aplicação permanece o da base examinada).
+- **Evidência automática:** [execução 41899023651](https://github.com/joaoinacio322/prgd-institucional/actions/runs/41899023651) concluída com `verificar` (build e PostgreSQL nativo), `navegador` e `identidade-real` verdes. O teste `identidade-real` usa o piloto histórico com Authenticator e não comprova o futuro login LDAP.
+- **Aceite funcional:** ainda não realizado. Os 11 cenários do [roteiro L1](mvp-l1-validacao.md) permanecem `Não executado` até conferência no ambiente local com dados fictícios. Primeiro cenário: L1-01, entrada e resposta da API/banco.
+- **Desbloqueio:** registrar resultado observado para cada cenário, corrigir falhas bloqueadoras e colher o aceite da GRGD. Não sincronizar GitLab como se este registro documental fosse uma entrega de web/API.
 
 ## Modelo para atualizar a cada lote
 
