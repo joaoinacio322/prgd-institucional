@@ -1,0 +1,20 @@
+# Trabalho no PRGD
+
+Leia `docs/mvp-plano.md` e `docs/mvp-acompanhamento.md` antes de propor ou alterar qualquer lote do MVP. Explique a João, em linguagem simples, o que mudou, o que foi verificado e o que continua pendente. O código e as verificações executadas prevalecem sobre afirmações antigas da documentação.
+
+## Regras para cada lote
+
+1. Trabalhe em **um lote ativo por vez**, numa branch/PR de escopo pequeno. Registre no acompanhamento: objetivo, estado, dependências, PR, commit, verificações e aceite. Não avance para o próximo lote enquanto o anterior tiver falha crítica ou aceite pendente; exceções precisam ser registradas com motivo.
+2. Antes de editar, confira a `main` atual, o estado da branch, os arquivos envolvidos e os testes relevantes. Não use uma cópia antiga ou um ZIP como fonte de verdade. Preserve alterações de outras pessoas e migrações já aplicadas; crie migração nova para mudar o esquema.
+3. Para uma entrega funcional, faça build/tipos, testes de regras/API necessários, teste de integração em PostgreSQL nativo no CI e um roteiro verificável no navegador para os fluxos alterados. Registre o resultado real e o link da execução; não confunda teste automatizado com aceite da GRGD ou implantação em VM.
+4. Não declare `Concluído` antes de: código integrado, verificações aprovadas, critérios do lote demonstrados, aceite funcional registrado e versões correspondentes dos projetos institucionais conferidas quando a entrega alcançar o GitLab. Se depender de VM/LDAP/template, use `Aguardando dependência` com responsável e próximo passo.
+5. Ao terminar um lote, atualize `docs/mvp-acompanhamento.md` no mesmo PR: data, evidência, pendência, próximo lote e, quando aplicável, SHAs de `prgd-web`, `prgd-api` e `prgd-nginx`. Nunca escreva “sincronizado” apenas porque o GitHub está verde; a entrega no GitLab é manual e independente.
+
+## Limites permanentes
+
+- O GitHub privado `prgd-institucional` é a base integrada de desenvolvimento; o GitLab institucional recebe apenas as partes correspondentes em `prgd-web`, `prgd-api` e, após template, `prgd-nginx`. Não envie código, configuração ou segredos exclusivos do Render ao GitLab. O repositório GitLab antigo é histórico.
+- Use Podman no computador institucional. `Dockerfile` e BuildKit continuam válidos nas pipelines; não reintroduza Docker Desktop como requisito local.
+- O piloto antigo com Authenticator é histórico. A decisão de negócio é integrar identidade institucional via provedor OIDC conectado ao LDAP, ainda sem contrato técnico/credenciais. O código atual ainda exige OTP no fluxo OIDC: isso é uma **pendência de compatibilização**, nunca um requisito aprovado para o MVP. Não substitua essa exigência por uma aceitação insegura de tokens.
+- Não use pessoas/dados reais em modo demonstrativo nem publique endpoints internos, banco, LDAP ou segredos. Páginas de divulgação anônima só podem mostrar dados explicitamente autorizados de eventos públicos publicados; nenhum evento restrito/rascunho ou dado pessoal pode vazar pelo link.
+- Nomad foi **proposto** pela arquitetura, não aprovado definitivamente pela GRGD. A implantação requer decisão institucional, template da equipe DevOps, chamados e VMs; não invente infraestrutura ou assuma que um build verde equivale a deploy.
+- Não altere ClickUp, Render, GitLab ou infraestrutura apenas para atualizar este planejamento. Registre a dependência e execute a ação quando houver escopo e condições concretas.
