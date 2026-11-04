@@ -2,6 +2,8 @@
 
 Este roteiro técnico orienta a homologação em duas VMs Ubuntu de 4 GB de RAM cada. Não representa implantação concluída nem autorização para alterar serviços institucionais. Consulte o [registro institucional](infraestrutura-institucional.md) para distinguir definições e propostas.
 
+> **Modelo anterior, ainda não aprovado para implantação.** Este guia descreve instalação direta com systemd e Nginx. Na reunião com DevOps foi proposto Podman na VM e um projeto Nginx separado, mas faltam a decisão da GRGD, o template e a liberação das VMs. Não execute os passos abaixo como roteiro definitivo; eles serão revistos depois dessas definições.
+
 ## 1. Combinar o ambiente
 
 | Item                      | Decisão esperada                                                                         |

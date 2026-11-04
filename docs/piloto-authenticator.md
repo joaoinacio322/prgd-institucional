@@ -16,16 +16,17 @@ npm.cmd run build
 
 A migração 004 adiciona a comprovação de MFA às sessões e vincula a reconfirmação à sessão e identidade originais. Migrações antigas permanecem intactas. Sessões institucionais anteriores precisam entrar novamente. O modo demonstrativo continua disponível com a configuração atual.
 
-## Segundo: verificar o Docker
+## Segundo: verificar o Podman
 
-O Docker Desktop precisa estar instalado e aberto para executar o serviço de identidade e um PostgreSQL separado. Verifique:
+Nos computadores institucionais da ATI, use Podman Desktop com uma máquina Podman iniciada e um provedor Compose configurado. O piloto executa `podman compose` por padrão. Verifique no PowerShell:
 
 ```powershell
-docker --version
-docker compose version
+podman machine start
+podman --version
+podman compose version
 ```
 
-Se o comando não existir, pare nesta etapa e informe apenas a mensagem. Não é necessário enviar imagem. Não instale nada às cegas: primeiro avaliamos a memória disponível no computador. Os contêineres têm limites de 1 GB para Keycloak e 512 MB para PostgreSQL; Docker/Windows e o PRGD usam memória adicional. Os primeiros downloads podem demorar.
+Se a máquina já estiver iniciada, siga normalmente. Se o Compose não estiver configurado, prepare-o no Podman Desktop antes de iniciar o piloto; o comando `podman compose` depende de um provedor Compose externo. Não instale Docker Desktop no notebook institucional para este roteiro. Os contêineres do piloto têm limites de 1 GB para Keycloak e 512 MB para PostgreSQL; a máquina Podman, o Windows e o PRGD usam memória adicional. Os primeiros downloads podem demorar. O job de teste no GitHub usa a CLI disponível no runner descartável, definida por `PRGD_CONTAINER_CLI`.
 
 ## Terceiro: iniciar o piloto
 
@@ -67,7 +68,7 @@ Interrompa o terminal do PRGD com **Ctrl+C** e execute:
 npm.cmd run identity:stop
 ```
 
-Para voltar, execute `identity:start` e `identity:app`. Senhas e Authenticator permanecem no volume Docker. Não apague `.local/identity-pilot` nem o volume se quiser preservar o piloto. O script não redefine senhas automaticamente. Se a preparação for interrompida, informe em qual etapa ocorreu; não recrie arquivos ou usuários manualmente.
+Para voltar, execute `identity:start` e `identity:app`. Senhas e Authenticator permanecem no volume dos contêineres do Podman. Não apague `.local/identity-pilot` nem o volume se quiser preservar o piloto. O script não redefine senhas automaticamente. Se a preparação for interrompida, informe em qual etapa ocorreu; não recrie arquivos ou usuários manualmente.
 
 ## Etapas seguintes
 
