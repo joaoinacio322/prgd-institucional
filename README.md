@@ -8,6 +8,8 @@ O gestor entra com sua identidade institucional, usa um vínculo aprovado com o 
 
 ## Repositórios e rotina de desenvolvimento
 
+Para as próximas entregas, consulte o [mapa do primeiro MVP](docs/mvp-plano.md) e o [acompanhamento verificável dos lotes](docs/mvp-acompanhamento.md). O plano distingue código existente, testes, aceite funcional e implantação institucional.
+
 Este repositório privado no GitHub reúne web, API, banco, testes integrados e documentação para desenvolver e validar cada lote. A equipe responsável é a **GRGD**. Em novembro de 2026, a entrega institucional passou a ser organizada em projetos privados no GitLab da ATI:
 
 | Projeto | Conteúdo e finalidade |
