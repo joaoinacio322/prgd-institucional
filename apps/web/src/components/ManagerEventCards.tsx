@@ -44,21 +44,25 @@ export default function ManagerEventCards({
       <div className="manager-events-grid">
         {events.map((event) => {
           const quota = event.organization_quota_enabled;
-          const assigned = quota ? (event.quota_capacity ?? 0) : event.capacity;
-          const occupied = quota ? (event.quota_occupied ?? 0) : event.occupied;
+          const assigned = quota ? event.quota_capacity : null;
+          const occupied = quota ? (event.quota_occupied ?? 0) : null;
           return (
             <article className="manager-events-tile" key={event.id}>
               <div className="manager-events-date"><CalendarDays size={16} /> {formatDate(event.starts_at)}</div>
               <h3>{event.title}</h3>
               <span className="badge gray">{participantEventState(event)}</span>
               <p className="field-help">
-                {quota ? (ctx.sectorId ? 'Reserva setorial' : 'Cota do órgão') : 'Vagas compartilhadas'}
+                {quota ? (ctx.sectorId
+                  ? assigned == null ? 'Uso livre no órgão' : 'Reserva do setor'
+                  : 'Cota do próprio órgão') : 'Evento sem cota por órgão'}
               </p>
-              <div className="manager-events-numbers">
-                <span><strong>{assigned}</strong> atribuídas</span>
-                <span><strong>{occupied}</strong> ocupadas</span>
-                <span><strong>{Math.max(0,assigned-occupied)}</strong> disponíveis</span>
-              </div>
+              {assigned != null && occupied != null && (
+                <div className="manager-events-numbers">
+                  <span><strong>{assigned}</strong> atribuídas</span>
+                  <span><strong>{occupied}</strong> ocupadas</span>
+                  <span><strong>{Math.max(0,assigned-occupied)}</strong> disponíveis</span>
+                </div>
+              )}
               {!ctx.sectorId && quota && (
                 <p className="field-help">
                   Saldo para inscrição direta do NSI: {event.direct_available ?? 0}
