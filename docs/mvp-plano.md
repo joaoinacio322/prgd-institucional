@@ -67,6 +67,8 @@ Preservar as regras já implementadas; corrigir apenas lacunas demonstradas pelo
 
 **Entrega (GRGD + DevOps):** a GRGD mantém código, testes e imagens por projeto; DevOps fornece/revisa templates, pipeline institucional, variáveis seguras e proxy. Definir como o `prgd-nginx` recebe os arquivos estáticos, rotas para API/identidade, certificado e comportamento do endereço `/eventos/{id}`. Registrar SHA exato de cada parte; não deduzir sincronização GitLab do commit GitHub. `Dockerfile`/BuildKit de CI não exigem Docker Desktop no notebook; Podman continua a ferramenta local. A opção Nomad exige decisão explícita de responsabilidade e suporte.
 
+**README por entrega:** ao enviar uma mudança institucional, atualizar no mesmo lote o README de cada repositório GitLab afetado, explicando em linguagem simples o que mudou, como configurar e testar sem expor segredos, as dependências com os outros projetos e as limitações. Registrar os SHAs e pipelines efetivos; documentação isolada no GitHub não implica envio de código ao GitLab.
+
 **Infra (Central IT, DBA e GRGD):** chamado de VMs ainda não aberto; solicitar tamanho/quantidade após alinhamento, banco PostgreSQL, rede, DNS, HTTPS, permissões, backup e monitoramento. A proposta anterior de duas VMs é referência, não provisão concluída. Alinhar RPO/RTO e ensaiar restauração. Só depois homologar pessoas e dados reais na rede interna/VPN; publicação na internet é um gate separado.
 
 ## Critério de conclusão e evidência obrigatória
