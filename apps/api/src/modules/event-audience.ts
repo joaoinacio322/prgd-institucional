@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 // Fragmentos internos: aliases e parâmetros vêm do código, nunca da requisição.
 export const eventProfiles = ['admin', 'grgd', 'nsi_manager', 'sector_manager'] as const;
 export function managerAudience(org: string, sector: string, role = "'manager'") {
-  return `(e.status<>'draft' AND (e.audience='all' OR (
+  return `(e.status<>'draft' AND ((e.audience='all' AND NOT e.organization_quota_enabled) OR (
     EXISTS(SELECT 1 FROM event_organizations a WHERE a.event_id=e.id AND a.organization_id=${org})
     AND (e.organization_quota_enabled OR NOT EXISTS(SELECT 1 FROM event_profiles ep WHERE ep.event_id=e.id)
       OR EXISTS(SELECT 1 FROM event_profiles ep WHERE ep.event_id=e.id AND ep.profile=
