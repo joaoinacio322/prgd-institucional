@@ -64,12 +64,12 @@ export type Event = {
   registration_opens_at: string;
   registration_closes_at: string;
   location: string;
-  capacity: number;
+  capacity?: number | null;
   organization_quota_enabled?: boolean;
   quota_capacity?: number | null;
   quota_occupied?: number;
   direct_available?: number | null;
-  occupied: number;
+  occupied?: number;
   status: string;
   audience: string;
   responsible_name?: string;
