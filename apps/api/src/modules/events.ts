@@ -40,6 +40,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
         `SELECT e.*,${eventEndSql} AS effective_ends_at,ARRAY(SELECT profile FROM event_profiles ep WHERE ep.event_id=e.id ORDER BY profile) AS eligible_profiles,p.full_name AS responsible_name,ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,ARRAY(SELECT j.job_title FROM event_job_titles j WHERE j.event_id=e.id ORDER BY j.job_title) AS audience_job_titles,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied,
  (CASE WHEN $6::uuid IS NULL
    THEN (SELECT q.capacity FROM event_organization_quotas q WHERE q.event_id=e.id AND q.organization_id=$2)
+   WHEN EXISTS(SELECT 1 FROM event_organization_releases rel WHERE rel.event_id=e.id AND rel.organization_id=$2 AND rel.mode='shared') THEN NULL
    ELSE (SELECT v.capacity FROM event_sector_reservations v WHERE v.event_id=e.id AND v.sector_id=$6)
  END) AS quota_capacity,
  (CASE WHEN $6::uuid IS NULL
