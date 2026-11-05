@@ -145,7 +145,7 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
       const title = 'Liberação auditável ' + randomUUID();
       const email = randomUUID() + '@teste.example';
       const profile = await call(common, '/api/meu-cadastro/salvar', {
-        name: 'Pessoa de teste vinculada', phone: '81999991234', workEmail: email,
+        name: 'Pessoa sem vínculo aprovado', phone: '81999991234', workEmail: email,
         registrationNumber: '', organizationId: ids.aurora, sectorId: ids.sectorA2,
       });
       assert.equal(profile.statusCode,200,profile.body);
