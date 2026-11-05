@@ -66,6 +66,7 @@ export type Event = {
   location: string;
   capacity?: number | null;
   organization_quota_enabled?: boolean;
+  release_mode?: 'shared' | 'sector' | null;
   quota_capacity?: number | null;
   quota_occupied?: number;
   direct_available?: number | null;
