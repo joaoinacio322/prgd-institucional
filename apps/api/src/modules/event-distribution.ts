@@ -53,6 +53,8 @@ async function distribution(db: Pool | PoolClient,id:string,ctx:AccessContext,ve
     [id,ctx.organizationId],
   )).rows[0];
   if (ctx.sectorId) {
+    if (release?.mode === 'shared')
+      return {eventId:id,allocationVersion:version,mode:'shared',sector:null};
     const sector = rows.find((s) => s.sectorId === ctx.sectorId);
     ensure(sector,404,'Setor não encontrado.');
     return { eventId:id,allocationVersion:version,mode:release?.mode ?? null,sector:{
