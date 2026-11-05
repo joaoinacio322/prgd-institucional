@@ -70,6 +70,7 @@ export type Event = {
   quota_occupied?: number;
   direct_available?: number | null;
   occupied?: number;
+  full?: boolean;
   status: string;
   audience: string;
   responsible_name?: string;
