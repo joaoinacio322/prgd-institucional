@@ -382,6 +382,12 @@ try {
   await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
   const shortEvent = page.locator('.event-card').filter({ hasText: 'L02' });
   await shortEvent.getByText('TESTE L02', { exact: true }).waitFor();
+  // Isola o cenário: o evento criado aqui não pode interferir na agenda vazia verificada depois.
+  const shortCleanup = await pools.owner.query(
+    "UPDATE events SET status='cancelled' WHERE title=$1 AND description=$2 RETURNING id",
+    ['L02', 'TESTE L02'],
+  );
+  assert.equal(shortCleanup.rowCount, 1);
 
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   draftDialog = page.getByRole('dialog');
