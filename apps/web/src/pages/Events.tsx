@@ -328,11 +328,12 @@ export default function Events({ ctx }: { ctx: Context }) {
                   {e.status === 'draft' ? 'Não publicado' : 'Publicado'}
                 </span>
               )}
-              <span className={'badge ' + (openNow(e) && e.occupied < e.capacity ? 'green' : 'gray')}>
+              <span className={'badge ' + (openNow(e) && participantEventState(e) === 'Inscrições abertas' ? 'green' : 'gray')}>
                 {ctx.role === 'manager' && e.organization_quota_enabled && openNow(e) &&
                 (ctx.sectorId
-                  ? (e.quota_occupied ?? 0) >= (e.quota_capacity ?? 0)
-                  : (e.direct_available ?? 0) === 0)
+                  ? e.release_mode === 'sector' && e.quota_capacity != null &&
+                    (e.quota_occupied ?? 0) >= e.quota_capacity
+                  : e.release_mode === 'sector' && (e.direct_available ?? 0) === 0)
                   ? ctx.sectorId ? 'Vagas do setor esgotadas' : 'Saldo do NSI esgotado'
                   : participantEventState(e)}
               </span>
@@ -364,13 +365,14 @@ export default function Events({ ctx }: { ctx: Context }) {
                   <MapPin size={15} />
                   {e.location}
                 </span>
-                {!(ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled) && (
-                  <span>
-                    <Users size={15} />
-                    {e.occupied} de {e.capacity} vagas ocupadas
+                {staff && (
+                  <span><Users size={15} />
+                    {e.capacity == null ? 'Inscrições sem limite global'
+                      : `${e.occupied ?? 0} de ${e.capacity} vagas ocupadas`}
                   </span>
                 )}
-                {ctx.role === 'manager' && e.organization_quota_enabled && (
+                {ctx.role === 'manager' && e.organization_quota_enabled &&
+                  (!ctx.sectorId || e.release_mode === 'sector') && e.quota_capacity != null && (
                   <span>
                     <Users size={15} />
                     {ctx.sectorId ? 'Seu setor' : 'Seu órgão'}: {Math.max(
@@ -379,19 +381,21 @@ export default function Events({ ctx }: { ctx: Context }) {
                     )} de {e.quota_capacity || 0} vagas disponíveis
                   </span>
                 )}
-                {ctx.role === 'manager' && !ctx.sectorId && e.organization_quota_enabled && (
+                {ctx.role === 'manager' && !ctx.sectorId && e.organization_quota_enabled &&
+                  e.release_mode === 'sector' && (
                   <span>
                     <Users size={15} />
                     Inscrição direta NSI: {e.direct_available ?? 0} vagas disponíveis
                   </span>
                 )}
               </div>
-              <progress
-                className="event-progress"
-                value={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? (e.quota_occupied ?? 0) : e.occupied}
-                max={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? Math.max(1, e.quota_capacity ?? 0) : e.capacity}
-                aria-label={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? 'Vagas ocupadas no seu setor' : 'Vagas ocupadas'}
-              />
+              {staff && e.capacity != null && <progress className="event-progress"
+                value={e.occupied ?? 0} max={e.capacity} aria-label="Vagas ocupadas" />}
+              {ctx.role === 'manager' && e.organization_quota_enabled &&
+                e.quota_capacity != null && (!ctx.sectorId || e.release_mode === 'sector') &&
+                <progress className="event-progress" value={e.quota_occupied ?? 0}
+                  max={Math.max(1, e.quota_capacity)}
+                  aria-label={ctx.sectorId ? 'Vagas ocupadas no seu setor' : 'Vagas ocupadas no seu órgão'} />}
               <button className="secondary wide" onClick={() => open(e)}>
                 Ver evento
                 <ArrowRight size={15} />
@@ -457,10 +461,13 @@ export default function Events({ ctx }: { ctx: Context }) {
               <span>Responsável GRGD: {selected.responsible_name}</span>
             )}
             <span>Inscrições até {formatDate(selected.registration_closes_at)}</span>
-            {!(ctx.role === 'manager' && ctx.sectorId && selected.organization_quota_enabled) && (
-              <span>{Math.max(0, selected.capacity - selected.occupied)} vagas disponíveis no evento</span>
+            {staff && (
+              <span>{selected.capacity == null ? 'Inscrições sem limite global'
+                : `${Math.max(0, selected.capacity - (selected.occupied ?? 0))} vagas disponíveis no evento`}</span>
             )}
-            {ctx.role === 'manager' && selected.organization_quota_enabled && (
+            {ctx.role === 'manager' && selected.organization_quota_enabled &&
+              (!ctx.sectorId || selected.release_mode === 'sector') &&
+              selected.quota_capacity != null && (
               <span>
                 {ctx.sectorId ? 'Seu setor' : 'Seu órgão'}:{' '}
                 {Math.max(0, (selected.quota_capacity || 0) - (selected.quota_occupied || 0))} de{' '}
@@ -471,7 +478,7 @@ export default function Events({ ctx }: { ctx: Context }) {
           {ctx.role === 'manager' && selected.organization_quota_enabled && (
             <SectorDistribution eventId={selected.id} ctx={ctx} onSaved={() => {
               setSelected(null);
-              setSuccess('Distribuição salva. Consulte a agenda para conferir os novos saldos.');
+              setSuccess('Liberação concluída. Agora os setores autorizados poderão ver o evento.');
               void load();
             }} />
           )}
@@ -482,7 +489,8 @@ export default function Events({ ctx }: { ctx: Context }) {
             </p>
           )}
           <ErrorNotice message={error} />
-          {!selected.organization_quota_enabled && (
+          {(!selected.organization_quota_enabled ||
+              (ctx.role === 'manager' && selected.release_mode != null)) && (
             <section className="personal-event-section">
               <h3>Minha participação</h3>
               {!personal ? (
@@ -501,7 +509,8 @@ export default function Events({ ctx }: { ctx: Context }) {
                       busy ||
                       !personal.eligible ||
                       !openNow(selected) ||
-                      selected.occupied >= selected.capacity
+                      (selected.capacity != null && (selected.occupied ?? 0) >= selected.capacity) ||
+                      selected.full === true
                     }
                     onClick={() => void registerSelf()}
                   >
@@ -520,11 +529,14 @@ export default function Events({ ctx }: { ctx: Context }) {
             <h3>Inscrever colaborador</h3>
           )}
           {selected.organization_quota_enabled && staff ? null : openNow(selected) &&
-            selected.occupied < selected.capacity &&
+            (selected.capacity == null || (selected.occupied ?? 0) < selected.capacity) &&
             (!selected.organization_quota_enabled ||
-              (ctx.sectorId
-                ? (selected.quota_occupied || 0) < (selected.quota_capacity || 0)
-                : (selected.direct_available ?? 0) > 0)) ? (
+              (selected.release_mode != null && (ctx.sectorId
+                ? selected.release_mode === 'shared' ||
+                  (selected.quota_capacity != null && (selected.quota_occupied ?? 0) < selected.quota_capacity)
+                : selected.release_mode === 'shared'
+                  ? (selected.quota_occupied ?? 0) < (selected.quota_capacity ?? 0)
+                  : (selected.direct_available ?? 0) > 0))) ? (
             <Form busy={busy} onSubmit={register} submitLabel="Confirmar inscrição">
               <label>
                 Buscar colaborador
