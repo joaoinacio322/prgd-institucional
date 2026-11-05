@@ -384,7 +384,7 @@ try {
   await shortEvent.getByText('TESTE L02', { exact: true }).waitFor();
   // Isola o cenário: o evento criado aqui não pode interferir na agenda vazia verificada depois.
   const shortCleanup = await pools.owner.query(
-    "UPDATE events SET status='cancelled' WHERE title=$1 AND description=$2 RETURNING id",
+    "UPDATE events SET status='cancelled',registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE title=$1 AND description=$2 RETURNING id",
     ['L02', 'TESTE L02'],
   );
   assert.equal(shortCleanup.rowCount, 1);
