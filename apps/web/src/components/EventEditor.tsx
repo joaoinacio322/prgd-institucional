@@ -164,8 +164,8 @@ export default function EventEditor({
   }
   async function save(form: FormData, publish = false) {
     if (busy || loading) return;
-    if (inputValue(form, 'description').length < 10) {
-      setError('A descrição precisa ter pelo menos 10 caracteres para criar ou publicar o evento.');
+    if (!inputValue(form, 'title') || !inputValue(form, 'description')) {
+      setError('Informe título e descrição para criar ou publicar o evento.');
       return;
     }
     if (audience === 'restricted' && !orgIds.length) {
@@ -323,7 +323,6 @@ export default function EventEditor({
               Título
               <input
                 name="title"
-                minLength={5}
                 maxLength={180}
                 required
                 defaultValue={draftRecord?.data.title || record?.title || ''}
@@ -333,7 +332,6 @@ export default function EventEditor({
               Descrição
               <textarea
                 name="description"
-                minLength={10}
                 maxLength={3000}
                 required
                 defaultValue={draftRecord?.data.description || record?.description || ''}
@@ -687,10 +685,8 @@ export default function EventEditor({
                     const form = e.currentTarget.form;
                     if (!form) return;
                     const data = new FormData(form);
-                    if (inputValue(data, 'description').length < 10) {
-                      setError(
-                        'A descrição precisa ter pelo menos 10 caracteres para criar ou publicar o evento.',
-                      );
+                    if (!inputValue(data, 'title') || !inputValue(data, 'description')) {
+                      setError('Informe título e descrição para criar ou publicar o evento.');
                       return;
                     }
                     if (form.reportValidity()) void save(data, true);
