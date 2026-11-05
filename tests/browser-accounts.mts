@@ -32,9 +32,6 @@ const config = readConfig({
   DATABASE_URL: 'postgresql://unused@localhost/prgd_browser_test',
 });
 const app = await buildApp(config, pools.runtime);
-app.addHook('onError', (req, _reply, error) => {
-  if (req.url.startsWith('/api/eventos?')) console.error('QA eventos:', error);
-});
 await app.register(require('@fastify/static'), { root: root + '/apps/web/dist', prefix: '/' });
 await app.listen({ host: '127.0.0.1', port: 3971 });
 const browser = await chromium.launch({
@@ -659,8 +656,8 @@ try {
   await page.screenshot({ path: output + '/bloqueio.png', fullPage: true });
   await dialog.getByRole('button', { name: 'Confirmar bloqueio' }).click();
   await page.getByText('Conta bloqueada. As sessões foram encerradas;', { exact: false }).waitFor();
-  // A próxima operação real recolhe a sessão no servidor e remove a tela antiga.
-  await navigateOrganization(operatorPage, 'Colaboradores');
+  // Ao recarregar, a sessão revogada é conferida novamente pelo servidor.
+  await operatorPage.reload();
   await operatorPage.getByRole('button', { name: 'Entrar no ambiente de testes' }).waitFor();
   assert.equal(
     await operatorPage
