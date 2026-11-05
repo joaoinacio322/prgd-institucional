@@ -5,7 +5,7 @@ Este quadro acompanha o [mapa de execução](mvp-plano.md). **Uma linha de códi
 | Lote | Estado | Evidência e próximo desbloqueio |
 | --- | --- | --- |
 | L0 — controle do trabalho | Concluído | [PR #43](https://github.com/joaoinacio322/prgd-institucional/pull/43) integrado em `3a5155f`; [CI do PR](https://github.com/joaoinacio322/prgd-institucional/actions/runs/41899023651): 3 jobs aprovados |
-| L1 — linha de base funcional | Em execução | [PR #44](https://github.com/joaoinacio322/prgd-institucional/pull/44): L1-01 passou no local segundo João; L1-02 criou rascunho, publicação falhou por mínimo de caracteres rejeitado pela GRGD; ajuste da web/API verificado no [CI 42068298133](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42068298133); novo teste local e entrega GitLab pendentes; demais cenários não executados/sem evidência |
+| L1 — linha de base funcional | Em execução | [PR #44](https://github.com/joaoinacio322/prgd-institucional/pull/44): L1-01 passou no local segundo João; L1-02 criou rascunho, publicação falhou por mínimo de caracteres rejeitado pela GRGD; ajuste da web/API verificado no [CI 42068298133](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42068298133); L1-03 (liberação de cotas) validado automaticamente no [CI 42079879275](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42079879275), mas ainda sem aceite local; entrega GitLab pendente; demais cenários não executados/sem evidência |
 | L2 — página compartilhável | Pendente | Após L1: definir projeção pública mínima e rota permanente |
 | L3 — publicação e inscrições | Pendente | Após L2: validar regras e concorrência nativa |
 | L4 — presença e relatórios | Pendente | Após L3: percorrer e aceitar os resultados |
