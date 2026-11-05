@@ -381,7 +381,17 @@ try {
   assert.equal(shortPublish.status(), 200, await shortPublish.text());
   await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
   const shortEvent = page.locator('.event-card').filter({ hasText: 'L02' });
-  await shortEvent.getByText('TESTE L02', { exact: true }).waitFor();
+  const listResponse = await page.request.get(base + '/api/eventos?limit=50&publication=all&q=');
+  assert.equal(listResponse.status(), 200, await listResponse.text());
+  assert.ok((await listResponse.json()).items.some((e: any) => e.title === 'L02'),
+    'Evento publicado ausente da API: ' + (await listResponse.text()));
+  try {
+    await shortEvent.getByText('TESTE L02', { exact: true }).waitFor({ timeout: 5000 });
+  } catch {
+    throw new Error('Evento publicado ausente na tela. Erros JS: ' +
+      JSON.stringify(jsErrors) + '; DOM: ' + (await page.locator('.event-grid').innerText()) +
+      '; mensagens: ' + (await page.locator('[role="alert"]').allTextContents()));
+  }
   // Isola o cenário: o evento criado aqui não pode interferir na agenda vazia verificada depois.
   const shortCleanup = await pools.owner.query(
     "UPDATE events SET status='cancelled',registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE title=$1 AND description=$2 RETURNING id",
