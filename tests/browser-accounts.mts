@@ -365,7 +365,20 @@ try {
     .getByRole('button', { name: 'Editar rascunho' })
     .click();
   draftDialog = page.getByRole('dialog');
+  const publicationResponse = page
+    .waitForResponse(
+      (response: any) =>
+        response.url().includes('/api/eventos/rascunhos/') &&
+        response.url().endsWith('/publicar') &&
+        response.request().method() === 'POST',
+      { timeout: 10000 },
+    )
+    .catch(() => null);
   await draftDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
+  const shortPublish = await publicationResponse;
+  if (!shortPublish)
+    throw new Error('A publicação não enviou requisição: ' + (await draftDialog.innerText()));
+  assert.equal(shortPublish.status(), 200, await shortPublish.text());
   await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
   const shortEvent = page.locator('.event-card').filter({ hasText: 'L02' });
   await shortEvent.getByText('TESTE L02', { exact: true }).waitFor();
