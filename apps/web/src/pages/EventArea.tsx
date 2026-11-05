@@ -1,6 +1,6 @@
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ArrowRight, MapPin, Clock, Users } from 'lucide-react';
+import { CalendarDays, ArrowRight, MapPin, Clock } from 'lucide-react';
 import { api, ApiError } from '../api';
 import type { Session, Event } from '../types';
 import { ErrorNotice, Success, Empty, Modal, formatDate, roleLabel } from '../components/Interface';
@@ -265,10 +265,7 @@ export default function EventArea({
                         <MapPin size={15} />
                         {event.location}
                       </span>
-                      <span>
-                        <Users size={15} />
-                        {Math.max(0, event.capacity - event.occupied)} vagas disponíveis
-                      </span>
+
                     </div>
                     <button className="secondary wide" onClick={() => open(event.id)}>
                       Ver evento <ArrowRight size={17} />
@@ -392,10 +389,8 @@ export default function EventArea({
                   </dd>
                 </div>
                 <div>
-                  <dt>Vagas</dt>
-                  <dd>
-                    {Math.max(0, e.capacity - e.occupied)} disponíveis de {e.capacity}
-                  </dd>
+                  <dt>Inscrições</dt>
+                  <dd>{e.full ? 'Vagas esgotadas' : 'Sujeitas à disponibilidade'}</dd>
                 </div>
                 {e.responsible_name !== undefined && (
                   <div>
@@ -415,7 +410,7 @@ export default function EventArea({
                 ) : (
                   <>
                     {own && <p className="notice">Sua inscrição anterior foi cancelada.</p>}
-                    {e.audience === 'all' && participantEventState(e) === 'Inscrições abertas' ? (
+                    {participantEventState(e) === 'Inscrições abertas' ? (
                       <>
                         <p className="field-help">Esta inscrição será feita somente para você.</p>
                         <button
