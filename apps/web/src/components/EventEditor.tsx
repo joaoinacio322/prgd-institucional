@@ -164,6 +164,10 @@ export default function EventEditor({
   }
   async function save(form: FormData, publish = false) {
     if (busy || loading) return;
+    if (inputValue(form, 'description').length < 10) {
+      setError('A descrição precisa ter pelo menos 10 caracteres para criar ou publicar o evento.');
+      return;
+    }
     if (audience === 'restricted' && !orgIds.length) {
       setError('Selecione ao menos um órgão do público restrito.');
       return;
@@ -680,8 +684,16 @@ export default function EventEditor({
                   type="button"
                   disabled={busy}
                   onClick={(e) => {
-                    if (e.currentTarget.form?.reportValidity())
-                      void save(new FormData(e.currentTarget.form), true);
+                    const form = e.currentTarget.form;
+                    if (!form) return;
+                    const data = new FormData(form);
+                    if (inputValue(data, 'description').length < 10) {
+                      setError(
+                        'A descrição precisa ter pelo menos 10 caracteres para criar ou publicar o evento.',
+                      );
+                      return;
+                    }
+                    if (form.reportValidity()) void save(data, true);
                   }}
                 >
                   Publicar evento
