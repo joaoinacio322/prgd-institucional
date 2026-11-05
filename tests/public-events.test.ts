@@ -86,7 +86,7 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
     status = 'open',
     capacity = 10,
     title = 'Evento ' + randomUUID(),
-  } = {}) {
+  }: { audience?: string; status?: string; capacity?: number | null; title?: string } = {}) {
     const id = randomUUID();
     await owner.query(
       "INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by)VALUES($1,$2,'Descrição de evento de teste',now()+interval '2 days',now()-interval '1 hour',now()+interval '1 day','Sala teste',$3,$4,$5,$6,$6)",
@@ -466,6 +466,25 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
         assert.ok(internal.body.includes('Responsável pelo evento'));
       },
     );
+    await t.test('capacidade global em branco permite várias inscrições sem expor números', async () => {
+      const a = await user(), b = await user();
+      await save(a);
+      await save(b);
+      const id = await event({ capacity: null });
+      const listing = (await call(a, '/api/area-eventos')).json().items.find((e: any) => e.id === id);
+      assert.ok(listing);
+      assert.equal('capacity' in listing, false);
+      assert.equal('occupied' in listing, false);
+      const detail = (await call(a, '/api/area-eventos/' + id)).json().event;
+      assert.equal('capacity' in detail, false);
+      assert.equal('occupied' in detail, false);
+      const results = await Promise.all([reserve(a, id), reserve(b, id)]);
+      assert.deepEqual(results.map((r) => r.statusCode), [200, 200]);
+      assert.equal((await owner.query(
+        "SELECT count(*)::int AS total FROM registrations WHERE event_id=$1 AND status='confirmed'",
+        [id],
+      )).rows[0].total, 2);
+    });
     await t.test('última vaga é compartilhada entre inscrições próprias e gerenciais', async () => {
       const u = await user();
       await save(u);
