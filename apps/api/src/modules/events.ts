@@ -45,6 +45,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
  END) AS quota_capacity,
  (CASE WHEN $6::uuid IS NULL
    THEN (SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$2 AND r.status='confirmed')
+   WHEN EXISTS(SELECT 1 FROM event_organization_releases rel WHERE rel.event_id=e.id AND rel.organization_id=$2 AND rel.mode='shared') THEN NULL
    ELSE (SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.registration_quota_sector_id=$6 AND r.status='confirmed')
  END) AS quota_occupied,
  (CASE WHEN $6::uuid IS NULL THEN
