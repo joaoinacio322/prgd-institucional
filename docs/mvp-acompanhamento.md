@@ -5,7 +5,7 @@ Este quadro acompanha o [mapa de execução](mvp-plano.md). **Uma linha de códi
 | Lote | Estado | Evidência e próximo desbloqueio |
 | --- | --- | --- |
 | L0 — controle do trabalho | Concluído | [PR #43](https://github.com/joaoinacio322/prgd-institucional/pull/43) integrado em `3a5155f`; [CI do PR](https://github.com/joaoinacio322/prgd-institucional/actions/runs/41899023651): 3 jobs aprovados |
-| L1 — linha de base funcional | Em execução | CI técnico da base aprovado no PR #43; os 11 cenários do [roteiro L1](mvp-l1-validacao.md) ainda precisam de execução e aceite GRGD |
+| L1 — linha de base funcional | Em execução | [PR #44](https://github.com/joaoinacio322/prgd-institucional/pull/44): L1-01 passou no local segundo João; L1-02 criou rascunho, publicação falhou com erro genérico para descrição de 9 caracteres; correção e novo teste pendentes; demais cenários não executados/sem evidência |
 | L2 — página compartilhável | Pendente | Após L1: definir projeção pública mínima e rota permanente |
 | L3 — publicação e inscrições | Pendente | Após L2: validar regras e concorrência nativa |
 | L4 — presença e relatórios | Pendente | Após L3: percorrer e aceitar os resultados |
@@ -29,6 +29,12 @@ Este quadro acompanha o [mapa de execução](mvp-plano.md). **Uma linha de códi
 - **Aceite funcional:** ainda não realizado. Os 11 cenários do [roteiro L1](mvp-l1-validacao.md) permanecem `Não executado` até conferência no ambiente local com dados fictícios. Primeiro cenário: L1-01, entrada e resposta da API/banco.
 - **Desbloqueio:** registrar resultado observado para cada cenário, corrigir falhas bloqueadoras e colher o aceite da GRGD. Não sincronizar GitLab como se este registro documental fosse uma entrega de web/API.
 
+## Validação local informada por João — 05/11/2026
+
+- **L1-01 — Passou (relato funcional):** em ambiente local, `/api/health` respondeu `{"status":"ok","version":"0.1.0","database":"postgresql"}`; João entrou com identidade de desenvolvimento e abriu a lista de Eventos. Falta registrar SHA local/navegador para vincular o relato a uma versão exata.
+- **L1-02 — Falhou parcialmente:** rascunho “GOV IN PLAY L02” criado e reaberto, mas a publicação exibiu “Confira os campos informados.” A captura fornecida na conversa mostra descrição “TESTE L02” (9 caracteres); o rascunho aceita esse texto, a publicação exige pelo menos 10, e a tela reaberta não explica a falha. A abertura das inscrições em 01/11/2026 não é rejeitada pela regra de datas atual. Correção da mensagem e teste de regressão neste PR; aguardar CI e nova tentativa de João antes de marcar L1-02 como passou.
+- **Demais cenários:** ainda sem resultado comunicado. Não avançar o lote nem afirmar sincronização GitLab só pelo CI.
+
 ## Modelo para atualizar a cada lote
 
 Copie o bloco abaixo, substitua `—` por evidência real e mantenha-o no histórico:
@@ -44,6 +50,7 @@ Pendências e responsável pelo desbloqueio:
 GitLab web SHA / pipeline:
 GitLab API SHA / pipeline:
 GitLab Nginx SHA / pipeline (se aplicável):
+README GitLab de cada projeto afetado (link/SHA e conteúdo atualizado):
 Ambiente realmente verificado (local, CI, VM):
 Próximo lote liberado ou bloqueado:
 ```
