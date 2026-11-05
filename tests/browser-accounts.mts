@@ -32,6 +32,9 @@ const config = readConfig({
   DATABASE_URL: 'postgresql://unused@localhost/prgd_browser_test',
 });
 const app = await buildApp(config, pools.runtime);
+app.addHook('onError', (req, _reply, error) => {
+  if (req.url.startsWith('/api/eventos?')) console.error('QA eventos:', error);
+});
 await app.register(require('@fastify/static'), { root: root + '/apps/web/dist', prefix: '/' });
 await app.listen({ host: '127.0.0.1', port: 3971 });
 const browser = await chromium.launch({
