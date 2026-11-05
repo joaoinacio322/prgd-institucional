@@ -41,8 +41,8 @@ const draftData = z
   .strict();
 const eventData = z
   .object({
-    title: z.string().trim().min(5).max(180),
-    description: z.string().trim().min(10).max(3000),
+    title: z.string().trim().min(1).max(180),
+    description: z.string().trim().min(1).max(3000),
     startsAt: z.string().datetime(),
     endsAt: z.string().datetime().nullable().optional(),
     registrationOpensAt: z.string().datetime(),
