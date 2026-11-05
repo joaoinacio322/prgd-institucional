@@ -41,6 +41,24 @@ function releasedForPerson(person: string) {
     WHERE pp.person_id=${person} AND ${releasedAudience('t.organization_id','t.sector_id')}
       AND ${participantAudience})`;
 }
+// A resposta pública informa apenas se esgotou; totais e cotas permanecem internos.
+function fullForPerson(person: string) {
+  return `((e.capacity IS NOT NULL AND
+      (SELECT count(*) FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed')>=e.capacity)
+    OR (e.organization_quota_enabled AND EXISTS(
+      SELECT 1 FROM professional_profiles pp
+      JOIN event_organization_quotas q ON q.event_id=e.id AND q.organization_id=pp.organization_id
+      LEFT JOIN event_organization_releases rel ON rel.event_id=e.id AND rel.organization_id=pp.organization_id
+      LEFT JOIN event_sector_reservations v ON v.event_id=e.id AND v.sector_id=pp.sector_id
+      WHERE pp.person_id=${person} AND (
+        (SELECT count(*) FROM registrations r WHERE r.event_id=e.id
+          AND r.organization_id=pp.organization_id AND r.status='confirmed')>=q.capacity
+        OR (rel.mode='sector' AND v.capacity>0 AND
+          (SELECT count(*) FROM registrations r WHERE r.event_id=e.id
+            AND r.registration_quota_sector_id=pp.sector_id AND r.status='confirmed')>=v.capacity)
+      )
+    )))`;
+}
 // Área comum contém eventos públicos e eventos restritos já liberados ao vínculo.
 async function eventFor(
   client: PoolClient,
@@ -81,7 +99,8 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
     const rows = (
       await db.query(
         `SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,e.location,e.status,e.audience,${eventEndSql} AS effective_ends_at,
-      mr.id AS registration_id,mr.status AS registration_status
+      mr.id AS registration_id,mr.status AS registration_status,
+      ${fullForPerson('$4')} AS full
       FROM events e JOIN people p ON p.id=e.responsible_id
       LEFT JOIN LATERAL(SELECT r.id,r.status FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=e.id AND t.person_id=$4 ORDER BY r.created_at DESC,r.id DESC LIMIT 1) mr ON true WHERE e.status<>'draft' AND
         ((e.audience='all' AND NOT e.organization_quota_enabled)
@@ -109,7 +128,8 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       await db.query(
         `SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,
         e.location,e.status,e.audience,p.full_name AS responsible_name,
-        ${eventEndSql} AS effective_ends_at
+        ${eventEndSql} AS effective_ends_at,
+        ${fullForPerson('$2')} AS full
         FROM events e JOIN people p ON p.id=e.responsible_id WHERE e.id=$1 AND e.status<>'draft'
         AND ($3::boolean OR ((e.audience='all' AND NOT e.organization_quota_enabled
           OR e.organization_quota_enabled AND ${releasedForPerson('$2')}) AND ${eventUpcomingSql}) OR ${ownEvent('$2')})`,
