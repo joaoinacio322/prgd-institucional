@@ -54,7 +54,15 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
    -(SELECT count(*) FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$2 AND r.status='confirmed' AND r.registration_quota_sector_id IS NULL))
  ELSE NULL END)::int AS direct_available,
  (SELECT rel.mode FROM event_organization_releases rel
-   WHERE rel.event_id=e.id AND rel.organization_id=$2) AS release_mode
+   WHERE rel.event_id=e.id AND rel.organization_id=$2) AS release_mode,
+ ((e.capacity IS NOT NULL AND (SELECT count(*) FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed')>=e.capacity)
+  OR (e.organization_quota_enabled AND
+    ((SELECT count(*) FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$2 AND r.status='confirmed')
+       >= (SELECT q.capacity FROM event_organization_quotas q WHERE q.event_id=e.id AND q.organization_id=$2)
+    OR ($6::uuid IS NOT NULL AND EXISTS(SELECT 1 FROM event_organization_releases rel
+      JOIN event_sector_reservations v ON v.event_id=rel.event_id AND v.organization_id=rel.organization_id AND v.sector_id=$6
+      WHERE rel.event_id=e.id AND rel.organization_id=$2 AND rel.mode='sector'
+        AND (SELECT count(*) FROM registrations r WHERE r.event_id=e.id AND r.registration_quota_sector_id=$6 AND r.status='confirmed')>=v.capacity))))) AS full
  FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND ($1::boolean OR ${eventUpcomingSql}) AND e.title ILIKE $3 AND($8='all' OR($8='published' AND e.status<>'draft') OR($8='unpublished' AND e.status='draft')) ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
         [
           isGrgd(ctx),
