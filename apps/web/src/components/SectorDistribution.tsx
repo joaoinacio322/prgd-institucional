@@ -74,7 +74,7 @@ export default function SectorDistribution({
     setError('');
     setSuccess('');
     const sectors = data.sectors;
-    if (sectors.some((s) => !/^\d+$/.test(values[s.sectorId] ?? ''))) {
+    if (mode === 'sector' && sectors.some((s) => !/^\d+$/.test(values[s.sectorId] ?? ''))) {
       setError('Informe um número inteiro de vagas para cada setor.');
       return;
     }
@@ -206,7 +206,7 @@ export default function SectorDistribution({
             <button type="button" className="secondary" disabled={busy} onClick={() => void refresh().catch((e) => setError((e as Error).message))}>
               Atualizar saldos
             </button>
-            <button type="button" className="primary" disabled={busy || !data.sectors.length} onClick={() => void save()}>
+            <button type="button" className="primary" disabled={busy || (mode === 'sector' && !data.sectors.length)} onClick={() => void save()}>
               {busy ? 'Concluindo…' : 'Concluir liberação'}
             </button>
           </div>
