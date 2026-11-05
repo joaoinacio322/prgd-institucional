@@ -143,6 +143,16 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
     });
     await t.test('a liberação é obrigatória e cada perfil recebe apenas os próprios números', async () => {
       const title = 'Liberação auditável ' + randomUUID();
+      const email = randomUUID() + '@teste.example';
+      const profile = await call(common, '/api/meu-cadastro/salvar', {
+        name: 'Pessoa de teste vinculada', phone: '81999991234', workEmail: email,
+        registrationNumber: '', organizationId: ids.aurora, sectorId: ids.sectorA2,
+      });
+      assert.equal(profile.statusCode,200,profile.body);
+      await owner.query(
+        'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email,affiliation_verified)VALUES($1,$2,$3,$4,$5,true)',
+        [randomUUID(),ids.pending,ids.aurora,ids.sectorA2,email],
+      );
       const created = await call(staff, '/api/eventos/publicar', data({
         title, capacity: null, organizationIds: [ids.aurora],
         organizationQuotas: [{ organizationId: ids.aurora, capacity: 3 }],
@@ -160,6 +170,7 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
       assert.equal((await find(sector)).length, 0);
       assert.equal((await call(sector, '/api/eventos/' + id + '/distribuicao')).statusCode, 404);
       assert.equal((await call(common, '/api/area-eventos/' + id)).statusCode, 404);
+      assert.equal((await call(common, '/api/area-eventos?q=' + encodeURIComponent(title))).json().items.length,0);
       assert.equal((await register(managerA, id, ids.participantA2)).json().code, 'DISTRIBUTION_PENDING');
       await release(managerA, id, 'sector', ids.sectorA, 1);
       const assigned = (await find(sector))[0];
@@ -167,11 +178,16 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
       assert.equal(assigned.capacity, undefined);
       assert.equal(assigned.occupied, undefined);
       assert.equal((await call(sector, '/api/eventos/' + id + '/distribuicao')).json().sector.capacity,1);
+      assert.equal((await call(common, '/api/area-eventos?q=' + encodeURIComponent(title))).json().items.length,0);
       await release(managerA, id, 'shared');
       const shared = (await find(sector))[0];
       assert.equal(shared.release_mode, 'shared');
       assert.equal(shared.quota_capacity, null);
       assert.equal((await call(sector, '/api/eventos/' + id + '/distribuicao')).json().sector,null);
+      const offered = (await call(common, '/api/area-eventos?q=' + encodeURIComponent(title))).json().items[0];
+      assert.equal(offered.id,id);
+      assert.equal(offered.capacity,undefined);
+      assert.equal((await call(common, '/api/area-eventos/' + id + '/inscricao', { requestKey: randomUUID() })).statusCode,200);
       assert.equal((await register(sector,id,ids.participantA)).statusCode,200);
     });
     await t.test('NSI só pode reservar vagas para setores elegíveis no público', async () => {
