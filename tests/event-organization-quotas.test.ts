@@ -384,7 +384,7 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
         [participantId, ids.pending, ids.aurora, ids.sectorA, randomUUID() + '@aurora.example'],
       );
       assert.equal((await call(common, '/api/area-eventos/' + id)).statusCode, 404);
-      await release(managerA, id, 'sector', ids.sectorA2, 1);
+      await release(managerA, id, 'sector', ids.sectorA, 1);
       assert.equal((await register(managerA, id, participantId)).statusCode, 200);
       assert.equal(
         (await call(common, '/api/area-eventos?q=' + encodeURIComponent(title))).json().items
