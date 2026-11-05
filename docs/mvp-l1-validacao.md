@@ -13,10 +13,10 @@ Este roteiro começa **depois da integração do L0**. É uma ficha de execuçã
 | --- | --- | --- | --- |
 | L1-01 | Abrir a aplicação e entrar com conta fictícia | Sessão abre; API e banco respondem; domínio/origem corretos | Não executado |
 | L1-02 | GRGD cria rascunho, revisa e publica evento público | Rascunho não aparece ao participante; publicação o torna visível | Não executado |
-| L1-03 | Criar evento restrito a órgão/setor/cargo e tentar acesso com outra pessoa | Só público elegível vê detalhes e pode pedir inscrição; acesso direto recusa | Não executado |
+| L1-03 | Criar evento restrito a órgão/setor/cargo; conferir acesso e exposição de vagas por perfil | Só público elegível vê detalhes e pode pedir inscrição; acesso direto recusa; totais gerais de capacidade/vagas são exclusivos de Admin/GRGD | Não executado |
 | L1-04 | Pessoa comum completa Meu cadastro e inscreve-se em evento público | Cadastro não concede gestão; inscrição única aparece em Minhas inscrições | Não executado |
 | L1-05 | Gestor inscreve colaborador do próprio escopo e tenta outro órgão/setor | Operação permitida só no escopo aprovado e dentro do prazo/cota | Não executado |
-| L1-06 | Disputar a última vaga com duas inscrições, repetir pedido e cancelar | Nunca ultrapassa vagas; repetição não duplica; cancelamento libera conforme regra | Não executado |
+| L1-06 | Disputar a última vaga; repetir/cancelar; criar evento com capacidade vazia | Evento limitado nunca ultrapassa vagas; repetição não duplica; capacidade vazia aceita inscrições sem limite, sem exibir números a outros perfis | Não executado |
 | L1-07 | Encerrar um evento e consultar agenda, detalhe e Minhas inscrições | Sai da agenda; histórico próprio permanece; terceiros não acessam detalhes restritos | Não executado |
 | L1-08 | GRGD abre projeção, gera código e participante confirma presença | Código vigente funciona uma vez; expirado/inválido e pessoa não inscrita são recusados | Não executado |
 | L1-09 | GRGD e gestor consultam relatório/exportação | Totais batem com inscrições/presenças; gestor não vê outro órgão | Não executado |
