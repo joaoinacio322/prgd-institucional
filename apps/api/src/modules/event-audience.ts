@@ -7,6 +7,13 @@ export function managerAudience(org: string, sector: string, role = "'manager'")
     AND (e.organization_quota_enabled OR NOT EXISTS(SELECT 1 FROM event_profiles ep WHERE ep.event_id=e.id)
       OR EXISTS(SELECT 1 FROM event_profiles ep WHERE ep.event_id=e.id AND ep.profile=
         CASE WHEN ${role}='manager' THEN CASE WHEN ${sector}::uuid IS NULL THEN 'nsi_manager' ELSE 'sector_manager' END ELSE ${role} END))
+    AND (NOT e.organization_quota_enabled OR ${sector}::uuid IS NULL OR
+      EXISTS(SELECT 1 FROM event_organization_releases rel
+        WHERE rel.event_id=e.id AND rel.organization_id=${org}
+        AND (rel.mode='shared' OR (rel.mode='sector' AND EXISTS(
+          SELECT 1 FROM event_sector_reservations v
+          WHERE v.event_id=e.id AND v.organization_id=${org}
+            AND v.sector_id=${sector} AND v.capacity>0)))))
     AND (NOT EXISTS(SELECT 1 FROM event_sectors es WHERE es.event_id=e.id)
       OR EXISTS(SELECT 1 FROM event_sectors es JOIN sectors s ON s.id=es.sector_id
         WHERE es.event_id=e.id AND es.organization_id=${org} AND s.active
@@ -61,4 +68,14 @@ export async function candidateEligible(
       )
     ).rows[0],
   );
+}
+
+/** Liberação já concluída pelo gestor para o vínculo e o setor informados. */
+export function releasedAudience(org: string, sector: string) {
+  return `EXISTS(SELECT 1 FROM event_organization_releases rel
+    WHERE rel.event_id=e.id AND rel.organization_id=${org}
+    AND (rel.mode='shared' OR (rel.mode='sector' AND EXISTS(
+      SELECT 1 FROM event_sector_reservations v
+      WHERE v.event_id=e.id AND v.organization_id=${org}
+      AND v.sector_id=${sector} AND v.capacity>0))))`;
 }
