@@ -50,7 +50,9 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
    greatest(0,coalesce((SELECT q.capacity FROM event_organization_quotas q WHERE q.event_id=e.id AND q.organization_id=$2),0)
    -coalesce((SELECT sum(v.capacity) FROM event_sector_reservations v WHERE v.event_id=e.id AND v.organization_id=$2),0)
    -(SELECT count(*) FROM registrations r WHERE r.event_id=e.id AND r.organization_id=$2 AND r.status='confirmed' AND r.registration_quota_sector_id IS NULL))
- ELSE NULL END)::int AS direct_available
+ ELSE NULL END)::int AS direct_available,
+ (SELECT rel.mode FROM event_organization_releases rel
+   WHERE rel.event_id=e.id AND rel.organization_id=$2) AS release_mode
  FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND ($1::boolean OR ${eventUpcomingSql}) AND e.title ILIKE $3 AND($8='all' OR($8='published' AND e.status<>'draft') OR($8='unpublished' AND e.status='draft')) ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
         [
           isGrgd(ctx),
