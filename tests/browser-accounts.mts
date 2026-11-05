@@ -342,7 +342,9 @@ try {
     .click();
   deletion = page.getByRole('dialog', { name: 'Excluir rascunho?' });
   await deletion.getByRole('button', { name: 'Sim, excluir rascunho' }).click();
-  await page.getByText('Rascunho atualizado para QA').waitFor({ state: 'hidden' });
+  await page.getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('Rascunho atualizado para QA', { exact: true })
+    .waitFor({ state: 'hidden' });
   // Título e descrição curtos continuam obrigatórios, mas podem ser publicados após o rascunho.
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   draftDialog = page.getByRole('dialog');
