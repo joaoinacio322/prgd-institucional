@@ -17,6 +17,10 @@ Acesse `http://localhost:5173`. O Vite encaminha `/api` e `/auth` à API local. 
 
 Um rascunho pode ficar incompleto. Para criar ou publicar o evento, título e descrição devem estar preenchidos, mas não há quantidade mínima de caracteres. Depois de reabrir um rascunho, confira os campos e publique usando a API da mesma entrega. A publicação ainda confere datas, responsável, capacidade e público.
 
+## Capacidade e liberação por órgão
+
+Administração/GRGD podem deixar a capacidade global em branco para permitir inscrições sem limite geral. Quando houver cota por órgão, o gestor de NSI vê somente a sua cota e escolhe: uso livre para pessoas elegíveis vinculadas ao órgão ou vagas por setor. O botão **Concluir liberação** torna o evento visível aos destinatários; antes disso, os setores não o veem. No modo setorial só aparecem setores com vagas atribuídas. Os demais perfis não veem números globais de vagas. A API deve estar atualizada e com a migração 020 aplicada; teste os dois modos com identidades fictícias.
+
 ## Publicação institucional
 
 A pipeline `.gitlab-ci.yml` constrói e publica a imagem web no registro do projeto; pipeline verde **não** instala a imagem nas VMs. O contêiner serve a interface na porta 8080 e encaminha `/api/` e `/auth/` à API pelo endereço interno definido em `PRGD_API_UPSTREAM` (por exemplo, `http://api:3000`). Publique somente o endereço web para os usuários. HTTPS e endereço externo serão definidos com a Infra; `APP_ORIGIN` na API deve corresponder a esse endereço.
