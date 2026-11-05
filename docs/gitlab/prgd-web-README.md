@@ -13,6 +13,10 @@ npm.cmd run dev
 
 Acesse `http://localhost:5173`. O Vite encaminha `/api` e `/auth` à API local. Para verificar alterações: `npm.cmd run build`. A API usa `APP_ORIGIN=http://localhost:5173` nesse teste. Este projeto não contém o banco nem credenciais.
 
+## Eventos: rascunho e publicação
+
+Um rascunho pode ficar incompleto. Para criar ou publicar o evento, título e descrição devem estar preenchidos, mas não há quantidade mínima de caracteres. Depois de reabrir um rascunho, confira os campos e publique usando a API da mesma entrega. A publicação ainda confere datas, responsável, capacidade e público.
+
 ## Publicação institucional
 
 A pipeline `.gitlab-ci.yml` constrói e publica a imagem web no registro do projeto; pipeline verde **não** instala a imagem nas VMs. O contêiner serve a interface na porta 8080 e encaminha `/api/` e `/auth/` à API pelo endereço interno definido em `PRGD_API_UPSTREAM` (por exemplo, `http://api:3000`). Publique somente o endereço web para os usuários. HTTPS e endereço externo serão definidos com a Infra; `APP_ORIGIN` na API deve corresponder a esse endereço.
@@ -22,3 +26,5 @@ Web e API precisam ser testados juntos com PostgreSQL. O login institucional via
 ## Origem e atualização
 
 O projeto foi extraído de [prgd-institucional no GitHub](https://github.com/joaoinacio322/prgd-institucional) no commit `6a161db`. Os lotes são desenvolvidos e testados no repositório integrado; as mudanças de interface são levadas para cá depois de aprovadas. **Não há sincronização automática.** Se o lote alterar regras ou dados, atualize também `prgd-api`, confira ambas as pipelines e teste as partes juntas.
+
+A cada entrega que alterar este projeto, atualize este README com o que mudou, como conferir e as dependências com os outros projetos. Registre o SHA e o resultado da pipeline no acompanhamento do MVP.
