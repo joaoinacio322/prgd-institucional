@@ -145,7 +145,7 @@ export default function EventEditor({
             ),
           ),
         );
-        setCapacity(savedDraft?.data.capacity ?? String(savedEvent?.capacity ?? 20));
+        setCapacity(savedDraft?.data.capacity ?? (savedEvent ? (savedEvent.capacity === null ? '' : String(savedEvent.capacity)) : '20'));
         setSectorIds(savedDraft?.data.sectorIds || savedEvent?.sector_ids || []);
         setProfiles(savedDraft?.data.eligibleProfiles || savedEvent?.eligible_profiles || []);
         setJobs(savedDraft?.data.jobTitles || savedEvent?.job_titles.join('\n') || '');
@@ -177,7 +177,7 @@ export default function EventEditor({
       quotaEnabled &&
       (audience !== 'restricted' ||
         orgIds.some((org) => !/^[1-9]\d*$/.test(quotaByOrg[org] || '')) ||
-        quotaTotal > Number(capacity))
+        (capacity !== '' && quotaTotal > Number(capacity)))
     ) {
       setError('Informe uma cota positiva para cada órgão sem ultrapassar a capacidade total.');
       return;
@@ -195,7 +195,7 @@ export default function EventEditor({
         registrationOpensAt: new Date(inputValue(form, 'opensAt')).toISOString(),
         registrationClosesAt: new Date(inputValue(form, 'closesAt')).toISOString(),
         location: inputValue(form, 'location'),
-        capacity: Number(inputValue(form, 'capacity')),
+        capacity: inputValue(form, 'capacity') === '' ? null : Number(inputValue(form, 'capacity')),
         organizationQuotaEnabled: quotaEnabled,
         organizationQuotas: quotaEnabled
           ? orgIds.map((organizationId) => ({
@@ -403,12 +403,12 @@ export default function EventEditor({
                 <input
                   type="number"
                   name="capacity"
-                  required
                   min={Math.max(1, record?.occupied || 0)}
                   max={10000}
                   value={capacity}
                   onChange={(e) => setCapacity(e.target.value)}
                 />
+                <small>Deixe em branco para permitir inscrições sem limite global.</small>
               </label>
               <label>
                 Responsável GRGD
@@ -532,9 +532,8 @@ export default function EventEditor({
                   <fieldset className="lookup-field">
                     <legend>Vagas destinadas aos órgãos</legend>
                     <p className="field-help">
-                      Informe uma cota para cada órgão selecionado. A soma não pode exceder a
-                      capacidade total; vagas não distribuídas não ficam disponíveis para inscrição.
-                      Somente gestores de NSI ou de setor podem indicar colaboradores elegíveis.
+                      Informe uma cota para cada órgão selecionado. A soma não pode exceder a capacidade total quando ela estiver preenchida.
+                      O gestor de NSI decide como liberar a cota do órgão aos setores e conclui a distribuição antes de o evento aparecer para eles.
                     </p>
                     <div className="quota-list">
                       {organizations
@@ -562,7 +561,7 @@ export default function EventEditor({
                     <small>
                       Distribuídas:{' '}
                       {orgIds.reduce((sum, org) => sum + Number(quotaByOrg[org] || 0), 0)} de{' '}
-                      {Number(capacity) || 0} vagas.
+                      {capacity === '' ? 'capacidade global sem limite' : Number(capacity) + ' vagas'}.
                     </small>
                   </fieldset>
                 )}
