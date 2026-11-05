@@ -343,6 +343,37 @@ try {
   deletion = page.getByRole('dialog', { name: 'Excluir rascunho?' });
   await deletion.getByRole('button', { name: 'Sim, excluir rascunho' }).click();
   await page.getByText('Rascunho atualizado para QA').waitFor({ state: 'hidden' });
+  // Rascunho salvo com texto curto: ao reabrir, a publicação explica a regra sem erro genérico.
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  draftDialog = page.getByRole('dialog');
+  await draftDialog.getByLabel('Título', { exact: true }).fill('Evento de teste com descrição curta');
+  await draftDialog.getByLabel('Descrição', { exact: true }).fill('TESTE L02');
+  const draftDate = (days: number) =>
+    new Date(Date.now() + days * 86400000).toISOString().slice(0, 16);
+  await draftDialog.getByLabel('Início do evento', { exact: true }).fill(draftDate(10));
+  await draftDialog.getByLabel('Término do evento', { exact: true }).fill(draftDate(11));
+  await draftDialog.getByLabel('Abertura das inscrições', { exact: true }).fill(draftDate(-1));
+  await draftDialog.getByLabel('Encerramento das inscrições', { exact: true }).fill(draftDate(9));
+  await draftDialog.getByLabel('Local ou modalidade', { exact: true }).fill('Auditório fictício');
+  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('Evento de teste com descrição curta')
+    .waitFor();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Editar rascunho' })
+    .click();
+  draftDialog = page.getByRole('dialog');
+  assert.equal(await draftDialog.getByLabel('Descrição', { exact: true }).inputValue(), 'TESTE L02');
+  await draftDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
+  await draftDialog
+    .getByText('A descrição precisa ter pelo menos 10 caracteres para criar ou publicar o evento.')
+    .waitFor();
+  await draftDialog.getByLabel('Descrição', { exact: true }).fill('TESTE L02 validado');
+  await draftDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
+  await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
+
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   draftDialog = page.getByRole('dialog');
   await draftDialog.getByLabel('Título', { exact: true }).fill('Cotas em rascunho para QA');
