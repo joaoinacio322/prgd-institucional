@@ -285,8 +285,8 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
             [v.personId, profile.organization_id, profile.sector_id],
           )
         ).rows[0];
-        if (!publicOnly) {
-          assertScope(ctx!, profile.organization_id, profile.sector_id);
+        if (!publicOnly) assertScope(ctx!, profile.organization_id, profile.sector_id);
+        if (!publicOnly || e.organization_quota_enabled) {
           await lockParticipantAccess(client, v.personId);
           ensure(
             await candidateEligible(client, id, {
