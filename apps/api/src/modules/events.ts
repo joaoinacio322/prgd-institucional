@@ -160,7 +160,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
           )
         ).rows[0].count,
       );
-      ensure(count < event.capacity, 409, 'Todas as vagas foram preenchidas.', 'EVENT_FULL');
+      ensure(event.capacity === null || count < event.capacity, 409, 'Todas as vagas foram preenchidas.', 'EVENT_FULL');
       if (event.organization_quota_enabled) {
         const quota = (
           await client.query(
@@ -188,7 +188,12 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
           'As vagas destinadas a este órgão foram preenchidas.',
           'ORGANIZATION_QUOTA_FULL',
         );
-        if (ctx.sectorId) {
+        const release = (await client.query(
+          'SELECT mode FROM event_organization_releases WHERE event_id=$1 AND organization_id=$2',
+          [eventId, ctx.organizationId],
+        )).rows[0];
+        ensure(release,403,'A distribuição deste órgão ainda não foi concluída.','DISTRIBUTION_PENDING');
+        if (ctx.sectorId && release.mode === 'sector') {
           const reserved = (
             await client.query(
               'SELECT capacity FROM event_sector_reservations WHERE event_id=$1 AND sector_id=$2 AND organization_id=$3',
@@ -205,7 +210,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
             'O setor não possui vagas reservadas disponíveis. Procure o gestor de NSI.',
             'SECTOR_RESERVATION_FULL');
         } else {
-          const reserved = Number((
+          const reserved = release.mode === 'shared' ? 0 : Number((
             await client.query(
               'SELECT coalesce(sum(capacity),0)::int AS total FROM event_sector_reservations WHERE event_id=$1 AND organization_id=$2',
               [eventId, ctx.organizationId],
@@ -222,6 +227,11 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
             'ORGANIZATION_DIRECT_FULL');
         }
       }
+      const reservationSectorId = event.organization_quota_enabled && ctx.sectorId &&
+        (await client.query(
+          'SELECT mode FROM event_organization_releases WHERE event_id=$1 AND organization_id=$2',
+          [eventId, ctx.organizationId],
+        )).rows[0]?.mode === 'sector' ? ctx.sectorId : null;
       const id = randomUUID();
       await client.query(
         'INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key,registration_quota_sector_id)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
@@ -234,14 +244,14 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
           ctx.personId,
           ctx.membershipId,
           body.requestKey,
-          event.organization_quota_enabled ? ctx.sectorId : null,
+          reservationSectorId,
         ],
       );
       await audit(client, ctx, 'registration.confirmed', 'registration', id, {
         eventId,
         participantId: body.participantId,
         organizationId: participant.organization_id,
-        reservationSectorId: event.organization_quota_enabled ? ctx.sectorId : null,
+        reservationSectorId,
       });
       return { id, status: 'confirmed', replayed: false };
     });
