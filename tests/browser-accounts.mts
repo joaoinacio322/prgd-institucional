@@ -365,10 +365,10 @@ try {
     .getByRole('button', { name: 'Editar rascunho' })
     .click();
   draftDialog = page.getByRole('dialog');
-  assert.equal(await draftDialog.getByLabel('Título', { exact: true }).inputValue(), 'L02');
-  assert.equal(await draftDialog.getByLabel('Descrição', { exact: true }).inputValue(), 'TESTE L02');
   await draftDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
   await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
+  const shortEvent = page.locator('.event-card').filter({ hasText: 'L02' });
+  await shortEvent.getByText('TESTE L02', { exact: true }).waitFor();
 
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   draftDialog = page.getByRole('dialog');
