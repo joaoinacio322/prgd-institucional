@@ -343,10 +343,10 @@ try {
   deletion = page.getByRole('dialog', { name: 'Excluir rascunho?' });
   await deletion.getByRole('button', { name: 'Sim, excluir rascunho' }).click();
   await page.getByText('Rascunho atualizado para QA').waitFor({ state: 'hidden' });
-  // Rascunho salvo com texto curto: ao reabrir, a publicação explica a regra sem erro genérico.
+  // Título e descrição curtos continuam obrigatórios, mas podem ser publicados após o rascunho.
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   draftDialog = page.getByRole('dialog');
-  await draftDialog.getByLabel('Título', { exact: true }).fill('Evento de teste com descrição curta');
+  await draftDialog.getByLabel('Título', { exact: true }).fill('L02');
   await draftDialog.getByLabel('Descrição', { exact: true }).fill('TESTE L02');
   const draftDate = (days: number) =>
     new Date(Date.now() + days * 86400000).toISOString().slice(0, 16);
@@ -358,19 +358,15 @@ try {
   await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
   await page
     .getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByText('Evento de teste com descrição curta')
+    .getByText('L02', { exact: true })
     .waitFor();
   await page
     .getByRole('region', { name: 'Rascunhos de eventos' })
     .getByRole('button', { name: 'Editar rascunho' })
     .click();
   draftDialog = page.getByRole('dialog');
+  assert.equal(await draftDialog.getByLabel('Título', { exact: true }).inputValue(), 'L02');
   assert.equal(await draftDialog.getByLabel('Descrição', { exact: true }).inputValue(), 'TESTE L02');
-  await draftDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
-  await draftDialog
-    .getByText('A descrição precisa ter pelo menos 10 caracteres para criar ou publicar o evento.')
-    .waitFor();
-  await draftDialog.getByLabel('Descrição', { exact: true }).fill('TESTE L02 validado');
   await draftDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
   await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
 
