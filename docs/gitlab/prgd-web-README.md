@@ -27,8 +27,8 @@ A pipeline `.gitlab-ci.yml` constrói e publica a imagem web no registro do proj
 
 Web e API precisam ser testados juntos com PostgreSQL. O login institucional via provedor OIDC/LDAP ainda depende da infraestrutura e das credenciais fornecidas pela ATI. Não inclua senhas, `.env` ou dados reais no repositório.
 
-## Origem e atualização
+## Atualização entre componentes
 
-O projeto foi extraído de [prgd-institucional no GitHub](https://github.com/joaoinacio322/prgd-institucional) no commit `6a161db`. Os lotes são desenvolvidos e testados no repositório integrado; as mudanças de interface são levadas para cá depois de aprovadas. **Não há sincronização automática.** Se o lote alterar regras ou dados, atualize também `prgd-api`, confira ambas as pipelines e teste as partes juntas.
+As alterações são desenvolvidas e testadas no projeto integrado. Entregue as partes correspondentes aos projetos institucionais, confira as pipelines e teste web e API juntas antes da implantação.
 
 A cada entrega que alterar este projeto, atualize este README com o que mudou, como conferir e as dependências com os outros projetos. Registre o SHA e o resultado da pipeline no acompanhamento do MVP.
