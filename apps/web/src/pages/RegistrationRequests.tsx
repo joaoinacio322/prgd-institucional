@@ -347,9 +347,6 @@ export default function RegistrationRequests({
         <div>
           <span className="eyebrow">PAINEL GERENCIAL</span>
           <h1>Solicitações de acesso</h1>
-          <p>
-            Revise dados profissionais, associe colaboradores e decida a abrangência de cada acesso.
-          </p>
         </div>
         <button
           className="secondary"

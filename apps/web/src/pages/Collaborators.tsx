@@ -77,10 +77,6 @@ export default function Collaborators({
         <div>
           <span className="eyebrow">CADASTROS INSTITUCIONAIS</span>
           <h1>Colaboradores</h1>
-          <p>
-            Consulte a lotação, o cargo e o acesso ao sistema. O cadastro de colaborador não cria
-            uma conta de login.
-          </p>
         </div>
         <button
           className="primary"

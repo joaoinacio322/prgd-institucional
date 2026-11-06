@@ -2027,6 +2027,9 @@ tr:last-child td {
   box-shadow: 0 12px 30px #16253c20;
   z-index: 40;
 }
+.common-settings nav select {
+  width: 100%;
+}
 .common-settings nav button {
   display: flex;
   align-items: center;

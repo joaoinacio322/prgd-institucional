@@ -150,10 +150,6 @@ export default function AttendanceReport() {
           <span className="eyebrow">EVENTOS</span>
           <h1>Relatórios</h1>
           <h2>Relatório de presença</h2>
-          <p>
-            Durante a confirmação, a lista é parcial. Após o encerramento do período, os inscritos
-            sem presença são classificados como ausentes. Inscrições canceladas ficam separadas.
-          </p>
         </div>
         <button
           className="secondary"

@@ -181,12 +181,6 @@ export default function EventArea({
         <div>
           <span className="eyebrow">ÁREA DE EVENTOS</span>
           <h1>{tab === 'events' ? 'Eventos públicos' : 'Minhas inscrições'}</h1>
-          <p>
-            Olá, {session.person?.name}.{' '}
-            {tab === 'events'
-              ? 'Encontre seu próximo encontro ou capacitação.'
-              : 'Acompanhe seus próximos eventos e seu histórico de participação.'}
-          </p>
         </div>
       </div>
       {session.memberships.length > 0 && (

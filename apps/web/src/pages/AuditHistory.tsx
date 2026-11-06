@@ -89,7 +89,6 @@ export default function AuditHistory() {
         <div>
           <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
           <h1>Histórico de ações</h1>
-          <p>Pesquise alterações e confira quem executou, quando e com qual motivo.</p>
         </div>
       </div>
       <PageFilters>

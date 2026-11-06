@@ -239,7 +239,6 @@ export default function Events({ ctx }: { ctx: Context }) {
         <div>
           <span className="eyebrow">ENCONTROS E CAPACITAÇÕES</span>
           <h1>Eventos</h1>
-          <p>Consulte os encontros elegíveis e organize a participação da sua equipe.</p>
         </div>
         {staff && (
           <button className="primary" onClick={newEvent}>

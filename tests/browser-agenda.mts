@@ -93,6 +93,12 @@ try {
     await enter(p, label);
     if (common) await p.getByRole('heading', { name: 'Eventos públicos', exact: true }).waitFor();
     else await navigateEvents(p);
+    assert.equal(
+      await p
+        .locator('.development-banner, .breadcrumb, .context-line, .section-heading p')
+        .count(),
+      0,
+    );
     await p.getByLabel('Buscar evento', { exact: true }).fill('Agenda navegador');
     await p.waitForFunction(() => document.querySelectorAll('.event-card').length === 3);
     assert.equal(await p.locator('.event-audience-label').count(), staff ? 3 : 0);
@@ -153,16 +159,55 @@ try {
     const placement = await p.evaluate(() => {
       const rail = document.querySelector('.page-filter-rail')!.getBoundingClientRect();
       const cards = document.querySelector('.event-grid')!.getBoundingClientRect();
-      const inputs = Array.from(document.querySelectorAll('.page-filter-rail input, .page-filter-rail select'))
-        .map((el) => el.getBoundingClientRect());
-      return { left: rail.right <= cards.left, vertical: inputs.every((rect, i) => i === 0 || rect.top >= inputs[i - 1].bottom) };
+      const inputs = Array.from(
+        document.querySelectorAll('.page-filter-rail input, .page-filter-rail select'),
+      ).map((el) => el.getBoundingClientRect());
+      return {
+        left: rail.right <= cards.left,
+        vertical: inputs.every((rect, i) => i === 0 || rect.top >= inputs[i - 1].bottom),
+      };
     });
     assert.ok(placement.left && placement.vertical, JSON.stringify(placement));
-    await p.screenshot({ path: output + '/' + (common ? 'participante' : staff ? label.startsWith('Marina') ? 'grgd' : 'admin' : 'gestor') + '-agenda-desktop.png', fullPage: true });
+    await p.screenshot({
+      path:
+        output +
+        '/' +
+        (common
+          ? 'participante'
+          : staff
+            ? label.startsWith('Marina')
+              ? 'grgd'
+              : 'admin'
+            : 'gestor') +
+        '-agenda-desktop.png',
+      fullPage: true,
+    });
 
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     console.log('PASSOU agenda:', label);
 
+    if (label === 'Rafael — gestor Aurora') {
+      const membership = randomUUID();
+      await pools.owner.query(
+        "INSERT INTO memberships(id,person_id,organization_id,role,status,approved_by) VALUES($1,$2,$3,'manager','active',$4)",
+        [membership, ids.managerA, ids.horizonte, ids.admin],
+      );
+      await p.reload();
+      await p.getByLabel('Alterar acesso', { exact: true }).click();
+      await p.getByLabel('Alterar vínculo institucional', { exact: true }).selectOption(membership);
+      await p.waitForFunction(
+        async (id: string) =>
+          (await (await fetch('/api/session')).json()).activeMembershipId === id,
+        membership,
+      );
+      await p.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+      assert.equal(
+        await p
+          .locator('.development-banner, .breadcrumb, .context-line, .section-heading p')
+          .count(),
+        0,
+      );
+    }
     await context.close();
   }
   assert.deepEqual(jsErrors, []);

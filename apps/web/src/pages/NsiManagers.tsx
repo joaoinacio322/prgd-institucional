@@ -90,7 +90,6 @@ export default function NsiManagers({
         <div>
           <span className="eyebrow">PAINEL GERENCIAL</span>
           <h1>Gestores de NSI</h1>
-          <p>Consulte titulares e substitutos. As trocas de perfil ficam em Contas de acesso.</p>
         </div>
         {role === 'admin' ? (
           <button

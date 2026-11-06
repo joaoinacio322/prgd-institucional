@@ -73,3 +73,10 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - João testou a versão `9ac7cec` e pediu concentrar os novos controles na coluna vertical esquerda. Período, inscrições e ordenação foram movidos para o painel de filtros junto da busca, nas agendas de participante e gestão; a faixa superior foi removida.
 - Build/tipos aprovados e teste específico `tests/browser-agenda.mts` aprovado no Chromium para administração, GRGD, gestor e pessoa sem vínculo. Verificados filtros, ordenação, ausência de transbordamento em celular/desktop e posição vertical à esquerda no desktop. Não houve alteração na API/banco; a suíte PostgreSQL não foi repetida neste ajuste visual. O novo CI permanece pendente de conferência.
 - Estado: Em revisão, aguardando João atualizar e conferir a disposição. GitLab não alterado; L1 continua ativo e L2 não foi iniciado.
+
+### Simplificação dos cabeçalhos — 06/11/2026 (L1 / PR #44)
+
+- **Retorno:** João aprovou a posição dos filtros em `7012647` e pediu remover, de todas as páginas/perfis, o aviso de desenvolvimento, o caminho de navegação e a linha do órgão. Pediu também retirar os textos explicativos abaixo dos títulos, como em Contas de acesso.
+- **Implementação:** remoção no layout compartilhado, aviso demonstrativo do login e subtítulos das páginas de gestão/participação. A troca de vínculo foi preservada na engrenagem da conta, exibida somente para quem possui múltiplos vínculos. Nenhuma mudança na API, no banco ou nas regras de autorização.
+- **Verificações:** build/tipos aprovados; regressão completa `npm run test:browser` aprovada no Chromium, sem erros JavaScript. A suíte da agenda conferiu os quatro perfis, ausência das faixas/subtítulos, filtros laterais, celular/desktop e troca de vínculo pela engrenagem. PostgreSQL nativo não repetido neste ajuste visual; o CI da nova versão ainda depende de conferência.
+- **Estado:** Em revisão, aguardando o novo aceite local. GitLab não alterado; L1 permanece ativo.

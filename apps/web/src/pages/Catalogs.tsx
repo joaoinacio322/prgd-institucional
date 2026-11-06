@@ -60,7 +60,6 @@ export default function Catalogs({ kind, ctx }: { kind: 'orgaos' | 'setores'; ct
         <div>
           <span className="eyebrow">CADASTROS INSTITUCIONAIS</span>
           <h1>{kind === 'orgaos' ? 'Órgãos' : 'Setores'}</h1>
-          <p>Organize as informações institucionais usadas nos vínculos e eventos.</p>
         </div>
         {ctx.role !== 'manager' && (
           <button

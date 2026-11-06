@@ -56,7 +56,6 @@ export default function Registrations({ ctx }: { ctx: Context }) {
         <div>
           <span className="eyebrow">PARTICIPAÇÃO DOS ÓRGÃOS</span>
           <h1>Inscrições</h1>
-          <p>Consulte participantes por evento e acompanhe as confirmações.</p>
         </div>
         {true && (
           <button

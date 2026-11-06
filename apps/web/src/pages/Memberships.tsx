@@ -209,7 +209,6 @@ export default function Memberships({
         <div>
           <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
           <h1>Vínculos e permissões</h1>
-          <p>Confira quem pode acessar, qual é a abrangência e até quando a permissão vale.</p>
         </div>
         <button className="primary" onClick={open}>
           <Plus size={17} />

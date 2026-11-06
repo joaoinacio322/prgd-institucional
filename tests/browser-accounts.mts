@@ -580,7 +580,7 @@ try {
   await page.getByRole('button', { name: 'Gerenciar vínculos e permissões' }).click();
   await page.getByRole('heading', { name: 'Vínculos e permissões', exact: true }).waitFor();
   assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
-  assert.match(await page.getByLabel('Localização atual').innerText(), /Acessos e segurança/);
+  assert.equal(await page.getByLabel('Localização atual').count(), 0);
   await page.getByRole('button', { name: 'Aprovar vínculo', exact: true }).click();
   dialog = page.getByRole('dialog');
   await dialog
@@ -1302,7 +1302,7 @@ try {
       .getAttribute('aria-current'),
     'page',
   );
-  assert.match(await page.getByLabel('Localização atual').innerText(), /Órgãos/);
+  assert.equal(await page.getByLabel('Localização atual').count(), 0);
   await page.getByLabel('Filtrar setores por órgão').selectOption(ids.aurora);
   await page.getByRole('button', { name: 'Novo setor', exact: true }).click();
   let sectorDialog = page.getByRole('dialog');
@@ -2228,10 +2228,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   // A sessão administrativa deve continuar válida após a transferência para a ATI.
   await page.goto(base);
-  await page
-    .locator('.context-line')
-    .getByText('Agência Estadual de Tecnologia da Informação', { exact: true })
-    .waitFor();
+  assert.equal(await page.locator('.context-line, .development-banner').count(), 0);
   await page.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
   await navigateOrganization(page, 'Cadastro de órgãos');
   await page.getByLabel('Buscar cadastros').fill('fictício');

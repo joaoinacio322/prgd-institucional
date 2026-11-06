@@ -75,10 +75,6 @@ export default function Sessions({
           <div>
             <span className="eyebrow">SEU ACESSO</span>
             <h1>Minhas sessões</h1>
-            <p>
-              Confira as entradas registradas no PRGD e encerre as que não precisam continuar
-              abertas.
-            </p>
           </div>
         </div>
       )}
