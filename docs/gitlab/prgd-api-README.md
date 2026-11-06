@@ -37,3 +37,13 @@ Antes de ativar uma versão com mudanças de banco, execute backup e migrações
 O projeto foi extraído de [prgd-institucional no GitHub](https://github.com/joaoinacio322/prgd-institucional) no commit `6a161db`. Os lotes são desenvolvidos e testados no projeto integrado; as alterações de API e banco são levadas para cá após aprovação. **Não há sincronização automática.** Quando o lote também alterar a interface, atualize `prgd-web`, confira as duas pipelines e teste a integração local.
 
 A cada entrega que alterar este projeto, atualize este README com o que mudou, como conferir e as dependências com os outros projetos. Registre o SHA e o resultado da pipeline no acompanhamento do MVP.
+
+## Entrega L1 — agenda e clareza por perfil (06/11/2026)
+
+Base aprovada no GitHub: `1aa10605d5f5d2acb15aaf6ee7c7aefd5a3275a5` (PR #44). [Build, integração PostgreSQL e navegador aprovados](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42238815530). O envio deste modelo de README não comprova atualização do projeto: registrar o commit e a pipeline reais no acompanhamento após a entrega.
+
+As listas autenticadas de eventos aceitam filtros combinados `period=all|upcoming`, `registration=all|open` e `sort=soonest|latest|title`, aplicados antes da paginação, com desempate por ID. A autorização por perfil/órgão/setor continua aplicada e os parâmetros inválidos são recusados.
+
+Esta entrega também exige a migração 020 para capacidade global opcional e conclusão da liberação pelo gestor. Use a web correspondente. Confira banco descartável PostgreSQL 18, filtros com paginação, prazo, vagas, capacidade sem limite e negativa de acesso por outro escopo. A base integrada aprovou 276 testes; um resultado novo no GitLab precisa ser executado e registrado, sem presumir equivalência de pipelines.
+
+Não transferir a branch `render/homologacao`, `scripts/render-start.ts`, credenciais ou `.env`. Preserve a configuração e a pipeline institucionais existentes; o envio não instala imagens nas VMs.
