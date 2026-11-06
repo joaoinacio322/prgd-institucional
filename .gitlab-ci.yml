@@ -1,19 +1,40 @@
-stages:
-  - verificar
+variables:
+  CI_REGISTRY_IMAGE: "$CI_REGISTRY/$CI_PROJECT_NAMESPACE/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME"
+  GIT_DEPTH: "0"
+  BUILDKITD_FLAGS: "--oci-worker-no-process-sandbox"
+  CACHE_REF: "$CI_REGISTRY/$CI_PROJECT_NAMESPACE/$CI_PROJECT_NAME/cache"
 
-verificar:
-  stage: verificar
-  image: node:24-bookworm
-  services:
-    - name: postgres:18
-      alias: postgres
-  variables:
-    POSTGRES_DB: prgd_test
-    POSTGRES_USER: postgres
-    # Senha apenas do serviço descartável de CI, sem acesso a ambientes institucionais.
-    POSTGRES_PASSWORD: somente-ci-descartavel
-    DATABASE_URL: postgresql://postgres:somente-ci-descartavel@postgres:5432/prgd_test
+stages:
+  - build-image
+
+# Build and push Docker image (BuildKit Rootless)
+build-image:
+  stage: build-image
+  tags:
+    - runner-buildkit-rootless
+  image:
+    name: moby/buildkit:rootless
+    entrypoint: [""]
+  before_script:
+    - export HOME=/home/user
+    - mkdir -p "$HOME/.docker"
+    - |
+      GITLAB_AUTH=$(printf "%s:%s" "gitlab-ci-token" "$CI_JOB_TOKEN" | base64 | tr -d '\n')
+      echo "{\"auths\":{\"$CI_REGISTRY\":{\"auth\":\"$GITLAB_AUTH\"}}}" > "$HOME/.docker/config.json"
   script:
-    - npm ci --include=dev
-    - npm run build
-    - npm run test:postgres
+    - echo "Construindo a imagem do sistema"
+    - |
+      START=$(date +%s)
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context=. \
+        --local dockerfile=. \
+        --import-cache type=registry,ref=$CACHE_REF \
+        --export-cache type=registry,ref=$CACHE_REF,mode=max \
+        --output "type=image,\"name=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA,$CI_REGISTRY_IMAGE:latest\",push=true"
+      END=$(date +%s)
+      echo ">> DURACAO DO BUILD: $((END-START)) segundos"
+  only:
+    - main
+    - homolog
+    - develop

@@ -4,7 +4,7 @@ import { api, ApiError } from '../api';
 import type { Context, Organization, Sector, Session } from '../types';
 import {
   Form,
-  Modal,
+  ProtectedModal,
   ErrorNotice,
   Success,
   formatDate,
@@ -90,7 +90,6 @@ export default function NsiManagers({
         <div>
           <span className="eyebrow">PAINEL GERENCIAL</span>
           <h1>Gestores de NSI</h1>
-          <p>Consulte titulares e substitutos. As trocas de perfil ficam em Contas de acesso.</p>
         </div>
         {role === 'admin' ? (
           <button
@@ -174,7 +173,11 @@ export default function NsiManagers({
         )}
       </div>
       {open && (
-        <Modal title="Conceder acesso de gestor de NSI" onClose={() => !busy && setOpen(false)}>
+        <ProtectedModal
+          title="Conceder acesso de gestor de NSI"
+          busy={busy}
+          onClose={() => setOpen(false)}
+        >
           <ErrorNotice message={error} />
           <Reauthentication authMode={authMode} needed={reauth} />
           {!review ? (
@@ -257,7 +260,7 @@ export default function NsiManagers({
               </button>
             </>
           )}
-        </Modal>
+        </ProtectedModal>
       )}
     </>
   );

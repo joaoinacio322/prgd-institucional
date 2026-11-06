@@ -88,6 +88,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/prgd-browser" --no-save --package-lock=false playwright@1.64.1
           node "$RUNNER_TEMP/prgd-browser/node_modules/playwright/cli.js" install chromium --only-shell
       - name: Iniciar identidade e PostgreSQL isolados
+        env:
+          PRGD_CONTAINER_CLI: docker
         run: npm run identity:start
       - name: Testar senha e Authenticator reais
         env:
@@ -95,4 +97,6 @@ jobs:
         run: npm run test:identity
       - name: Parar piloto
         if: always()
+        env:
+          PRGD_CONTAINER_CLI: docker
         run: npm run identity:stop

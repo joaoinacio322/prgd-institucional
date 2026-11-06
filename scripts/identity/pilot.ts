@@ -30,12 +30,17 @@ if (command === 'app') {
     '-f',
     'deploy/identity/compose.yaml',
   ];
-  const result = spawnSync('docker', [...args, ...(command === 'stop' ? ['down'] : ['up', '-d'])], {
+  // Nos computadores institucionais, usar Podman. O CI hospedado no GitHub pode
+  // selecionar explicitamente a CLI que já existe no seu runner descartável.
+  const containerCli = process.env.PRGD_CONTAINER_CLI || 'podman';
+  if (!['podman', 'docker'].includes(containerCli)) throw Error('CLI de contêiner inválida.');
+  const result = spawnSync(containerCli, [...args, ...(command === 'stop' ? ['down'] : ['up', '-d'])], {
     stdio: 'inherit',
   });
   if (result.error)
-    throw Error('Abra o Docker Desktop e tente novamente. Consulte docs/piloto-authenticator.md.');
-  if (result.status !== 0) throw Error('Docker não concluiu a operação. Confira a mensagem acima.');
+    throw Error(`Configure ${containerCli} e o provedor Compose. Consulte docs/piloto-authenticator.md.`);
+  if (result.status !== 0)
+    throw Error(`${containerCli} não concluiu a operação. Confira a mensagem acima.`);
   if (command === 'stop') console.log('Piloto parado. Cadastros e Authenticator preservados.');
   else {
     const services = parseEnv(await readFile(directory + '/services.env', 'utf8'));

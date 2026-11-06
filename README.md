@@ -6,13 +6,28 @@ Sistema em desenvolvimento para a ATI/PE, sob responsabilidade da **equipe GRGD*
 
 O gestor entra com sua identidade institucional, usa um vínculo aprovado com o órgão e inscreve colaboradores nos eventos. Cadastrar um colaborador **não** cria acesso ao sistema. A equipe GRGD acompanha os eventos e as inscrições.
 
-## Migração para o repositório institucional da GRGD
+## Repositórios e rotina de desenvolvimento
 
-Em **27 de outubro de 2026**, o repositório foi migrado do espaço privado de **João Inácio no GitHub** para o **GitLab institucional de Pernambuco, no grupo GRGD**, preservando o código e seu histórico.
+Para as próximas entregas, consulte o [mapa do primeiro MVP](docs/mvp-plano.md) e o [acompanhamento verificável dos lotes](docs/mvp-acompanhamento.md). O plano distingue código existente, testes, aceite funcional e implantação institucional.
 
-**Repositório institucional privado:** [GRGD / prgd-institucional](https://gitlab.pe.gov.br/grgd/prgd-institucional).
+Este repositório privado no GitHub reúne web, API, banco, testes integrados e documentação para desenvolver e validar cada lote. A equipe responsável é a **GRGD**. Em novembro de 2026, a entrega institucional passou a ser organizada em projetos privados no GitLab da ATI:
 
-Essa transferência é o primeiro passo para levar o sistema à infraestrutura interna da ATI/PE. A importação do repositório não transfere o banco de dados nem representa a implantação nas VMs. A configuração do ambiente de homologação, do PostgreSQL, do HTTPS e do provedor OIDC integrado ao LDAP continua como próxima etapa, sujeita à configuração e homologação institucional.
+| Projeto | Conteúdo e finalidade |
+| --- | --- |
+| [prgd-web](https://gitlab.pe.gov.br/ati/grgd-dpg/prgd/prgd-web) | React/Vite, interface e imagem web. |
+| [prgd-api](https://gitlab.pe.gov.br/ati/grgd-dpg/prgd/prgd-api) | Fastify, regras, migrações PostgreSQL e imagem da API. |
+| prgd-nginx | Projeto já criado para o proxy; aguarda o template da equipe DevOps e a definição de como receberá os arquivos da interface. |
+| [prgd-institucional antigo](https://gitlab.pe.gov.br/ati/grgd-dpg/prgd/prgd-institucional) | Registro histórico da importação anterior; não é destino dos novos lotes. |
+
+O trabalho começa aqui: implementar o lote, executar os testes e validar localmente. Depois de integrar a alteração à `main` do GitHub, transportar as mudanças correspondentes aos projetos `prgd-web` e `prgd-api`, testar as duas partes juntas e conferir as pipelines de ambos. A configuração do Nginx será entregue em seu projeto quando o template estiver definido. **A sincronização entre os repositórios não é automática.** Não copie `.env`, credenciais, dados locais nem configurações exclusivas do Render para o GitLab.
+
+Para cada nova entrega: concluir e testar o lote neste GitHub; atualizar somente as partes afetadas nos projetos web e API do GitLab; conferir os builds e os testes de integração; registrar qual versão de cada projeto forma o mesmo lote. O projeto `prgd-nginx` receberá configuração própria depois do template, com as rotas, portas e o destino dos arquivos estáticos definidos com DevOps. Não copiar o Nginx atual do web às cegas, pois ele ainda entrega a interface.
+
+O modelo com Podman na VM e Nginx separado foi discutido com DevOps, mas ainda depende da escolha institucional, do template e da liberação das VMs. Os `Dockerfile` continuam necessários para construir as imagens nas pipelines; Docker Desktop não é o runtime previsto nos computadores institucionais.
+
+O Render usa a branch exclusiva `render/homologacao`, com deploy automático desligado; sua atualização para demonstrações é deliberada. A separação de repositórios e as pipelines verdes não representam a implantação nas VMs.
+
+A configuração do ambiente de homologação, do PostgreSQL, do HTTPS e do provedor OIDC integrado ao LDAP continua como próxima etapa, sujeita à configuração e homologação institucional.
 
 Veja o [roteiro de migração ao GitLab e implantação interna](docs/migracao-gitlab.md) e os [modelos de instalação e operação nas VMs](docs/instalacao-vm.md).
 
@@ -48,27 +63,27 @@ Consulte o [registro institucional de arquitetura e infraestrutura](docs/infraes
 | Servidor            | Node.js 24 + Fastify 5     | Regras de acesso, cadastros e inscrições                           |
 | Banco               | PostgreSQL 18              | Dados persistentes, relações e transações                          |
 | Login institucional | OpenID Connect             | Conecta ao provedor interno; Authenticator e LDAP dependem da configuração homologada |
-| Instalação prevista | Duas VMs Ubuntu, 4 GB RAM cada | Aplicação/identidade e PostgreSQL separados; HTTPS, systemd e Nginx |
+| Instalação prevista | Duas VMs Ubuntu, 4 GB RAM cada | Aplicação/identidade e PostgreSQL separados; operação e proxy ainda dependem de decisão/template |
 
-É uma aplicação única com módulos separados. Não exige OpenShift nem Kubernetes. O código já está disponível no GitLab institucional da GRGD; a implantação e a operação na infraestrutura da ATI ainda estão em preparação. O modelo visual usa elementos institucionais como referência e ainda precisa de validação de marca e acessibilidade.
+O desenvolvimento permanece integrado neste repositório, com entregas web e API separadas no GitLab. Não exige OpenShift nem Kubernetes. A implantação e a operação na infraestrutura da ATI ainda estão em preparação. O modelo visual usa elementos institucionais como referência e ainda precisa de validação de marca e acessibilidade.
 
 ## Começar no computador de desenvolvimento
 
-Requisitos: Node.js 24, npm e PostgreSQL 18. O Docker é **opcional**, usado abaixo apenas para facilitar o banco local.
+Requisitos: Node.js 24, npm e PostgreSQL 18. Se quiser iniciar o banco local por contêiner, configure Podman e um provedor Compose; o PostgreSQL também pode ser instalado diretamente.
 
 ```bash
 cp .env.example .env
 # Edite a senha local no .env e na DATABASE_URL antes de continuar.
 npm ci
-docker compose up -d --wait
+podman compose up -d
 npm run db:migrate
 npm run db:seed
 npm run dev
 ```
 
-Acesse `http://localhost:5173`. Escolha uma conta fictícia na tela de entrada. Experimente primeiro o administrador e depois um gestor de cada órgão fictício. A API fica em `127.0.0.1:3000`.
+Após iniciar o banco com Podman, aguarde até ele aceitar conexões antes da migração. Acesse `http://localhost:5173`. Em desenvolvimento, `AUTH_MODE=development` permite o acesso demonstrativo local; a API fica em `127.0.0.1:3000`. Não use esse modo fora do computador de desenvolvimento.
 
-Se já houver PostgreSQL instalado, crie um banco vazio `prgd_dev`, ajuste `DATABASE_URL` e pule o comando Docker. A credencial de proprietário no exemplo é exclusivamente para o banco local. Na ATI, use os papéis separados descritos em [instalação na VM](docs/instalacao-vm.md).
+Se já houver PostgreSQL instalado, crie um banco vazio `prgd_dev`, ajuste `DATABASE_URL` e pule o comando Podman. A credencial de proprietário no exemplo é exclusivamente para o banco local. Na ATI, use os papéis separados descritos em [instalação na VM](docs/instalacao-vm.md).
 
 O modo demonstrativo exige endereço local e é recusado em produção. O servidor de produção também recusa bancos com identidades fictícias. Use bancos separados para desenvolvimento, homologação e produção.
 
@@ -83,7 +98,7 @@ O modo demonstrativo exige endereço local e é recusado em produção. O servid
 | `npm run db:seed`       | Inclui dados fictícios somente em banco local de desenvolvimento       |
 | `npm run test:wasm`     | Testa regras e permissões com PostgreSQL em WASM, sem servidor externo |
 | `npm run test:postgres` | Executa a suíte em banco PostgreSQL nativo exclusivo de testes         |
-| `npm run identity:start` | Prepara e inicia Keycloak/PostgreSQL do piloto separado; exige Docker |
+| `npm run identity:start` | Prepara e inicia Keycloak/PostgreSQL do piloto separado; exige Podman e Compose |
 | `npm run identity:app` | Abre o PRGD compilado do piloto em 127.0.0.1:3001 |
 | `npm run identity:stop` | Para o piloto preservando os dados |
 | `npm run format`        | Padroniza a formatação do código                                       |
@@ -109,7 +124,7 @@ docs/                   Arquitetura, operação e próximas entregas
 - [Controle de acesso, regras e primeiro lote](docs/controle-de-acesso.md)
 - [Contas de acesso, regras e segundo lote](docs/contas-de-acesso.md)
 - [Renovação, sessões e auditoria — três incrementos seguintes](docs/acesso-lotes-3-5.md)
-- [Piloto local de senha + Authenticator, passo a passo no Windows](docs/piloto-authenticator.md)
+- [Piloto histórico de senha + Authenticator no Windows](docs/piloto-authenticator.md)
 - [Atualizar pelo Git no Windows e aplicar a migração](docs/atualizar-windows.md)
 - [Instalação, atualização e backup na VM](docs/instalacao-vm.md)
 - [Backlog por etapas e responsabilidades](docs/backlog.md)

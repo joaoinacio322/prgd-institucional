@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import type { Context, ProfileProposal, ProfileState, Session } from '../types';
-import { ErrorNotice, Form, inputValue, Modal } from './Interface';
+import { ErrorNotice, Form, inputValue, ProtectedModal } from './Interface';
 import Reauthentication from './Reauthentication';
 import AccessProfileEditor from './AccessProfileEditor';
 import { commonProfile, CurrentPermissions } from './AccessProfiles';
@@ -94,9 +94,10 @@ export default function PermissionChangeModal({
   }
   const self = personId === ctx.personId;
   return (
-    <Modal
+    <ProtectedModal
       title={ctx.role === 'admin' ? 'Alterar perfil de acesso' : 'Solicitar alteração de perfil'}
-      onClose={() => !busy && onClose()}
+      busy={busy}
+      onClose={onClose}
     >
       <ErrorNotice message={error} />
       <Reauthentication authMode={authMode} needed={reauth} />
@@ -138,6 +139,6 @@ export default function PermissionChangeModal({
           Recarregar permissões
         </button>
       )}
-    </Modal>
+    </ProtectedModal>
   );
 }

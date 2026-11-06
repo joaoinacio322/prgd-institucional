@@ -207,6 +207,20 @@ try {
   await navigateOrganization(page, 'Cadastro de órgãos');
   await page.locator('.adaptive-workspace.with-filters').waitFor();
   await page.locator('tbody tr').first().waitFor();
+  await page.getByRole('button', { name: 'Novo órgão', exact: true }).click();
+  const organizationDialog = page.getByRole('dialog');
+  await organizationDialog.getByLabel('Nome do órgão').fill('Órgão ainda não cadastrado');
+  await page.mouse.click(4, 4);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await organizationDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+  assert.equal(
+    await organizationDialog.getByLabel('Nome do órgão').inputValue(),
+    'Órgão ainda não cadastrado',
+  );
+  await organizationDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
   const rail = page.getByLabel('Filtros da página', { exact: true });
   await rail.getByLabel('Buscar cadastros').waitFor();
   const topColors = await page.evaluate(() => ({
@@ -269,6 +283,22 @@ try {
   await page.evaluate(() => window.scrollTo(0, 0));
 
   await navigateOrganization(page, 'Colaboradores');
+  await page.getByRole('button', { name: 'Novo colaborador', exact: true }).click();
+  let protectedDialog = page.getByRole('dialog');
+  await protectedDialog.getByLabel('Nome completo', { exact: true }).fill('Cadastro interrompido');
+  await page.mouse.click(4, 4);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+  assert.equal(
+    await protectedDialog.getByLabel('Nome completo', { exact: true }).inputValue(),
+    'Cadastro interrompido',
+  );
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+
   let anaRow = page.locator('tbody tr').filter({ hasText: 'Ana Martins' });
   await anaRow.getByRole('button', { name: 'Definir cargo' }).click();
   let audienceDialog = page.getByRole('dialog');
@@ -276,6 +306,146 @@ try {
   await audienceDialog.getByRole('button', { name: 'Salvar', exact: true }).click();
   await anaRow.getByText('Analista de TIC', { exact: true }).waitFor();
   await navigateEvents(page);
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  let draftDialog = page.getByRole('dialog');
+  await draftDialog.getByLabel('Título', { exact: true }).fill('Rascunho incompleto para QA');
+  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('Rascunho incompleto para QA')
+    .waitFor();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Editar rascunho' })
+    .click();
+  draftDialog = page.getByRole('dialog');
+  assert.equal(
+    await draftDialog.getByLabel('Título', { exact: true }).inputValue(),
+    'Rascunho incompleto para QA',
+  );
+  await draftDialog.getByLabel('Título', { exact: true }).fill('Rascunho atualizado para QA');
+  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('Rascunho atualizado para QA')
+    .waitFor();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Excluir rascunho' })
+    .click();
+  let deletion = page.getByRole('dialog', { name: 'Excluir rascunho?' });
+  await deletion.getByRole('button', { name: 'Cancelar' }).click();
+  assert.equal(await page.getByText('Rascunho atualizado para QA').count(), 1);
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Excluir rascunho' })
+    .click();
+  deletion = page.getByRole('dialog', { name: 'Excluir rascunho?' });
+  await deletion.getByRole('button', { name: 'Sim, excluir rascunho' }).click();
+  await page.getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('Rascunho atualizado para QA', { exact: true })
+    .waitFor({ state: 'hidden' });
+  // Título e descrição curtos continuam obrigatórios, mas podem ser publicados após o rascunho.
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  draftDialog = page.getByRole('dialog');
+  await draftDialog.getByLabel('Título', { exact: true }).fill('L02');
+  await draftDialog.getByLabel('Descrição', { exact: true }).fill('TESTE L02');
+  const draftDate = (days: number) =>
+    new Date(Date.now() + days * 86400000).toISOString().slice(0, 16);
+  await draftDialog.getByLabel('Início do evento', { exact: true }).fill(draftDate(10));
+  await draftDialog.getByLabel('Término do evento', { exact: true }).fill(draftDate(11));
+  await draftDialog.getByLabel('Abertura das inscrições', { exact: true }).fill(draftDate(-1));
+  await draftDialog.getByLabel('Encerramento das inscrições', { exact: true }).fill(draftDate(9));
+  await draftDialog.getByLabel('Local ou modalidade', { exact: true }).fill('Auditório fictício');
+  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('L02', { exact: true })
+    .waitFor();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Editar rascunho' })
+    .click();
+  draftDialog = page.getByRole('dialog');
+  const publicationResponse = page
+    .waitForResponse(
+      (response: any) =>
+        response.url().includes('/api/eventos/rascunhos/') &&
+        response.url().endsWith('/publicar') &&
+        response.request().method() === 'POST',
+      { timeout: 10000 },
+    )
+    .catch(() => null);
+  await draftDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
+  const shortPublish = await publicationResponse;
+  if (!shortPublish)
+    throw new Error('A publicação não enviou requisição: ' + (await draftDialog.innerText()));
+  assert.equal(shortPublish.status(), 200, await shortPublish.text());
+  await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
+  const shortEvent = page.locator('.event-card').filter({ hasText: 'L02' });
+  const listResponse = await page.request.get(base + '/api/eventos?limit=50&publication=all&q=');
+  assert.equal(listResponse.status(), 200, await listResponse.text());
+  assert.ok((await listResponse.json()).items.some((e: any) => e.title === 'L02'),
+    'Evento publicado ausente da API: ' + (await listResponse.text()));
+  try {
+    await shortEvent.getByText('TESTE L02', { exact: true }).waitFor({ timeout: 5000 });
+  } catch {
+    throw new Error('Evento publicado ausente na tela. Erros JS: ' +
+      JSON.stringify(jsErrors) + '; DOM: ' + (await page.locator('.event-grid').innerText()) +
+      '; mensagens: ' + (await page.locator('[role="alert"]').allTextContents()));
+  }
+  // Isola o cenário: o evento criado aqui não pode interferir na agenda vazia verificada depois.
+  const shortCleanup = await pools.owner.query(
+    "UPDATE events SET status='cancelled',registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE title=$1 AND description=$2 RETURNING id",
+    ['L02', 'TESTE L02'],
+  );
+  assert.equal(shortCleanup.rowCount, 1);
+
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  draftDialog = page.getByRole('dialog');
+  await draftDialog.getByLabel('Título', { exact: true }).fill('Cotas em rascunho para QA');
+  await draftDialog.getByRole('checkbox', { name: /Limitar vagas por órgão/ }).check();
+  assert.equal(await draftDialog.getByLabel('Público', { exact: true }).inputValue(), 'restricted');
+  await draftDialog.getByLabel('Buscar órgãos do público').fill('AURORA');
+  await draftDialog.getByRole('checkbox', { name: /AURORA.*Órgão Aurora/ }).check();
+  await draftDialog.getByLabel('Vagas para AURORA').fill('2');
+  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('Cotas em rascunho para QA')
+    .waitFor();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Editar rascunho' })
+    .click();
+  draftDialog = page.getByRole('dialog');
+  assert.equal(await draftDialog.getByLabel('Vagas para AURORA').inputValue(), '2');
+  await draftDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Excluir rascunho' })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Excluir rascunho?' })
+    .getByRole('button', { name: 'Sim, excluir rascunho' })
+    .click();
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  protectedDialog = page.getByRole('dialog');
+  await protectedDialog.getByLabel('Título', { exact: true }).fill('Evento interrompido');
+  await page.mouse.click(4, 4);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+  assert.equal(
+    await protectedDialog.getByLabel('Título', { exact: true }).inputValue(),
+    'Evento interrompido',
+  );
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Fechar', exact: true }).click();
+  assert.equal(await page.getByRole('dialog').count(), 0);
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   audienceDialog = page.getByRole('dialog');
   await audienceDialog
@@ -307,8 +477,8 @@ try {
     .getByLabel('Cargos elegíveis (opcional)', { exact: true })
     .fill('Analista de TIC');
   await audienceDialog.screenshot({ path: output + '/publico-evento-restrito.png' });
-  await audienceDialog.getByRole('button', { name: 'Criar evento', exact: true }).click();
-  await page.getByText('Evento criado.', { exact: true }).waitFor();
+  await audienceDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
+  await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
   const restrictedCard = page
     .locator('.event-card')
     .filter({ hasText: 'Oficina restrita por setor e cargo' });
@@ -332,6 +502,20 @@ try {
   await rows(6);
   const own = page.locator('tbody tr').filter({ hasText: 'Administração PRGD' });
   assert.equal(await own.getByRole('button', { name: 'Bloquear', exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Nova conta', exact: true }).click();
+  protectedDialog = page.getByRole('dialog');
+  await protectedDialog.getByLabel('Nome completo', { exact: true }).fill('Conta interrompida');
+  await page.mouse.click(4, 4);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+  assert.equal(
+    await protectedDialog.getByLabel('Nome completo', { exact: true }).inputValue(),
+    'Conta interrompida',
+  );
+  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
   await page.getByRole('button', { name: 'Nova conta', exact: true }).click();
   let dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nome completo').fill('Operador piloto fictício');
@@ -396,7 +580,24 @@ try {
   await page.getByRole('button', { name: 'Gerenciar vínculos e permissões' }).click();
   await page.getByRole('heading', { name: 'Vínculos e permissões', exact: true }).waitFor();
   assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
-  assert.match(await page.getByLabel('Localização atual').innerText(), /Acessos e segurança/);
+  assert.equal(await page.getByLabel('Localização atual').count(), 0);
+  await page.getByRole('button', { name: 'Aprovar vínculo', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog
+    .getByLabel('Selecionar pessoa com identidade de login', { exact: true })
+    .selectOption({ label: 'Operador piloto fictício' });
+  await page.mouse.click(4, 4);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+  assert.ok(
+    await dialog
+      .getByLabel('Selecionar pessoa com identidade de login', { exact: true })
+      .inputValue(),
+  );
+  await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
   await page.getByRole('button', { name: 'Aprovar vínculo', exact: true }).click();
   dialog = page.getByRole('dialog');
   await dialog
@@ -457,8 +658,8 @@ try {
   await page.screenshot({ path: output + '/bloqueio.png', fullPage: true });
   await dialog.getByRole('button', { name: 'Confirmar bloqueio' }).click();
   await page.getByText('Conta bloqueada. As sessões foram encerradas;', { exact: false }).waitFor();
-  // A próxima operação real recolhe a sessão no servidor e remove a tela antiga.
-  await navigateOrganization(operatorPage, 'Colaboradores');
+  // Ao recarregar, a sessão revogada é conferida novamente pelo servidor.
+  await operatorPage.reload();
   await operatorPage.getByRole('button', { name: 'Entrar no ambiente de testes' }).waitFor();
   assert.equal(
     await operatorPage
@@ -1101,7 +1302,7 @@ try {
       .getAttribute('aria-current'),
     'page',
   );
-  assert.match(await page.getByLabel('Localização atual').innerText(), /Órgãos/);
+  assert.equal(await page.getByLabel('Localização atual').count(), 0);
   await page.getByLabel('Filtrar setores por órgão').selectOption(ids.aurora);
   await page.getByRole('button', { name: 'Novo setor', exact: true }).click();
   let sectorDialog = page.getByRole('dialog');
@@ -1516,9 +1717,12 @@ try {
   await eventEditor.getByRole('button', { name: 'Criar evento', exact: true }).click();
   await eventEditor.waitFor({ state: 'hidden' });
   const profileEvent = (
-    await pools.owner.query('SELECT id,version FROM events WHERE title=$1', [profileEventTitle])
+    await pools.owner.query('SELECT id,version,status FROM events WHERE title=$1', [
+      profileEventTitle,
+    ])
   ).rows[0];
   assert.equal(profileEvent.version, 1);
+  assert.equal(profileEvent.status, 'draft');
   let profileSectors = (
     await pools.owner.query(
       'SELECT organization_id,sector_id FROM event_sectors WHERE event_id=$1',
@@ -1528,6 +1732,22 @@ try {
   assert.equal(profileSectors.length, 2);
   assert.ok(
     profileSectors.some((r: any) => r.organization_id === ids.aurora && r.sector_id === one[0].id),
+  );
+  const unpublishedCard = page.locator('.event-card').filter({ hasText: profileEventTitle });
+  await unpublishedCard.getByText('Não publicado', { exact: true }).first().waitFor();
+  await unpublishedCard.getByRole('button', { name: 'Editar evento', exact: true }).click();
+  eventEditor = page.getByRole('dialog');
+  await eventEditor.getByRole('button', { name: 'Publicar evento', exact: true }).click();
+  await eventEditor.waitFor({ state: 'hidden' });
+  assert.equal(
+    (await pools.owner.query('SELECT status,version FROM events WHERE id=$1', [profileEvent.id]))
+      .rows[0].status,
+    'open',
+  );
+  assert.equal(
+    (await pools.owner.query('SELECT version FROM events WHERE id=$1', [profileEvent.id])).rows[0]
+      .version,
+    2,
   );
   await page
     .locator('.event-card')
@@ -1556,7 +1776,7 @@ try {
   assert.equal(
     (await pools.owner.query('SELECT version FROM events WHERE id=$1', [profileEvent.id])).rows[0]
       .version,
-    2,
+    3,
   );
   const attendeeId = randomUUID(),
     attendeeName = 'NSI participante do evento QA';
@@ -1588,6 +1808,13 @@ try {
     await enter(attendeePage, attendeeName);
     await attendeePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
     await navigateEvents(attendeePage);
+    await attendeePage.locator('.event-card').first().waitFor();
+    assert.equal(await attendeePage.locator('.event-audience-label').count(), 0);
+    assert.equal(await attendeePage.getByText('Agendado', { exact: true }).count(), 0);
+    await attendeePage.getByLabel('Inscrições', { exact: true }).selectOption('open');
+    await attendeePage.getByLabel('Período', { exact: true }).selectOption('upcoming');
+    await attendeePage.getByLabel('Ordenar por', { exact: true }).selectOption('title');
+
     await attendeePage
       .locator('.event-card')
       .filter({ hasText: 'Encontro NSI revisado QA' })
@@ -1696,6 +1923,7 @@ try {
     );
 
     await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
     await attendeePage.getByRole('button', { name: 'Atualizar presença', exact: true }).click();
     await attendeePage.getByRole('button', { name: 'Confirmar presença', exact: true }).click();
     await attendeePage
@@ -1769,6 +1997,8 @@ try {
       .click();
     await presenceManager.getByText('Período de presença encerrado.', { exact: false }).waitFor();
     await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
+    if (await page.getByRole('alertdialog').count())
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
     await navigateEvents(page, 'Inscrições');
     await navigateEvents(page, 'Relatórios');
     await page.getByRole('region', { name: 'Participação por evento', exact: true }).waitFor();
@@ -1885,6 +2115,7 @@ try {
   );
   assert.match(publicPinResult.code, /^\d{6}$/);
   await publicManager.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
   const publicPresenceContext = await browser.newContext({
     timezoneId: 'UTC',
     viewport: { width: 390, height: 844 },
@@ -1980,19 +2211,24 @@ try {
   await navigateEvents(page);
   const eventFilters = page.getByLabel('Filtros da página', { exact: true });
   await eventFilters.getByLabel('Buscar evento', { exact: true }).fill('Evento inexistente QA');
-  await page.getByText('Nenhum evento disponível no seu escopo.', { exact: true }).waitFor();
+  await page
+    .getByText('Nenhum evento encontrado com esses filtros no seu escopo.', { exact: true })
+    .waitFor();
   await eventFilters.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
   await page.locator('.event-card').first().waitFor();
+  assert.ok((await page.locator('.event-audience-label').count()) > 0);
+  await page.getByLabel('Inscrições', { exact: true }).selectOption('open');
+  await page.getByLabel('Período', { exact: true }).selectOption('upcoming');
+  await page.getByLabel('Ordenar por', { exact: true }).selectOption('title');
+  await page.locator('.event-card').first().waitFor();
+  await page.screenshot({ path: output + '/agenda-filtros-admin.png', fullPage: true });
   await pools.owner.query(
     await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
   // A sessão administrativa deve continuar válida após a transferência para a ATI.
   await page.goto(base);
-  await page
-    .locator('.context-line')
-    .getByText('Agência Estadual de Tecnologia da Informação', { exact: true })
-    .waitFor();
+  assert.equal(await page.locator('.context-line, .development-banner').count(), 0);
   await page.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
   await navigateOrganization(page, 'Cadastro de órgãos');
   await page.getByLabel('Buscar cadastros').fill('fictício');

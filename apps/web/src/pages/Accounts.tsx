@@ -197,10 +197,6 @@ export default function Accounts({
         <div>
           <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
           <h1>Contas de acesso</h1>
-          <p>
-            Consulte as contas e altere o perfil de acesso. As propostas da GRGD são revisadas pelo
-            administrador PRGD.
-          </p>
         </div>
         {ctx.role === 'admin' && authMode !== 'google' && (
           <button

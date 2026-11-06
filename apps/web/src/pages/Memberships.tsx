@@ -5,6 +5,7 @@ import { api, ApiError } from '../api';
 import type { Grant, EffectiveStatus, Organization, Sector, Membership, Session } from '../types';
 import {
   Modal,
+  ProtectedModal,
   Form,
   inputValue,
   ErrorNotice,
@@ -208,7 +209,6 @@ export default function Memberships({
         <div>
           <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
           <h1>Vínculos e permissões</h1>
-          <p>Confira quem pode acessar, qual é a abrangência e até quando a permissão vale.</p>
         </div>
         <button className="primary" onClick={open}>
           <Plus size={17} />
@@ -414,11 +414,10 @@ export default function Memberships({
         </Modal>
       )}
       {modal && (
-        <Modal
+        <ProtectedModal
           title={draft ? 'Confirmar concessão de acesso' : 'Aprovar vínculo'}
-          onClose={() => {
-            if (!busy) setModal(false);
-          }}
+          busy={busy}
+          onClose={() => setModal(false)}
         >
           {notice}
           {draft ? (
@@ -531,7 +530,7 @@ export default function Memberships({
               </p>
             </Form>
           )}
-        </Modal>
+        </ProtectedModal>
       )}
       {revoke && (
         <Modal

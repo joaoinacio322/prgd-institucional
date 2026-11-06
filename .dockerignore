@@ -1,0 +1,16 @@
+.git
+.github
+.local
+.env*
+**/.env*
+node_modules
+dist
+apps/web/dist
+coverage
+outputs
+*.log
+*.tsbuildinfo
+docs
+deploy
+compose.yaml
+README.md

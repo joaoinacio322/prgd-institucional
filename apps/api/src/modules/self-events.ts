@@ -1,3 +1,4 @@
+import { agendaFields, agendaWhere, agendaOrder } from './event-agenda.js';
 import { eventForAccess } from './event-presentation.js';
 import { eventEndSql, eventUpcomingSql, ownEvent } from './event-visibility.js';
 import { eventLifecycle } from './event-lifecycle.js';
@@ -13,7 +14,7 @@ import {
   membershipsFor,
   type AccessContext,
 } from '../auth/access.js';
-import { candidateEligible, lockParticipantAccess, managerAudience } from './event-audience.js';
+import { candidateEligible, lockParticipantAccess, managerAudience, participantAudience, releasedAudience } from './event-audience.js';
 import { current } from './catalogs.js';
 import { signedIn } from '../auth/signed-in.js';
 import { SESSION_COOKIE } from '../auth/session.js';
@@ -22,17 +23,61 @@ import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
 import { pagination, page } from './catalogs.js';
 
-// Área comum lista somente eventos públicos, mesmo que exista cadastro em um órgão.
+// A liberação do órgão só vale para pessoas elegíveis no vínculo profissional ativo.
+function releasedForPerson(person: string) {
+  return `EXISTS(SELECT 1 FROM professional_profiles pp
+    JOIN organizations o ON o.id=pp.organization_id AND o.active
+    JOIN sectors s ON s.id=pp.sector_id AND s.active
+    LEFT JOIN LATERAL (
+      SELECT job_title,affiliation_verified FROM participants pt
+      WHERE pt.person_id=pp.person_id AND pt.organization_id=pp.organization_id
+        AND pt.sector_id=pp.sector_id AND pt.active
+      ORDER BY pt.affiliation_verified DESC,pt.id LIMIT 1
+    ) pt ON true
+    JOIN LATERAL (
+      SELECT pp.person_id,pp.organization_id,pp.sector_id,
+        coalesce(pt.job_title,'') AS job_title,
+        coalesce(pt.affiliation_verified,false) AS affiliation_verified
+    ) t ON true
+    WHERE pp.person_id=${person} AND ${releasedAudience('t.organization_id','t.sector_id')}
+      AND ${participantAudience})`;
+}
+// A resposta pública informa apenas se esgotou; totais e cotas permanecem internos.
+function fullForPerson(person: string) {
+  return `((e.capacity IS NOT NULL AND
+      (SELECT count(*) FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed')>=e.capacity)
+    OR (e.organization_quota_enabled AND EXISTS(
+      SELECT 1 FROM professional_profiles pp
+      JOIN event_organization_quotas q ON q.event_id=e.id AND q.organization_id=pp.organization_id
+      LEFT JOIN event_organization_releases rel ON rel.event_id=e.id AND rel.organization_id=pp.organization_id
+      LEFT JOIN event_sector_reservations v ON v.event_id=e.id AND v.sector_id=pp.sector_id
+      WHERE pp.person_id=${person} AND (
+        (SELECT count(*) FROM registrations r WHERE r.event_id=e.id
+          AND r.organization_id=pp.organization_id AND r.status='confirmed')>=q.capacity
+        OR (rel.mode='sector' AND v.capacity>0 AND
+          (SELECT count(*) FROM registrations r WHERE r.event_id=e.id
+            AND r.registration_quota_sector_id=pp.sector_id AND r.status='confirmed')>=v.capacity)
+      )
+    )))`;
+}
+// Área comum contém eventos públicos e eventos restritos já liberados ao vínculo.
 async function eventFor(
   client: PoolClient,
   eventId: string,
+  personId: string,
   publicOnly = true,
   ctx?: AccessContext,
 ) {
   const e = (await client.query('SELECT * FROM events WHERE id=$1 FOR UPDATE', [eventId])).rows[0];
   ensure(e, 404, 'Evento não encontrado.');
   ensure(e.status !== 'draft', 403, 'Evento fora do público autorizado.');
-  if (publicOnly) ensure(e.audience === 'all', 403, 'Evento fora do público autorizado.');
+  const released = e.organization_quota_enabled && Boolean((await client.query(
+    `SELECT e.id FROM events e WHERE e.id=$1 AND ${releasedForPerson('$2')}`,
+    [eventId,personId],
+  )).rows[0]);
+  ensure(!e.organization_quota_enabled || released,403,
+    'A distribuição do seu órgão ou setor ainda não foi concluída.','DISTRIBUTION_PENDING');
+  if (publicOnly) ensure(e.audience === 'all' || released, 403, 'Evento fora do público autorizado.');
   else
     ensure(
       ctx &&
@@ -51,15 +96,17 @@ async function eventFor(
 export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
   app.get('/api/area-eventos', async (req) => {
     const v = await signedIn(db, req.cookies[SESSION_COOKIE]),
-      f = pagination.parse(req.query);
+      f = pagination.extend(agendaFields).parse(req.query);
     const rows = (
       await db.query(
-        `SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,e.location,e.capacity,e.status,e.audience,${eventEndSql} AS effective_ends_at,
+        `SELECT e.* FROM (SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,e.location,e.status,e.audience,${eventEndSql} AS effective_ends_at,
       mr.id AS registration_id,mr.status AS registration_status,
-      (SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
+      ${fullForPerson('$4')} AS full
       FROM events e JOIN people p ON p.id=e.responsible_id
-      LEFT JOIN LATERAL(SELECT r.id,r.status FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=e.id AND t.person_id=$4 ORDER BY r.created_at DESC,r.id DESC LIMIT 1) mr ON true WHERE e.status<>'draft' AND e.audience='all'
-      AND ${eventUpcomingSql} AND e.title ILIKE $1 ORDER BY e.starts_at,e.id LIMIT $2 OFFSET $3`,
+      LEFT JOIN LATERAL(SELECT r.id,r.status FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=e.id AND t.person_id=$4 ORDER BY r.created_at DESC,r.id DESC LIMIT 1) mr ON true WHERE e.status<>'draft' AND
+        ((e.audience='all' AND NOT e.organization_quota_enabled)
+          OR (e.organization_quota_enabled AND ${releasedForPerson('$4')}))
+      AND ${eventUpcomingSql} AND e.title ILIKE $1 ) e WHERE ${agendaWhere(f)} ORDER BY ${agendaOrder(f)} LIMIT $2 OFFSET $3`,
         ['%' + f.q.trim() + '%', f.limit + 1, f.offset, v.personId],
       )
     ).rows;
@@ -81,11 +128,12 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
     const e = (
       await db.query(
         `SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,
-        e.location,e.capacity,e.status,e.audience,p.full_name AS responsible_name,
+        e.location,e.status,e.audience,p.full_name AS responsible_name,
         ${eventEndSql} AS effective_ends_at,
-        (SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
+        ${fullForPerson('$2')} AS full
         FROM events e JOIN people p ON p.id=e.responsible_id WHERE e.id=$1 AND e.status<>'draft'
-        AND ($3::boolean OR (e.audience='all' AND ${eventUpcomingSql}) OR ${ownEvent('$2')})`,
+        AND ($3::boolean OR ((e.audience='all' AND NOT e.organization_quota_enabled
+          OR e.organization_quota_enabled AND ${releasedForPerson('$2')}) AND ${eventUpcomingSql}) OR ${ownEvent('$2')})`,
         [id, v.personId, staff],
       )
     ).rows[0];
@@ -117,7 +165,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
         .parse((req.params as { id: string }).id);
     const e = (
       await db.query(
-        `SELECT e.id FROM events e WHERE e.id=$1 AND e.status<>'draft' AND($2::boolean OR ${managerAudience('$3', '$4', '$5')}) AND($2::boolean OR ${eventUpcomingSql} OR ${ownEvent('$6')})`,
+        `SELECT e.id,e.organization_quota_enabled FROM events e WHERE e.id=$1 AND e.status<>'draft' AND($2::boolean OR ${managerAudience('$3', '$4', '$5')}) AND($2::boolean OR ${eventUpcomingSql} OR ${ownEvent('$6')})`,
         [id, isGrgd(ctx), ctx.organizationId, ctx.sectorId, ctx.role, ctx.personId],
       )
     ).rows[0];
@@ -136,7 +184,13 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       (isGrgd(ctx) ||
         (p.organization_id === ctx.organizationId &&
           (!ctx.sectorId || p.sector_id === ctx.sectorId)));
-    const eligible = Boolean(inScope && (await candidateEligible(db, id, p)));
+    const eligible = Boolean(
+      inScope && (await candidateEligible(db, id, p)) &&
+       (!e.organization_quota_enabled || Boolean((await db.query(
+         `SELECT e.id FROM events e WHERE e.id=$1 AND ${releasedForPerson('$2')}`,
+         [id,ctx.personId],
+       )).rows[0])),
+    );
     const registration =
       (
         await db.query(
@@ -147,13 +201,15 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
     return {
       eligible,
       registration,
-      reason: eligible
-        ? ''
-        : !p
-          ? 'Complete seu cadastro profissional antes de se inscrever.'
-          : !inScope
-            ? 'Seu cadastro profissional precisa corresponder ao órgão/setor do acesso selecionado.'
-            : 'Seu perfil, órgão, setor ou cargo não pertence ao público deste evento.',
+      reason: e.organization_quota_enabled && !eligible
+        ? 'O gestor ainda não liberou o evento para o seu órgão ou setor, ou seu vínculo não é elegível.'
+        : eligible
+          ? ''
+          : !p
+            ? 'Complete seu cadastro profissional antes de se inscrever.'
+            : !inScope
+              ? 'Seu cadastro profissional precisa corresponder ao órgão/setor do acesso selecionado.'
+              : 'Seu perfil, órgão, setor ou cargo não pertence ao público deste evento.',
     };
   });
   app.get('/api/minhas-inscricoes', async (req) => {
@@ -196,7 +252,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       return transaction(db, async (client) => {
         const v = await signedIn(client, req.cookies[SESSION_COOKIE], true);
         const ctx = publicOnly ? undefined : await contextFor(client, v, true);
-        const e = await eventFor(client, id, publicOnly, ctx);
+        const e = await eventFor(client, id, v.personId, publicOnly, ctx);
         const replay = (
           await client.query(
             'SELECT id,event_id,status,source FROM registrations WHERE created_by=$1 AND request_key=$2',
@@ -250,8 +306,8 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
             [v.personId, profile.organization_id, profile.sector_id],
           )
         ).rows[0];
-        if (!publicOnly) {
-          assertScope(ctx!, profile.organization_id, profile.sector_id);
+        if (!publicOnly) assertScope(ctx!, profile.organization_id, profile.sector_id);
+        if (!publicOnly || e.organization_quota_enabled) {
           await lockParticipantAccess(client, v.personId);
           ensure(
             await candidateEligible(client, id, {
@@ -274,7 +330,38 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
             )
           ).rows[0].count,
         );
-        ensure(count < e.capacity, 409, 'Todas as vagas foram preenchidas.', 'EVENT_FULL');
+        ensure(e.capacity === null || count < e.capacity, 409, 'Todas as vagas foram preenchidas.', 'EVENT_FULL');
+        let quotaSectorId: string | null = null;
+        if (e.organization_quota_enabled) {
+          const release = (await client.query(
+            'SELECT mode FROM event_organization_releases WHERE event_id=$1 AND organization_id=$2',
+            [id,profile.organization_id],
+          )).rows[0];
+          ensure(release,403,'A distribuição do órgão ainda não foi concluída.','DISTRIBUTION_PENDING');
+          const quota = (await client.query(
+            'SELECT capacity FROM event_organization_quotas WHERE event_id=$1 AND organization_id=$2',
+            [id,profile.organization_id],
+          )).rows[0];
+          ensure(quota,403,'Seu órgão não recebeu vagas neste evento.','ORGANIZATION_NOT_ALLOCATED');
+          const used = Number((await client.query(
+            "SELECT count(*) FROM registrations WHERE event_id=$1 AND organization_id=$2 AND status='confirmed'",
+            [id,profile.organization_id],
+          )).rows[0].count);
+          ensure(used < quota.capacity,409,'As vagas do órgão foram preenchidas.','ORGANIZATION_QUOTA_FULL');
+          if (release.mode === 'sector') {
+            const reserved = (await client.query(
+              'SELECT capacity FROM event_sector_reservations WHERE event_id=$1 AND organization_id=$2 AND sector_id=$3',
+              [id,profile.organization_id,profile.sector_id],
+            )).rows[0];
+            const sectorUsed = Number((await client.query(
+              "SELECT count(*) FROM registrations WHERE event_id=$1 AND registration_quota_sector_id=$2 AND status='confirmed'",
+              [id,profile.sector_id],
+            )).rows[0].count);
+            ensure(reserved && sectorUsed < reserved.capacity,409,
+              'As vagas deste setor foram preenchidas.','SECTOR_RESERVATION_FULL');
+            quotaSectorId = profile.sector_id;
+          }
+        }
         if (!participant) {
           ensure(
             !(
@@ -303,7 +390,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
         }
         const registrationId = randomUUID();
         await client.query(
-          "INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key,source)VALUES($1,$2,$3,$4,$5,$6,NULL,$7,'self')",
+          "INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key,source,registration_quota_sector_id)VALUES($1,$2,$3,$4,$5,$6,NULL,$7,'self',$8)",
           [
             registrationId,
             id,
@@ -312,6 +399,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
             profile.sector_id,
             v.personId,
             b.requestKey,
+            quotaSectorId,
           ],
         );
         await audit(

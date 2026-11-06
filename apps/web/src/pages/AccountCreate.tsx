@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import type { Session } from '../types';
-import { ErrorNotice, Form, Modal } from '../components/Interface';
+import { ErrorNotice, Form, ProtectedModal } from '../components/Interface';
 import SearchSelect from '../components/SearchSelect';
 
 type Person = { id: string; full_name: string; organization_names: string | null };
@@ -76,11 +76,10 @@ export default function AccountCreate({
     }
   }
   return (
-    <Modal
+    <ProtectedModal
       title={draft ? 'Confirmar cadastro da conta' : 'Nova conta PRGD'}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
+      busy={busy}
+      onClose={onClose}
     >
       <ErrorNotice message={error} />
       {reauth &&
@@ -215,6 +214,6 @@ export default function AccountCreate({
           )}
         </Form>
       )}
-    </Modal>
+    </ProtectedModal>
   );
 }
