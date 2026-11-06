@@ -76,3 +76,7 @@ Preservar as regras já implementadas; corrigir apenas lacunas demonstradas pelo
 Cada PR informa: lote, problema e comportamento esperado, arquivos e migrações, impacto em web/API/banco, casos negativos de privacidade/acesso, comandos e resultados, link do CI, riscos, roteiro para João e itens ainda bloqueados. O acompanhamento registra o commit integrado e o aceite da GRGD. Para a entrega institucional, acrescentar os três SHAs do GitLab, resultado das pipelines e o ambiente efetivamente testado. Uma falha crítica volta o lote a `Em execução`; bloqueio externo fica `Aguardando dependência`, com responsável e desbloqueio explícito.
 
 Não há prazo artificial nem promessa de publicação antes dos recursos da ATI. O próximo passo após incorporar L0 é **iniciar L1 com o percurso local e registrar evidências**, sem esperar pelas VMs.
+
+## Atualização informada na retomada — 06/11/2026
+
+João informou que a equipe de Arquitetura já colocou o template do projeto Nginx no GitLab. As referências anteriores a “sem template” e “aguarda template” refletem o levantamento inicial. O endereço exato e o conteúdo precisam ser conferidos no GitLab antes de qualquer proposta de configuração. Nesta sessão, o acesso ao GitLab foi bloqueado pelo proxy: não foi possível ler o template. Isso não comprova ausência do arquivo nem libera os lotes de implantação.
