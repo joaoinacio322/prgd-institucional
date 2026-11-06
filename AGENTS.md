@@ -9,6 +9,7 @@ Leia `docs/mvp-plano.md` e `docs/mvp-acompanhamento.md` antes de propor ou alter
 3. Para uma entrega funcional, faça build/tipos, testes de regras/API necessários, teste de integração em PostgreSQL nativo no CI e um roteiro verificável no navegador para os fluxos alterados. Registre o resultado real e o link da execução; não confunda teste automatizado com aceite da GRGD ou implantação em VM.
 4. Não declare `Concluído` antes de: código integrado, verificações aprovadas, critérios do lote demonstrados, aceite funcional registrado e versões correspondentes dos projetos institucionais conferidas quando a entrega alcançar o GitLab. Se depender de VM/LDAP/template, use `Aguardando dependência` com responsável e próximo passo.
 5. Ao terminar um lote, atualize `docs/mvp-acompanhamento.md` no mesmo PR: data, evidência, pendência, próximo lote e, quando aplicável, SHAs de `prgd-web`, `prgd-api` e `prgd-nginx`. Nunca escreva “sincronizado” apenas porque o GitHub está verde; a entrega no GitLab é manual e independente.
+6. Em cada entrega de código ao GitLab, atualize no mesmo lote o `README.md` de cada projeto afetado (`prgd-web`, `prgd-api` e, quando houver, `prgd-nginx`): explique a mudança, configuração sem segredos, como verificar, dependências e limites. Confira a pipeline de cada projeto e registre SHA e resultado. Uma alteração apenas documental no GitHub não exige commit vazio no GitLab.
 
 ## Limites permanentes
 

@@ -86,7 +86,7 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
     status = 'open',
     capacity = 10,
     title = 'Evento ' + randomUUID(),
-  } = {}) {
+  }: { audience?: string; status?: string; capacity?: number | null; title?: string } = {}) {
     const id = randomUUID();
     await owner.query(
       "INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by)VALUES($1,$2,'Descrição de evento de teste',now()+interval '2 days',now()-interval '1 hour',now()+interval '1 day','Sala teste',$3,$4,$5,$6,$6)",
@@ -105,6 +105,79 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
   const reserve = (u: Login, id: string, key = randomUUID()) =>
     call(u, '/api/area-eventos/' + id + '/inscricao', { requestKey: key });
   try {
+    await t.test(
+      'agenda filtra antes de paginar, ordena e preserva o acesso por perfil',
+      async () => {
+        const u = await user();
+        const prefix = 'Agenda QA ' + randomUUID();
+        const near = await event({ title: prefix + ' B' });
+        const far = await event({ title: prefix + ' A' });
+        const closed = await event({ title: prefix + ' C', status: 'closed' });
+        const soon = await event({ title: prefix + ' D' });
+        const cancelled = await event({ title: prefix + ' E', status: 'cancelled' });
+        const restricted = await event({ title: prefix + ' F', audience: 'restricted' });
+        const draft = await event({ title: prefix + ' G', status: 'draft' });
+        await owner.query("UPDATE events SET starts_at=now()+interval '4 days' WHERE id=$1", [far]);
+        await owner.query(
+          "UPDATE events SET registration_opens_at=now()+interval '1 hour' WHERE id=$1",
+          [soon],
+        );
+        for (const [actor, path] of [
+          [u, '/api/area-eventos'],
+          [manager, '/api/eventos'],
+          [admin, '/api/eventos'],
+          [staff, '/api/eventos'],
+        ] as const) {
+          const base = path + '?q=' + encodeURIComponent(prefix);
+          const expected = path === '/api/area-eventos' ? [near, far] : [near, restricted, far];
+          const open = await call(actor, base + '&registration=open&sort=soonest');
+          assert.equal(open.statusCode, 200, open.body);
+          const items = open.json().items;
+          assert.deepEqual(new Set(items.map((e: any) => e.id)), new Set(expected));
+          assert.equal(items.at(-1).id, far);
+          const first = (await call(actor, base + '&registration=open&sort=latest&limit=1')).json();
+          assert.equal(first.items[0].id, far);
+          assert.equal(first.nextOffset, 1);
+          const second = (
+            await call(actor, base + '&registration=open&sort=latest&limit=1&offset=1')
+          ).json();
+          assert.notEqual(second.items[0].id, far);
+          const alphabetic = (await call(actor, base + '&registration=open&sort=title')).json()
+            .items;
+          assert.equal(alphabetic[0].id, far);
+          const upcoming = (await call(actor, base + '&period=upcoming')).json().items;
+          assert.ok(upcoming.some((e: any) => e.id === closed));
+          assert.ok(upcoming.some((e: any) => e.id === soon));
+          assert.ok(!upcoming.some((e: any) => [cancelled, draft].includes(e.id)));
+          assert.equal((await call(actor, base + '&sort=invalid')).statusCode, 400);
+          assert.equal((await call(actor, base + '&period=invalid')).statusCode, 400);
+          assert.equal((await call(actor, base + '&registration=invalid')).statusCode, 400);
+        }
+        // A newly full event must disappear from the open-registration filter.
+        await save(u);
+        await owner.query('UPDATE events SET capacity=1 WHERE id=$1', [near]);
+        assert.equal((await reserve(u, near)).statusCode, 200);
+        assert.ok(
+          !(
+            await call(
+              u,
+              '/api/area-eventos?q=' + encodeURIComponent(prefix) + '&registration=open',
+            )
+          )
+            .json()
+            .items.some((e: any) => e.id === near),
+        );
+        await owner.query(
+          "UPDATE events SET starts_at=now(), registration_opens_at=now()-interval '2 days', registration_closes_at=now()-interval '1 day' WHERE id=$1",
+          [far],
+        );
+        assert.ok(
+          !(await call(u, '/api/area-eventos?q=' + encodeURIComponent(prefix) + '&period=upcoming'))
+            .json()
+            .items.some((e: any) => e.id === far),
+        );
+      },
+    );
     await t.test(
       'login sem vínculo acessa eventos públicos e continua impedido de gerenciar órgãos',
       async () => {
@@ -466,6 +539,25 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
         assert.ok(internal.body.includes('Responsável pelo evento'));
       },
     );
+    await t.test('capacidade global em branco permite várias inscrições sem expor números', async () => {
+      const a = await user(), b = await user();
+      await save(a);
+      await save(b);
+      const id = await event({ capacity: null });
+      const listing = (await call(a, '/api/area-eventos')).json().items.find((e: any) => e.id === id);
+      assert.ok(listing);
+      assert.equal('capacity' in listing, false);
+      assert.equal('occupied' in listing, false);
+      const detail = (await call(a, '/api/area-eventos/' + id)).json().event;
+      assert.equal('capacity' in detail, false);
+      assert.equal('occupied' in detail, false);
+      const results = await Promise.all([reserve(a, id), reserve(b, id)]);
+      assert.deepEqual(results.map((r) => r.statusCode), [200, 200]);
+      assert.equal((await owner.query(
+        "SELECT count(*)::int AS total FROM registrations WHERE event_id=$1 AND status='confirmed'",
+        [id],
+      )).rows[0].total, 2);
+    });
     await t.test('última vaga é compartilhada entre inscrições próprias e gerenciais', async () => {
       const u = await user();
       await save(u);

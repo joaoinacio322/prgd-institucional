@@ -11,6 +11,7 @@ const params = z.object({ id: z.string().uuid() });
 const allocationBody = z.object({
   expectedVersion: z.number().int().min(0),
   reason: z.string().trim().min(5).max(300),
+  mode: z.enum(['shared', 'sector']),
   allocations: z.array(z.object({
     sectorId: z.string().uuid(),
     capacity: z.number().int().min(0).max(10000),
@@ -47,10 +48,16 @@ async function reservationRows(db: Pool | PoolClient, id: string, ctx: AccessCon
 }
 async function distribution(db: Pool | PoolClient,id:string,ctx:AccessContext,version:number) {
   const rows = await reservationRows(db,id,ctx);
+  const release = (await db.query(
+    'SELECT mode,completed_at FROM event_organization_releases WHERE event_id=$1 AND organization_id=$2',
+    [id,ctx.organizationId],
+  )).rows[0];
   if (ctx.sectorId) {
+    if (release?.mode === 'shared')
+      return {eventId:id,allocationVersion:version,mode:'shared',sector:null};
     const sector = rows.find((s) => s.sectorId === ctx.sectorId);
     ensure(sector,404,'Setor não encontrado.');
-    return { eventId:id,allocationVersion:version,sector:{
+    return { eventId:id,allocationVersion:version,mode:release?.mode ?? null,sector:{
       sectorId:sector.sectorId,name:sector.name,capacity:sector.capacity,
       occupied:sector.occupied,available:Math.max(0,sector.capacity-sector.occupied),
     }};
@@ -68,7 +75,7 @@ async function distribution(db: Pool | PoolClient,id:string,ctx:AccessContext,ve
   )).rows[0];
   const reservedTotal=rows.reduce((sum,s)=>sum+s.capacity,0);
   return {
-    eventId:id,allocationVersion:version,organizationCapacity:quota.capacity,
+    eventId:id,allocationVersion:version,mode:release?.mode ?? null,completedAt:release?.completed_at ?? null,organizationCapacity:quota.capacity,
     organizationOccupied:count.occupied,directOccupied:count.direct,reservedTotal,
     directAvailable:Math.max(0,quota.capacity-reservedTotal-count.direct),
     sectors:rows,
@@ -119,6 +126,11 @@ export async function eventDistributionRoutes(app: FastifyInstance, db: Pool) {
         [id,ctx.organizationId],
       )).rows[0].occupied as number;
       const total=body.allocations.reduce((sum,a)=>sum+a.capacity,0);
+      ensure(body.mode === 'shared' ? total === 0 : total > 0,400,
+        body.mode === 'shared'
+          ? 'No uso livre não devem existir reservas setoriais.'
+          : 'Destine pelo menos uma vaga a um setor antes de concluir.',
+        'INVALID_DISTRIBUTION_MODE');
       ensure(total+direct<=quota.capacity,409,
         'As reservas ultrapassam o saldo do órgão destinado a inscrições e setores.',
         'ORGANIZATION_ALLOCATION_FULL');
@@ -128,7 +140,12 @@ export async function eventDistributionRoutes(app: FastifyInstance, db: Pool) {
           sectorId:row.sectorId,sectorName:row.name,before:row.capacity,after,
         }];
       });
-      if(!changed.length) return {ok:true,unchanged:true,allocationVersion:event.allocation_version};
+      const previous = (await client.query(
+        'SELECT mode FROM event_organization_releases WHERE event_id=$1 AND organization_id=$2',
+        [id,ctx.organizationId],
+      )).rows[0];
+      if(!changed.length && previous?.mode === body.mode)
+        return {ok:true,unchanged:true,allocationVersion:event.allocation_version};
       for(const item of changed) {
         await client.query(
           `INSERT INTO event_sector_reservations(event_id,organization_id,sector_id,capacity,updated_by)
@@ -138,9 +155,15 @@ export async function eventDistributionRoutes(app: FastifyInstance, db: Pool) {
           [id,ctx.organizationId,item.sectorId,item.after,ctx.personId],
         );
       }
+      await client.query(
+        `INSERT INTO event_organization_releases(event_id,organization_id,mode,completed_by)
+         VALUES($1,$2,$3,$4) ON CONFLICT (event_id,organization_id) DO UPDATE
+         SET mode=EXCLUDED.mode,completed_by=EXCLUDED.completed_by,completed_at=clock_timestamp()`,
+        [id,ctx.organizationId,body.mode,ctx.personId],
+      );
       await client.query('UPDATE events SET allocation_version=allocation_version+1 WHERE id=$1',[id]);
       await audit(client,ctx,'event.sector_reservations_updated','event',id,{
-        organizationId:ctx.organizationId,reason:body.reason,
+        organizationId:ctx.organizationId,reason:body.reason,mode:body.mode,previousMode:previous?.mode ?? null,
         previousVersion:event.allocation_version,nextVersion:event.allocation_version+1,
         changes:changed,
       });

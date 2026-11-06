@@ -49,3 +49,11 @@ Abra http://localhost:3002. Este lote não adiciona dependências nem migraçõe
 A logo original da GRGD aparece no cabeçalho, no login e no carregamento, mantendo suas cores e proporções. O nome PRGD continua identificando o sistema provisoriamente. A base branca da marca preserva a leitura em ambos os temas.
 
 No tema claro, a navegação superior mantém o azul institucional `#084c94` em todas as páginas. No tema noturno, o menu usa preto/cinza-escuro, com fundos e painéis neutros. O botão da lua ativa o tema noturno; depois mostra o sol para voltar ao tema claro. A preferência permanece ao atualizar a página. As cores de alertas e gráficos distinguem os estados também no tema noturno.
+
+## Cabeçalhos simplificados — retorno de 06/11/2026
+
+As páginas deixam de repetir o aviso de desenvolvimento local, o caminho Painel/seção/página e a linha fixa com o órgão do vínculo. Os subtítulos explicativos abaixo dos títulos também foram retirados das páginas de gestão e participação. O título, o menu com a página ativa, os filtros e as ações identificam a tela.
+
+Quando há mais de um vínculo, a troca continua disponível na engrenagem **Alterar acesso**, junto da conta no cabeçalho. O seletor mantém os vínculos autorizados pelo servidor. A área pessoal conserva Meu cadastro e Minhas sessões.
+
+Conferência deste ajuste: visitar Órgãos, Contas, Agenda, Meu cadastro e Minhas sessões com os perfis autorizados; verificar a ausência das três faixas e dos subtítulos. Conferir filtros laterais, navegação no celular e troca de acesso para uma conta com múltiplos vínculos. A retirada do aviso visual não conecta o provedor institucional nem muda as restrições do modo demonstrativo.

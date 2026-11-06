@@ -342,7 +342,65 @@ try {
     .click();
   deletion = page.getByRole('dialog', { name: 'Excluir rascunho?' });
   await deletion.getByRole('button', { name: 'Sim, excluir rascunho' }).click();
-  await page.getByText('Rascunho atualizado para QA').waitFor({ state: 'hidden' });
+  await page.getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('Rascunho atualizado para QA', { exact: true })
+    .waitFor({ state: 'hidden' });
+  // Título e descrição curtos continuam obrigatórios, mas podem ser publicados após o rascunho.
+  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  draftDialog = page.getByRole('dialog');
+  await draftDialog.getByLabel('Título', { exact: true }).fill('L02');
+  await draftDialog.getByLabel('Descrição', { exact: true }).fill('TESTE L02');
+  const draftDate = (days: number) =>
+    new Date(Date.now() + days * 86400000).toISOString().slice(0, 16);
+  await draftDialog.getByLabel('Início do evento', { exact: true }).fill(draftDate(10));
+  await draftDialog.getByLabel('Término do evento', { exact: true }).fill(draftDate(11));
+  await draftDialog.getByLabel('Abertura das inscrições', { exact: true }).fill(draftDate(-1));
+  await draftDialog.getByLabel('Encerramento das inscrições', { exact: true }).fill(draftDate(9));
+  await draftDialog.getByLabel('Local ou modalidade', { exact: true }).fill('Auditório fictício');
+  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByText('L02', { exact: true })
+    .waitFor();
+  await page
+    .getByRole('region', { name: 'Rascunhos de eventos' })
+    .getByRole('button', { name: 'Editar rascunho' })
+    .click();
+  draftDialog = page.getByRole('dialog');
+  const publicationResponse = page
+    .waitForResponse(
+      (response: any) =>
+        response.url().includes('/api/eventos/rascunhos/') &&
+        response.url().endsWith('/publicar') &&
+        response.request().method() === 'POST',
+      { timeout: 10000 },
+    )
+    .catch(() => null);
+  await draftDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
+  const shortPublish = await publicationResponse;
+  if (!shortPublish)
+    throw new Error('A publicação não enviou requisição: ' + (await draftDialog.innerText()));
+  assert.equal(shortPublish.status(), 200, await shortPublish.text());
+  await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
+  const shortEvent = page.locator('.event-card').filter({ hasText: 'L02' });
+  const listResponse = await page.request.get(base + '/api/eventos?limit=50&publication=all&q=');
+  assert.equal(listResponse.status(), 200, await listResponse.text());
+  assert.ok((await listResponse.json()).items.some((e: any) => e.title === 'L02'),
+    'Evento publicado ausente da API: ' + (await listResponse.text()));
+  try {
+    await shortEvent.getByText('TESTE L02', { exact: true }).waitFor({ timeout: 5000 });
+  } catch {
+    throw new Error('Evento publicado ausente na tela. Erros JS: ' +
+      JSON.stringify(jsErrors) + '; DOM: ' + (await page.locator('.event-grid').innerText()) +
+      '; mensagens: ' + (await page.locator('[role="alert"]').allTextContents()));
+  }
+  // Isola o cenário: o evento criado aqui não pode interferir na agenda vazia verificada depois.
+  const shortCleanup = await pools.owner.query(
+    "UPDATE events SET status='cancelled',registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE title=$1 AND description=$2 RETURNING id",
+    ['L02', 'TESTE L02'],
+  );
+  assert.equal(shortCleanup.rowCount, 1);
+
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   draftDialog = page.getByRole('dialog');
   await draftDialog.getByLabel('Título', { exact: true }).fill('Cotas em rascunho para QA');
@@ -522,7 +580,7 @@ try {
   await page.getByRole('button', { name: 'Gerenciar vínculos e permissões' }).click();
   await page.getByRole('heading', { name: 'Vínculos e permissões', exact: true }).waitFor();
   assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
-  assert.match(await page.getByLabel('Localização atual').innerText(), /Acessos e segurança/);
+  assert.equal(await page.getByLabel('Localização atual').count(), 0);
   await page.getByRole('button', { name: 'Aprovar vínculo', exact: true }).click();
   dialog = page.getByRole('dialog');
   await dialog
@@ -600,8 +658,8 @@ try {
   await page.screenshot({ path: output + '/bloqueio.png', fullPage: true });
   await dialog.getByRole('button', { name: 'Confirmar bloqueio' }).click();
   await page.getByText('Conta bloqueada. As sessões foram encerradas;', { exact: false }).waitFor();
-  // A próxima operação real recolhe a sessão no servidor e remove a tela antiga.
-  await navigateOrganization(operatorPage, 'Colaboradores');
+  // Ao recarregar, a sessão revogada é conferida novamente pelo servidor.
+  await operatorPage.reload();
   await operatorPage.getByRole('button', { name: 'Entrar no ambiente de testes' }).waitFor();
   assert.equal(
     await operatorPage
@@ -1244,7 +1302,7 @@ try {
       .getAttribute('aria-current'),
     'page',
   );
-  assert.match(await page.getByLabel('Localização atual').innerText(), /Órgãos/);
+  assert.equal(await page.getByLabel('Localização atual').count(), 0);
   await page.getByLabel('Filtrar setores por órgão').selectOption(ids.aurora);
   await page.getByRole('button', { name: 'Novo setor', exact: true }).click();
   let sectorDialog = page.getByRole('dialog');
@@ -1750,6 +1808,13 @@ try {
     await enter(attendeePage, attendeeName);
     await attendeePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
     await navigateEvents(attendeePage);
+    await attendeePage.locator('.event-card').first().waitFor();
+    assert.equal(await attendeePage.locator('.event-audience-label').count(), 0);
+    assert.equal(await attendeePage.getByText('Agendado', { exact: true }).count(), 0);
+    await attendeePage.getByLabel('Inscrições', { exact: true }).selectOption('open');
+    await attendeePage.getByLabel('Período', { exact: true }).selectOption('upcoming');
+    await attendeePage.getByLabel('Ordenar por', { exact: true }).selectOption('title');
+
     await attendeePage
       .locator('.event-card')
       .filter({ hasText: 'Encontro NSI revisado QA' })
@@ -2146,19 +2211,24 @@ try {
   await navigateEvents(page);
   const eventFilters = page.getByLabel('Filtros da página', { exact: true });
   await eventFilters.getByLabel('Buscar evento', { exact: true }).fill('Evento inexistente QA');
-  await page.getByText('Nenhum evento disponível no seu escopo.', { exact: true }).waitFor();
+  await page
+    .getByText('Nenhum evento encontrado com esses filtros no seu escopo.', { exact: true })
+    .waitFor();
   await eventFilters.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
   await page.locator('.event-card').first().waitFor();
+  assert.ok((await page.locator('.event-audience-label').count()) > 0);
+  await page.getByLabel('Inscrições', { exact: true }).selectOption('open');
+  await page.getByLabel('Período', { exact: true }).selectOption('upcoming');
+  await page.getByLabel('Ordenar por', { exact: true }).selectOption('title');
+  await page.locator('.event-card').first().waitFor();
+  await page.screenshot({ path: output + '/agenda-filtros-admin.png', fullPage: true });
   await pools.owner.query(
     await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
   // A sessão administrativa deve continuar válida após a transferência para a ATI.
   await page.goto(base);
-  await page
-    .locator('.context-line')
-    .getByText('Agência Estadual de Tecnologia da Informação', { exact: true })
-    .waitFor();
+  assert.equal(await page.locator('.context-line, .development-banner').count(), 0);
   await page.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
   await navigateOrganization(page, 'Cadastro de órgãos');
   await page.getByLabel('Buscar cadastros').fill('fictício');

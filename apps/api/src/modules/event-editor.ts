@@ -41,14 +41,14 @@ const draftData = z
   .strict();
 const eventData = z
   .object({
-    title: z.string().trim().min(5).max(180),
-    description: z.string().trim().min(10).max(3000),
+    title: z.string().trim().min(1).max(180),
+    description: z.string().trim().min(1).max(3000),
     startsAt: z.string().datetime(),
     endsAt: z.string().datetime().nullable().optional(),
     registrationOpensAt: z.string().datetime(),
     registrationClosesAt: z.string().datetime(),
     location: z.string().trim().min(3).max(200),
-    capacity: z.number().int().min(1).max(10000),
+    capacity: z.number().int().min(1).max(10000).nullable(),
     audience: z.enum(['all', 'restricted']),
     organizationIds: z.array(z.string().uuid()).max(1000).default([]),
     organizationQuotaEnabled: z.boolean().default(false),
@@ -121,7 +121,7 @@ async function save(
       ? data.organizationQuotas.length === organizations.length &&
           quotas.size === organizations.length &&
           organizations.every((org) => quotas.has(org)) &&
-          [...quotas.values()].reduce((sum, n) => sum + n, 0) <= data.capacity
+          (data.capacity === null || [...quotas.values()].reduce((sum, n) => sum + n, 0) <= data.capacity)
       : data.organizationQuotas.length === 0,
     400,
     'Informe uma cota positiva para cada órgão, sem ultrapassar a capacidade total.',
@@ -137,7 +137,7 @@ async function save(
     'Eventos públicos não recebem filtros de público.',
   );
   ensure(
-    !before || data.capacity >= before.occupied,
+    !before || data.capacity === null || data.capacity >= before.occupied,
     409,
     'A capacidade não pode ficar abaixo das inscrições confirmadas.',
     'CAPACITY_BELOW_OCCUPIED',
@@ -261,6 +261,17 @@ async function save(
     ensure(!locked, 409, 'O término não pode ser alterado após a consolidação da presença.');
   }
   if (before) {
+    // Alterações no público invalidam a liberação anterior; o gestor precisa concluir novamente.
+    const audienceChanged =
+      before.audience !== data.audience ||
+      before.organization_quota_enabled !== data.organizationQuotaEnabled ||
+      JSON.stringify([...before.organization_ids].sort()) !== JSON.stringify([...organizations].sort()) ||
+      JSON.stringify([...before.sector_ids].sort()) !== JSON.stringify([...sectors].sort()) ||
+      JSON.stringify([...before.job_titles].sort()) !== JSON.stringify([...jobs].sort()) ||
+      JSON.stringify([...before.eligible_profiles].sort()) !== JSON.stringify([...profiles].sort());
+    if (audienceChanged) {
+      await client.query('DELETE FROM event_organization_releases WHERE event_id=$1', [id]);
+    }
     if (new Date(data.startsAt).getTime() !== new Date(before.starts_at).getTime()) {
       const attendance = (
         await client.query(

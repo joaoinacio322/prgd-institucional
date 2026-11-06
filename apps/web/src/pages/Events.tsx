@@ -1,3 +1,4 @@
+import AgendaFilters, { defaultAgenda, agendaQuery } from '../components/AgendaFilters';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState, useRef } from 'react';
 import { CalendarDays, MapPin, Users, Plus, ArrowRight, Clock } from 'lucide-react';
@@ -24,6 +25,7 @@ export default function Events({ ctx }: { ctx: Context }) {
     [drafts, setDrafts] = useState<DraftSummary[]>([]),
     [draftToDelete, setDraftToDelete] = useState<DraftSummary | null>(null),
     [publication, setPublication] = useState<'all' | 'published' | 'unpublished'>('all'),
+    [loading, setLoading] = useState(false),
     [next, setNext] = useState<number | null>(null),
     [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
@@ -36,6 +38,7 @@ export default function Events({ ctx }: { ctx: Context }) {
       reason: string;
       registration: { id: string; status: string } | null;
     } | null>(null);
+  const [agenda, setAgenda] = useState(defaultAgenda);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const listRequest = useRef(0);
@@ -80,12 +83,20 @@ export default function Events({ ctx }: { ctx: Context }) {
   }, [selected?.id, participantSearch]);
   async function load(offset = 0) {
     const request = ++listRequest.current;
+    setLoading(true);
+    setError('');
+    if (!offset) {
+      setEvents([]);
+      setNext(null);
+    }
     try {
       const d = await api<Page<Event>>(
         '/api/eventos?limit=50&offset=' +
           offset +
           '&publication=' +
           publication +
+          '&' +
+          agendaQuery(agenda) +
           '&q=' +
           encodeURIComponent(query),
       );
@@ -94,6 +105,8 @@ export default function Events({ ctx }: { ctx: Context }) {
       setNext(d.nextOffset);
     } catch (e) {
       if (request === listRequest.current) setError((e as Error).message);
+    } finally {
+      if (request === listRequest.current) setLoading(false);
     }
   }
   useEffect(() => {
@@ -105,7 +118,7 @@ export default function Events({ ctx }: { ctx: Context }) {
     return () => {
       listRequest.current++;
     };
-  }, [query, publication]);
+  }, [query, publication, agenda]);
   async function deleteDraft() {
     if (!draftToDelete || busy) return;
     setBusy(true);
@@ -213,7 +226,7 @@ export default function Events({ ctx }: { ctx: Context }) {
     );
   }
   const visibleDrafts =
-    publication === 'published'
+    publication === 'published' || agenda.period !== 'all' || agenda.registration !== 'all'
       ? []
       : drafts.filter((draft) =>
           (draft.title || 'Evento sem título')
@@ -226,7 +239,6 @@ export default function Events({ ctx }: { ctx: Context }) {
         <div>
           <span className="eyebrow">ENCONTROS E CAPACITAÇÕES</span>
           <h1>Eventos</h1>
-          <p>Consulte os encontros elegíveis e organize a participação da sua equipe.</p>
         </div>
         {staff && (
           <button className="primary" onClick={newEvent}>
@@ -299,11 +311,13 @@ export default function Events({ ctx }: { ctx: Context }) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
+        <AgendaFilters value={agenda} onChange={setAgenda} />
         <button
           className="text-button"
           onClick={() => {
             setSearch('');
             setPublication('all');
+            setAgenda(defaultAgenda);
           }}
         >
           Limpar filtros
@@ -328,18 +342,21 @@ export default function Events({ ctx }: { ctx: Context }) {
                   {e.status === 'draft' ? 'Não publicado' : 'Publicado'}
                 </span>
               )}
-              <span className={'badge ' + (openNow(e) && e.occupied < e.capacity ? 'green' : 'gray')}>
+              <span className={'badge ' + (openNow(e) && participantEventState(e) === 'Inscrições abertas' ? 'green' : 'gray')}>
                 {ctx.role === 'manager' && e.organization_quota_enabled && openNow(e) &&
                 (ctx.sectorId
-                  ? (e.quota_occupied ?? 0) >= (e.quota_capacity ?? 0)
-                  : (e.direct_available ?? 0) === 0)
+                  ? e.release_mode === 'sector' && e.quota_capacity != null &&
+                    (e.quota_occupied ?? 0) >= e.quota_capacity
+                  : e.release_mode === 'sector' && (e.direct_available ?? 0) === 0)
                   ? ctx.sectorId ? 'Vagas do setor esgotadas' : 'Saldo do NSI esgotado'
                   : participantEventState(e)}
               </span>
-              <small className="event-audience-label">
-                {e.audience === 'all' ? 'Evento público' : 'Evento restrito'}
-              </small>
-              {e.status !== 'draft' && (
+              {staff && (
+                <small className="event-audience-label">
+                  {e.audience === 'all' ? 'Evento público' : 'Evento restrito'}
+                </small>
+              )}
+              {staff && e.status !== 'draft' && (
                 <span className="badge gray">
                   {
                     (
@@ -364,34 +381,54 @@ export default function Events({ ctx }: { ctx: Context }) {
                   <MapPin size={15} />
                   {e.location}
                 </span>
-                {!(ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled) && (
-                  <span>
-                    <Users size={15} />
-                    {e.occupied} de {e.capacity} vagas ocupadas
+                {staff && (
+                  <span><Users size={15} />
+                    {e.capacity == null ? 'Inscrições sem limite global'
+                      : `${e.occupied ?? 0} de ${e.capacity} vagas ocupadas`}
                   </span>
                 )}
-                {ctx.role === 'manager' && e.organization_quota_enabled && (
-                  <span>
-                    <Users size={15} />
-                    {ctx.sectorId ? 'Seu setor' : 'Seu órgão'}: {Math.max(
-                      0,
-                      (e.quota_capacity || 0) - (e.quota_occupied || 0),
-                    )} de {e.quota_capacity || 0} vagas disponíveis
-                  </span>
-                )}
-                {ctx.role === 'manager' && !ctx.sectorId && e.organization_quota_enabled && (
-                  <span>
-                    <Users size={15} />
-                    Inscrição direta NSI: {e.direct_available ?? 0} vagas disponíveis
-                  </span>
-                )}
+                {ctx.role === 'manager' &&
+                  e.organization_quota_enabled &&
+                  (!ctx.sectorId || e.release_mode === 'sector') &&
+                  e.quota_capacity != null && (
+                    <span>
+                      <Users size={15} />
+                      {ctx.sectorId ? 'Seu setor' : 'Seu órgão'}:{' '}
+                      {Math.max(0, (e.quota_capacity || 0) - (e.quota_occupied || 0))} de{' '}
+                      {e.quota_capacity || 0} vagas disponíveis
+                    </span>
+                  )}
+                {ctx.role === 'manager' &&
+                  !ctx.sectorId &&
+                  e.organization_quota_enabled &&
+                  e.release_mode === 'sector' && (
+                    <span>
+                      <Users size={15} />
+                      Inscrição direta NSI: {e.direct_available ?? 0} vagas disponíveis
+                    </span>
+                  )}
               </div>
-              <progress
-                className="event-progress"
-                value={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? (e.quota_occupied ?? 0) : e.occupied}
-                max={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? Math.max(1, e.quota_capacity ?? 0) : e.capacity}
-                aria-label={ctx.role === 'manager' && ctx.sectorId && e.organization_quota_enabled ? 'Vagas ocupadas no seu setor' : 'Vagas ocupadas'}
-              />
+              {staff && e.capacity != null && (
+                <progress
+                  className="event-progress"
+                  value={e.occupied ?? 0}
+                  max={e.capacity}
+                  aria-label="Vagas ocupadas"
+                />
+              )}
+              {ctx.role === 'manager' &&
+                e.organization_quota_enabled &&
+                e.quota_capacity != null &&
+                (!ctx.sectorId || e.release_mode === 'sector') && (
+                  <progress
+                    className="event-progress"
+                    value={e.quota_occupied ?? 0}
+                    max={Math.max(1, e.quota_capacity)}
+                    aria-label={
+                      ctx.sectorId ? 'Vagas ocupadas no seu setor' : 'Vagas ocupadas no seu órgão'
+                    }
+                  />
+                )}
               <button className="secondary wide" onClick={() => open(e)}>
                 Ver evento
                 <ArrowRight size={15} />
@@ -427,9 +464,12 @@ export default function Events({ ctx }: { ctx: Context }) {
           </article>
         ))}
       </div>
-      {!events.length && <Empty>Nenhum evento disponível no seu escopo.</Empty>}
+      {loading && <p role="status">Carregando eventos…</p>}
+      {!loading && !error && !events.length && (
+        <Empty>Nenhum evento encontrado com esses filtros no seu escopo.</Empty>
+      )}
       {next !== null && (
-        <button className="secondary more" onClick={() => load(next)}>
+        <button className="secondary more" disabled={loading} onClick={() => load(next)}>
           Carregar mais eventos
         </button>
       )}
@@ -442,25 +482,30 @@ export default function Events({ ctx }: { ctx: Context }) {
             <span>
               Término: {selected.ends_at ? formatDate(selected.ends_at) : 'Não informado'}
             </span>
-            <span>
-              {selected.audience === 'all'
-                ? 'Público: usuários autenticados'
-                : 'Órgãos: ' + selected.audience_organizations?.join(', ')}
-            </span>
-            {Boolean(selected.audience_sectors?.length) && (
+            {staff && (
+              <span>
+                {selected.audience === 'all'
+                  ? 'Público: usuários autenticados'
+                  : 'Órgãos: ' + selected.audience_organizations?.join(', ')}
+              </span>
+            )}
+            {staff && Boolean(selected.audience_sectors?.length) && (
               <span>Setores: {selected.audience_sectors!.join(', ')}</span>
             )}
-            {Boolean(selected.audience_job_titles?.length) && (
+            {staff && Boolean(selected.audience_job_titles?.length) && (
               <span>Cargos: {selected.audience_job_titles!.join(', ')}</span>
             )}
             {staff && selected.responsible_name !== undefined && (
               <span>Responsável GRGD: {selected.responsible_name}</span>
             )}
             <span>Inscrições até {formatDate(selected.registration_closes_at)}</span>
-            {!(ctx.role === 'manager' && ctx.sectorId && selected.organization_quota_enabled) && (
-              <span>{Math.max(0, selected.capacity - selected.occupied)} vagas disponíveis no evento</span>
+            {staff && (
+              <span>{selected.capacity == null ? 'Inscrições sem limite global'
+                : `${Math.max(0, selected.capacity - (selected.occupied ?? 0))} vagas disponíveis no evento`}</span>
             )}
-            {ctx.role === 'manager' && selected.organization_quota_enabled && (
+            {ctx.role === 'manager' && selected.organization_quota_enabled &&
+              (!ctx.sectorId || selected.release_mode === 'sector') &&
+              selected.quota_capacity != null && (
               <span>
                 {ctx.sectorId ? 'Seu setor' : 'Seu órgão'}:{' '}
                 {Math.max(0, (selected.quota_capacity || 0) - (selected.quota_occupied || 0))} de{' '}
@@ -469,20 +514,27 @@ export default function Events({ ctx }: { ctx: Context }) {
             )}
           </div>
           {ctx.role === 'manager' && selected.organization_quota_enabled && (
-            <SectorDistribution eventId={selected.id} ctx={ctx} onSaved={() => {
-              setSelected(null);
-              setSuccess('Distribuição salva. Consulte a agenda para conferir os novos saldos.');
-              void load();
-            }} />
+            <SectorDistribution
+              eventId={selected.id}
+              ctx={ctx}
+              onSaved={() => {
+                setSelected(null);
+                setSuccess(
+                  'Liberação concluída. Agora os setores autorizados poderão ver o evento.',
+                );
+                void load();
+              }}
+            />
           )}
-          {Boolean(selected.eligible_profiles?.length) && (
+          {staff && Boolean(selected.eligible_profiles?.length) && (
             <p className="notice">
               Perfis elegíveis:{' '}
               {selected.eligible_profiles!.map((p) => profileLabels[p]).join(', ')}
             </p>
           )}
           <ErrorNotice message={error} />
-          {!selected.organization_quota_enabled && (
+          {(!selected.organization_quota_enabled ||
+              (ctx.role === 'manager' && selected.release_mode != null)) && (
             <section className="personal-event-section">
               <h3>Minha participação</h3>
               {!personal ? (
@@ -501,7 +553,8 @@ export default function Events({ ctx }: { ctx: Context }) {
                       busy ||
                       !personal.eligible ||
                       !openNow(selected) ||
-                      selected.occupied >= selected.capacity
+                      (selected.capacity != null && (selected.occupied ?? 0) >= selected.capacity) ||
+                      selected.full === true
                     }
                     onClick={() => void registerSelf()}
                   >
@@ -520,11 +573,14 @@ export default function Events({ ctx }: { ctx: Context }) {
             <h3>Inscrever colaborador</h3>
           )}
           {selected.organization_quota_enabled && staff ? null : openNow(selected) &&
-            selected.occupied < selected.capacity &&
+            (selected.capacity == null || (selected.occupied ?? 0) < selected.capacity) &&
             (!selected.organization_quota_enabled ||
-              (ctx.sectorId
-                ? (selected.quota_occupied || 0) < (selected.quota_capacity || 0)
-                : (selected.direct_available ?? 0) > 0)) ? (
+              (selected.release_mode != null && (ctx.sectorId
+                ? selected.release_mode === 'shared' ||
+                  (selected.quota_capacity != null && (selected.quota_occupied ?? 0) < selected.quota_capacity)
+                : selected.release_mode === 'shared'
+                  ? (selected.quota_occupied ?? 0) < (selected.quota_capacity ?? 0)
+                  : (selected.direct_available ?? 0) > 0))) ? (
             <Form busy={busy} onSubmit={register} submitLabel="Confirmar inscrição">
               <label>
                 Buscar colaborador

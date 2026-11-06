@@ -4,8 +4,8 @@ Este quadro acompanha o [mapa de execução](mvp-plano.md). **Uma linha de códi
 
 | Lote | Estado | Evidência e próximo desbloqueio |
 | --- | --- | --- |
-| L0 — controle do trabalho | Em revisão | Plano, instruções e quadro propostos em PR; concluir após revisão/integração |
-| L1 — linha de base funcional | Pendente | Iniciar após L0: testar fluxo integral local e registrar falhas reais |
+| L0 — controle do trabalho | Concluído | [PR #43](https://github.com/joaoinacio322/prgd-institucional/pull/43) integrado em `3a5155f`; [CI do PR](https://github.com/joaoinacio322/prgd-institucional/actions/runs/41899023651): 3 jobs aprovados |
+| L1 — linha de base funcional | Em execução | [PR #44](https://github.com/joaoinacio322/prgd-institucional/pull/44): L1-01 passou no local segundo João; L1-02 criou rascunho, publicação falhou por mínimo de caracteres rejeitado pela GRGD; ajuste da web/API verificado no [CI 42068298133](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42068298133); L1-03 (liberação de cotas) validado automaticamente no [CI 42079879275](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42079879275), mas ainda sem aceite local; entrega GitLab pendente; demais cenários não executados/sem evidência |
 | L2 — página compartilhável | Pendente | Após L1: definir projeção pública mínima e rota permanente |
 | L3 — publicação e inscrições | Pendente | Após L2: validar regras e concorrência nativa |
 | L4 — presença e relatórios | Pendente | Após L3: percorrer e aceitar os resultados |
@@ -22,6 +22,20 @@ Este quadro acompanha o [mapa de execução](mvp-plano.md). **Uma linha de códi
 - **Institucional:** web/API têm projetos GitLab e pipelines anteriores relatadas verdes; nenhum SHA atual de sincronização destes lotes foi auditado aqui. `prgd-nginx` aguarda template. VMs, LDAP e banco institucional ainda não foram liberados/contratados; chamados de VMs ainda não abertos conforme informação de João.
 - **Próxima ação executável:** após este PR, abrir L1 e registrar em uma matriz simples cada cenário testado (`passou`, `falhou`, `não executado`), navegador/ambiente, evidência e correção. Não preencher resultados presumidos.
 
+## Abertura do L1 — 04/11/2026
+
+- **Código de referência:** `main` em `3a5155f9e76b514967ea2dad852c50a6fcc42979` (integração documental; o código da aplicação permanece o da base examinada).
+- **Evidência automática:** [execução 41899023651](https://github.com/joaoinacio322/prgd-institucional/actions/runs/41899023651) concluída com `verificar` (build e PostgreSQL nativo), `navegador` e `identidade-real` verdes. O teste `identidade-real` usa o piloto histórico com Authenticator e não comprova o futuro login LDAP.
+- **Aceite funcional:** ainda não realizado. Os 11 cenários do [roteiro L1](mvp-l1-validacao.md) permanecem `Não executado` até conferência no ambiente local com dados fictícios. Primeiro cenário: L1-01, entrada e resposta da API/banco.
+- **Desbloqueio:** registrar resultado observado para cada cenário, corrigir falhas bloqueadoras e colher o aceite da GRGD. Não sincronizar GitLab como se este registro documental fosse uma entrega de web/API.
+
+## Validação local informada por João — 05/11/2026
+
+- **L1-01 — Passou (relato funcional):** em ambiente local, `/api/health` respondeu `{"status":"ok","version":"0.1.0","database":"postgresql"}`; João entrou com identidade de desenvolvimento e abriu a lista de Eventos. Falta registrar SHA local/navegador para vincular o relato a uma versão exata.
+- **L1-02 — Falhou parcialmente:** rascunho “GOV IN PLAY L02” criado e reaberto, mas a publicação exibiu “Confira os campos informados.” A captura fornecida na conversa mostra descrição “TESTE L02” (9 caracteres); o rascunho aceita esse texto, a publicação exigia pelo menos 10. João esclareceu que título e descrição podem ser curtos, desde que preenchidos; o mínimo arbitrário foi removido da web e da API neste PR. A abertura das inscrições em 01/11/2026 não é rejeitada pela regra de datas atual. O teste de navegador cobriu rascunho reaberto com título e descrição curtos; [CI 42068298133](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42068298133) aprovou build, PostgreSQL nativo, navegador e o job histórico de identidade. Ainda falta nova tentativa local de João e entrega correspondente aos projetos GitLab antes de marcar L1-02 como passou.
+- **L1-03 — Em implementação, sem aceite funcional:** João confirmou: Admin/GRGD veem a capacidade global; o gestor de NSI vê apenas a cota do próprio órgão. Após a GRGD publicar um evento com cota, o gestor escolhe uso livre para os vinculados elegíveis do órgão ou cotas por setor e **conclui** a liberação. Antes disso, setores e participantes não devem ver o evento; por setor, somente quem recebeu vagas. Capacidade global vazia significa sem limite geral, mas uma cota por órgão explicitamente definida permanece como limite desse órgão. A branch do PR #44 contém a migração nova 020, restrição de respostas e de inscrições no servidor, telas e testes; [CI 42079879275](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42079879275) aprovou build, PostgreSQL nativo e navegador no código `ed15c96` (o job histórico de identidade também passou, sem provar LDAP). Ainda faltam revisão, tentativa local de João e sincronização manual web/API no GitLab. Não marcar Passou até testar os dois modos, setor não contemplado, acesso direto e privacidade.
+- **L1-04 a L1-11:** ainda sem resultado comunicado. Não avançar o lote nem afirmar sincronização GitLab só pelo CI.
+
 ## Modelo para atualizar a cada lote
 
 Copie o bloco abaixo, substitua `—` por evidência real e mantenha-o no histórico:
@@ -37,8 +51,39 @@ Pendências e responsável pelo desbloqueio:
 GitLab web SHA / pipeline:
 GitLab API SHA / pipeline:
 GitLab Nginx SHA / pipeline (se aplicável):
+README GitLab de cada projeto afetado (link/SHA e conteúdo atualizado):
 Ambiente realmente verificado (local, CI, VM):
 Próximo lote liberado ou bloqueado:
 ```
 
 Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render para este documento nem para GitLab.
+
+## Ajuste da agenda e clareza por perfil — 06/11/2026 (L1)
+
+- **Objetivo:** incorporar o retorno de João após o teste local do PR #44: filtro de inscrições abertas, próximos eventos, ordenação e retirada dos rótulos gerenciais da experiência de inscrição. Continuação do L1; nenhum lote seguinte foi iniciado.
+- **Estado:** Em revisão, aguardando revisão/aceite da nova interface. João informou que os testes práticos anteriores funcionaram; o relato não discrimina todos os cenários L1-02 a L1-11 e não certifica esta alteração ainda não instalada no computador dele.
+- **Base:** branch do PR #44 em `258fe18433e21e2794b42a69f37f098e61b8468a`, após conferir `main` em `3a5155f9e76b514967ea2dad852c50a6fcc42979`. Implementação preparada em `mvp/l1-agenda-perfis`; sem commit integrado na main.
+- **Verificação:** build/tipos aprovados; 276 testes em PostgreSQL 18 nativo passaram, sem falhas ou ignorados, em banco novo exclusivo no ambiente de desenvolvimento na nuvem. O teste novo verifica filtros antes da paginação, três ordenações, quatro perfis, esgotamento, início e parâmetros inválidos. Execução anterior em banco reutilizado falhou por dados residuais; não foi tratada como validação. CI desta correção ainda pendente; o CI anterior informado por João é a [execução 42079879275](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42079879275), não desta alteração.
+- **Navegador:** regressão completa `npm run test:browser` aprovada em Chromium, com zero erros JavaScript. A suíte específica da agenda passou para administração, GRGD, gestor e pessoa sem vínculo: filtros, ordenação, classificação nos cartões/detalhes e largura em celular/desktop. O [roteiro de aceite e critério de apresentação por perfil](agenda-e-perfis.md) delimita a revisão feita em agenda/detalhes, sem presumir revisão integral de todas as telas.
+- **GitLab:** não enviado; SHAs/pipelines web/API/Nginx não alterados nem verificados neste incremento. README de cada projeto afetado deverá acompanhar a futura entrega institucional. Nenhum arquivo do Render foi enviado.
+- **Próximo passo:** acompanhar o CI desta correção, revisar o ajuste e colher aceite local de João; L2 continua bloqueado pelo fechamento do L1.
+
+### Retorno de apresentação — 06/11/2026 (L1 / PR #44)
+
+- João testou a versão `9ac7cec` e pediu concentrar os novos controles na coluna vertical esquerda. Período, inscrições e ordenação foram movidos para o painel de filtros junto da busca, nas agendas de participante e gestão; a faixa superior foi removida.
+- Build/tipos aprovados e teste específico `tests/browser-agenda.mts` aprovado no Chromium para administração, GRGD, gestor e pessoa sem vínculo. Verificados filtros, ordenação, ausência de transbordamento em celular/desktop e posição vertical à esquerda no desktop. Não houve alteração na API/banco; a suíte PostgreSQL não foi repetida neste ajuste visual. O novo CI permanece pendente de conferência.
+- Estado: Em revisão, aguardando João atualizar e conferir a disposição. GitLab não alterado; L1 continua ativo e L2 não foi iniciado.
+
+### Simplificação dos cabeçalhos — 06/11/2026 (L1 / PR #44)
+
+- **Retorno:** João aprovou a posição dos filtros em `7012647` e pediu remover, de todas as páginas/perfis, o aviso de desenvolvimento, o caminho de navegação e a linha do órgão. Pediu também retirar os textos explicativos abaixo dos títulos, como em Contas de acesso.
+- **Implementação:** remoção no layout compartilhado, aviso demonstrativo do login e subtítulos das páginas de gestão/participação. A troca de vínculo foi preservada na engrenagem da conta, exibida somente para quem possui múltiplos vínculos. Nenhuma mudança na API, no banco ou nas regras de autorização.
+- **Verificações:** build/tipos aprovados; regressão completa `npm run test:browser` aprovada no Chromium, sem erros JavaScript. A suíte da agenda conferiu os quatro perfis, ausência das faixas/subtítulos, filtros laterais, celular/desktop e troca de vínculo pela engrenagem. PostgreSQL nativo não repetido neste ajuste visual; o CI da nova versão ainda depende de conferência.
+- **Estado:** Em revisão, aguardando o novo aceite local. GitLab não alterado; L1 permanece ativo.
+
+### Aceite local e autorização de publicação — 06/11/2026 (L1 / PR #44)
+
+- **Aceite:** João informou na conversa: “Perfeito. Fiz o teste, pode prosseguir com a publicação”, após o ajuste de cabeçalhos/subtítulos em `70d542eefa04c8f9219514c5b85541a906095bdd`. Registra-se aceite local do incremento apresentado (agenda, filtros e simplificação visual); não se presumem resultados individuais dos cenários do roteiro que não foram discriminados.
+- **Estado:** aceite do incremento recebido; integração no GitHub pendente. A `main` remota conferida permanece em `3a5155f9e76b514967ea2dad852c50a6fcc42979`. O código já publicado na branch do PR é `70d542e`; este registro acrescenta somente documentação.
+- **Verificações:** permanecem as evidências locais de build e navegador do registro anterior. A consulta ao PR e aos checks atuais pelo GitHub CLI falhou tanto em GraphQL como em REST com “Forbidden”. O acesso Git funciona, mas não comprova acesso à API nem aprovação do CI atual. Não foi feita integração direta na main para contornar essa limitação.
+- **Próximo passo:** conferir os checks do novo HEAD, retirar o rascunho e integrar o PR #44 pela interface autorizada do GitHub se estiver apto. Depois registrar o SHA integrado e planejar a entrega institucional web/API com README e pipelines correspondentes. Sem publicação no Render, GitLab ou VMs nesta etapa; nenhuma credencial ou arquivo do Render foi enviado.

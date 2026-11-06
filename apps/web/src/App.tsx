@@ -7,7 +7,7 @@ import {
   ShieldCheck,
   LogOut,
   ArrowRight,
-  Info,
+  Settings,
 } from 'lucide-react';
 import { api, setCsrf } from './api';
 import type { Session, Context, Page, Event } from './types';
@@ -34,7 +34,7 @@ import {
 import NsiManagers from './pages/NsiManagers';
 import WorkspaceLayout from './components/WorkspaceLayout';
 import ManagerEventCards from './components/ManagerEventCards';
-import SidebarNavigation, { navigationLocation } from './components/SidebarNavigation';
+import SidebarNavigation from './components/SidebarNavigation';
 function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) => void }) {
   const [summary, setSummary] = useState<{
       participants: number;
@@ -53,7 +53,6 @@ function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) =>
         <div>
           <span className="eyebrow">RELACIONAMENTO DO GOVERNO DIGITAL</span>
           <h1>Bem-vindo à PRGD</h1>
-          <p>Organize pessoas, eventos e participação institucional em um só lugar.</p>
         </div>
         <button className="primary" onClick={() => navigate('eventos')}>
           Explorar eventos
@@ -182,7 +181,6 @@ export default function App() {
   function navigate(value: string) {
     setView(value);
   }
-  const currentLocation = navigationLocation(view);
   function leaveAttendance() {
     clearAttendanceDestination();
     setAttendanceTarget(null);
@@ -276,54 +274,36 @@ export default function App() {
                 <strong>{ctx.name}</strong>
                 <small>{roleLabel[ctx.role]}</small>
               </span>
+              {session.memberships.length > 1 && (
+                <details className="common-settings">
+                  <summary aria-label="Alterar acesso" title="Alterar acesso">
+                    <Settings size={20} />
+                  </summary>
+                  <nav aria-label="Escolha de acesso">
+                    <select
+                      aria-label="Alterar vínculo institucional"
+                      value={ctx.membershipId}
+                      onChange={(e) => {
+                        e.currentTarget.closest('details')?.removeAttribute('open');
+                        void choose(e.target.value);
+                      }}
+                    >
+                      {session.memberships.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.organization_name} · {roleLabel[m.role]}
+                        </option>
+                      ))}
+                    </select>
+                  </nav>
+                </details>
+              )}
               <button className="icon" onClick={logout} aria-label="Sair do sistema">
                 <LogOut size={18} />
               </button>
             </div>
           }
         >
-          {session.authMode === 'development' && (
-            <div className="development-banner">
-              <Info size={15} />
-              Desenvolvimento local · dados fictícios · identidade institucional ainda não conectada
-            </div>
-          )}
           <main className="main-content">
-            <nav className="breadcrumb page-breadcrumb" aria-label="Localização atual">
-              <span className="breadcrumb-path">
-                {ctx.role === 'manager' ? 'Painel do Órgão' : 'Painel Gerencial'}
-                <span aria-hidden="true">/</span>
-                {currentLocation.group && (
-                  <>
-                    {currentLocation.group}
-                    <span aria-hidden="true">/</span>
-                  </>
-                )}
-              </span>
-              <span className="breadcrumb-current" aria-current="page">
-                {currentLocation.name}
-              </span>
-            </nav>
-            <div className="context-line">
-              <ShieldCheck size={16} />
-              <span>
-                {ctx.organizationName}
-                {ctx.sectorId ? ' · Acesso delegado a um setor' : ''}
-              </span>
-              {session.memberships.length > 1 && (
-                <select
-                  aria-label="Alterar vínculo institucional"
-                  value={ctx.membershipId}
-                  onChange={(e) => choose(e.target.value)}
-                >
-                  {session.memberships.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.organization_name} · {roleLabel[m.role]}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
             <ErrorNotice message={error} />
             {view === 'overview' ? (
               <Overview key={ctx.membershipId} ctx={ctx} navigate={navigate} />

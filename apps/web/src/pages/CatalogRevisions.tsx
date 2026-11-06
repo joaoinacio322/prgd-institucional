@@ -60,11 +60,6 @@ export default function CatalogRevisions({ ctx }: { ctx: Context }) {
         <div>
           <span className="eyebrow">GOVERNANÇA DOS CADASTROS</span>
           <h1>Revisões cadastrais</h1>
-          <p>
-            {ctx.role === 'admin'
-              ? 'Compare as propostas da equipe GRGD e registre sua decisão antes de alterar os cadastros.'
-              : 'Acompanhe suas propostas de edição e exclusão. O cadastro só muda após aprovação do administrador PRGD.'}
-          </p>
         </div>
         <button className="secondary" onClick={() => setRefresh((old) => old + 1)}>
           Atualizar revisões

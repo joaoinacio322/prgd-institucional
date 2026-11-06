@@ -15,6 +15,8 @@ type Sector = {
 type Distribution = {
   eventId: string;
   allocationVersion: number;
+  mode?: 'shared' | 'sector' | null;
+  completedAt?: string | null;
   organizationCapacity?: number;
   organizationOccupied?: number;
   reservedTotal?: number;
@@ -35,6 +37,7 @@ export default function SectorDistribution({
   const [data, setData] = useState<Distribution | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
+  const [mode, setMode] = useState<'shared' | 'sector'>('shared');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(true);
@@ -43,6 +46,7 @@ export default function SectorDistribution({
   async function refresh() {
     const result = await api<Distribution>('/api/eventos/' + eventId + '/distribuicao');
     setData(result);
+    setMode(result.mode ?? (result.sectors?.some((s) => s.capacity > 0) ? 'sector' : 'shared'));
     setValues(Object.fromEntries((result.sectors ?? []).map((s) => [s.sectorId, String(s.capacity)])));
   }
   useEffect(() => {
@@ -53,6 +57,7 @@ export default function SectorDistribution({
       .then((result) => {
         if (!active) return;
         setData(result);
+        setMode(result.mode ?? (result.sectors?.some((s) => s.capacity > 0) ? 'sector' : 'shared'));
         setValues(Object.fromEntries((result.sectors ?? []).map((s) => [s.sectorId, String(s.capacity)])));
       })
       .catch((e) => {
@@ -69,14 +74,18 @@ export default function SectorDistribution({
     setError('');
     setSuccess('');
     const sectors = data.sectors;
-    if (sectors.some((s) => !/^\d+$/.test(values[s.sectorId] ?? ''))) {
+    if (mode === 'sector' && sectors.some((s) => !/^\d+$/.test(values[s.sectorId] ?? ''))) {
       setError('Informe um número inteiro de vagas para cada setor.');
       return;
     }
     const allocations = sectors.map((s) => ({
       sectorId: s.sectorId,
-      capacity: Number(values[s.sectorId]),
+      capacity: mode === 'shared' ? 0 : Number(values[s.sectorId]),
     }));
+    if (mode === 'sector' && !allocations.some((s) => s.capacity > 0)) {
+      setError('Para liberar por setor, atribua ao menos uma vaga a um setor.');
+      return;
+    }
     if (allocations.some((s) => !Number.isSafeInteger(s.capacity) || s.capacity > 10000)) {
       setError('A reserva de cada setor deve estar entre zero e 10.000.');
       return;
@@ -96,10 +105,11 @@ export default function SectorDistribution({
         expectedVersion: data.allocationVersion,
         reason: reason.trim(),
         allocations,
+        mode,
       });
       await refresh();
       setReason('');
-      setSuccess('Distribuição atualizada. A operação foi registrada na auditoria.');
+      setSuccess('Liberação concluída. A operação foi registrada na auditoria.');
       onSaved();
     } catch (e) {
       setError((e as Error).message);
@@ -114,6 +124,9 @@ export default function SectorDistribution({
       {loading && <p role="status">Consultando reservas atualizadas…</p>}
       <ErrorNotice message={error} />
       <Success message={success} />
+      {data?.mode === 'shared' && ctx.sectorId && (
+        <p className="field-help">O gestor concluiu a liberação para todos os setores do seu órgão.</p>
+      )}
       {data?.sector && (
         <div className="sector-reservation-summary">
           <strong>{data.sector.name}</strong>
@@ -133,12 +146,29 @@ export default function SectorDistribution({
             Inscrições diretas do NSI: {data.directOccupied} ·
             Disponíveis ao NSI: {data.directAvailable}
           </p>
-          <p className="field-help">
-            Distribua parte da cota aos setores. O saldo não distribuído fica reservado
-            para inscrições diretas pelo NSI. Para transferir vagas, ajuste os setores e
-            salve em uma única operação; vagas ocupadas não podem ser retiradas.
+          <p className="notice">
+            {data.completedAt
+              ? 'Liberação concluída. Alterações só passam a valer após uma nova conclusão.'
+              : 'Pendente: o evento ainda não está visível aos setores. Escolha como liberar e conclua.'}
           </p>
-          <div className="sector-reservation-list">
+          <fieldset>
+            <legend>Como o órgão vai utilizar sua cota?</legend>
+            <label className="checkbox-row">
+              <input type="radio" name="distribution-mode" checked={mode === 'shared'}
+                onChange={() => setMode('shared')} />
+              Uso livre: pessoas vinculadas ao órgão podem se inscrever, dentro da cota do órgão.
+            </label>
+            <label className="checkbox-row">
+              <input type="radio" name="distribution-mode" checked={mode === 'sector'}
+                onChange={() => setMode('sector')} />
+              Cotas por setor: só os setores com vagas atribuídas veem o evento.
+            </label>
+          </fieldset>
+          {mode === 'sector' && <p className="field-help">
+            O saldo não distribuído fica reservado ao NSI. Para transferir vagas, ajuste
+            os setores e conclua em uma única operação; vagas ocupadas não podem ser retiradas.
+          </p>}
+          {mode === 'sector' && <div className="sector-reservation-list">
             {data.sectors.map((s) => (
               <label key={s.sectorId}>
                 <span>
@@ -160,10 +190,10 @@ export default function SectorDistribution({
                 />
               </label>
             ))}
-          </div>
+          </div>}
           {data.sectors.length === 0 && <p>Nenhum setor ativo disponível para reserva.</p>}
           <label>
-            Motivo da distribuição ou transferência
+            Motivo da liberação ou alteração
             <input
               type="text"
               value={reason}
@@ -176,8 +206,8 @@ export default function SectorDistribution({
             <button type="button" className="secondary" disabled={busy} onClick={() => void refresh().catch((e) => setError((e as Error).message))}>
               Atualizar saldos
             </button>
-            <button type="button" className="primary" disabled={busy || !data.sectors.length} onClick={() => void save()}>
-              {busy ? 'Salvando distribuição…' : 'Salvar distribuição'}
+            <button type="button" className="primary" disabled={busy || (mode === 'sector' && !data.sectors.length)} onClick={() => void save()}>
+              {busy ? 'Concluindo…' : 'Concluir liberação'}
             </button>
           </div>
         </>

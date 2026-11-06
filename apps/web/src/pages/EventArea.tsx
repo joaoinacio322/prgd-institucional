@@ -1,6 +1,7 @@
+import AgendaFilters, { defaultAgenda, agendaQuery } from '../components/AgendaFilters';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ArrowRight, MapPin, Clock, Users } from 'lucide-react';
+import { CalendarDays, ArrowRight, MapPin, Clock } from 'lucide-react';
 import { api, ApiError } from '../api';
 import type { Session, Event } from '../types';
 import { ErrorNotice, Success, Empty, Modal, formatDate, roleLabel } from '../components/Interface';
@@ -54,8 +55,12 @@ export default function EventArea({
     [profileNeeded, setProfileNeeded] = useState(false),
     [search, setSearch] = useState(''),
     [period, setPeriod] = useState('all');
+  const [agenda, setAgenda] = useState(defaultAgenda);
   const events = usePagedSearch<Event>(
-      '/api/area-eventos?q=' + encodeURIComponent(tab === 'events' ? search : ''),
+      '/api/area-eventos?' +
+        agendaQuery(agenda) +
+        '&q=' +
+        encodeURIComponent(tab === 'events' ? search : ''),
       revision,
     ),
     mine = usePagedSearch<MyRegistration>(
@@ -176,12 +181,6 @@ export default function EventArea({
         <div>
           <span className="eyebrow">ÁREA DE EVENTOS</span>
           <h1>{tab === 'events' ? 'Eventos públicos' : 'Minhas inscrições'}</h1>
-          <p>
-            Olá, {session.person?.name}.{' '}
-            {tab === 'events'
-              ? 'Encontre seu próximo encontro ou capacitação.'
-              : 'Acompanhe seus próximos eventos e seu histórico de participação.'}
-          </p>
         </div>
       </div>
       {session.memberships.length > 0 && (
@@ -219,6 +218,7 @@ export default function EventArea({
               placeholder="Digite o nome do evento"
             />
           </label>
+          {tab === 'events' && <AgendaFilters value={agenda} onChange={setAgenda} />}
           {tab === 'mine' && (
             <label>
               Período dos eventos
@@ -265,10 +265,6 @@ export default function EventArea({
                         <MapPin size={15} />
                         {event.location}
                       </span>
-                      <span>
-                        <Users size={15} />
-                        {Math.max(0, event.capacity - event.occupied)} vagas disponíveis
-                      </span>
                     </div>
                     <button className="secondary wide" onClick={() => open(event.id)}>
                       Ver evento <ArrowRight size={17} />
@@ -281,8 +277,8 @@ export default function EventArea({
           {events.loading && <p role="status">Carregando eventos públicos…</p>}
           {!events.loading && !events.error && !events.items.length && (
             <Empty>
-              {search
-                ? 'Nenhum evento encontrado para essa busca.'
+              {search || agenda.period !== 'all' || agenda.registration !== 'all'
+                ? 'Nenhum evento encontrado com esses filtros.'
                 : 'Nenhum evento público disponível.'}
             </Empty>
           )}
@@ -378,24 +374,14 @@ export default function EventArea({
                   <dd>{e.location}</dd>
                 </div>
                 <div>
-                  <dt>Público</dt>
-                  <dd>
-                    {e.audience === 'all'
-                      ? 'Usuários autenticados — evento público'
-                      : 'Participantes do público institucional definido'}
-                  </dd>
-                </div>
-                <div>
                   <dt>Período de inscrições</dt>
                   <dd>
                     {formatDate(e.registration_opens_at)} até {formatDate(e.registration_closes_at)}
                   </dd>
                 </div>
                 <div>
-                  <dt>Vagas</dt>
-                  <dd>
-                    {Math.max(0, e.capacity - e.occupied)} disponíveis de {e.capacity}
-                  </dd>
+                  <dt>Inscrições</dt>
+                  <dd>{e.full ? 'Vagas esgotadas' : 'Sujeitas à disponibilidade'}</dd>
                 </div>
                 {e.responsible_name !== undefined && (
                   <div>
@@ -415,7 +401,7 @@ export default function EventArea({
                 ) : (
                   <>
                     {own && <p className="notice">Sua inscrição anterior foi cancelada.</p>}
-                    {e.audience === 'all' && participantEventState(e) === 'Inscrições abertas' ? (
+                    {participantEventState(e) === 'Inscrições abertas' ? (
                       <>
                         <p className="field-help">Esta inscrição será feita somente para você.</p>
                         <button

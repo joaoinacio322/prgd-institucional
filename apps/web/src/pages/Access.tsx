@@ -44,13 +44,6 @@ export default function Access({
         <p>Um espaço para conectar órgãos, equipes e oportunidades de participação.</p>
         {session.authMode === 'development' ? (
           <>
-            <div className="notice">
-              <Info size={18} />
-              <span>
-                Desenvolvimento local com dados fictícios. Selecione uma conta de teste; nenhuma
-                senha institucional é solicitada.
-              </span>
-            </div>
             <label>
               Conta de desenvolvimento
               <select value={selected} onChange={(e) => setSelected(e.target.value)}>

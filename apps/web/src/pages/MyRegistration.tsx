@@ -85,7 +85,6 @@ export default function MyRegistration({
         <div>
           <span className="eyebrow">DADOS PARA PARTICIPAÇÃO EM EVENTOS</span>
           <h1>Meu cadastro</h1>
-          <p>Complete seus dados profissionais. Este cadastro não precisa de aprovação.</p>
         </div>
       </div>
       <ErrorNotice message={error} />
