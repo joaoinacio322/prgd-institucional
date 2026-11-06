@@ -146,6 +146,20 @@ try {
     }
     await p.getByRole('button', { name: 'Fechar', exact: true }).click();
     await p.setViewportSize({ width: 1440, height: 1000 });
+    const filters = p.getByLabel('Filtros da página', { exact: true });
+    for (const name of ['Buscar evento', 'Período', 'Inscrições', 'Ordenar por']) {
+      assert.equal(await filters.getByLabel(name, { exact: true }).count(), 1);
+    }
+    const placement = await p.evaluate(() => {
+      const rail = document.querySelector('.page-filter-rail')!.getBoundingClientRect();
+      const cards = document.querySelector('.event-grid')!.getBoundingClientRect();
+      const inputs = Array.from(document.querySelectorAll('.page-filter-rail input, .page-filter-rail select'))
+        .map((el) => el.getBoundingClientRect());
+      return { left: rail.right <= cards.left, vertical: inputs.every((rect, i) => i === 0 || rect.top >= inputs[i - 1].bottom) };
+    });
+    assert.ok(placement.left && placement.vertical, JSON.stringify(placement));
+    await p.screenshot({ path: output + '/' + (common ? 'participante' : staff ? label.startsWith('Marina') ? 'grgd' : 'admin' : 'gestor') + '-agenda-desktop.png', fullPage: true });
+
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     console.log('PASSOU agenda:', label);
 

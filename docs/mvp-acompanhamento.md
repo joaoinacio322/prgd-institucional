@@ -67,3 +67,9 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - **Navegador:** regressão completa `npm run test:browser` aprovada em Chromium, com zero erros JavaScript. A suíte específica da agenda passou para administração, GRGD, gestor e pessoa sem vínculo: filtros, ordenação, classificação nos cartões/detalhes e largura em celular/desktop. O [roteiro de aceite e critério de apresentação por perfil](agenda-e-perfis.md) delimita a revisão feita em agenda/detalhes, sem presumir revisão integral de todas as telas.
 - **GitLab:** não enviado; SHAs/pipelines web/API/Nginx não alterados nem verificados neste incremento. README de cada projeto afetado deverá acompanhar a futura entrega institucional. Nenhum arquivo do Render foi enviado.
 - **Próximo passo:** acompanhar o CI desta correção, revisar o ajuste e colher aceite local de João; L2 continua bloqueado pelo fechamento do L1.
+
+### Retorno de apresentação — 06/11/2026 (L1 / PR #44)
+
+- João testou a versão `9ac7cec` e pediu concentrar os novos controles na coluna vertical esquerda. Período, inscrições e ordenação foram movidos para o painel de filtros junto da busca, nas agendas de participante e gestão; a faixa superior foi removida.
+- Build/tipos aprovados e teste específico `tests/browser-agenda.mts` aprovado no Chromium para administração, GRGD, gestor e pessoa sem vínculo. Verificados filtros, ordenação, ausência de transbordamento em celular/desktop e posição vertical à esquerda no desktop. Não houve alteração na API/banco; a suíte PostgreSQL não foi repetida neste ajuste visual. O novo CI permanece pendente de conferência.
+- Estado: Em revisão, aguardando João atualizar e conferir a disposição. GitLab não alterado; L1 continua ativo e L2 não foi iniciado.

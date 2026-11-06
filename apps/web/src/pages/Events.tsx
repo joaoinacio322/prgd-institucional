@@ -250,9 +250,6 @@ export default function Events({ ctx }: { ctx: Context }) {
       </div>
       <ErrorNotice message={!(selected || create) ? error : ''} />
       <Success message={success} />
-      <div className="agenda-toolbar" role="group" aria-label="Opções da agenda">
-        <AgendaFilters value={agenda} onChange={setAgenda} />
-      </div>
       {staff && visibleDrafts.length > 0 && (
         <section className="panel" aria-label="Rascunhos de eventos">
           <h2>Rascunhos de eventos</h2>
@@ -315,6 +312,7 @@ export default function Events({ ctx }: { ctx: Context }) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
+        <AgendaFilters value={agenda} onChange={setAgenda} />
         <button
           className="text-button"
           onClick={() => {

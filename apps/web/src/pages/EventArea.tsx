@@ -212,11 +212,6 @@ export default function EventArea({
         message={selected || cancel ? '' : error || (tab === 'events' ? events.error : mine.error)}
       />
       <Success message={success} />
-      {tab === 'events' && (
-        <div className="agenda-toolbar" role="group" aria-label="Opções da agenda">
-          <AgendaFilters value={agenda} onChange={setAgenda} />
-        </div>
-      )}
       <PageFilters>
         <div className="participant-filters">
           <label>
@@ -229,6 +224,7 @@ export default function EventArea({
               placeholder="Digite o nome do evento"
             />
           </label>
+          {tab === 'events' && <AgendaFilters value={agenda} onChange={setAgenda} />}
           {tab === 'mine' && (
             <label>
               Período dos eventos

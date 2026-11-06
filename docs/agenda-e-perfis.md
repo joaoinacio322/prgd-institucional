@@ -1,6 +1,6 @@
 # Agenda e informações por perfil — ajuste do L1
 
-A agenda tem controles superiores de período, inscrições e ordenação. A busca por nome continua disponível. Os filtros se combinam e são aplicados no servidor antes da paginação, respeitando a autorização existente.
+A agenda tem controles de período, inscrições e ordenação concentrados na coluna vertical de filtros à esquerda, junto da busca por nome. Os filtros se combinam e são aplicados no servidor antes da paginação, respeitando a autorização existente.
 
 - **Próximos eventos:** início futuro, sem rascunhos ou cancelados.
 - **Inscrições abertas:** evento aberto, dentro do prazo, antes do início e sem esgotamento das vagas aplicáveis ao acesso. A inscrição continua validada novamente no servidor; o filtro não reserva vaga nem concede acesso.
@@ -26,6 +26,6 @@ Esse critério orienta todas as telas. A revisão implementada e testada neste i
 2. Alterne a ordenação por data e por nome. Confira os cartões e abra um evento: datas, local e sua participação devem continuar claros.
 3. Entre como gestor de NSI e de setor: confira seu escopo e as vagas necessárias à sua equipe; cartões sem público/restrito ou agendado.
 4. Entre como GRGD e administração: confira a permanência das classificações e ações gerenciais, incluindo publicação e presença.
-5. Confira no celular: controles quebram linha, sem rolagem horizontal. Altere filtros após carregar mais eventos: a lista deve reiniciar com os novos critérios.
+5. Confira no celular: o painel de filtros se adapta à largura, sem rolagem horizontal. Altere filtros após carregar mais eventos: a lista deve reiniciar com os novos critérios.
 
 Nenhuma migração ou variável nova é necessária. A entrega GitLab continua independente; não copiar arquivos do Render ou segredos. O teste de navegador da agenda integra `npm run test:browser`, com Playwright instalado externamente conforme o CI.
