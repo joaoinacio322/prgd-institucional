@@ -57,3 +57,13 @@ Próximo lote liberado ou bloqueado:
 ```
 
 Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render para este documento nem para GitLab.
+
+## Ajuste da agenda e clareza por perfil — 06/11/2026 (L1)
+
+- **Objetivo:** incorporar o retorno de João após o teste local do PR #44: filtro de inscrições abertas, próximos eventos, ordenação e retirada dos rótulos gerenciais da experiência de inscrição. Continuação do L1; nenhum lote seguinte foi iniciado.
+- **Estado:** Em revisão, aguardando revisão/aceite da nova interface. João informou que os testes práticos anteriores funcionaram; o relato não discrimina todos os cenários L1-02 a L1-11 e não certifica esta alteração ainda não instalada no computador dele.
+- **Base:** branch do PR #44 em `258fe18433e21e2794b42a69f37f098e61b8468a`, após conferir `main` em `3a5155f9e76b514967ea2dad852c50a6fcc42979`. Implementação preparada em `mvp/l1-agenda-perfis`; sem commit integrado na main.
+- **Verificação:** build/tipos aprovados; 276 testes em PostgreSQL 18 nativo passaram, sem falhas ou ignorados, em banco novo exclusivo no ambiente de desenvolvimento na nuvem. O teste novo verifica filtros antes da paginação, três ordenações, quatro perfis, esgotamento, início e parâmetros inválidos. Execução anterior em banco reutilizado falhou por dados residuais; não foi tratada como validação. CI desta correção ainda pendente; o CI anterior informado por João é a [execução 42079879275](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42079879275), não desta alteração.
+- **Navegador:** regressão completa `npm run test:browser` aprovada em Chromium, com zero erros JavaScript. A suíte específica da agenda passou para administração, GRGD, gestor e pessoa sem vínculo: filtros, ordenação, classificação nos cartões/detalhes e largura em celular/desktop. O [roteiro de aceite e critério de apresentação por perfil](agenda-e-perfis.md) delimita a revisão feita em agenda/detalhes, sem presumir revisão integral de todas as telas.
+- **GitLab:** não enviado; SHAs/pipelines web/API/Nginx não alterados nem verificados neste incremento. README de cada projeto afetado deverá acompanhar a futura entrega institucional. Nenhum arquivo do Render foi enviado.
+- **Próximo passo:** acompanhar o CI desta correção, revisar o ajuste e colher aceite local de João; L2 continua bloqueado pelo fechamento do L1.

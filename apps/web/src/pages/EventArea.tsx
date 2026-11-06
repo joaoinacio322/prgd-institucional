@@ -1,3 +1,4 @@
+import AgendaFilters, { defaultAgenda, agendaQuery } from '../components/AgendaFilters';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ArrowRight, MapPin, Clock } from 'lucide-react';
@@ -54,8 +55,12 @@ export default function EventArea({
     [profileNeeded, setProfileNeeded] = useState(false),
     [search, setSearch] = useState(''),
     [period, setPeriod] = useState('all');
+  const [agenda, setAgenda] = useState(defaultAgenda);
   const events = usePagedSearch<Event>(
-      '/api/area-eventos?q=' + encodeURIComponent(tab === 'events' ? search : ''),
+      '/api/area-eventos?' +
+        agendaQuery(agenda) +
+        '&q=' +
+        encodeURIComponent(tab === 'events' ? search : ''),
       revision,
     ),
     mine = usePagedSearch<MyRegistration>(
@@ -207,6 +212,11 @@ export default function EventArea({
         message={selected || cancel ? '' : error || (tab === 'events' ? events.error : mine.error)}
       />
       <Success message={success} />
+      {tab === 'events' && (
+        <div className="agenda-toolbar" role="group" aria-label="Opções da agenda">
+          <AgendaFilters value={agenda} onChange={setAgenda} />
+        </div>
+      )}
       <PageFilters>
         <div className="participant-filters">
           <label>
@@ -265,7 +275,6 @@ export default function EventArea({
                         <MapPin size={15} />
                         {event.location}
                       </span>
-
                     </div>
                     <button className="secondary wide" onClick={() => open(event.id)}>
                       Ver evento <ArrowRight size={17} />
@@ -278,8 +287,8 @@ export default function EventArea({
           {events.loading && <p role="status">Carregando eventos públicos…</p>}
           {!events.loading && !events.error && !events.items.length && (
             <Empty>
-              {search
-                ? 'Nenhum evento encontrado para essa busca.'
+              {search || agenda.period !== 'all' || agenda.registration !== 'all'
+                ? 'Nenhum evento encontrado com esses filtros.'
                 : 'Nenhum evento público disponível.'}
             </Empty>
           )}
@@ -373,14 +382,6 @@ export default function EventArea({
                 <div>
                   <dt>Local</dt>
                   <dd>{e.location}</dd>
-                </div>
-                <div>
-                  <dt>Público</dt>
-                  <dd>
-                    {e.audience === 'all'
-                      ? 'Usuários autenticados — evento público'
-                      : 'Participantes do público institucional definido'}
-                  </dd>
                 </div>
                 <div>
                   <dt>Período de inscrições</dt>

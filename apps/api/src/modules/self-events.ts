@@ -1,3 +1,4 @@
+import { agendaFields, agendaWhere, agendaOrder } from './event-agenda.js';
 import { eventForAccess } from './event-presentation.js';
 import { eventEndSql, eventUpcomingSql, ownEvent } from './event-visibility.js';
 import { eventLifecycle } from './event-lifecycle.js';
@@ -95,17 +96,17 @@ async function eventFor(
 export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
   app.get('/api/area-eventos', async (req) => {
     const v = await signedIn(db, req.cookies[SESSION_COOKIE]),
-      f = pagination.parse(req.query);
+      f = pagination.extend(agendaFields).parse(req.query);
     const rows = (
       await db.query(
-        `SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,e.location,e.status,e.audience,${eventEndSql} AS effective_ends_at,
+        `SELECT e.* FROM (SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,e.location,e.status,e.audience,${eventEndSql} AS effective_ends_at,
       mr.id AS registration_id,mr.status AS registration_status,
       ${fullForPerson('$4')} AS full
       FROM events e JOIN people p ON p.id=e.responsible_id
       LEFT JOIN LATERAL(SELECT r.id,r.status FROM registrations r JOIN participants t ON t.id=r.participant_id WHERE r.event_id=e.id AND t.person_id=$4 ORDER BY r.created_at DESC,r.id DESC LIMIT 1) mr ON true WHERE e.status<>'draft' AND
         ((e.audience='all' AND NOT e.organization_quota_enabled)
           OR (e.organization_quota_enabled AND ${releasedForPerson('$4')}))
-      AND ${eventUpcomingSql} AND e.title ILIKE $1 ORDER BY e.starts_at,e.id LIMIT $2 OFFSET $3`,
+      AND ${eventUpcomingSql} AND e.title ILIKE $1 ) e WHERE ${agendaWhere(f)} ORDER BY ${agendaOrder(f)} LIMIT $2 OFFSET $3`,
         ['%' + f.q.trim() + '%', f.limit + 1, f.offset, v.personId],
       )
     ).rows;

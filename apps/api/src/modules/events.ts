@@ -1,3 +1,4 @@
+import { agendaFields, agendaWhere, agendaOrder } from './event-agenda.js';
 import { eventForAccess } from './event-presentation.js';
 import { eventEndSql, eventUpcomingSql, historicalRows } from './event-visibility.js';
 import { eventLifecycle } from './event-lifecycle.js';
@@ -33,11 +34,14 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
   app.get('/api/eventos', async (req) => {
     const ctx = await current(db, req),
       p = pagination
-        .extend({ publication: z.enum(['all', 'published', 'unpublished']).default('all') })
+        .extend({
+          ...agendaFields,
+          publication: z.enum(['all', 'published', 'unpublished']).default('all'),
+        })
         .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT e.*,${eventEndSql} AS effective_ends_at,ARRAY(SELECT profile FROM event_profiles ep WHERE ep.event_id=e.id ORDER BY profile) AS eligible_profiles,p.full_name AS responsible_name,ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,ARRAY(SELECT j.job_title FROM event_job_titles j WHERE j.event_id=e.id ORDER BY j.job_title) AS audience_job_titles,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied,
+        `SELECT e.* FROM (SELECT e.*,${eventEndSql} AS effective_ends_at,ARRAY(SELECT profile FROM event_profiles ep WHERE ep.event_id=e.id ORDER BY profile) AS eligible_profiles,p.full_name AS responsible_name,ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,ARRAY(SELECT j.job_title FROM event_job_titles j WHERE j.event_id=e.id ORDER BY j.job_title) AS audience_job_titles,(SELECT count(*)::integer FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied,
  (CASE WHEN $6::uuid IS NULL
    THEN (SELECT q.capacity FROM event_organization_quotas q WHERE q.event_id=e.id AND q.organization_id=$2)
    WHEN EXISTS(SELECT 1 FROM event_organization_releases rel WHERE rel.event_id=e.id AND rel.organization_id=$2 AND rel.mode='shared') THEN NULL
@@ -63,7 +67,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
       JOIN event_sector_reservations v ON v.event_id=rel.event_id AND v.organization_id=rel.organization_id AND v.sector_id=$6
       WHERE rel.event_id=e.id AND rel.organization_id=$2 AND rel.mode='sector'
         AND (SELECT count(*) FROM registrations r WHERE r.event_id=e.id AND r.registration_quota_sector_id=$6 AND r.status='confirmed')>=v.capacity))))) AS full
- FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND ($1::boolean OR ${eventUpcomingSql}) AND e.title ILIKE $3 AND($8='all' OR($8='published' AND e.status<>'draft') OR($8='unpublished' AND e.status='draft')) ORDER BY e.starts_at DESC LIMIT $4 OFFSET $5`,
+ FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND ($1::boolean OR ${eventUpcomingSql}) AND e.title ILIKE $3 AND($8='all' OR($8='published' AND e.status<>'draft') OR($8='unpublished' AND e.status='draft')) ) e WHERE ${agendaWhere(p)} ORDER BY ${agendaOrder(p)} LIMIT $4 OFFSET $5`,
         [
           isGrgd(ctx),
           ctx.organizationId,

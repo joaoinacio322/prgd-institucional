@@ -1808,6 +1808,13 @@ try {
     await enter(attendeePage, attendeeName);
     await attendeePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
     await navigateEvents(attendeePage);
+    await attendeePage.locator('.event-card').first().waitFor();
+    assert.equal(await attendeePage.locator('.event-audience-label').count(), 0);
+    assert.equal(await attendeePage.getByText('Agendado', { exact: true }).count(), 0);
+    await attendeePage.getByLabel('Inscrições', { exact: true }).selectOption('open');
+    await attendeePage.getByLabel('Período', { exact: true }).selectOption('upcoming');
+    await attendeePage.getByLabel('Ordenar por', { exact: true }).selectOption('title');
+
     await attendeePage
       .locator('.event-card')
       .filter({ hasText: 'Encontro NSI revisado QA' })
@@ -2204,9 +2211,17 @@ try {
   await navigateEvents(page);
   const eventFilters = page.getByLabel('Filtros da página', { exact: true });
   await eventFilters.getByLabel('Buscar evento', { exact: true }).fill('Evento inexistente QA');
-  await page.getByText('Nenhum evento disponível no seu escopo.', { exact: true }).waitFor();
+  await page
+    .getByText('Nenhum evento encontrado com esses filtros no seu escopo.', { exact: true })
+    .waitFor();
   await eventFilters.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
   await page.locator('.event-card').first().waitFor();
+  assert.ok((await page.locator('.event-audience-label').count()) > 0);
+  await page.getByLabel('Inscrições', { exact: true }).selectOption('open');
+  await page.getByLabel('Período', { exact: true }).selectOption('upcoming');
+  await page.getByLabel('Ordenar por', { exact: true }).selectOption('title');
+  await page.locator('.event-card').first().waitFor();
+  await page.screenshot({ path: output + '/agenda-filtros-admin.png', fullPage: true });
   await pools.owner.query(
     await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),
   );
