@@ -32,3 +32,13 @@ Web e API precisam ser testados juntos com PostgreSQL. O login institucional via
 As alterações são desenvolvidas e testadas no projeto integrado. Entregue as partes correspondentes aos projetos institucionais, confira as pipelines e teste web e API juntas antes da implantação.
 
 A cada entrega que alterar este projeto, atualize este README com o que mudou, como conferir e as dependências com os outros projetos. Registre o SHA e o resultado da pipeline no acompanhamento do MVP.
+
+## Eventos: agenda e clareza por perfil
+
+Verifique build, testes aplicáveis e a pipeline do próprio projeto antes de incorporar uma entrega. Registre a versão entregue no acompanhamento.
+
+A agenda reúne busca, período, inscrições abertas e ordenação na coluna de filtros. A ordenação pode ser por data crescente, decrescente ou nome. Os cartões dos participantes/gestores deixam de mostrar público/restrito e agendado; as classificações gerenciais permanecem para GRGD/administração. O layout deixa de repetir aviso de desenvolvimento, caminho da página e linha do órgão; quem possui múltiplos vínculos troca o acesso na engrenagem da conta. Os subtítulos introdutórios também foram retirados.
+
+Atualize junto com a API desta entrega. Confira filtros combinados, busca sem resultado, carregar mais eventos, quatro perfis e largura de celular. Execute `npm.cmd run build` e valide com PostgreSQL e API atualizada. As regras de autorização e as ações críticas continuam no servidor.
+
+Preserve configurações e pipelines institucionais existentes. Credenciais e arquivos `.env` não pertencem ao repositório. A publicação de imagens não instala serviços nas VMs.

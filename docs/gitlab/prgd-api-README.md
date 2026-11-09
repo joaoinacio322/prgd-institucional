@@ -14,7 +14,7 @@ npm.cmd run dev
 
 A API escuta em `127.0.0.1:3000`. Com o web em `http://localhost:5173`, configure `APP_ORIGIN` com esse endereço e use o login demonstrativo **somente em loopback e fora de produção**. Execute `npm.cmd run db:migrate` apenas após conferir o banco de destino; em banco já usado, são aplicadas somente migrações novas. Não execute `db:seed` em banco com pessoas ou dados reais.
 
-`npm.cmd run test:wasm` executa testes integrados de regras sem VM de banco na pipeline. A verificação de navegador e a validação conjunta web/API/PostgreSQL devem ser feitas separadamente; um build verde não substitui esses testes.
+No Linux/CI, `npm run test:wasm` executa testes integrados de regras em banco temporário na memória. No PowerShell, configure `PRGD_WASM_TEST=1` no processo dos testes e execute `npm.cmd test`, restaurando a variável ao terminar. A verificação de navegador e a validação conjunta web/API/PostgreSQL devem ser feitas separadamente; um build verde não substitui esses testes.
 
 ## Eventos: regra de publicação
 
@@ -37,6 +37,16 @@ Antes de ativar uma versão com mudanças de banco, execute backup e migrações
 As alterações são desenvolvidas e testadas no projeto integrado. Entregue as partes correspondentes aos projetos institucionais, confira as pipelines e teste web e API juntas antes da implantação.
 
 A cada entrega que alterar este projeto, atualize este README com o que mudou, como conferir e as dependências com os outros projetos. Registre o SHA e o resultado da pipeline no acompanhamento do MVP.
+
+## Eventos: agenda e clareza por perfil
+
+Verifique build, testes aplicáveis e a pipeline do próprio projeto antes de incorporar uma entrega. Registre a versão entregue no acompanhamento.
+
+As listas autenticadas de eventos aceitam filtros combinados `period=all|upcoming`, `registration=all|open` e `sort=soonest|latest|title`, aplicados antes da paginação, com desempate por ID. A autorização por perfil/órgão/setor continua aplicada e os parâmetros inválidos são recusados.
+
+Esta entrega também exige a migração 020 para capacidade global opcional e conclusão da liberação pelo gestor. Use a web correspondente. Confira banco descartável PostgreSQL 18, filtros com paginação, prazo, vagas, capacidade sem limite e negativa de acesso por outro escopo. A base integrada aprovou 276 testes; um resultado novo no GitLab precisa ser executado e registrado, sem presumir equivalência de pipelines.
+
+Preserve configurações e pipelines institucionais existentes. Credenciais e arquivos `.env` não pertencem ao repositório. A publicação de imagens não instala serviços nas VMs.
 
 ## Dependências de execução
 

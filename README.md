@@ -6,6 +6,10 @@ Sistema em desenvolvimento para a ATI/PE, sob responsabilidade da **equipe GRGD*
 
 O gestor entra com sua identidade institucional, usa um vínculo aprovado com o órgão e inscreve colaboradores nos eventos. Cadastrar um colaborador **não** cria acesso ao sistema. A equipe GRGD acompanha os eventos e as inscrições.
 
+## Situação atual
+
+Consulte o [resumo do estado verificado](docs/situacao-atual.md), com versões entregues, testes, imagens publicadas e pendências. Os registros históricos do MVP devem ser lidos junto desse resumo.
+
 ## Repositórios e rotina de desenvolvimento
 
 Para as próximas entregas, consulte o [mapa do primeiro MVP](docs/mvp-plano.md) e o [acompanhamento verificável dos lotes](docs/mvp-acompanhamento.md). O plano distingue código existente, testes, aceite funcional e implantação institucional.
