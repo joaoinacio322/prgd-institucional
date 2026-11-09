@@ -5,7 +5,7 @@ Referência da revisão: 09/11/2026 (America/Sao_Paulo). Este resumo indica o es
 ## Código e verificações
 
 - PR #44 integrado em `1aa1060`: publicação de eventos, liberação de cotas, filtros e clareza por perfil.
-- PR #46 integrado em `f3dd3d56efbe38885dd39aec2d301976226c62c7`: `@fastify/static` 10.1.10 e Zod 4.6.7. Base da main atual: `4031357`. O L3 parte dela na branch `feat/l3-eventos-sem-rascunhos`, retirando rascunhos parciais e mantendo Criar evento sem publicar. Verificações e aceite próprios no acompanhamento.
+- PR #46 integrado em `f3dd3d56efbe38885dd39aec2d301976226c62c7`: `@fastify/static` 10.1.10 e Zod 4.6.7. Base da main atual: `4031357`. O [L3/PR #49](https://github.com/joaoinacio322/prgd-institucional/pull/49) parte dela na branch `feat/l3-eventos-sem-rascunhos`, retirando rascunhos parciais e mantendo Criar evento sem publicar. Build, 275 testes PostgreSQL nativos e navegador locais aprovados; checks remotos na descrição do PR. Aguarda conferência breve e aceite; sem merge nem entrega GitLab.
 - [CI da base de código](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42543554859): aprovado. Inclui PostgreSQL nativo e navegador. O job histórico de identidade não comprova LDAP institucional.
 - API separada validada por João: build, 276 testes WASM sem falhas/ignorados e auditoria de execução zerada.
 
