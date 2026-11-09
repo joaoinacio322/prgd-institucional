@@ -53,3 +53,11 @@ Preserve configurações e pipelines institucionais existentes. Credenciais e ar
 Esta revisão utiliza `@fastify/static` 10.1.10 e `zod` 4.6.7 para corrigir alertas nas dependências de execução. A atualização do Zod muda sua versão principal e exige validação de compatibilidade: execute build, testes de regras/API, auditoria e a pipeline do projeto antes da incorporação.
 
 Atualize o `package.json` e o `package-lock.json` próprios da API, preservando seus comandos e as demais dependências. Não substitua esses arquivos pelos manifestos do projeto integrado. A interface não utiliza essas duas bibliotecas e não exige alteração de dependências por esta correção. Não há migração nova de banco neste ajuste.
+
+## Eventos: preparação sem publicar
+
+O fluxo usa `POST /api/eventos` para criar completo sem publicar, edição versionada em `/api/eventos/{id}/editar` e publicação explícita em `/api/eventos/{id}/publicar`. GRGD/administração continuam responsáveis pela preparação; participantes e gestores não recebem acesso ao evento não publicado nem podem inscrever nele.
+
+As sete rotas antigas de rascunhos parciais `/api/eventos/rascunhos` foram retiradas e retornam 404. A tabela legada `event_drafts` e seus registros são preservados, sem exposição, exclusão ou conversão automática. O estado interno `events.status='draft'` continua representando Não publicado. Não há migração ou dependência nova; não reescreva migrações antigas. Eventual recuperação de dados parciais antigos precisa ser tratada pontualmente.
+
+Entregue com a web correspondente. Verifique build, regras/API, rotas retiradas, proteção dos não publicados, edição/publicação versionada, cotas e concorrência em PostgreSQL descartável. Preserve portas, Dockerfiles, Nginx e jobs/pipelines institucionais. Credenciais e dados reais não pertencem aos testes.

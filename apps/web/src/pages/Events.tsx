@@ -8,7 +8,7 @@ import AttendanceManager from '../components/AttendanceManager';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
 import { participantEventState } from '../components/participant-event-state';
 import { profileLabels } from '../components/AccessProfiles';
-import { api, catalogItems } from '../api';
+import { api } from '../api';
 import type { Context, Event, Participant, Page } from '../types';
 import {
   Modal,
@@ -20,10 +20,7 @@ import {
   formatDate,
 } from '../components/Interface';
 export default function Events({ ctx }: { ctx: Context }) {
-  type DraftSummary = { id: string; title: string; version: number; updated_at: string };
   const [events, setEvents] = useState<Event[]>([]),
-    [drafts, setDrafts] = useState<DraftSummary[]>([]),
-    [draftToDelete, setDraftToDelete] = useState<DraftSummary | null>(null),
     [publication, setPublication] = useState<'all' | 'published' | 'unpublished'>('all'),
     [loading, setLoading] = useState(false),
     [next, setNext] = useState<number | null>(null),
@@ -44,21 +41,9 @@ export default function Events({ ctx }: { ctx: Context }) {
   const listRequest = useRef(0);
   const [participantSearch, setParticipantSearch] = useState('');
   const [editId, setEditId] = useState('');
-  const [draftEditId, setDraftEditId] = useState('');
   const [attendanceId, setAttendanceId] = useState('');
   const requestKeys = useRef(new Map<string, string>());
   const staff = ctx.role !== 'manager';
-  async function loadDrafts() {
-    if (!staff) return;
-    try {
-      setDrafts(await catalogItems<DraftSummary>('/api/eventos/rascunhos'));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-  useEffect(() => {
-    void loadDrafts();
-  }, [staff]);
   useEffect(() => {
     if (!selected) return;
     let active = true;
@@ -119,24 +104,6 @@ export default function Events({ ctx }: { ctx: Context }) {
       listRequest.current++;
     };
   }, [query, publication, agenda]);
-  async function deleteDraft() {
-    if (!draftToDelete || busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await api('/api/eventos/rascunhos/' + draftToDelete.id + '/excluir', {
-        expectedVersion: draftToDelete.version,
-      });
-      setDraftToDelete(null);
-      setSuccess('Rascunho excluído.');
-      await loadDrafts();
-    } catch (e) {
-      setError((e as Error).message);
-      await loadDrafts();
-    } finally {
-      setBusy(false);
-    }
-  }
   async function open(event: Event) {
     setError('');
     setParticipants([]);
@@ -147,7 +114,6 @@ export default function Events({ ctx }: { ctx: Context }) {
   function newEvent() {
     setError('');
     setEditId('');
-    setDraftEditId('');
     setCreate(true);
   }
   useEffect(() => {
@@ -225,14 +191,6 @@ export default function Events({ ctx }: { ctx: Context }) {
       new Date(event.registration_closes_at).getTime() > now
     );
   }
-  const visibleDrafts =
-    publication === 'published' || agenda.period !== 'all' || agenda.registration !== 'all'
-      ? []
-      : drafts.filter((draft) =>
-          (draft.title || 'Evento sem título')
-            .toLocaleLowerCase('pt-BR')
-            .includes(query.toLocaleLowerCase('pt-BR')),
-        );
   return (
     <>
       <div className="section-heading">
@@ -249,43 +207,6 @@ export default function Events({ ctx }: { ctx: Context }) {
       </div>
       <ErrorNotice message={!(selected || create) ? error : ''} />
       <Success message={success} />
-      {staff && visibleDrafts.length > 0 && (
-        <section className="panel" aria-label="Rascunhos de eventos">
-          <h2>Rascunhos de eventos</h2>
-          <p className="field-help">Visíveis apenas para a equipe GRGD e administradores.</p>
-          {visibleDrafts.map((draft) => (
-            <div className="draft-row" key={draft.id}>
-              <span>
-                <span className="badge gray">Rascunho</span>{' '}
-                <strong>{draft.title || 'Evento sem título'}</strong>
-                <small> · Salvo em {formatDate(draft.updated_at)}</small>
-              </span>
-              <span className="draft-actions">
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    setError('');
-                    setEditId('');
-                    setDraftEditId(draft.id);
-                    setCreate(true);
-                  }}
-                >
-                  Editar rascunho
-                </button>
-                <button
-                  className="text-button"
-                  onClick={() => {
-                    setError('');
-                    setDraftToDelete(draft);
-                  }}
-                >
-                  Excluir rascunho
-                </button>
-              </span>
-            </div>
-          ))}
-        </section>
-      )}
       <PageFilters>
         {staff && (
           <label>
@@ -342,15 +263,17 @@ export default function Events({ ctx }: { ctx: Context }) {
                   {e.status === 'draft' ? 'Não publicado' : 'Publicado'}
                 </span>
               )}
-              <span className={'badge ' + (openNow(e) && participantEventState(e) === 'Inscrições abertas' ? 'green' : 'gray')}>
-                {ctx.role === 'manager' && e.organization_quota_enabled && openNow(e) &&
-                (ctx.sectorId
-                  ? e.release_mode === 'sector' && e.quota_capacity != null &&
-                    (e.quota_occupied ?? 0) >= e.quota_capacity
-                  : e.release_mode === 'sector' && (e.direct_available ?? 0) === 0)
-                  ? ctx.sectorId ? 'Vagas do setor esgotadas' : 'Saldo do NSI esgotado'
-                  : participantEventState(e)}
-              </span>
+              {e.status !== 'draft' && (
+                <span className={'badge ' + (openNow(e) && participantEventState(e) === 'Inscrições abertas' ? 'green' : 'gray')}>
+                  {ctx.role === 'manager' && e.organization_quota_enabled && openNow(e) &&
+                  (ctx.sectorId
+                    ? e.release_mode === 'sector' && e.quota_capacity != null &&
+                      (e.quota_occupied ?? 0) >= e.quota_capacity
+                    : e.release_mode === 'sector' && (e.direct_available ?? 0) === 0)
+                    ? ctx.sectorId ? 'Vagas do setor esgotadas' : 'Saldo do NSI esgotado'
+                    : participantEventState(e)}
+                </span>
+              )}
               {staff && (
                 <small className="event-audience-label">
                   {e.audience === 'all' ? 'Evento público' : 'Evento restrito'}
@@ -624,43 +547,14 @@ export default function Events({ ctx }: { ctx: Context }) {
       {create && (
         <EventEditor
           id={editId || undefined}
-          draftId={draftEditId || undefined}
           ctx={ctx}
           onClose={() => setCreate(false)}
           onSaved={(message) => {
             setCreate(false);
             setSuccess(message);
             void load();
-            void loadDrafts();
           }}
         />
-      )}
-      {draftToDelete && (
-        <Modal title="Excluir rascunho?" onClose={() => !busy && setDraftToDelete(null)}>
-          <p>
-            O rascunho {draftToDelete.title || 'sem título'} será removido. Esta ação não afeta
-            eventos já publicados.
-          </p>
-          <ErrorNotice message={error} />
-          <div className="form-actions">
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => setDraftToDelete(null)}
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={() => void deleteDraft()}
-            >
-              Sim, excluir rascunho
-            </button>
-          </div>
-        </Modal>
       )}
       {attendanceId && (
         <AttendanceManager eventId={attendanceId} onClose={() => setAttendanceId('')} />

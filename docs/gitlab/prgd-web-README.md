@@ -13,9 +13,11 @@ npm.cmd run dev
 
 Acesse `http://localhost:5173`. O Vite encaminha `/api` e `/auth` à API local. Para verificar alterações: `npm.cmd run build`. A API usa `APP_ORIGIN=http://localhost:5173` nesse teste. Este projeto não contém o banco nem credenciais.
 
-## Eventos: rascunho e publicação
+## Eventos: preparação sem publicar
 
-Um rascunho pode ficar incompleto. Para criar ou publicar o evento, título e descrição devem estar preenchidos, mas não há quantidade mínima de caracteres. Depois de reabrir um rascunho, confira os campos e publique usando a API da mesma entrega. A publicação ainda confere datas, responsável, capacidade e público.
+Criar evento salva um evento completo como **Não publicado**. Use Editar evento para continuar a preparação e Publicar evento para divulgá-lo. Título e descrição são obrigatórios e podem ser curtos. Não há botão, seção ou ações separadas de rascunhos. A publicação continua conferindo datas, responsável, capacidade e público.
+
+Use a API da mesma entrega, que retira as rotas antigas de rascunhos. Não há dependência ou migração nova. Os registros parciais antigos são preservados no banco, sem exposição ou conversão automática; eventual recuperação deve ser tratada pontualmente. Confira ausência de Salvar rascunho e o percurso criar sem publicar, reabrir, editar e publicar, inclusive no celular. Execute build e teste a interface com a API correspondente antes da implantação.
 
 ## Capacidade e liberação por órgão
 
