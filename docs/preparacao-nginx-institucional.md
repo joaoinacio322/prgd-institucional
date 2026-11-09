@@ -43,10 +43,12 @@ Somente depois de revisão, aceite e conferência de cópias limpas:
 | Destino | Conteúdo preparado |
 | --- | --- |
 | WEB | `apps/web/src` alterado; **também** `apps/web/index.html` e `apps/web/public/prgd-config.js`; Dockerfile, `nginx/default.conf`, regra `.gitattributes` e `docker-entrypoint.d/40-prgd-config.sh` do diretório `docs/gitlab/prgd-web/`; README atualizado |
-| API | `apps/api/src/config.ts`, `apps/api/src/auth/routes.ts`, testes `config.test.ts`/`oidc.test.ts`, Dockerfile de `docs/gitlab/prgd-api/`, README atualizado |
+| API | `apps/api/src/config.ts`, `apps/api/src/auth/routes.ts`, testes `config.test.ts`/`oidc.test.ts`, Dockerfile e modelo `.env.production.example` de `docs/gitlab/prgd-api/`, README atualizado |
 | Nginx | Somente a proposta do include CORS e README, após revisão da Arquitetura; nenhum job ou upstream gerado deve ser sobrescrito |
 
 Preservar manifestos e lockfiles próprios, pipelines, migrações e os demais arquivos institucionais. `api-origin.test.ts` testa código da interface e não deve ser copiado ao projeto API. Os testes de navegador e fixtures ficam no projeto integrado, fora das imagens entregues. Não há mudança de banco ou nova dependência de aplicação nesta preparação.
+
+O modelo de produção da API usa apenas endereços fictícios e campos `SUBSTITUIR`, com as portas do template e confiança em proxy desabilitada até definição da topologia. Revisar o modelo existente e incorporar os campos necessários; não copiar configurações reais locais ou apagar variáveis institucionais adicionais. O arquivo não injeta valores no job por si só.
 
 O template antigo `nginx/default.conf.template` da WEB pode ser removido **na entrega revisada**, pois o Dockerfile preparado usa `nginx/default.conf` estático. Não apagar outros arquivos Nginx institucionais. O script de entrada precisa estar executável no Git (modo 100755); o Dockerfile também aplica `chmod`.
 

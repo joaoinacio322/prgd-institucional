@@ -40,9 +40,9 @@ Antes de usar a nova interface, aplique a migração com o proprietário do banc
 
 ## Publicação institucional
 
-A pipeline `.gitlab-ci.yml` testa e constrói a imagem da API no registro do projeto; ela não instala a imagem automaticamente nas VMs. A API escuta na porta 3000 e deve ser acessada pelo web em rede interna. PostgreSQL permanece em serviço/VM separado. Configure em ambiente seguro `DATABASE_URL`, `APP_ORIGIN`, provedor de identidade e demais variáveis necessárias; a origem web deve usar HTTPS na implantação institucional.
+A pipeline `.gitlab-ci.yml` testa e constrói a imagem da API no registro do projeto; ela não instala a imagem automaticamente nas VMs. A imagem preparada escuta na porta 8080 e recebe as requisições pelo Nginx separado. PostgreSQL permanece em serviço/VM separado. Configure em ambiente seguro `DATABASE_URL`, `APP_ORIGIN`, `PRGD_API_SITE_MAIN_PUBLIC_HOST`, provedor de identidade e demais variáveis necessárias; os endereços WEB/API devem usar HTTPS. O modelo `.env.production.example` usa valores fictícios e campos `SUBSTITUIR`; revisar o arquivo existente antes de incorporar o modelo, sem substituir chaves institucionais adicionais. Não alterar a configuração local por causa desse modelo de produção.
 
-Antes de ativar uma versão com mudanças de banco, execute backup e migrações com credencial própria de proprietário. A execução normal da API deve usar um papel de banco limitado. O provedor OIDC integrado ao LDAP institucional e os endereços/certificados dependem do alinhamento com a ATI. Não publique a API diretamente para os usuários nem registre segredos no Git.
+Antes de ativar uma versão com mudanças de banco, execute backup e migrações com credencial própria de proprietário. A execução normal da API deve usar um papel de banco limitado. O provedor OIDC integrado ao LDAP institucional e os endereços/certificados dependem do alinhamento com a ATI. Expor o endereço HTTPS da API somente pelo Nginx; não publicar sua porta interna diretamente para os usuários nem registrar segredos no Git.
 
 ## Atualização entre componentes
 
