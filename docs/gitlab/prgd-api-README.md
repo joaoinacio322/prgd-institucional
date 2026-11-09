@@ -32,8 +32,14 @@ A pipeline `.gitlab-ci.yml` testa e constrói a imagem da API no registro do pro
 
 Antes de ativar uma versão com mudanças de banco, execute backup e migrações com credencial própria de proprietário. A execução normal da API deve usar um papel de banco limitado. O provedor OIDC integrado ao LDAP institucional e os endereços/certificados dependem do alinhamento com a ATI. Não publique a API diretamente para os usuários nem registre segredos no Git.
 
-## Origem e atualização
+## Atualização entre componentes
 
-O projeto foi extraído de [prgd-institucional no GitHub](https://github.com/joaoinacio322/prgd-institucional) no commit `6a161db`. Os lotes são desenvolvidos e testados no projeto integrado; as alterações de API e banco são levadas para cá após aprovação. **Não há sincronização automática.** Quando o lote também alterar a interface, atualize `prgd-web`, confira as duas pipelines e teste a integração local.
+As alterações são desenvolvidas e testadas no projeto integrado. Entregue as partes correspondentes aos projetos institucionais, confira as pipelines e teste web e API juntas antes da implantação.
 
 A cada entrega que alterar este projeto, atualize este README com o que mudou, como conferir e as dependências com os outros projetos. Registre o SHA e o resultado da pipeline no acompanhamento do MVP.
+
+## Dependências de execução
+
+Esta revisão utiliza `@fastify/static` 10.1.10 e `zod` 4.6.7 para corrigir alertas nas dependências de execução. A atualização do Zod muda sua versão principal e exige validação de compatibilidade: execute build, testes de regras/API, auditoria e a pipeline do projeto antes da incorporação.
+
+Atualize o `package.json` e o `package-lock.json` próprios da API, preservando seus comandos e as demais dependências. Não substitua esses arquivos pelos manifestos do projeto integrado. A interface não utiliza essas duas bibliotecas e não exige alteração de dependências por esta correção. Não há migração nova de banco neste ajuste.
