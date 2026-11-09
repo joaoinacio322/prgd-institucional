@@ -1,3 +1,4 @@
+import { authUrl } from '../api-origin';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import type { Session } from '../types';
@@ -89,7 +90,7 @@ export default function AccountCreate({
             cadastro.
           </p>
         ) : (
-          <a className="secondary" href="/auth/login?reauth=1">
+          <a className="secondary" href={authUrl(true)}>
             Confirmar novamente minha identidade
           </a>
         ))}

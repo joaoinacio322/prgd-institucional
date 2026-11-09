@@ -23,7 +23,13 @@ Administração/GRGD podem deixar a capacidade global em branco para permitir in
 
 ## Publicação institucional
 
-A pipeline `.gitlab-ci.yml` constrói e publica a imagem web no registro do projeto; pipeline verde **não** instala a imagem nas VMs. O contêiner serve a interface na porta 8080 e encaminha `/api/` e `/auth/` à API pelo endereço interno definido em `PRGD_API_UPSTREAM` (por exemplo, `http://api:3000`). Publique somente o endereço web para os usuários. HTTPS e endereço externo serão definidos com a Infra; `APP_ORIGIN` na API deve corresponder a esse endereço.
+A pipeline `.gitlab-ci.yml` constrói e publica a imagem web no registro do projeto; pipeline verde **não** instala a imagem nas VMs. A imagem preparada segue o job institucional WEB: serve arquivos na porta 3000. O projeto separado `prgd-nginx` recebe HTTPS e encaminha os hostnames WEB/API aos respectivos serviços. Este projeto serve somente a interface, incluindo o fallback para acesso direto às páginas.
+
+O job WEB fornece `API_BASE_URL=https://<hostname da API>`. A imagem gera `/prgd-config.js` ao iniciar, sem recompilar a interface. A variável deve conter apenas uma origem HTTPS, sem credenciais ou caminho; sua ausência ou formato inválido impede o início. O arquivo é público, não contém segredos e é servido sem cache. O servidor WEB não encaminha `/api` ou `/auth`: as chamadas e links de login usam o endereço da API. `PRGD_API_UPSTREAM` não é mais necessário nessa imagem.
+
+Dependências: API correspondente em 8080, Nginx institucional com CORS revisado para cookies/JSON/`X-CSRF-Token` (métodos `GET, POST, OPTIONS`; cabeçalhos `Content-Type, X-CSRF-Token`), hostnames HTTPS do mesmo site e callback OIDC no endereço da API. `APP_ORIGIN` na API deve ser o endereço da interface. A alteração pontual do CORS depende de revisão da Arquitetura; não promover esta imagem isoladamente com o include antigo de curingas como se a integração estivesse pronta.
+
+Verificação da imagem: conferir porta 3000, `/prgd-config.js` com o endereço esperado e `Cache-Control: no-store`, carregamento de página direta, login, reconfirmação, leitura de sessão, operação com CSRF e logout nos dois endereços. Sem configuração de execução, o desenvolvimento local continua usando o proxy do Vite na mesma origem. Não executar testes com dados reais ou serviços institucionais antes da liberação.
 
 Web e API precisam ser testados juntos com PostgreSQL. O login institucional via provedor OIDC/LDAP ainda depende da infraestrutura e das credenciais fornecidas pela ATI. Não inclua senhas, `.env` ou dados reais no repositório.
 

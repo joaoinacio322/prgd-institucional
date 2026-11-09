@@ -1,3 +1,4 @@
+import { authUrl } from '../api-origin';
 import BrandLogo from '../components/BrandLogo';
 import { useState } from 'react';
 import { ArrowRight, ShieldCheck, Info } from 'lucide-react';
@@ -72,7 +73,7 @@ export default function Access({
                 procure a administração.
               </div>
             )}
-            <a className="primary wide" href="/auth/login">
+            <a className="primary wide" href={authUrl()}>
               Entrar com Google <ArrowRight size={17} />
             </a>
             <div className="privacy">
@@ -97,7 +98,7 @@ export default function Access({
                 com senha e código. Se persistir, procure a administração.
               </div>
             )}
-            <a className="primary wide" href="/auth/login">
+            <a className="primary wide" href={authUrl()}>
               {session.identityPilot
                 ? 'Entrar no piloto com Authenticator'
                 : 'Entrar com identidade institucional'}

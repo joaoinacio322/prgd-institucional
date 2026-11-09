@@ -1,3 +1,4 @@
+import { authUrl } from '../api-origin';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useState } from 'react';
 import { Plus, ShieldCheck } from 'lucide-react';
@@ -197,7 +198,7 @@ export default function Memberships({
             administrador. Depois repita a operação.
           </p>
         ) : (
-          <a className="secondary" href="/auth/login?reauth=1">
+          <a className="secondary" href={authUrl(true)}>
             Confirmar novamente minha identidade
           </a>
         ))}

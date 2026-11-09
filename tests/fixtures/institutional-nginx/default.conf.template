@@ -1,0 +1,33 @@
+# Reprodução para QA do conteúdo fornecido por João, sem valores institucionais.
+include /etc/nginx/conf_include/upstream_prgd.conf;
+map_hash_bucket_size 128;
+map $http_origin $cors_allowed_origin {
+  "http://$PRGD_WEB_SITE_MAIN_PUBLIC_HOST" 1;
+  "https://$PRGD_WEB_SITE_MAIN_PUBLIC_HOST" 1;
+}
+map $cors_allowed_origin $new_hdr_vary { 1 Origin; }
+map $cors_allowed_origin $new_hdr_allow_origin { 1 $http_origin; }
+map $cors_allowed_origin $new_hdr_allow_methods { 1 *; }
+map $cors_allowed_origin $new_hdr_allow_headers { 1 *; }
+map $cors_allowed_origin $new_hdr_allow_credentials { 1 true; }
+server {
+  listen 80;
+  listen 443 ssl;
+  server_name "$PRGD_WEB_SITE_MAIN_PUBLIC_HOST";
+  include /etc/nginx/conf_include/server_common.conf;
+  location / {
+    include /etc/nginx/conf_include/proxy_pass_common.conf;
+    proxy_pass http://prgd_web;
+  }
+}
+server {
+  listen 80;
+  listen 443 ssl;
+  server_name "$PRGD_API_SITE_MAIN_PUBLIC_HOST";
+  include /etc/nginx/conf_include/server_common.conf;
+  location / {
+    include /etc/nginx/conf_include/proxy_pass_common.conf;
+    include /etc/nginx/conf_include/location_cors_common.conf;
+    proxy_pass http://prgd_api;
+  }
+}

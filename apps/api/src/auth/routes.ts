@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import type { Config } from '../config.js';
+import { authCallbackUrl, afterLoginUrl } from '../config.js';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
 import * as oidc from 'openid-client';
@@ -152,7 +153,7 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
       maxAge: 300,
     });
     const url = oidc.buildAuthorizationUrl(p, {
-      redirect_uri: config.APP_ORIGIN + '/auth/callback',
+      redirect_uri: authCallbackUrl(config),
       scope: 'openid profile email',
       state,
       nonce,
@@ -184,12 +185,16 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
     ensure(flow, 400, 'Solicitação de login expirada ou já utilizada.');
     try {
       const p = await provider();
-      const tokens = await oidc.authorizationCodeGrant(p, new URL(req.url, config.APP_ORIGIN), {
-        pkceCodeVerifier: flow.code_verifier,
-        expectedState: flow.state,
-        expectedNonce: flow.nonce,
-        idTokenExpected: true,
-      });
+      const tokens = await oidc.authorizationCodeGrant(
+        p,
+        new URL(req.url, authCallbackUrl(config)),
+        {
+          pkceCodeVerifier: flow.code_verifier,
+          expectedState: flow.state,
+          expectedNonce: flow.nonce,
+          idTokenExpected: true,
+        },
+      );
       const claims = tokens.claims();
       ensure(claims?.sub, 403, 'Identidade não confirmada.');
       const google = config.AUTH_MODE === 'google';
@@ -238,11 +243,13 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
         google ? 'google' : 'pwd_otp',
         Boolean(flow.target_person_id),
       );
-      return reply.redirect('/');
+      return reply.redirect(afterLoginUrl(config));
     } catch (error) {
       const code = error instanceof AppError ? error.code : 'OIDC_RESPONSE_REJECTED';
       req.log.warn({ code, requestId: req.id }, 'Entrada institucional recusada');
-      return reply.redirect(code === 'MFA_REQUIRED' ? '/?loginError=mfa' : '/?loginError=1');
+      return reply.redirect(
+        afterLoginUrl(config, code === 'MFA_REQUIRED' ? '/?loginError=mfa' : '/?loginError=1'),
+      );
     }
   });
 }

@@ -1,5 +1,17 @@
 # PRGD API
 
+## Preparação para o modelo institucional de dois hostnames
+
+O Dockerfile preparado executa a API em `0.0.0.0:8080`, conforme o job API da Arquitetura. Não executa migração nem seed ao iniciar. O desenvolvimento local mantém a porta configurada anteriormente.
+
+O job existente fornece `PRGD_API_SITE_MAIN_PUBLIC_HOST` (hostname DNS, sem protocolo, caminho ou porta). Com essa variável, o callback do provedor é `https://<hostname da API>/auth/callback`. Cadastrar exatamente esse endereço no provedor OIDC. `APP_ORIGIN` deve continuar sendo a origem HTTPS da interface: ela valida operações de escrita e recebe o navegador após sucesso/erro do login. Nenhum desses endereços é obtido de cabeçalhos enviados pelo cliente.
+
+Dependências: WEB configurada com `API_BASE_URL` e Nginx institucional com CORS revisado para requisições autenticadas entre origens. Preservar cookies de sessão restritos ao hostname da API, `HttpOnly`, `Secure` em produção e `SameSite=Lax`; os nomes WEB/API precisam pertencer ao mesmo site HTTPS. Não ampliar domínio de cookie ou enfraquecer CSRF. Sem hostname separado configurado, o fluxo anterior de origem única é preservado.
+
+O job API recebido ainda não injeta `DATABASE_URL`, `APP_ORIGIN`, `AUTH_MODE` e parâmetros OIDC. A configuração segura desses valores, a CA do banco e a política de proxy devem ser definidas com Arquitetura/DevOps; não colocar segredos em README/HCL. O login definitivo depende do contrato do provedor conectado ao LDAP; a exigência de OTP do código histórico não comprova política institucional aprovada.
+
+Verificação: build/tipos, testes de configuração e de OIDC nas duas origens, testes PostgreSQL nativos, integração HTTPS com WEB/Nginx, origem indevida, CSRF, cookies, reconfirmação e logout. `/api/health` consulta o banco; o check no Nomad depende da definição operacional. Nenhuma VM ou job foi implantado por esta preparação.
+
 Servidor e regras do PRGD (nome provisório), desenvolvido pela equipe **GRGD** da ATI/PE. Este projeto reúne API Node.js/Fastify, migrações PostgreSQL e testes das regras. A interface está no projeto privado [prgd-web](https://gitlab.pe.gov.br/ati/grgd-dpg/prgd/prgd-web).
 
 ## Desenvolvimento local

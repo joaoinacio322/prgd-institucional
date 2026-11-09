@@ -1,3 +1,4 @@
+import { authUrl } from '../api-origin';
 import type { Session } from '../types';
 export default function Reauthentication({
   needed,
@@ -13,7 +14,7 @@ export default function Reauthentication({
       operação.
     </p>
   ) : (
-    <a className="secondary" href="/auth/login?reauth=1">
+    <a className="secondary" href={authUrl(true)}>
       Confirmar novamente minha identidade
     </a>
   );

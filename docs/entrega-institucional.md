@@ -29,3 +29,9 @@ A pipeline usa BuildKit rootless para construir e publicar imagens com tags do S
 O proxy atual da imagem web exige `PRGD_API_UPSTREAM`, encaminha `/api/` e `/auth/` e possui fallback SPA. A adoção do template separado de Nginx deve ser conferida com Arquitetura antes da implantação. Nomad é a direção informada por João; endereços, TLS, jobs, serviços, banco, migrações e credenciais dependem do desenho institucional. Não inventar configurações nem executar seed institucional.
 
 Para promover imagens, registrar a versão por SHA/digest; `latest` é mutável. A publicação no registro não comprova que a imagem esteja em execução.
+
+## Próxima entrega: template de dois hostnames
+
+Seguir a [preparação institucional](preparacao-nginx-institucional.md). A lista específica inclui `apps/web/index.html` e `apps/web/public`, além do código `src`, e os arquivos de imagem WEB/API preparados. Não copiar o manifesto integrado. O CORS do Nginx separado é uma proposta pontual para revisão da Arquitetura; não substituir os jobs ou o include gerado de upstreams. VMs ainda não liberadas e sem acesso ao Nomad: preparar arquivos e imagens não autoriza implantação.
+
+A pipeline do projeto Nginx lida nesta preparação usa runner Docker e inclui a branch no caminho da imagem; a descrição acima de BuildKit rootless corresponde às pipelines WEB/API já entregues. Não uniformizar pipelines por conta própria. README preparado do Nginx: `docs/gitlab/prgd-nginx-README.md`.

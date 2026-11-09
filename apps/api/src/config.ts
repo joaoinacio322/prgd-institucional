@@ -4,6 +4,13 @@ const schema = z.object({
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   APP_ORIGIN: z.string().url().default('http://localhost:5173'),
+  // Hostname fornecido pelo template institucional; sem esquema, caminho ou porta.
+  PRGD_API_SITE_MAIN_PUBLIC_HOST: z
+    .string()
+    .regex(
+      /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i,
+    )
+    .optional(),
   DATABASE_URL: z.string().min(1),
   DATABASE_SSL_CA: z.string().optional(),
   AUTH_MODE: z.enum(['disabled', 'development', 'oidc', 'google']).default('disabled'),
@@ -31,6 +38,8 @@ export function readConfig(input: NodeJS.ProcessEnv = process.env): Config {
   )
     throw Error('APP_ORIGIN deve conter somente a origem, sem caminho.');
   c.APP_ORIGIN = url.origin;
+  if (c.PRGD_API_SITE_MAIN_PUBLIC_HOST && url.protocol !== 'https:')
+    throw Error('Endereços institucionais separados exigem APP_ORIGIN HTTPS.');
   if (
     c.AUTH_MODE === 'development' &&
     (c.NODE_ENV === 'production' || !['127.0.0.1', '::1', 'localhost'].includes(c.HOST))
@@ -70,4 +79,15 @@ export function readConfig(input: NodeJS.ProcessEnv = process.env): Config {
       throw Error('Retorno OIDC em HTTP é permitido somente em loopback.');
   }
   return c;
+}
+
+export function authCallbackUrl(config: Config) {
+  const origin = config.PRGD_API_SITE_MAIN_PUBLIC_HOST
+    ? 'https://' + config.PRGD_API_SITE_MAIN_PUBLIC_HOST
+    : config.APP_ORIGIN;
+  return origin + '/auth/callback';
+}
+
+export function afterLoginUrl(config: Config, path = '/') {
+  return config.PRGD_API_SITE_MAIN_PUBLIC_HOST ? config.APP_ORIGIN + path : path;
 }

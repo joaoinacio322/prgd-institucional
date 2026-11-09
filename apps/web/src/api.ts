@@ -1,3 +1,4 @@
+import { apiEndpoint } from './api-origin';
 let csrfToken: string | undefined;
 export function setCsrf(token?: string) {
   csrfToken = token;
@@ -12,9 +13,10 @@ export class ApiError extends Error {
   }
 }
 async function request(path: string, body?: unknown) {
-  const response = await fetch(path, {
+  const endpoint = apiEndpoint(path);
+  const response = await fetch(endpoint.url, {
     method: body === undefined ? 'GET' : 'POST',
-    credentials: 'same-origin',
+    credentials: endpoint.credentials,
     headers:
       body === undefined
         ? {}

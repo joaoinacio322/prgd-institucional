@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { generateKeyPairSync, sign, randomUUID, createHash } from 'node:crypto';
@@ -14,12 +14,14 @@ import { hashToken } from '../apps/api/src/auth/access.js';
 import { createTestPools } from './pglite-pool.js';
 
 /** Emissor assinado simulado para adversários do protocolo. Não substitui o teste TOTP real. */
-void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t) => {
+const oidcScenario = (separated: boolean) => async (t: TestContext) => {
   const embedded = process.env.PRGD_WASM_TEST === '1' ? await createTestPools() : null;
   if (!embedded) assert.match(new URL(process.env.DATABASE_URL!).pathname, /_test$/);
   const owner =
     embedded?.owner ??
-    new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL });
+    new Pool({
+      connectionString: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL,
+    });
   await migrate(owner);
   await seedDevelopment(owner);
   await owner.query(
@@ -67,6 +69,10 @@ void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t
         challenge,
       );
       assert.ok(req.headers.authorization || body.get('client_secret') === 'test-only-secret');
+      assert.equal(
+        body.get('redirect_uri'),
+        separated ? 'https://localhost/auth/callback' : 'http://127.0.0.1:3001/auth/callback',
+      );
       const now = Math.floor(Date.now() / 1000);
       const claims = {
         iss: issuer,
@@ -118,9 +124,11 @@ void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t
     OIDC_ISSUER: issuer,
     OIDC_CLIENT_ID: 'prgd-test',
     OIDC_CLIENT_SECRET: 'test-only-secret',
-    APP_ORIGIN: 'http://127.0.0.1:3001',
+    APP_ORIGIN: separated ? 'https://localhost:3001' : 'http://127.0.0.1:3001',
+    ...(separated ? { PRGD_API_SITE_MAIN_PUBLIC_HOST: 'localhost' } : {}),
     DATABASE_URL: 'postgresql://unused@localhost/prgd_test',
   });
+  const home = separated ? 'https://localhost:3001/' : '/';
   const app = await buildApp(config, db);
   await app.ready();
   const cookieOf = (r: any, name: string) =>
@@ -135,6 +143,10 @@ void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t
     });
     assert.equal(r.statusCode, 302, r.body);
     const url = new URL(r.headers.location!);
+    assert.equal(
+      url.searchParams.get('redirect_uri'),
+      separated ? 'https://localhost/auth/callback' : 'http://127.0.0.1:3001/auth/callback',
+    );
     assert.equal(url.searchParams.get('prompt'), 'login');
     assert.equal(url.searchParams.get('max_age'), '0');
     nonce = url.searchParams.get('nonce')!;
@@ -162,7 +174,7 @@ void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t
     changes = {};
     badSignature = false;
     const r = await finish(await begin());
-    assert.equal(r.headers.location, '/', r.body);
+    assert.equal(r.headers.location, home, r.body);
     return cookieOf(r, 'prgd_session')!;
   }
   try {
@@ -171,7 +183,7 @@ void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t
       async () => {
         const flow = await begin();
         const r = await finish(flow);
-        assert.equal(r.headers.location, '/');
+        assert.equal(r.headers.location, home);
         const s = (
           await app.inject({
             url: '/api/session',
@@ -202,14 +214,17 @@ void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t
         changes = claims;
         badSignature = !!bad;
         const r = await finish(await begin());
-        assert.match(r.headers.location!, /^\/\?loginError=/);
+        assert.ok(r.headers.location!.startsWith(home + '?loginError='));
         assert.equal(cookieOf(r, 'prgd_session'), undefined);
       });
     changes = {};
     badSignature = false;
     await t.test('state errado recusa e consome fluxo', async () => {
       const f = await begin();
-      assert.equal((await finish(f, undefined, 'wrong-state')).headers.location, '/?loginError=1');
+      assert.equal(
+        (await finish(f, undefined, 'wrong-state')).headers.location,
+        home + '?loginError=1',
+      );
       assert.equal((await finish(f)).statusCode, 400);
     });
     await t.test('conta bloqueada não cria sessão mesmo com MFA', async () => {
@@ -220,7 +235,7 @@ void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t
       try {
         changes = { sub: 'other-sub' };
         const r = await finish(await begin());
-        assert.equal(r.headers.location, '/?loginError=1');
+        assert.equal(r.headers.location, home + '?loginError=1');
       } finally {
         await owner.query("UPDATE access_accounts SET status='active' WHERE person_id=$1", [
           ids.managerA,
@@ -232,19 +247,19 @@ void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t
       const s = await login();
       const f = await begin(s, true);
       changes = { sub: 'other-sub' };
-      assert.equal((await finish(f, s)).headers.location, '/?loginError=1');
+      assert.equal((await finish(f, s)).headers.location, home + '?loginError=1');
     });
     await t.test('reconfirmação recusa troca de sessão da mesma pessoa', async () => {
       const s = await login();
       const f = await begin(s, true);
       const s2 = await login();
-      assert.equal((await finish(f, s2)).headers.location, '/?loginError=1');
+      assert.equal((await finish(f, s2)).headers.location, home + '?loginError=1');
     });
     await t.test('reconfirmação correta renova sessão e invalida anterior', async () => {
       const s = await login();
       const f = await begin(s, true);
       const r = await finish(f, s);
-      assert.equal(r.headers.location, '/');
+      assert.equal(r.headers.location, home);
       assert.equal(
         (await app.inject({ url: '/api/session', headers: { cookie: s } })).json().authenticated,
         false,
@@ -313,4 +328,10 @@ void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t
     await owner.end();
     await embedded?.close();
   }
-});
+};
+
+for (const separated of [false, true])
+  void test(
+    `OIDC valida criptografia, fatores, conta e reconfirmação (${separated ? 'origens separadas' : 'mesma origem'})`,
+    oidcScenario(separated),
+  );

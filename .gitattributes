@@ -1,2 +1,3 @@
 # Migrações devem manter as mesmas quebras de linha em todos os sistemas.
 *.sql text eol=lf
+docs/gitlab/prgd-web/docker-entrypoint.d/*.sh text eol=lf
