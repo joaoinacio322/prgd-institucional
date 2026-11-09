@@ -21,15 +21,17 @@ Atualize http://localhost:3002 com Ctrl+F5. A migração **013** acrescenta vers
 
 Administrador e GRGD podem criar eventos e usar **Editar evento** em seus cartões. O formulário carrega dados e público atuais, exige motivo na edição e impede salvar uma versão antiga após outra alteração.
 
-No rodapé do formulário, **Salvar rascunho** guarda dados incompletos para continuar depois. O rascunho aparece apenas para GRGD e administração e pode ser reaberto ou excluído mediante confirmação. **Criar evento** exige o formulário completo, mas deixa o evento **Não publicado**, visível apenas para GRGD e administração. **Publicar evento** valida o formulário completo e libera o evento ao público configurado; a equipe também pode publicar um evento não publicado mais tarde. Depois da publicação não há retorno a rascunho. O filtro **Publicação** separa publicados e não publicados no painel gerencial. A exclusão aqui se aplica somente aos rascunhos parciais; um evento completo já criado permanece como registro próprio.
+**Criar evento** exige o formulário completo e deixa o evento **Não publicado**, visível apenas para GRGD e administração. Reabra por **Editar evento** para continuar a preparação; **Publicar evento** valida o formulário completo e libera o evento ao público configurado. Também é possível publicar diretamente o formulário completo. Depois da publicação não há retorno a não publicado. O filtro **Publicação** separa publicados e não publicados no painel gerencial.
 
-A capacidade não pode ficar abaixo do total confirmado. Mudar data, público, perfis ou situação não apaga nem cancela inscrições existentes. As novas inscrições usam as regras atuais do evento. Evento encerrado, cancelado, em rascunho, fora do prazo ou sem vagas não recebe novas inscrições. Toda edição e a atualização de seus filtros confirmam junto com a auditoria; uma falha desfaz a transação.
+A função separada de rascunhos parciais foi retirada no L3: não há Salvar rascunho, seção de rascunhos, edição/exclusão ou conversão desses registros pela API. Os dados legados da tabela `event_drafts` ficam preservados, sem divulgação ou conversão automática; a migração 017 não foi modificada. Não existe migração nova neste ajuste.
+
+A capacidade não pode ficar abaixo do total confirmado. Mudar data, público, perfis ou situação não apaga nem cancela inscrições existentes. As novas inscrições usam as regras atuais do evento. Evento encerrado, cancelado, não publicado, fora do prazo ou sem vagas não recebe novas inscrições. Toda edição e a atualização de seus filtros confirmam junto com a auditoria; uma falha desfaz a transação.
 
 ## Público restrito
 
 ### Vagas por órgão
 
-No formulário, a equipe GRGD ou a administração pode marcar **Limitar vagas por órgão**. Essa escolha torna o evento restrito. Selecione os órgãos e informe uma cota positiva para cada um; a soma não pode ultrapassar a capacidade total. Uma vaga não distribuída permanece indisponível. Rascunhos guardam as cotas parciais, mas criar/publicar exige todos os valores válidos.
+No formulário, a equipe GRGD ou a administração pode marcar **Limitar vagas por órgão**. Essa escolha torna o evento restrito. Selecione os órgãos e informe uma cota positiva para cada um; a soma não pode ultrapassar a capacidade total. Uma vaga não distribuída permanece indisponível. Criar sem publicar guarda as cotas válidas; a publicação revalida esses valores.
 
 Quando essa opção está ativa, somente gestores de NSI ou gestores de setor dos órgãos selecionados podem inscrever colaboradores de seu escopo, observados os filtros de setor, cargo e perfil do evento. Usuários comuns não veem o evento na agenda e não podem se inscrever diretamente. A pessoa indicada continua vendo a inscrição em **Minhas inscrições**. A GRGD e a administração acompanham o evento e suas inscrições, mas a indicação de participantes por essa modalidade cabe aos gestores. A API verifica a cota do órgão e a capacidade global na mesma transação para proteger a última vaga concorrida. Ao editar, não se pode reduzir uma cota abaixo das inscrições confirmadas naquele órgão; cancelar uma inscrição libera sua vaga.
 
