@@ -2,6 +2,10 @@
 
 **Base consultada:** `main` do GitHub no commit `e722e8138d4425366f34fa54cd84e78027b22e52` (04/11/2026), código e documentos de eventos, acesso, testes e infraestrutura; [reunião DevOps de 04/11/2026](https://app.meetgeek.ai/meeting/ee226c9d-a741-4203-9a38-acdb9ab57c14). Este mapa propõe a ordem de trabalho; não é aceite de produção nem certifica que todas as funcionalidades antigas foram homologadas.
 
+## Leitura do estado atual
+
+Este plano preserva o levantamento e os estados iniciais de 04/11/2026. Para o estado presente, consulte [situação atual](situacao-atual.md) e [acompanhamento](mvp-acompanhamento.md). O template Nginx foi disponibilizado pela Arquitetura segundo João, e Nomad é a direção institucional informada; configuração e implantação não estão comprovadas.
+
 ## Resultado esperado em linguagem simples
 
 A GRGD cria um evento, escolhe quem pode participar, revisa e publica. Para um evento de divulgação pública, cada evento tem um link próprio com página de informações. A pessoa abre o link, vê o evento e, para se inscrever, entra pelo login autorizado e completa seu cadastro. Gestores podem inscrever pessoas apenas no seu escopo; vagas e cotas não podem ser ultrapassadas. No evento, a presença é confirmada e a GRGD consulta ou exporta o resultado. Pessoas de outro órgão não veem dados reservados.

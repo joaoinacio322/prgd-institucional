@@ -1,17 +1,19 @@
 # PRGD — acompanhamento verificável do MVP
 
+Consulte a [situação atual resumida](situacao-atual.md) antes de usar registros antigos deste histórico.
+
 Este quadro acompanha o [mapa de execução](mvp-plano.md). **Uma linha de código existente não é uma entrega aceita.** Atualizar no mesmo PR que muda a respectiva etapa, preservando registros anteriores. Estados permitidos: `Pendente`, `Em execução`, `Em revisão`, `Aguardando dependência`, `Concluído`. Não usar porcentagem subjetiva.
 
 | Lote | Estado | Evidência e próximo desbloqueio |
 | --- | --- | --- |
 | L0 — controle do trabalho | Concluído | [PR #43](https://github.com/joaoinacio322/prgd-institucional/pull/43) integrado em `3a5155f`; [CI do PR](https://github.com/joaoinacio322/prgd-institucional/actions/runs/41899023651): 3 jobs aprovados |
-| L1 — linha de base funcional | Em execução | PR #44 integrado na main `1aa1060`; [CI atual aprovado](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42238815530). Aceite anterior do incremento registrado; nova conferência local dos cenários de cotas/visibilidade solicitada por João, sem resultados presumidos. Entrega GitLab não verificada; L2 não liberado |
+| L1 — linha de base funcional | Em execução | PRs #44 e #46 integrados; base de código `f3dd3d5` com CI aprovado. Web/API entregues nas mains institucionais (`8491185` / `29b2d4c`), imagens publicadas com jobs aprovados conforme logs enviados por João. Aceite dos incrementos registrado; matriz funcional integral e integração institucional ainda pendentes. L2 não liberado |
 | L2 — página compartilhável | Pendente | Após L1: definir projeção pública mínima e rota permanente |
 | L3 — publicação e inscrições | Pendente | Após L2: validar regras e concorrência nativa |
 | L4 — presença e relatórios | Pendente | Após L3: percorrer e aceitar os resultados |
 | L5 — acesso e aceite local | Pendente | Após L4: conferir perfis, privacidade, acessibilidade e aceite GRGD |
 | L6 — identidade institucional | Aguardando dependência | Equipe ATI/LDAP + GRGD: contrato do provedor, atributos e política de autenticação |
-| L7 — entrega institucional | Aguardando dependência | João informou que Arquitetura colocou o template Nginx no GitLab; endereço exato e conteúdo ainda não verificados por bloqueio de rede. Pendente leitura, compatibilidade com web/API, pipelines e decisão de operação |
+| L7 — entrega institucional | Aguardando dependência | Web/API e imagens entregues; separação do Nginx solicitada por João. Template disponível segundo Arquitetura, ainda não lido nesta sessão. Nomad é a direção informada; detalhes operacionais e configuração ainda precisam ser conferidos |
 | L8 — VMs e homologação | Aguardando dependência | Gestão/Central IT/DBA/GRGD: chamados, VMs, banco, rede, backup e restauração |
 
 ## Registro da linha de base — 04/11/2026
@@ -124,3 +126,20 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - **Limites da evidência:** os logs comprovam construção e publicação no registro, com o commit correto. IDs/URLs específicos das pipelines não foram fornecidos; não inventados. Os testes nativos PostgreSQL pertencem ao CI da fonte integrada; o job institucional da API executa WASM dentro do build. Não houve prova de execução das imagens juntas no ambiente institucional, migração em banco institucional ou implantação nas VMs/Nomad. Nenhum log integral com possíveis credenciais foi versionado.
 - **Configuração conferida:** web serve na porta 8080 e usa `PRGD_API_UPSTREAM` em `/api/` e `/auth/`; possui fallback para `index.html`. API executa com usuário limitado na porta 3000. As exclusões Docker e os Dockerfiles foram lidos; não foram alterados nesta entrega. O template do projeto separado `prgd-nginx` continua não lido nesta sessão e foi adiado por João para a etapa de implantação.
 - **Estado:** entrega dos componentes web/API confirmada por SHA e logs das imagens. L1 permanece ativo: não declarar o percurso funcional inteiro ou a implantação concluídos. O [procedimento reutilizável de entrega](entrega-institucional.md) registra a rotina para as próximas atualizações.
+
+### Entrega por João no Windows e auditoria de dependências — 06/11/2026 (L1)
+
+- **Cópias locais conferidas:** projeto integrado em `C:\Users\joao.isilva\Documents\Projetos\prgd-institucional`, main `1aa1060`, origin GitHub; web em `..\prgd-web\prgd-web`, origin `https://gitlab.pe.gov.br/ati/grgd-dpg/prgd/prgd-web.git`, base `58ef868bb710d2c96c2497bf16e69136a78834a9`; API em `..\prgd-api\prgd-api`, origin `https://gitlab.pe.gov.br/ati/grgd-dpg/prgd/prgd-api.git`, base `5549ef33ef9c71d7fc558fca310eb95154459228`. GitLab monolítico histórico não foi usado.
+- **Web enviada por João:** branch `entrega/l1-20261106`, commit `84911857c291687e9b74525c151adff8a495286f`, confirmado pelo resultado do push. Build local aprovado. Atualizados somente código da interface e README institucional; Dockerfile, pipeline, manifestos e Nginx preservados.
+- **API enviada por João:** mesma identificação de branch em seu projeto separado, commit `3a82d2c39543cc441bbc035cb65b64d2d991eb52`, confirmado pelo push. Build aprovado e 276 testes em WASM passaram, sem falhas ou ignorados. Arquivos: fonte da API, migração nova 020, concessão da nova tabela sem substituir permissões anteriores, dois testes de eventos e README. Migrações antigas preservadas.
+- **Limite da entrega:** branches enviadas não significam incorporação nas mains, pipelines aprovadas nem implantação. URLs/estados de pipelines e merge requests dos dois projetos ainda precisam ser conferidos pela interface GitLab acessível a João. O ambiente do assistente continua sem acesso ao GitLab.
+- **Auditoria real da API:** `npm audit --omit=dev` apontou 4 vulnerabilidades de execução (3 moderadas e 1 alta): glob/minimatch via `@fastify/static`, e Zod. Não foi usado `audit fix --force`. Correção preparada na branch `fix/l1-dependencias-20261106`: versões exatas `@fastify/static` 10.1.10 e `zod` 4.6.7, com lockfile atualizado; build aprovado, 276 testes PostgreSQL 18 nativos passaram e auditoria de execução zerada no projeto integrado. Regressão completa de navegador aprovada, com os quatro perfis e zero erros JavaScript. Não exige mudança da lógica ou do esquema do banco.
+- **README institucionais:** João pediu retirar referências a hospedagens e ao repositório de desenvolvimento. Os modelos passam a usar somente orientação institucional, mudança, configuração, verificação, dependências e limites; o histórico técnico permanece neste acompanhamento.
+- **Próximo passo:** entregar a correção de dependências à branch de API preservando seu manifesto próprio, repetir build/testes/auditoria no Windows e conferir pipelines antes de integrar os projetos. Ler depois o template Nginx real; Nomad é a direção institucional informada por João, com detalhes a conferir no material da Arquitetura. L1 permanece ativo e L2 não foi iniciado.
+
+### Organização do GitHub e revisão do estado — 08/11/2026
+
+- João solicitou conferir e organizar o GitHub. A base de código `f3dd3d5` tem CI aprovado; não havia execuções recentes com falha nem issues abertas na consulta. Os PRs #44 e #46 estão integrados. O único PR aberto era #45, documental, com descrição antiga e conflitos após a integração do #46.
+- O PR #45 foi reconciliado com a main, preservando os registros de preparação, cancelamento, retomada e publicação. Foram atualizados título/descrição, quadro atual e orientações dos README institucionais. Criado `docs/situacao-atual.md` para evitar interpretar registros antigos como estado presente. Nenhum cenário funcional não relatado foi marcado como passou.
+- Nomad passa a refletir a orientação atual de João, sem inventar configurações institucionais. O template separado de Nginx continua aguardando leitura; o proxy já visto pertence à imagem web e não deve ser confundido com ele. A próxima atividade é obter e ler o template real antes de alterar as imagens.
+- Branches antigas foram preservadas. A consulta mostrou `main` sem proteção de branch; a configuração de permissões/proteções não foi alterada nesta organização. O conteúdo do PR é documental, sem mudanças no código, no banco, em serviços externos ou em configurações institucionais.

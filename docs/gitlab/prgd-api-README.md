@@ -14,7 +14,7 @@ npm.cmd run dev
 
 A API escuta em `127.0.0.1:3000`. Com o web em `http://localhost:5173`, configure `APP_ORIGIN` com esse endereço e use o login demonstrativo **somente em loopback e fora de produção**. Execute `npm.cmd run db:migrate` apenas após conferir o banco de destino; em banco já usado, são aplicadas somente migrações novas. Não execute `db:seed` em banco com pessoas ou dados reais.
 
-`npm.cmd run test:wasm` executa testes integrados de regras sem VM de banco na pipeline. A verificação de navegador e a validação conjunta web/API/PostgreSQL devem ser feitas separadamente; um build verde não substitui esses testes.
+No Linux/CI, `npm run test:wasm` executa testes integrados de regras em banco temporário na memória. No PowerShell, configure `PRGD_WASM_TEST=1` no processo dos testes e execute `npm.cmd test`, restaurando a variável ao terminar. A verificação de navegador e a validação conjunta web/API/PostgreSQL devem ser feitas separadamente; um build verde não substitui esses testes.
 
 ## Eventos: regra de publicação
 
@@ -32,18 +32,24 @@ A pipeline `.gitlab-ci.yml` testa e constrói a imagem da API no registro do pro
 
 Antes de ativar uma versão com mudanças de banco, execute backup e migrações com credencial própria de proprietário. A execução normal da API deve usar um papel de banco limitado. O provedor OIDC integrado ao LDAP institucional e os endereços/certificados dependem do alinhamento com a ATI. Não publique a API diretamente para os usuários nem registre segredos no Git.
 
-## Origem e atualização
+## Atualização entre componentes
 
-O projeto foi extraído de [prgd-institucional no GitHub](https://github.com/joaoinacio322/prgd-institucional) no commit `6a161db`. Os lotes são desenvolvidos e testados no projeto integrado; as alterações de API e banco são levadas para cá após aprovação. **Não há sincronização automática.** Quando o lote também alterar a interface, atualize `prgd-web`, confira as duas pipelines e teste a integração local.
+As alterações são desenvolvidas e testadas no projeto integrado. Entregue as partes correspondentes aos projetos institucionais, confira as pipelines e teste web e API juntas antes da implantação.
 
 A cada entrega que alterar este projeto, atualize este README com o que mudou, como conferir e as dependências com os outros projetos. Registre o SHA e o resultado da pipeline no acompanhamento do MVP.
 
-## Entrega L1 — agenda e clareza por perfil (06/11/2026)
+## Eventos: agenda e clareza por perfil
 
-Base aprovada no GitHub: `1aa10605d5f5d2acb15aaf6ee7c7aefd5a3275a5` (PR #44). [Build, integração PostgreSQL e navegador aprovados](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42238815530). O envio deste modelo de README não comprova atualização do projeto: registrar o commit e a pipeline reais no acompanhamento após a entrega.
+Verifique build, testes aplicáveis e a pipeline do próprio projeto antes de incorporar uma entrega. Registre a versão entregue no acompanhamento.
 
 As listas autenticadas de eventos aceitam filtros combinados `period=all|upcoming`, `registration=all|open` e `sort=soonest|latest|title`, aplicados antes da paginação, com desempate por ID. A autorização por perfil/órgão/setor continua aplicada e os parâmetros inválidos são recusados.
 
 Esta entrega também exige a migração 020 para capacidade global opcional e conclusão da liberação pelo gestor. Use a web correspondente. Confira banco descartável PostgreSQL 18, filtros com paginação, prazo, vagas, capacidade sem limite e negativa de acesso por outro escopo. A base integrada aprovou 276 testes; um resultado novo no GitLab precisa ser executado e registrado, sem presumir equivalência de pipelines.
 
-Não transferir a branch `render/homologacao`, `scripts/render-start.ts`, credenciais ou `.env`. Preserve a configuração e a pipeline institucionais existentes; o envio não instala imagens nas VMs.
+Preserve configurações e pipelines institucionais existentes. Credenciais e arquivos `.env` não pertencem ao repositório. A publicação de imagens não instala serviços nas VMs.
+
+## Dependências de execução
+
+Esta revisão utiliza `@fastify/static` 10.1.10 e `zod` 4.6.7 para corrigir alertas nas dependências de execução. A atualização do Zod muda sua versão principal e exige validação de compatibilidade: execute build, testes de regras/API, auditoria e a pipeline do projeto antes da incorporação.
+
+Atualize o `package.json` e o `package-lock.json` próprios da API, preservando seus comandos e as demais dependências. Não substitua esses arquivos pelos manifestos do projeto integrado. A interface não utiliza essas duas bibliotecas e não exige alteração de dependências por esta correção. Não há migração nova de banco neste ajuste.

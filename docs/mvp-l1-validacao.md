@@ -2,6 +2,10 @@
 
 Este roteiro começa **depois da integração do L0**. É uma ficha de execução; nenhum resultado foi presumido. Use somente dados fictícios e um banco local de desenvolvimento/teste, jamais banco institucional. Não altere `.env` em um PR nem publique credenciais ou capturas com dados pessoais.
 
+## Situação da ficha
+
+A coluna “Estado inicial” abaixo preserva a ficha original, não representa o resultado atual de cada cenário. João relatou aceite dos incrementos de eventos e interface; os registros estão no acompanhamento. Build, testes PostgreSQL nativos e navegador passaram no CI integrado. Como não houve relato individual de todos os cenários L1-01 a L1-11, a matriz integral não foi preenchida com resultados presumidos. Entrega de imagens no registro também não comprova execução em VM ou Nomad.
+
 ## Preparação e evidência
 
 1. Registre o SHA da `main` testada, data, responsável, navegador e banco usado. Confirme que o `APP_ORIGIN` corresponde exatamente à URL aberta (`http://localhost:5173` no ambiente local atual).

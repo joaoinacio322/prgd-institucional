@@ -27,18 +27,18 @@ A pipeline `.gitlab-ci.yml` constrói e publica a imagem web no registro do proj
 
 Web e API precisam ser testados juntos com PostgreSQL. O login institucional via provedor OIDC/LDAP ainda depende da infraestrutura e das credenciais fornecidas pela ATI. Não inclua senhas, `.env` ou dados reais no repositório.
 
-## Origem e atualização
+## Atualização entre componentes
 
-O projeto foi extraído de [prgd-institucional no GitHub](https://github.com/joaoinacio322/prgd-institucional) no commit `6a161db`. Os lotes são desenvolvidos e testados no repositório integrado; as mudanças de interface são levadas para cá depois de aprovadas. **Não há sincronização automática.** Se o lote alterar regras ou dados, atualize também `prgd-api`, confira ambas as pipelines e teste as partes juntas.
+As alterações são desenvolvidas e testadas no projeto integrado. Entregue as partes correspondentes aos projetos institucionais, confira as pipelines e teste web e API juntas antes da implantação.
 
 A cada entrega que alterar este projeto, atualize este README com o que mudou, como conferir e as dependências com os outros projetos. Registre o SHA e o resultado da pipeline no acompanhamento do MVP.
 
-## Entrega L1 — agenda e clareza por perfil (06/11/2026)
+## Eventos: agenda e clareza por perfil
 
-Base aprovada no GitHub: `1aa10605d5f5d2acb15aaf6ee7c7aefd5a3275a5` (PR #44). [Build, integração PostgreSQL e navegador aprovados](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42238815530). O envio deste modelo de README não comprova atualização do projeto: registrar o commit e a pipeline reais no acompanhamento após a entrega.
+Verifique build, testes aplicáveis e a pipeline do próprio projeto antes de incorporar uma entrega. Registre a versão entregue no acompanhamento.
 
 A agenda reúne busca, período, inscrições abertas e ordenação na coluna de filtros. A ordenação pode ser por data crescente, decrescente ou nome. Os cartões dos participantes/gestores deixam de mostrar público/restrito e agendado; as classificações gerenciais permanecem para GRGD/administração. O layout deixa de repetir aviso de desenvolvimento, caminho da página e linha do órgão; quem possui múltiplos vínculos troca o acesso na engrenagem da conta. Os subtítulos introdutórios também foram retirados.
 
 Atualize junto com a API desta entrega. Confira filtros combinados, busca sem resultado, carregar mais eventos, quatro perfis e largura de celular. Execute `npm.cmd run build` e valide com PostgreSQL e API atualizada. As regras de autorização e as ações críticas continuam no servidor.
 
-Não transferir a branch `render/homologacao`, `scripts/render-start.ts`, credenciais ou `.env`. Preserve a configuração e a pipeline institucionais existentes; o envio não instala imagens nas VMs.
+Preserve configurações e pipelines institucionais existentes. Credenciais e arquivos `.env` não pertencem ao repositório. A publicação de imagens não instala serviços nas VMs.
