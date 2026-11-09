@@ -1,3 +1,4 @@
+import PublicEventLink from '../components/PublicEventLink';
 import AgendaFilters, { defaultAgenda, agendaQuery } from '../components/AgendaFilters';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState, useRef } from 'react';
@@ -356,6 +357,7 @@ export default function Events({ ctx }: { ctx: Context }) {
                   {e.audience === 'all' ? 'Evento público' : 'Evento restrito'}
                 </small>
               )}
+              {e.audience === 'all' && ['open', 'closed'].includes(e.status) && e.lifecycle !== 'finished' && <PublicEventLink id={e.id} />}
               {staff && e.status !== 'draft' && (
                 <span className="badge gray">
                   {

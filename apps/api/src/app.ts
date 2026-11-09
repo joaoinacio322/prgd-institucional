@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { publicEventRoutes } from './modules/public-event.js';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -78,7 +79,8 @@ export async function buildApp(config: Config, db: Pool) {
     if (
       config.AUTH_MODE === 'disabled' &&
       req.url.startsWith('/api/') &&
-      !['/api/health', '/api/session'].includes(req.url.split('?')[0])
+      !['/api/health', '/api/session'].includes(req.url.split('?')[0]) &&
+      !/^\/api\/public\/eventos\/[^/?]+(?:\?.*)?$/.test(req.url)
     )
       throw new AppError(
         503,
@@ -128,6 +130,7 @@ export async function buildApp(config: Config, db: Pool) {
     await db.query('SELECT 1');
     return { status: 'ok', version: '0.1.0', database: 'postgresql' };
   });
+  await publicEventRoutes(app, db);
   await authRoutes(app, db, config);
   await catalogRoutes(app, db);
   await catalogChangeRoutes(app, db);

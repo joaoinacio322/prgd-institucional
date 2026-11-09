@@ -453,10 +453,16 @@ export default function EventEditor({
                   if (e.target.value === 'all') setQuotaEnabled(false);
                 }}
               >
-                <option value="all">Público — usuários autenticados</option>
+                <option value="all">Público — divulgação sem login; inscrição com login</option>
                 <option value="restricted">Restrito por órgão, setor, cargo ou perfil</option>
               </select>
             </label>
+            {audience === 'all' && (
+              <p className="notice">
+                Ao publicar, título, descrição, local e datas ficarão disponíveis sem login pelo
+                link do evento. Revise esses campos e não inclua dados pessoais ou informações internas.
+              </p>
+            )}
             <label className="checkbox-row">
               <input
                 type="checkbox"

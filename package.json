@@ -21,7 +21,7 @@
     "user:provision": "node --env-file-if-exists=.env --import tsx scripts/provision-user.ts",
     "test:wasm": "PRGD_WASM_TEST=1 node --import tsx --test --test-concurrency=1 tests/*.test.ts",
     "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"scripts/*.{ts,mjs}\" \"tests/*.{ts,mjs}\" \"*.json\"",
-    "test:browser": "node --import tsx tests/browser-accounts.mts && node --import tsx tests/browser-agenda.mts",
+    "test:browser": "node --import tsx tests/browser-accounts.mts && node --import tsx tests/browser-agenda.mts && node --import tsx tests/browser-public-event.mts",
     "identity:prepare": "node --import tsx scripts/identity/prepare.ts",
     "identity:start": "node --import tsx scripts/identity/pilot.ts start",
     "identity:stop": "node --import tsx scripts/identity/pilot.ts stop",

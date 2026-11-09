@@ -1,3 +1,4 @@
+import PublicEventLink from '../components/PublicEventLink';
 import AgendaFilters, { defaultAgenda, agendaQuery } from '../components/AgendaFilters';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useRef, useState } from 'react';
@@ -255,6 +256,9 @@ export default function EventArea({
                       <span className="badge green">Você está inscrito</span>
                     )}
                     <h2>{event.title}</h2>
+                    {event.audience === 'all' &&
+                      ['open', 'closed'].includes(event.status) &&
+                      event.lifecycle !== 'finished' && <PublicEventLink id={event.id} />}
                     <p>{event.description}</p>
                     <div className="event-details">
                       <span>

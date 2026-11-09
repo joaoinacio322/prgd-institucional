@@ -2832,3 +2832,40 @@ tr:last-child td {
     gap: 8px;
   }
 }
+
+.public-event-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  overflow-wrap: anywhere;
+}
+.public-event-page h1 {
+  font-size: clamp(1.7rem, 5vw, 2.5rem);
+}
+.public-event-page dt {
+  font-weight: 700;
+  margin-top: 16px;
+}
+.public-event-page dd {
+  margin: 4px 0;
+}
+.public-event-description {
+  white-space: pre-wrap;
+}
+.public-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.public-event-page .access-page {
+  min-height: auto;
+  padding: 24px 0;
+}
+@media (max-width: 700px) {
+  .public-event-page .access-page {
+    display: block;
+  }
+  .public-event-page .access-identity {
+    display: none;
+  }
+}

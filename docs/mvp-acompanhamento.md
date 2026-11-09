@@ -7,8 +7,8 @@ Este quadro acompanha o [mapa de execução](mvp-plano.md). **Uma linha de códi
 | Lote | Estado | Evidência e próximo desbloqueio |
 | --- | --- | --- |
 | L0 — controle do trabalho | Concluído | [PR #43](https://github.com/joaoinacio322/prgd-institucional/pull/43) integrado em `3a5155f`; [CI do PR](https://github.com/joaoinacio322/prgd-institucional/actions/runs/41899023651): 3 jobs aprovados |
-| L1 — linha de base funcional | Em execução | PRs #44 e #46 integrados; base de código `f3dd3d5` com CI aprovado. Web/API entregues nas mains institucionais (`8491185` / `29b2d4c`), imagens publicadas com jobs aprovados conforme logs enviados por João. Aceite dos incrementos registrado; matriz funcional integral e integração institucional ainda pendentes. L2 não liberado |
-| L2 — página compartilhável | Pendente | Após L1: definir projeção pública mínima e rota permanente |
+| L1 — linha de base funcional | Em revisão | PRs #44 e #46 integrados; base de código `f3dd3d5` com CI aprovado. Web/API entregues nas mains institucionais (`8491185` / `29b2d4c`), imagens publicadas com jobs aprovados conforme logs enviados por João. Aceite dos incrementos registrado; matriz funcional integral e integração institucional ainda pendentes. L2 autorizado por exceção em 09/11 (registro abaixo) |
+| L2 — página compartilhável | Em revisão | Autorizado por João em 09/11 a partir da main; projeção pública mínima, testes técnicos e conferência breve antes da validação detalhada na reunião GRGD |
 | L3 — publicação e inscrições | Pendente | Após L2: validar regras e concorrência nativa |
 | L4 — presença e relatórios | Pendente | Após L3: percorrer e aceitar os resultados |
 | L5 — acesso e aceite local | Pendente | Após L4: conferir perfis, privacidade, acessibilidade e aceite GRGD |
@@ -143,3 +143,15 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - O PR #45 foi reconciliado com a main, preservando os registros de preparação, cancelamento, retomada e publicação. Foram atualizados título/descrição, quadro atual e orientações dos README institucionais. Criado `docs/situacao-atual.md` para evitar interpretar registros antigos como estado presente. Nenhum cenário funcional não relatado foi marcado como passou.
 - Nomad passa a refletir a orientação atual de João, sem inventar configurações institucionais. O template separado de Nginx continua aguardando leitura; o proxy já visto pertence à imagem web e não deve ser confundido com ele. A próxima atividade é obter e ler o template real antes de alterar as imagens.
 - Branches antigas foram preservadas. A consulta mostrou `main` sem proteção de branch; a configuração de permissões/proteções não foi alterada nesta organização. O conteúdo do PR é documental, sem mudanças no código, no banco, em serviços externos ou em configurações institucionais.
+
+
+### Desenvolvimento do L2 autorizado — 09/11/2026
+
+- **Objetivo:** página própria `/eventos/{id}` e API pública mínima para eventos públicos publicados e vigentes, sem expor restritos, rascunhos, cancelados/encerrados ou registros pessoais internos. Inscrição exige login e mantém as regras existentes.
+- **Exceção de sequência:** João autorizou iniciar L2 pela main, fazer testes técnicos e depois sua conferência breve para aprovação; validação detalhada ficará para a reunião GRGD. Isso substitui o bloqueio documental de avanço por aceite integral L1, sem declarar cenários antigos aprovados nem avançar L3.
+- **Escopo preservado:** PR #47 confirmado fechado, não retomado. Portas, Dockerfiles, Nginx, jobs/workflows e infraestrutura permanecem como estão por alinhamento de João com DevOps. Base conferida: `403135742e2853685a65ee1299485ba25f108046`; branch nova `feat/l2-evento-publico`. Sem migração de banco.
+- **Estado:** Em revisão; verificações locais aprovadas, conferência breve de João e validação detalhada GRGD pendentes. PR/commit integrado e CI deste lote ainda pendentes.
+- **Verificações já executadas:** build/tipos aprovados; 281 testes em PostgreSQL 18.6 nativo, banco novo exclusivo `prgd_l2_test`, sem falhas/ignorados. Os 5 testes novos também passaram em WASM. Regressão completa de contas, agenda (quatro perfis) e L2 no Chromium aprovada, zero erros JavaScript. L2 também passou usando o fallback SPA real do servidor; capturas fictícias em `/tmp/prgd-browser-l2-GkSFvf` neste ambiente descartável. O PostgreSQL nativo foi iniciado somente neste ambiente descartável, sem alterar configurações da aplicação.
+- **Limites:** testes locais não certificam implantação nem login LDAP. Divulgação usa exclusivamente os campos revisáveis no editor; texto livre deve ser revisado pela GRGD. [Roteiro breve e limites](mvp-l2-validacao.md).
+- **GitLab web/API/Nginx:** não alterados neste lote; permanecem os SHAs institucionais históricos do resumo. Entrega institucional e README correspondentes serão tratados após aprovação, sem inferir sincronização pelo CI.
+- **Próximo passo:** conferir CI do PR e obter conferência breve de João. L3 permanece bloqueado até aceite deste incremento.

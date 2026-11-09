@@ -1,11 +1,11 @@
 # Situação atual do PRGD
 
-Referência da revisão: noite de 08/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
+Referência da revisão: 09/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
 
 ## Código e verificações
 
 - PR #44 integrado em `1aa1060`: publicação de eventos, liberação de cotas, filtros e clareza por perfil.
-- PR #46 integrado em `f3dd3d56efbe38885dd39aec2d301976226c62c7`: `@fastify/static` 10.1.10 e Zod 4.6.7. Essa é a base de código verificada; o presente ajuste acrescenta somente documentação.
+- PR #46 integrado em `f3dd3d56efbe38885dd39aec2d301976226c62c7`: `@fastify/static` 10.1.10 e Zod 4.6.7. Essa é a base de código previamente verificada. L2 acrescenta a página e a projeção pública; evidências próprias no acompanhamento.
 - [CI da base de código](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42543554859): aprovado. Inclui PostgreSQL nativo e navegador. O job histórico de identidade não comprova LDAP institucional.
 - API separada validada por João: build, 276 testes WASM sem falhas/ignorados e auditoria de execução zerada.
 
@@ -21,9 +21,9 @@ Os logs enviados por João comprovam jobs bem-sucedidos e imagens por SHA/digest
 
 ## Pendências reais
 
-1. Ler o template do projeto separado `prgd-nginx` e adequar a separação solicitada pela Arquitetura. Atualmente a imagem web ainda contém Nginx; ele serve a interface em 8080, encaminha `/api/` e `/auth/` por `PRGD_API_UPSTREAM` e tem fallback SPA. API escuta em 3000.
+1. Por orientação de João em 09/11 e alinhamento com DevOps, portas, Dockerfiles, Nginx e jobs ficam como estão. PR #47 fechado, sem retomada. A composição institucional será conferida na etapa de implantação; não bloqueia o desenvolvimento do L2.
 2. Conferir com Arquitetura/DevOps a composição institucional com Nomad: entrega dos arquivos da interface, serviços, portas, TLS, volumes, migrações e saúde. Não existem evidências nesta sessão de implantação nas VMs/Nomad.
-3. Completar o registro dos cenários de aceite L1 que ainda não foram relatados individualmente. L1 permanece ativo; L2 (página pública de evento) não foi iniciado.
+3. Completar o registro dos cenários de aceite L1 que ainda não foram relatados individualmente. João autorizou L2 pela main: testes técnicos agora, conferência breve para aprovação e validação detalhada na reunião GRGD. Exceção de sequência registrada no acompanhamento; não presume aceite integral L1. L2 em revisão com testes locais aprovados, L3 não iniciado.
 4. Contrato OIDC/LDAP, banco institucional, VMs, rede e operação permanecem dependências das equipes responsáveis.
 5. Estado remoto do serviço de demonstração, branch vinculada e deploy automático: não verificados. A branch exclusiva foi atualizada em `c2ba567`, o que não prova deploy.
 

@@ -1,3 +1,4 @@
+import PublicEvent, { publicEventDestination } from './pages/PublicEvent';
 import BrandLogo from './components/BrandLogo';
 import { useEffect, useState } from 'react';
 import {
@@ -117,6 +118,7 @@ function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) =>
   );
 }
 export default function App() {
+  const [publicTarget] = useState(publicEventDestination);
   const [attendanceTarget, setAttendanceTarget] = useState(attendanceDestination);
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
@@ -185,6 +187,13 @@ export default function App() {
     clearAttendanceDestination();
     setAttendanceTarget(null);
   }
+  if (publicTarget !== null)
+    return (
+      <>
+        <GovernmentBar />
+        <PublicEvent id={publicTarget} session={session} reload={reload} />
+      </>
+    );
   if (!loading && session?.authenticated && attendanceTarget?.mode === 'projector') {
     if (ctx && ctx.role !== 'manager')
       return <AttendanceProjection eventId={attendanceTarget.eventId} onBack={leaveAttendance} />;
