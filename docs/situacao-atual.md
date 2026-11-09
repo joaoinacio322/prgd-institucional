@@ -8,7 +8,7 @@ Referência da revisão: 09/11/2026 (UTC). Este resumo indica o estado atual; o 
 - PR #46 integrado em `f3dd3d56efbe38885dd39aec2d301976226c62c7`: `@fastify/static` 10.1.10 e Zod 4.6.7. Essa é a base integrada anterior à preparação para os dois endereços institucionais.
 - [CI da base de código](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42543554859): aprovado. Inclui PostgreSQL nativo e navegador. O job histórico de identidade não comprova LDAP institucional.
 - API separada validada por João: build, 276 testes WASM sem falhas/ignorados e auditoria de execução zerada.
-- Próxima entrega, ainda sem envio institucional: [preparação de dois hostnames](preparacao-nginx-institucional.md), com testes nativos e ensaio HTTPS local. O ajuste CORS proposto requer revisão da Arquitetura; não confundir arquivos preparados com imagem publicada ou infraestrutura pronta.
+- [PR #47](https://github.com/joaoinacio322/prgd-institucional/pull/47), código preparado `ec21c6e`, ainda sem envio institucional: [preparação de dois hostnames](preparacao-nginx-institucional.md), com testes nativos e ensaio HTTPS local. O ajuste CORS proposto requer revisão da Arquitetura; não confundir arquivos preparados com imagem publicada ou infraestrutura pronta.
 
 ## Entrega institucional confirmada
 
