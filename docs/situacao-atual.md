@@ -5,7 +5,7 @@ Referência da revisão: 09/11/2026 (America/Sao_Paulo). Este resumo indica o es
 ## Código e verificações
 
 - PR #44 integrado em `1aa1060`: publicação de eventos, liberação de cotas, filtros e clareza por perfil.
-- PR #46 integrado em `f3dd3d56efbe38885dd39aec2d301976226c62c7`: `@fastify/static` 10.1.10 e Zod 4.6.7. Essa é a base de código previamente verificada. L2 acrescenta a página e a projeção pública; evidências próprias no acompanhamento.
+- PR #46 integrado em `f3dd3d56efbe38885dd39aec2d301976226c62c7`: `@fastify/static` 10.1.10 e Zod 4.6.7. Essa é a base de código previamente verificada. L2 acrescenta a página e a projeção pública no [PR #48](https://github.com/joaoinacio322/prgd-institucional/pull/48), código `729aa55`, ainda sem integração. Build, 281 testes PostgreSQL nativos e navegador locais aprovados; [CI do código](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42633220590) aprovado. Aguarda conferência breve de João; evidências e limites no acompanhamento.
 - [CI da base de código](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42543554859): aprovado. Inclui PostgreSQL nativo e navegador. O job histórico de identidade não comprova LDAP institucional.
 - API separada validada por João: build, 276 testes WASM sem falhas/ignorados e auditoria de execução zerada.
 
