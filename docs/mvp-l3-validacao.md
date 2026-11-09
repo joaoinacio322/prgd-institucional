@@ -19,7 +19,7 @@ Em ambiente local com dados fictícios e a versão do PR:
 1. Abrir Eventos → Criar evento. Conferir ausência de Salvar rascunho e da seção Rascunhos. Preencher o formulário e clicar Criar evento: deve aparecer **Não publicado**.
 2. Reabrir por Editar evento, alterar uma informação e salvar. Depois reabrir e publicar. Confirmar que somente então aparece como publicado para o público autorizado.
 
-Não repetir com João a suíte técnica nem o cenário de cotas já aprovado no L1. A conferência detalhada restante será feita na reunião GRGD. O aceite deste incremento ainda está pendente.
+Não repetir com João a suíte técnica nem o cenário de cotas já aprovado no L1. A conferência detalhada restante será feita na reunião GRGD. João registrou o aceite breve deste incremento em 09/11/2026: “perfeito, conferido”, testando o SHA `4825f62b55a04d9dfd54bb2f5835950f392106eb`. O PR #49 foi integrado na main em `69fb356636e33e5b426d20da89cfd8e6e3fd8c44`, com a mesma árvore. O roteiro permanece como referência de reprodução; não é uma solicitação de repetir a conferência.
 
 ## Verificações técnicas
 
