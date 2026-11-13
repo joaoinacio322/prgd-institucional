@@ -1,3 +1,6 @@
+import { authenticateDoeService } from './auth/doe-service.js';
+import { doeReceivePath } from './modules/doe-contract.js';
+import { doeAlertRoutes } from './modules/doe-alerts.js';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
@@ -75,6 +78,11 @@ export async function buildApp(config: Config, db: Pool) {
   app.addHook('onRequest', async (req, reply) => {
     if (req.url.startsWith('/api') || req.url.startsWith('/auth'))
       reply.header('Cache-Control', 'no-store');
+    // Exceção exclusiva da rota de máquina já resolvida pelo roteador.
+    if (req.method === 'POST' && req.routeOptions.url === doeReceivePath) {
+      authenticateDoeService(req, config);
+      return;
+    }
     if (
       config.AUTH_MODE === 'disabled' &&
       req.url.startsWith('/api/') &&
@@ -128,6 +136,7 @@ export async function buildApp(config: Config, db: Pool) {
     await db.query('SELECT 1');
     return { status: 'ok', version: '0.1.0', database: 'postgresql' };
   });
+  await doeAlertRoutes(app, db);
   await authRoutes(app, db, config);
   await catalogRoutes(app, db);
   await catalogChangeRoutes(app, db);

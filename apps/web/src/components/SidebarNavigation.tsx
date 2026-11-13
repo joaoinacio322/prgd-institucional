@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
+  Bell,
   Building2,
   CalendarDays,
   ChevronDown,
@@ -21,6 +22,7 @@ type NavigationItem = {
 };
 const workspace: NavigationItem[] = [
   { id: 'overview', name: 'Visão geral', icon: LayoutDashboard },
+  { id: 'alertas-doe', name: 'Alertas DOE', icon: Bell, roles: ['admin', 'grgd'] },
 ];
 const events: NavigationItem[] = [
   { id: 'eventos', name: 'Agenda de eventos', icon: CalendarDays },
@@ -117,7 +119,9 @@ export default function SidebarNavigation({
   }
   return (
     <nav ref={nav} aria-label="Navegação principal">
-      {workspace.map((item) => itemButton(item))}
+      {workspace
+        .filter((item) => !item.roles || item.roles.includes(role))
+        .map((item) => itemButton(item))}
       <div className="nav-group">
         <button
           type="button"

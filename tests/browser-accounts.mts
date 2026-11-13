@@ -127,7 +127,8 @@ try {
   const organizationToggle = nav.getByRole('button', { name: 'Órgãos', exact: true });
   await page.locator('.adaptive-workspace.without-filters').waitFor();
   assert.equal(await page.getByLabel('Filtros da página', { exact: true }).isVisible(), false);
-  assert.equal(await nav.getByRole('button').count(), 4);
+  assert.equal(await nav.getByRole('button').count(), 5);
+  assert.equal(await nav.getByRole('button', {name:'Alertas DOE',exact:true}).isVisible(),true);
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll<HTMLImageElement>('.grgd-logo')).every(
       (img) => img.complete && img.naturalWidth === 2048,
