@@ -4,7 +4,7 @@ Referência da revisão: 13/11/2026 (America/Sao_Paulo). Este resumo indica o es
 
 ## Lote ativo — Alertas DOE
 
-DOE-1 autorizado em 13/11/2026: recebimento de serviço e histórico Admin/GRGD, a partir da main `075eb43`. Escopo e evidências em [Alertas DOE](alertas-doe.md) e no acompanhamento. Verificações locais aprovadas: build/tipos, 294 testes PostgreSQL nativos, navegador e interoperabilidade HTTP com o entregador real. Sem alteração do monitor ou ações institucionais; CI e aceite funcional pendentes. Os demais lotes e seus registros ficam preservados.
+DOE-1 autorizado em 13/11/2026: recebimento de serviço e histórico Admin/GRGD, a partir da main `075eb43`. [PR #51](https://github.com/joaoinacio322/prgd-institucional/pull/51) em rascunho, sem merge; escopo e evidências em [Alertas DOE](alertas-doe.md) e no acompanhamento. Verificações locais aprovadas: build/tipos, 294 testes PostgreSQL nativos, navegador e interoperabilidade HTTP com o entregador real. O job de build e PostgreSQL nativo também passou no CI; resultado dos checks do HEAD final registrado no PR. Sem alteração do monitor ou ações institucionais; aceite funcional pendente. Os demais lotes e seus registros ficam preservados.
 
 ## Código e verificações
 
