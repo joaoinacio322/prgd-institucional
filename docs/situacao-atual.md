@@ -4,9 +4,9 @@ Referência da revisão: 13/11/2026 (America/Sao_Paulo). Este resumo indica o es
 
 ## Lote ativo — Alertas DOE
 
-DOE-1 autorizado em 13/11/2026: recebimento de serviço e histórico Admin/GRGD, a partir da main `075eb43`. O [PR #51](https://github.com/joaoinacio322/prgd-institucional/pull/51) está publicado e fora do rascunho; o merge aguarda autorização explícita. A main permanece em `075eb43`, sem integração deste PR. Escopo e evidências em [Alertas DOE](alertas-doe.md) e no acompanhamento. Verificações aprovadas: build/tipos, 294 testes PostgreSQL nativos, navegador e interoperabilidade HTTP com o entregador real; três jobs aprovados nos SHAs `d69aeb2`, `6177568` e `64532c5`. Resultado dos checks do HEAD documental final registrado no PR.
+DOE-1 autorizado em 13/11/2026: recebimento de serviço e histórico Admin/GRGD, a partir da main `075eb43`. O [PR #51](https://github.com/joaoinacio322/prgd-institucional/pull/51) reúne a implementação conferida por João e sua autorização explícita de merge na main do GitHub. Consulte o PR para o resultado da integração, o SHA integrado e os checks finais. Escopo e evidências em [Alertas DOE](alertas-doe.md) e no acompanhamento. Verificações aprovadas: build/tipos, 294 testes PostgreSQL nativos, navegador e interoperabilidade HTTP com o entregador real; três jobs aprovados também no SHA `10b12a4` (CI 227). As mudanças posteriores registram apenas a autorização, sem alterar código funcional.
 
-João confirmou no teste local o recebimento da amostra e o reenvio com uma única ocorrência no histórico. Conferência breve e solicitação de publicação do PR registradas no acompanhamento; validação detalhada GRGD pendente. A revisão automática rejeitou o merge por ausência de autorização explícita para alterar a main. Sem alteração do monitor ou ações institucionais. Os demais lotes e seus registros ficam preservados.
+João confirmou no teste local o recebimento da amostra e o reenvio com uma única ocorrência no histórico. Conferência breve e autorização explícita de merge registradas no acompanhamento; validação detalhada GRGD pendente. Sem alteração do monitor ou ações institucionais. Os demais lotes e seus registros ficam preservados.
 
 ## Código e verificações
 

@@ -15,7 +15,7 @@ Este quadro acompanha o [mapa de execução](mvp-plano.md). **Uma linha de códi
 | L6 — identidade institucional | Aguardando dependência | Equipe ATI/LDAP + GRGD: contrato do provedor, atributos e política de autenticação |
 | L7 — entrega institucional | Aguardando dependência | Web/API e imagens entregues; separação do Nginx solicitada por João. Template disponível segundo Arquitetura, ainda não lido nesta sessão. Nomad é a direção informada; detalhes operacionais e configuração ainda precisam ser conferidos |
 | L8 — VMs e homologação | Aguardando dependência | Gestão/Central IT/DBA/GRGD: chamados, VMs, banco, rede, backup e restauração |
-| DOE-1 — recebimento e histórico de Alertas DOE | Em revisão | [PR #51](https://github.com/joaoinacio322/prgd-institucional/pull/51) publicado; recebimento e reenvio conferidos por João. Merge na main aguarda autorização explícita. Validação detalhada GRGD pendente |
+| DOE-1 — recebimento e histórico de Alertas DOE | Em revisão | Recebimento e reenvio conferidos por João, com autorização explícita de merge na main. Resultado da integração e checks no [PR #51](https://github.com/joaoinacio322/prgd-institucional/pull/51). Validação detalhada GRGD pendente |
 
 ## Registro da linha de base — 04/11/2026
 
@@ -201,10 +201,16 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 ### Solicitação de publicação do PR no GitHub — DOE-1 — 13/11/2026
 
 - Após a conferência local de recebimento e repetição, João solicitou: “Então pode publicar o pr no github”. O PR #51 já está publicado e fora do rascunho. Isso não altera a main nem inclui GitLab, monitor, hospedagem ou infraestrutura.
-- A interpretação inicial dessa mensagem como autorização de merge foi corrigida. A revisão automática rejeitou a tentativa porque publicar o PR não autoriza explicitamente a alteração da main. Nenhum merge foi realizado; a main permanece em `075eb43f136eff166f7739701011c39223bbb744`.
+- A interpretação inicial dessa mensagem como autorização de merge foi corrigida. A revisão automática rejeitou a tentativa porque publicar o PR não autoriza explicitamente a alteração da main. Naquela etapa, nenhum merge foi realizado e a main permanecia em `075eb43f136eff166f7739701011c39223bbb744`.
 - O código funcional permanece o mesmo conferido localmente em `d69aeb2`. Os registros documentais `6177568501cdf0a976036e2efac4b514f9c982d1` e `64532c5b318cfcf4873f7ae0155a3965f4d2d04a` também tiveram os três jobs aprovados nos CIs 225 e 226. Esta correção altera somente documentação.
-- Próximo passo para integrar: obter autorização explícita de merge e usar o HEAD aprovado pelos checks, sem ignorar proteção de branch. Resultado e CI final ficam vinculados ao PR #51, sem criar outro lote.
+- Próximo passo naquela etapa: obter autorização explícita de merge e usar o HEAD aprovado pelos checks, sem ignorar proteção de branch. Resultado e CI final ficam vinculados ao PR #51, sem criar outro lote.
 - Estado do conjunto: `Em revisão` para validação detalhada na reunião GRGD. A publicação do código no GitHub não representa implantação institucional nem aceite de operação em produção.
+
+### Autorização explícita de merge — DOE-1 — 13/11/2026
+
+- João respondeu “sim” à pergunta “Você autoriza fazer o merge do PR #51 na branch main do GitHub?”. A autorização é explícita para integrar este PR à main; não inclui GitLab, monitor ou infraestrutura.
+- A versão `10b12a415f08abc024000e7efde7af16d89eb025` teve os três jobs aprovados na [execução 227](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43522541575). Esta atualização registra somente a autorização; o código funcional segue igual ao conferido localmente e aos testes registrados acima.
+- O resultado efetivo do merge, o SHA integrado e os checks finais ficam registrados no PR #51. Nenhuma proteção de branch será ignorada. Os demais lotes permanecem preservados e a validação detalhada GRGD continua pendente; sem aceite de operação em produção.
 
 ### Atualização do relato de entrega anterior e preferência de rotina — 13/11/2026
 
