@@ -2832,3 +2832,13 @@ tr:last-child td {
     gap: 8px;
   }
 }
+
+.doe-alert-list { display: grid; gap: 16px; }
+.doe-alert-card { padding: 22px; overflow-wrap: anywhere; }
+.doe-alert-card h2 { margin: 12px 0 6px; }
+.doe-alert-card dl, .doe-alert-detail dl { margin: 16px 0; }
+.doe-alert-card dt, .doe-alert-detail dt { font-weight: 600; margin-top: 12px; }
+.doe-alert-card dd, .doe-alert-detail dd { margin: 4px 0; overflow-wrap: anywhere; }
+.doe-alert-detail h3 { margin-top: 20px; }
+.doe-alert-detail blockquote { margin: 12px 0; padding: 16px; background: var(--soft); border-left: 3px solid var(--blue); white-space: pre-wrap; overflow-wrap: anywhere; }
+.doe-alert-detail li { margin-bottom: 8px; overflow-wrap: anywhere; }

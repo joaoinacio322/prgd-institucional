@@ -6,6 +6,10 @@ const schema = z.object({
   APP_ORIGIN: z.string().url().default('http://localhost:5173'),
   DATABASE_URL: z.string().min(1),
   DATABASE_SSL_CA: z.string().optional(),
+  DOE_INTEGRACAO_TOKEN: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   AUTH_MODE: z.enum(['disabled', 'development', 'oidc', 'google']).default('disabled'),
   SESSION_TTL_MINUTES: z.coerce.number().int().min(5).max(480).default(30),
   OIDC_ISSUER: z.string().url().optional(),

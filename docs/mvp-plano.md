@@ -10,6 +10,10 @@ Este plano preserva o levantamento e os estados iniciais de 04/11/2026. Para o e
 
 L2 adiado por João: PR #48 fechado sem merge para retomar futuramente a apresentação da página. L3 segue a partir da main, com retirada do fluxo separado de rascunhos parciais: a preparação usa Criar evento sem publicar e posterior edição/publicação. A decisão permite avançar sem encerrar integralmente a matriz L1; conferência breve por João e validação detalhada do conjunto na reunião GRGD. Não reabrir PR #47 nem alterar infraestrutura, portas, Dockerfiles, Nginx, pipelines ou jobs. O quadro de estados iniciais abaixo é histórico; resultados e estado atual estão no acompanhamento.
 
+## Escopo adicional autorizado em 13/11/2026
+
+DOE-1 implementa somente no PRGD o recebimento autenticado e histórico de ocorrências do monitor DOE, em lote próprio. Essa autorização permite o trabalho independentemente das pendências documentais/institucionais de L1–L8, preservando seus incrementos e sem declarar integração concluída. Contrato e roteiro em [Alertas DOE](alertas-doe.md); estado e evidências no acompanhamento. Sem alteração de monitor, cadastros por automação ou infraestrutura neste lote.
+
 ## Resultado esperado em linguagem simples
 
 A GRGD cria um evento, escolhe quem pode participar, revisa e publica. Para um evento de divulgação pública, cada evento tem um link próprio com página de informações. A pessoa abre o link, vê o evento e, para se inscrever, entra pelo login autorizado e completa seu cadastro. Gestores podem inscrever pessoas apenas no seu escopo; vagas e cotas não podem ser ultrapassadas. No evento, a presença é confirmada e a GRGD consulta ou exporta o resultado. Pessoas de outro órgão não veem dados reservados.
