@@ -28,3 +28,9 @@ REVOKE UPDATE,DELETE,TRUNCATE ON audit_events FROM prgd_app;
 -- Alertas DOE recebidos são imutáveis pelo papel normal da aplicação.
 GRANT SELECT,INSERT ON doe_occurrences TO prgd_app;
 REVOKE UPDATE,DELETE,TRUNCATE ON doe_occurrences FROM prgd_app;
+GRANT SELECT,INSERT,DELETE ON doe_occurrence_reads TO prgd_app;
+REVOKE UPDATE,TRUNCATE ON doe_occurrence_reads FROM prgd_app;
+GRANT SELECT,INSERT,UPDATE ON doe_occurrence_reviews TO prgd_app;
+REVOKE DELETE,TRUNCATE ON doe_occurrence_reviews FROM prgd_app;
+GRANT SELECT,INSERT ON doe_occurrence_decisions TO prgd_app;
+REVOKE UPDATE,DELETE,TRUNCATE ON doe_occurrence_decisions FROM prgd_app;

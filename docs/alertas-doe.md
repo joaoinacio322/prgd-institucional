@@ -1,5 +1,7 @@
 # Alertas DOE — recebimento e histórico (DOE-1)
 
+A evolução de leitura individual, validação, descarte e histórico de decisões está documentada no [lote DOE-2](alertas-doe-conferencia.md). Os limites descritos abaixo como primeiro lote se referem ao DOE-1.
+
 Este é um novo escopo autorizado em 13/11/2026, a partir da main `075eb43f136eff166f7739701011c39223bbb744`. Altera somente o PRGD. A autorização permite este lote sem presumir conclusão dos demais lotes do MVP. PRs #47/#48 continuam fechados; L3 permanece preservado.
 
 ## O que este lote faz
