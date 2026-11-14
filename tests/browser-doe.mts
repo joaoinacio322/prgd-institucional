@@ -40,7 +40,7 @@ const browser = await chromium.launch({
     : {}),
 });
 const errors: string[] = [];
-async function send(data = doeDelivery()) {
+async function send(data = doeDelivery(), expectedStatus = 201) {
   const r = await fetch(base + doeReceivePath, {
     method: 'POST',
     headers: {
@@ -50,7 +50,7 @@ async function send(data = doeDelivery()) {
     },
     body: JSON.stringify(data),
   });
-  assert.equal(r.status, 201, await r.text());
+  assert.equal(r.status, expectedStatus, await r.text());
 }
 async function enter(p: any, label: string) {
   p.on('pageerror', (e: Error) => errors.push(e.message));
@@ -111,13 +111,12 @@ try {
       assert.ok((await modal.innerText()).includes(sample.ocorrencia.pendencias[0]));
       assert.ok((await modal.innerText()).includes(sample.ocorrencia.id));
       assert.equal(
-        await modal.getByRole('link', { name: 'Abrir publicação de origem' }).getAttribute('href'),
+        await modal
+          .getByRole('link', { name: 'Abrir publicação', exact: true })
+          .getAttribute('href'),
         sample.documento.fonte,
       );
-      assert.equal(
-        await modal.getByRole('button', { name: /Aplicar|Validar|Associar/ }).count(),
-        0,
-      );
+      assert.equal(await modal.getByRole('button', { name: /Aplicar|Associar/ }).count(), 0);
       await p.screenshot({
         path: output + '/' + (label.startsWith('Marina') ? 'grgd' : 'admin') + '-detalhe.png',
         fullPage: true,
@@ -175,6 +174,188 @@ try {
       await context.close();
     }
   }
+  // Dois usuários abrem a mesma versão; decisões e leitura seguem controles distintos.
+  const adminContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const staffContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const adminPage = await adminContext.newPage(),
+    staffPage = await staffContext.newPage();
+  try {
+    for (const [p, label] of [
+      [adminPage, 'Administração PRGD'],
+      [staffPage, 'Marina — equipe GRGD'],
+    ] as const) {
+      await enter(p, label);
+      await open(p);
+      await p.getByLabel('Buscar ocorrência', { exact: true }).fill(sample.ocorrencia.pessoa);
+      await p.waitForFunction(() => document.querySelectorAll('.doe-alert-card').length === 1);
+      await p.getByRole('button', { name: 'Ver ocorrência', exact: true }).click();
+      await p
+        .getByRole('dialog', { name: 'Ocorrência DOE', exact: true })
+        .locator('blockquote')
+        .waitFor();
+    }
+    const adminModal = adminPage.getByRole('dialog', { name: 'Ocorrência DOE', exact: true });
+    const staffModal = staffPage.getByRole('dialog', { name: 'Ocorrência DOE', exact: true });
+    await adminModal.getByRole('button', { name: 'Marcar como lido', exact: true }).click();
+    await adminModal.getByRole('button', { name: 'Marcar como não lido', exact: true }).waitFor();
+    await staffModal.getByRole('button', { name: 'Marcar como lido', exact: true }).waitFor();
+    assert.equal(
+      await adminModal
+        .getByRole('link', { name: 'Abrir PDF na página ' + sample.ocorrencia.pagina, exact: true })
+        .getAttribute('href'),
+      sample.documento.fonte + '#page=' + sample.ocorrencia.pagina,
+    );
+    await adminModal.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await adminPage.getByLabel('Leitura individual', { exact: true }).selectOption('lidos');
+    await adminPage.waitForFunction(
+      () => document.querySelectorAll('.doe-alert-card').length === 1,
+    );
+    await adminPage.getByRole('button', { name: 'Ver ocorrência', exact: true }).click();
+    await adminModal.getByRole('button', { name: 'Validar ocorrência', exact: true }).click();
+    let confirm = adminPage.getByRole('alertdialog', { name: 'Validar ocorrência?', exact: true });
+    assert.equal(
+      await confirm.getByRole('button', { name: 'Confirmar validação', exact: true }).isDisabled(),
+      true,
+    );
+    await adminPage.keyboard.press('Tab');
+    assert.equal(
+      await adminPage.evaluate(() =>
+        Boolean(document.activeElement?.closest('dialog[role="alertdialog"]')),
+      ),
+      true,
+    );
+    await adminPage.keyboard.press('Escape');
+    await confirm.waitFor({ state: 'hidden' });
+    assert.equal(await adminModal.isVisible(), true);
+    assert.equal(
+      await adminPage.evaluate(() => document.activeElement?.textContent?.trim()),
+      'Validar ocorrência',
+    );
+    await adminModal.getByRole('button', { name: 'Validar ocorrência', exact: true }).click();
+    confirm = adminPage.getByRole('alertdialog', { name: 'Validar ocorrência?', exact: true });
+    await confirm
+      .getByLabel('Observação (opcional)', { exact: true })
+      .fill('Conferência fictícia no navegador.');
+    await confirm.getByRole('checkbox').check();
+    await confirm.getByRole('button', { name: 'Confirmar validação', exact: true }).click();
+    await adminModal.getByRole('button', { name: 'Reabrir ocorrência', exact: true }).waitFor();
+    await adminPage.waitForFunction(() =>
+      Boolean(document.activeElement?.closest('dialog[aria-label="Ocorrência DOE"]')),
+    );
+    assert.ok((await adminModal.innerText()).includes(sample.ocorrencia.pendencias[0]));
+    await adminModal
+      .getByText('Conferência fictícia no navegador.', { exact: true })
+      .first()
+      .waitFor();
+    await adminPage.screenshot({ path: output + '/validado-desktop.png', fullPage: true });
+    await adminModal.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await adminPage.getByText('Nenhuma ocorrência encontrada.', { exact: true }).waitFor();
+    await adminPage.waitForFunction(() =>
+      document.activeElement?.textContent?.startsWith('Pendentes'),
+    );
+    // A outra pessoa mantém a versão antiga: recebe conflito e precisa atualizar explicitamente.
+    await staffModal.getByRole('button', { name: 'Descartar ocorrência', exact: true }).click();
+    const stale = staffPage.getByRole('alertdialog', {
+      name: 'Descartar ocorrência?',
+      exact: true,
+    });
+    await stale.getByRole('checkbox').check();
+    assert.equal(
+      await stale.getByRole('button', { name: 'Confirmar descarte', exact: true }).isDisabled(),
+      true,
+    );
+    await stale
+      .getByLabel('Justificativa (obrigatória)', { exact: true })
+      .fill('Decisão da versão antiga.');
+    await stale.getByRole('button', { name: 'Confirmar descarte', exact: true }).click();
+    await stale.getByRole('alert').filter({ hasText: 'Outra pessoa alterou' }).waitFor();
+    await staffPage.screenshot({ path: output + '/conflito-celular.png', fullPage: true });
+    await stale.getByRole('button', { name: 'Atualizar detalhe', exact: true }).click();
+    await staffModal.getByRole('button', { name: 'Reabrir ocorrência', exact: true }).waitFor();
+    await staffModal.locator('.doe-decision').first().waitFor();
+    assert.equal(await staffModal.locator('.doe-decision').count(), 1);
+    async function decisionUi(p: any, modal: any, action: string, note: string) {
+      await modal.getByRole('button', { name: action + ' ocorrência', exact: true }).click();
+      const dialog = p.getByRole('alertdialog', { name: action + ' ocorrência?', exact: true });
+      await dialog.getByLabel('Justificativa (obrigatória)', { exact: true }).fill(note);
+      await dialog.getByRole('checkbox').check();
+      await dialog
+        .getByRole('button', {
+          name: action === 'Reabrir' ? 'Confirmar reabertura' : 'Confirmar descarte',
+          exact: true,
+        })
+        .click();
+      await dialog.waitFor({ state: 'hidden' });
+    }
+    await decisionUi(staffPage, staffModal, 'Reabrir', 'Nova conferência fictícia.');
+    await staffModal.getByRole('button', { name: 'Descartar ocorrência', exact: true }).waitFor();
+    await decisionUi(staffPage, staffModal, 'Descartar', 'Justificativa fictícia de descarte.');
+    await staffModal.getByRole('button', { name: 'Reabrir ocorrência', exact: true }).waitFor();
+    await staffModal.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await staffPage.getByText('Nenhuma ocorrência encontrada.', { exact: true }).waitFor();
+    await staffPage.getByRole('button', { name: /^Descartados \(/ }).click();
+    await staffPage.waitForFunction(
+      () => document.querySelectorAll('.doe-alert-card').length === 1,
+    );
+    await staffPage.getByRole('button', { name: 'Ver ocorrência', exact: true }).click();
+    await staffModal.getByRole('button', { name: 'Reabrir ocorrência', exact: true }).waitFor();
+    await staffModal.locator('.doe-decision').nth(2).waitFor();
+    assert.ok((await staffModal.innerText()).includes('Justificativa fictícia de descarte.'));
+    await decisionUi(staffPage, staffModal, 'Reabrir', 'Reabrir descarte fictício.');
+    await staffModal.getByRole('button', { name: 'Descartar ocorrência', exact: true }).waitFor();
+    await staffModal.locator('.doe-decision').nth(3).waitFor();
+    const receipt = (
+      await pools.owner.query('SELECT id FROM doe_occurrences WHERE external_id=$1', [
+        sample.ocorrencia.id,
+      ])
+    ).rows[0].id;
+    const before = await (await staffPage.request.get(base + '/api/alertas-doe/' + receipt)).json();
+    await send(sample, 200);
+    const after = await (await staffPage.request.get(base + '/api/alertas-doe/' + receipt)).json();
+    assert.deepEqual(after, before);
+    assert.equal(after.version, 4);
+    assert.equal(after.status, 'pendente');
+    assert.equal(after.read_at, null);
+    for (const width of [390, 1440]) {
+      await staffPage.setViewportSize({ width, height: 900 });
+      assert.equal(
+        await staffPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        true,
+      );
+      assert.equal(
+        await staffModal.evaluate((d: HTMLElement) => d.scrollWidth <= d.clientWidth),
+        true,
+      );
+      await staffPage.screenshot({ path: output + '/decisoes-' + width + '.png', fullPage: true });
+    }
+    await staffModal.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await staffPage.getByRole('button', { name: /^Pendentes \(/ }).click();
+    await staffPage.getByLabel('Leitura individual', { exact: true }).selectOption('lidos');
+    await staffPage.getByText('Nenhuma ocorrência encontrada.', { exact: true }).waitFor();
+    await staffPage.getByLabel('Leitura individual', { exact: true }).selectOption('nao_lidos');
+    await staffPage.waitForFunction(
+      () => document.querySelectorAll('.doe-alert-card').length === 1,
+    );
+    await staffPage.getByLabel('Data utilizada', { exact: true }).selectOption('conferencia');
+    await staffPage.getByLabel('Conferência de', { exact: true }).fill('2001-01-01');
+    await staffPage.getByLabel('Conferência até', { exact: true }).fill('2001-01-01');
+    await staffPage.getByText('Nenhuma ocorrência encontrada.', { exact: true }).waitFor();
+    await staffPage.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
+    await staffPage.getByRole('button', { name: /^Todos \(/ }).click();
+    await staffPage.waitForFunction(
+      () => document.querySelectorAll('.doe-alert-card').length === 20,
+    );
+    await staffPage.getByLabel('Data utilizada', { exact: true }).selectOption('recebimento');
+    assert.equal(await staffPage.getByLabel('Recebimento de', { exact: true }).count(), 1);
+  } catch (error) {
+    await adminPage.screenshot({ path: output + '/erro-conferencia-admin.png', fullPage: true });
+    await staffPage.screenshot({ path: output + '/erro-conferencia-grgd.png', fullPage: true });
+    console.error('Capturas DOE-2:', output);
+    throw error;
+  } finally {
+    await adminContext.close();
+    await staffContext.close();
+  }
   for (const label of [
     'Rafael — gestor Aurora',
     'Gestor do setor TI Aurora',
@@ -216,7 +397,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    'PASSOU DOE no navegador: Admin/GRGD, histórico, paginação, filtros, evidência literal, fonte, pendências, teclado, desktop/celular, texto não executado, gestor/comum/anônimo recusados e zero erros JavaScript. Capturas:',
+    'PASSOU DOE no navegador: Admin/GRGD, histórico, paginação, filtros, evidência literal, fonte, pendências, teclado, desktop/celular, texto não executado, gestor/comum/anônimo recusados; leitura independente, validação, descarte, reabertura, conflito entre usuários, histórico e reentrega preservados; zero erros JavaScript. Capturas:',
     output,
   );
 } finally {

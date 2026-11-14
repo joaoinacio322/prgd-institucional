@@ -107,6 +107,8 @@ export function Modal({
         role={role}
         aria-label={title}
         onCancel={(event) => {
+          // O cancelamento de uma confirmação interna não fecha o diálogo de origem.
+          event.stopPropagation();
           event.preventDefault();
           if (dismissOnEscape) requestClose();
         }}

@@ -2,9 +2,13 @@
 
 Referência da revisão: 13/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
 
-## Lote ativo — Alertas DOE
+## Lote ativo — DOE-2: leitura e conferência
 
-DOE-1 autorizado em 13/11/2026: recebimento de serviço e histórico Admin/GRGD, a partir da main `075eb43`. O [PR #51](https://github.com/joaoinacio322/prgd-institucional/pull/51) reúne a implementação conferida por João e sua autorização explícita de merge na main do GitHub. Consulte o PR para o resultado da integração, o SHA integrado e os checks finais. Escopo e evidências em [Alertas DOE](alertas-doe.md) e no acompanhamento. Verificações aprovadas: build/tipos, 294 testes PostgreSQL nativos, navegador e interoperabilidade HTTP com o entregador real; três jobs aprovados também no SHA `10b12a4` (CI 227). As mudanças posteriores registram apenas a autorização, sem alterar código funcional.
+Novo lote autorizado em 13/11/2026, sobre a main reconferida em `257d5e9b70556c051285efdeec41e842d5ca5f39`. Branch `feat/alertas-doe-conferencia`: leitura individual, situação compartilhada pendente/validado/descartado e histórico de decisões explícitas. Escopo, permissões e roteiro em [DOE-2](alertas-doe-conferencia.md). [PR #52](https://github.com/joaoinacio322/prgd-institucional/pull/52), código `d6c954c`, com aceite breve recebido e merge explicitamente autorizado. Build, 306 testes PostgreSQL nativos, 31 focados WASM e navegador de contas/agenda/DOE aprovados localmente. CI 231 aprovado; resultado da integração e dos checks finais na descrição do PR. Atualização do serviço de demonstração Render autorizada no workspace confirmado “My Workspace”; deploy e teste autenticado hospedado ainda em conferência. Validação detalhada GRGD pendente. Monitor, GitLab e infraestrutura institucional preservados.
+
+## Base integrada — DOE-1
+
+DOE-1 autorizado em 13/11/2026: recebimento de serviço e histórico Admin/GRGD, a partir da main `075eb43`. O [PR #51](https://github.com/joaoinacio322/prgd-institucional/pull/51) reúne a implementação conferida por João e sua autorização explícita de merge na main do GitHub. PR integrado na main em `257d5e9b70556c051285efdeec41e842d5ca5f39`; CI 229 aprovado nos três jobs. Escopo e evidências em [Alertas DOE](alertas-doe.md) e no acompanhamento. Verificações aprovadas: build/tipos, 294 testes PostgreSQL nativos, navegador e interoperabilidade HTTP com o entregador real; três jobs aprovados também no SHA `10b12a4` (CI 227). As mudanças posteriores registram apenas a autorização, sem alterar código funcional.
 
 João confirmou no teste local o recebimento da amostra e o reenvio com uma única ocorrência no histórico. Conferência breve e autorização explícita de merge registradas no acompanhamento; validação detalhada GRGD pendente. Sem alteração do monitor ou ações institucionais. Os demais lotes e seus registros ficam preservados.
 

@@ -1,3 +1,4 @@
+import DoeReviewControls, { doeStatusLabel, type DoeReview } from './DoeReviewControls';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Empty, ErrorNotice, Modal, formatDate } from '../components/Interface';
@@ -19,7 +20,7 @@ const types = [
   'outro ato',
 ];
 type Document = { sha256: string; fonte: string | null; dataPublicacao: string | null };
-type Summary = {
+type Summary = DoeReview & {
   id: string;
   external_id: string;
   received_at: string;
@@ -31,7 +32,7 @@ type Summary = {
   pagina: number;
   total_pendencias: number;
 };
-type Detail = {
+type Detail = DoeReview & {
   id: string;
   external_id: string;
   received_at: string;
@@ -73,14 +74,20 @@ export default function DoeAlerts() {
     [de, setDe] = useState(''),
     [ate, setAte] = useState(''),
     [pendencias, setPendencias] = useState(''),
+    [situacao, setSituacao] = useState('pendente'),
+    [leitura, setLeitura] = useState('todos'),
+    [data, setData] = useState('publicacao'),
     [revision, setRevision] = useState(0),
     [selected, setSelected] = useState<string | null>(null),
     [detail, setDetail] = useState<Detail | null>(null),
     [error, setError] = useState('');
-  const query = new URLSearchParams({ q });
+  const query = new URLSearchParams({ q, situacao, leitura, data });
   for (const [key, value] of Object.entries({ tipo, de, ate, pendencias }))
     if (value) query.set(key, value);
-  const history = usePagedSearch<Summary>('/api/alertas-doe?' + query, revision);
+  const history = usePagedSearch<
+    Summary,
+    { counts: Record<string, number>; readingCounts: Record<string, number> }
+  >('/api/alertas-doe?' + query, revision);
   useEffect(() => {
     setDetail(null);
     setError('');
@@ -97,6 +104,21 @@ export default function DoeAlerts() {
       active = false;
     };
   }, [selected]);
+  function closeDetail() {
+    setSelected(null);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body)
+        document
+          .querySelector<HTMLButtonElement>('.doe-status-filters button[aria-pressed="true"]')
+          ?.focus();
+    });
+  }
+  async function refreshDetail() {
+    if (selected) setDetail(await api<Detail>('/api/alertas-doe/' + selected));
+    setRevision((v) => v + 1);
+  }
+  const dateLabel =
+    data === 'publicacao' ? 'Publicação' : data === 'recebimento' ? 'Recebimento' : 'Conferência';
   const o = detail?.payload.ocorrencia,
     d = detail?.payload.documento;
   return (
@@ -115,10 +137,53 @@ export default function DoeAlerts() {
         </button>
       </div>
       <p className="notice">
-        Ocorrências recebidas do monitor, pendentes de conferência humana. O recebimento não valida
-        o acontecimento nem altera cadastros.
+        Leitura é individual; situação e decisões são compartilhadas pela equipe. O recebimento e a
+        leitura não validam o acontecimento nem alteram cadastros.
       </p>
+      <div className="doe-status-filters" role="group" aria-label="Situação das ocorrências">
+        {Object.entries({
+          pendente: 'Pendentes',
+          validado: 'Validados',
+          descartado: 'Descartados',
+          todos: 'Todos',
+        }).map(([key, label]) => (
+          <button
+            key={key}
+            className={situacao === key ? 'primary' : 'secondary'}
+            aria-pressed={situacao === key}
+            onClick={() => setSituacao(key)}
+          >
+            {label} ({history.meta?.counts[key] ?? '…'})
+          </button>
+        ))}
+      </div>
       <PageFilters>
+        <label>
+          Leitura individual
+          <select
+            aria-label="Leitura individual"
+            value={leitura}
+            onChange={(e) => setLeitura(e.target.value)}
+          >
+            <option value="todos">Todos ({history.meta?.readingCounts.todos ?? '…'})</option>
+            <option value="nao_lidos">
+              Não lidos ({history.meta?.readingCounts.nao_lidos ?? '…'})
+            </option>
+            <option value="lidos">Lidos ({history.meta?.readingCounts.lidos ?? '…'})</option>
+          </select>
+        </label>
+        <label>
+          Data utilizada
+          <select
+            aria-label="Data utilizada"
+            value={data}
+            onChange={(e) => setData(e.target.value)}
+          >
+            <option value="publicacao">Publicação</option>
+            <option value="recebimento">Recebimento</option>
+            <option value="conferencia">Conferência (última decisão)</option>
+          </select>
+        </label>
         <label>
           Buscar ocorrência
           <input
@@ -141,11 +206,11 @@ export default function DoeAlerts() {
           </select>
         </label>
         <label>
-          Publicação de
+          {dateLabel} de
           <input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
         </label>
         <label>
-          Publicação até
+          {dateLabel} até
           <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
         </label>
         <label>
@@ -168,6 +233,9 @@ export default function DoeAlerts() {
             setDe('');
             setAte('');
             setPendencias('');
+            setSituacao('pendente');
+            setLeitura('todos');
+            setData('publicacao');
           }}
         >
           Limpar filtros
@@ -177,7 +245,10 @@ export default function DoeAlerts() {
       <section className="doe-alert-list" aria-label="Histórico de alertas DOE">
         {history.items.map((item) => (
           <article key={item.id} className="panel doe-alert-card">
-            <span className="badge gray">Pendente de conferência</span>
+            <span className="badge gray">{doeStatusLabel[item.status]}</span>{' '}
+            <span className="badge gray">
+              {item.read_at ? 'Lido por você' : 'Não lido por você'}
+            </span>
             <h2>{item.pessoa}</h2>
             <p>
               {item.tipo} · {item.tema}
@@ -191,6 +262,16 @@ export default function DoeAlerts() {
               </dd>
               <dt>Recebimento</dt>
               <dd>{formatDate(item.received_at)}</dd>
+              {item.reviewed_at && (
+                <>
+                  <dt>Última decisão</dt>
+                  <dd>
+                    {item.reviewer_name} · {formatDate(item.reviewed_at)}
+                  </dd>
+                  <dt>Observação ou justificativa</dt>
+                  <dd>{item.observation || 'Sem observação.'}</dd>
+                </>
+              )}
               <dt>Pendências informadas</dt>
               <dd>{item.total_pendencias}</dd>
             </dl>
@@ -210,18 +291,19 @@ export default function DoeAlerts() {
         </button>
       )}
       {selected && (
-        <Modal
-          title="Ocorrência DOE"
-          onClose={() => setSelected(null)}
-          dismissOnEscape
-          confirmOnDirty={false}
-        >
+        <Modal title="Ocorrência DOE" onClose={closeDetail} dismissOnEscape confirmOnDirty={false}>
           <ErrorNotice message={error} />
           {!detail && !error && <p role="status">Carregando ocorrência…</p>}
           {detail && o && d && (
             <div className="doe-alert-detail">
               <p className="notice">
-                Prévia para conferência humana. Nenhum cadastro foi alterado por este recebimento.
+                Evidência original do monitor, preservada. A conferência humana é registrada
+                separadamente e não aplica atos em cadastros.
+              </p>
+              <h3>{o.pessoa}</h3>
+              <p>
+                <strong>{o.tipo}</strong> · {o.funcao ?? 'Função não informada'} ·{' '}
+                {o.orgao ?? 'Órgão não informado'}
               </p>
               <dl>
                 {Object.entries({
@@ -257,12 +339,33 @@ export default function DoeAlerts() {
                       rel="noopener noreferrer"
                       referrerPolicy="no-referrer"
                     >
-                      Abrir publicação de origem
+                      Abrir publicação
                     </a>
                   ) : (
                     'Não informada'
                   )}
                 </dd>
+                {sourceUrl(d.fonte) &&
+                  new URL(sourceUrl(d.fonte)!).pathname.toLowerCase().endsWith('.pdf') && (
+                    <>
+                      <dt>Página no PDF</dt>
+                      <dd>
+                        <a
+                          className="text-button"
+                          href={(() => {
+                            const url = new URL(sourceUrl(d.fonte)!);
+                            url.hash = 'page=' + o.pagina;
+                            return url.href;
+                          })()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          referrerPolicy="no-referrer"
+                        >
+                          Abrir PDF na página {o.pagina}
+                        </a>
+                      </dd>
+                    </>
+                  )}
                 <dt>Hash SHA-256 do documento</dt>
                 <dd>
                   <code>{d.sha256}</code>
@@ -282,8 +385,12 @@ export default function DoeAlerts() {
                   ))}
                 </ul>
               ) : (
-                <p>O monitor não apontou pendências. A conferência humana continua necessária.</p>
+                <p>
+                  O monitor não apontou pendências de extração. A situação da conferência humana é
+                  mostrada separadamente.
+                </p>
               )}
+              <DoeReviewControls id={detail.id} review={detail} onRefresh={refreshDetail} />
             </div>
           )}
         </Modal>
