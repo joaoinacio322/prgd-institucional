@@ -1,3 +1,4 @@
+import DoeAlerts from './pages/DoeAlerts';
 import BrandLogo from './components/BrandLogo';
 import { useEffect, useState } from 'react';
 import {
@@ -307,6 +308,12 @@ export default function App() {
             <ErrorNotice message={error} />
             {view === 'overview' ? (
               <Overview key={ctx.membershipId} ctx={ctx} navigate={navigate} />
+            ) : view === 'alertas-doe' ? (
+              ctx.role !== 'manager' ? (
+                <DoeAlerts key={ctx.membershipId} />
+              ) : (
+                <ErrorNotice message="Acesso restrito à administração e GRGD." />
+              )
             ) : view === 'eventos' ? (
               <Events key={ctx.membershipId} ctx={ctx} />
             ) : view === 'revisoes' ? (

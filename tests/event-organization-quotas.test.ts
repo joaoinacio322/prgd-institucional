@@ -209,59 +209,29 @@ void test('Cotas opcionais de eventos por órgão', async (t) => {
       assert.equal(outside.statusCode,400,outside.body);
       assert.equal(outside.json().code,'INVALID_SECTOR_ALLOCATIONS');
     });
-    await t.test('rascunho conserva cotas e publicação valida novamente os valores', async () => {
-      const draft = {
-        title: 'Cotas em planejamento',
-        description: '',
-        startsAt: '',
-        endsAt: '',
-        registrationOpensAt: '',
-        registrationClosesAt: '',
-        location: '',
-        capacity: '5',
-        audience: 'restricted',
-        organizationIds: [ids.aurora],
-        sectorIds: [],
-        jobTitles: '',
-        eligibleProfiles: [],
-        responsibleId: ids.staff,
-        organizationQuotaEnabled: true,
-        organizationQuotas: [{ organizationId: ids.aurora, capacity: '2' }],
-      };
-      const saved = await call(staff, '/api/eventos/rascunhos', draft);
-      assert.equal(saved.statusCode, 200, saved.body);
+    await t.test('evento não publicado conserva cotas e publicação revalida os valores', async () => {
+      const body = data({organizationIds:[ids.aurora],organizationQuotas:[{organizationId:ids.aurora,capacity:2}]});
+      const saved = await call(staff,'/api/eventos',body);
+      assert.equal(saved.statusCode,200,saved.body);
       const id = saved.json().id;
-      assert.deepEqual(
-        (await call(staff, '/api/eventos/rascunhos/' + id)).json().data.organizationQuotas,
-        draft.organizationQuotas,
-      );
-      const invalid = await call(staff, '/api/eventos/rascunhos/' + id + '/publicar', {
-        expectedVersion: 1,
-        data: data({
-          organizationIds: [ids.aurora],
-          organizationQuotas: [{ organizationId: ids.aurora, capacity: 6 }],
-        }),
+      const before = (await call(staff,'/api/eventos/'+id+'/edicao')).json();
+      assert.equal(before.status,'draft');
+      assert.equal(before.organization_quotas[0].capacity,2);
+      assert.equal((await call(managerA,'/api/eventos?q='+encodeURIComponent(body.title))).json().items.length,0);
+      const invalid = await call(staff,'/api/eventos/'+id+'/publicar',{
+        expectedVersion:before.version,data:{...body,organizationQuotas:[{organizationId:ids.aurora,capacity:6}]},
       });
-      assert.equal(invalid.statusCode, 400, invalid.body);
-      assert.equal((await call(staff, '/api/eventos/rascunhos/' + id)).statusCode, 200);
-      const published = await call(staff, '/api/eventos/rascunhos/' + id + '/publicar', {
-        expectedVersion: 1,
-        data: data({
-          organizationIds: [ids.aurora],
-          organizationQuotas: [{ organizationId: ids.aurora, capacity: 2 }],
-        }),
-      });
-      assert.equal(published.statusCode, 200, published.body);
-      assert.equal((await call(staff, '/api/eventos/rascunhos/' + id)).statusCode, 404);
-      assert.equal(
-        (await call(staff, '/api/eventos/' + id + '/edicao')).json().organization_quotas[0]
-          .capacity,
-        2,
-      );
-      assert.equal(
-        (await call(managerB, '/api/eventos')).json().items.some((e: any) => e.id === id),
-        false,
-      );
+      assert.equal(invalid.statusCode,400,invalid.body);
+      const still = (await call(staff,'/api/eventos/'+id+'/edicao')).json();
+      assert.equal(still.status,'draft');
+      assert.equal(still.version,before.version);
+      const published = await call(staff,'/api/eventos/'+id+'/publicar',{expectedVersion:before.version,data:body});
+      assert.equal(published.statusCode,200,published.body);
+      assert.equal((await call(staff,'/api/eventos/'+id+'/edicao')).json().organization_quotas[0].capacity,2);
+      assert.equal((await call(managerB,'/api/eventos?q='+encodeURIComponent(body.title))).json().items.length,0);
+      assert.equal((await call(sector,'/api/eventos?q='+encodeURIComponent(body.title))).json().items.length,0);
+      await release(managerA,id,'shared');
+      assert.equal((await call(sector,'/api/eventos?q='+encodeURIComponent(body.title))).json().items[0].id,id);
     });
     await t.test('só gestores inscrevem e cada órgão tem sua própria cota', async () => {
       const title = 'Cotas separadas ' + randomUUID();

@@ -1,0 +1,44 @@
+# Situação atual do PRGD
+
+Referência da revisão: 13/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
+
+## Lote ativo — DOE-2: leitura e conferência
+
+Novo lote autorizado em 13/11/2026, sobre a main reconferida em `257d5e9b70556c051285efdeec41e842d5ca5f39`. Branch `feat/alertas-doe-conferencia`: leitura individual, situação compartilhada pendente/validado/descartado e histórico de decisões explícitas. Escopo, permissões e roteiro em [DOE-2](alertas-doe-conferencia.md). [PR #52](https://github.com/joaoinacio322/prgd-institucional/pull/52), código `d6c954c`, com aceite breve recebido e merge explicitamente autorizado. Build, 306 testes PostgreSQL nativos, 31 focados WASM e navegador de contas/agenda/DOE aprovados localmente. CI 231 aprovado; resultado da integração e dos checks finais na descrição do PR. Atualização do serviço de demonstração Render autorizada no workspace confirmado “My Workspace”; deploy e teste autenticado hospedado ainda em conferência. Validação detalhada GRGD pendente. Monitor, GitLab e infraestrutura institucional preservados.
+
+## Base integrada — DOE-1
+
+DOE-1 autorizado em 13/11/2026: recebimento de serviço e histórico Admin/GRGD, a partir da main `075eb43`. O [PR #51](https://github.com/joaoinacio322/prgd-institucional/pull/51) reúne a implementação conferida por João e sua autorização explícita de merge na main do GitHub. PR integrado na main em `257d5e9b70556c051285efdeec41e842d5ca5f39`; CI 229 aprovado nos três jobs. Escopo e evidências em [Alertas DOE](alertas-doe.md) e no acompanhamento. Verificações aprovadas: build/tipos, 294 testes PostgreSQL nativos, navegador e interoperabilidade HTTP com o entregador real; três jobs aprovados também no SHA `10b12a4` (CI 227). As mudanças posteriores registram apenas a autorização, sem alterar código funcional.
+
+João confirmou no teste local o recebimento da amostra e o reenvio com uma única ocorrência no histórico. Conferência breve e autorização explícita de merge registradas no acompanhamento; validação detalhada GRGD pendente. Sem alteração do monitor ou ações institucionais. Os demais lotes e seus registros ficam preservados.
+
+## Código e verificações
+
+- PR #44 integrado em `1aa1060`: publicação de eventos, liberação de cotas, filtros e clareza por perfil.
+- PR #46 integrado em `f3dd3d56efbe38885dd39aec2d301976226c62c7`: `@fastify/static` 10.1.10 e Zod 4.6.7. O [L3/PR #49](https://github.com/joaoinacio322/prgd-institucional/pull/49) foi aprovado por João (“perfeito, conferido”) no SHA `4825f62` e integrado na main em `69fb356636e33e5b426d20da89cfd8e6e3fd8c44`. Criar evento sem publicar substitui os rascunhos parciais. Build, 275 testes PostgreSQL nativos e navegador aprovados; checks reconferidos no mesmo SHA e árvore integrada idêntica. Pushes do L3 confirmados em WEB `fbcb900` e API `64fa681`; evidências das pipelines/imagens ainda pendentes. O novo escopo DOE não refaz nem altera essa entrega.
+- [CI da base de código](https://github.com/joaoinacio322/prgd-institucional/actions/runs/42543554859): aprovado. Inclui PostgreSQL nativo e navegador. O job histórico de identidade não comprova LDAP institucional.
+- API separada validada por João: build, 276 testes WASM sem falhas/ignorados e auditoria de execução zerada.
+
+## Entrega institucional anterior
+
+| Componente | Commit na main do projeto GitLab | Evidência |
+| --- | --- | --- |
+| Web | `84911857c291687e9b74525c151adff8a495286f` | Push confirmado; log da pipeline com build aprovado e imagem publicada |
+| API | `29b2d4c16c160619aaae96f5a39ce2f3fdbfecee` | Push confirmado; log com build, 276 testes WASM e imagem publicada |
+| Nginx separado | Não verificado | Template fornecido/lido na conversa operacional segundo João; SHA/pipeline atuais não conferidos. Preservar estrutura conforme DevOps |
+
+Os logs antigos enviados por João comprovam jobs bem-sucedidos e imagens por SHA/digest no registro institucional para os SHAs da tabela acima. Os pushes mais recentes do L3 foram confirmados em WEB `fbcb900` e API `64fa681`, com builds locais aprovados; pipelines/imagens desses novos commits ainda aguardam evidência, sem reenvio ou ação institucional neste lote DOE. Os digests estão no acompanhamento; IDs/URLs específicos dos jobs não foram fornecidos. A entrega inicial foi cancelada e depois retomada com os mesmos commits testados, por autorização de João. As branches locais de backup foram preservadas.
+
+## Pendências reais
+
+1. Portas, Dockerfiles, Nginx, pipelines e jobs ficam como estão, conforme alinhamento com DevOps. PR #47 fechado sem merge; não retomar nem usar como base. Compatibilização operacional será tratada por DevOps nos jobs Nomad quando o ambiente existir.
+2. L2 adiado por João após conferir a página: PR #48 fechado sem merge, branch preservada para evolução visual futura com imagens. O CI do SHA `75172bd` passou, sem representar aceite ou entrega GitLab.
+3. L3: incremento aceito, integrado e com pushes WEB/API confirmados (`fbcb900` / `64fa681`); falta evidência das pipelines e imagens resultantes. Os registros parciais antigos permanecem no banco; sem migração nova. A validação detalhada do conjunto permanece para a reunião GRGD; não declarar MVP completo ou entrega institucional sem evidência.
+4. Contrato OIDC/LDAP, banco institucional, rede e operação continuam dependências externas. Chamados de VMs já abertos segundo João, ainda sem liberação ou acesso ao Nomad. Não executar infraestrutura nesta entrega.
+5. Estado remoto do serviço de demonstração, branch vinculada e deploy automático: não verificados. A branch exclusiva foi atualizada em `c2ba567`, o que não prova deploy.
+
+## Rotina daqui em diante
+
+Desenvolver no projeto integrado, testar e colher aceite; preparar somente as partes afetadas nos projetos separados com README; conferir commits e publicação de imagens. Seguir [entrega institucional](entrega-institucional.md). Não copiar o repositório inteiro, manifestos do monorepositório, configurações exclusivas de demonstração, credenciais ou `.env`. Os comandos de push institucional são apresentados a João para execução.
+
+Reaproveitar a evidência do mesmo código. Repetir testes quando a mudança justificar, como uma versão principal de dependência ou uma configuração de empacotamento diferente. Pipeline verde, aceite funcional e implantação são comprovações diferentes.

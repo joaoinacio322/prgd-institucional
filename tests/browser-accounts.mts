@@ -127,7 +127,8 @@ try {
   const organizationToggle = nav.getByRole('button', { name: 'Órgãos', exact: true });
   await page.locator('.adaptive-workspace.without-filters').waitFor();
   assert.equal(await page.getByLabel('Filtros da página', { exact: true }).isVisible(), false);
-  assert.equal(await nav.getByRole('button').count(), 4);
+  assert.equal(await nav.getByRole('button').count(), 5);
+  assert.equal(await nav.getByRole('button', {name:'Alertas DOE',exact:true}).isVisible(),true);
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll<HTMLImageElement>('.grgd-logo')).every(
       (img) => img.complete && img.naturalWidth === 2048,
@@ -306,129 +307,69 @@ try {
   await audienceDialog.getByRole('button', { name: 'Salvar', exact: true }).click();
   await anaRow.getByText('Analista de TIC', { exact: true }).waitFor();
   await navigateEvents(page);
-  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
-  let draftDialog = page.getByRole('dialog');
-  await draftDialog.getByLabel('Título', { exact: true }).fill('Rascunho incompleto para QA');
-  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
-  await page
-    .getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByText('Rascunho incompleto para QA')
-    .waitFor();
-  await page
-    .getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByRole('button', { name: 'Editar rascunho' })
-    .click();
-  draftDialog = page.getByRole('dialog');
-  assert.equal(
-    await draftDialog.getByLabel('Título', { exact: true }).inputValue(),
-    'Rascunho incompleto para QA',
-  );
-  await draftDialog.getByLabel('Título', { exact: true }).fill('Rascunho atualizado para QA');
-  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
-  await page
-    .getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByText('Rascunho atualizado para QA')
-    .waitFor();
-  await page
-    .getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByRole('button', { name: 'Excluir rascunho' })
-    .click();
-  let deletion = page.getByRole('dialog', { name: 'Excluir rascunho?' });
-  await deletion.getByRole('button', { name: 'Cancelar' }).click();
-  assert.equal(await page.getByText('Rascunho atualizado para QA').count(), 1);
-  await page
-    .getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByRole('button', { name: 'Excluir rascunho' })
-    .click();
-  deletion = page.getByRole('dialog', { name: 'Excluir rascunho?' });
-  await deletion.getByRole('button', { name: 'Sim, excluir rascunho' }).click();
-  await page.getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByText('Rascunho atualizado para QA', { exact: true })
-    .waitFor({ state: 'hidden' });
-  // Título e descrição curtos continuam obrigatórios, mas podem ser publicados após o rascunho.
-  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
-  draftDialog = page.getByRole('dialog');
-  await draftDialog.getByLabel('Título', { exact: true }).fill('L02');
-  await draftDialog.getByLabel('Descrição', { exact: true }).fill('TESTE L02');
-  const draftDate = (days: number) =>
-    new Date(Date.now() + days * 86400000).toISOString().slice(0, 16);
-  await draftDialog.getByLabel('Início do evento', { exact: true }).fill(draftDate(10));
-  await draftDialog.getByLabel('Término do evento', { exact: true }).fill(draftDate(11));
-  await draftDialog.getByLabel('Abertura das inscrições', { exact: true }).fill(draftDate(-1));
-  await draftDialog.getByLabel('Encerramento das inscrições', { exact: true }).fill(draftDate(9));
-  await draftDialog.getByLabel('Local ou modalidade', { exact: true }).fill('Auditório fictício');
-  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
-  await page
-    .getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByText('L02', { exact: true })
-    .waitFor();
-  await page
-    .getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByRole('button', { name: 'Editar rascunho' })
-    .click();
-  draftDialog = page.getByRole('dialog');
-  const publicationResponse = page
-    .waitForResponse(
-      (response: any) =>
-        response.url().includes('/api/eventos/rascunhos/') &&
-        response.url().endsWith('/publicar') &&
-        response.request().method() === 'POST',
-      { timeout: 10000 },
-    )
-    .catch(() => null);
-  await draftDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
-  const shortPublish = await publicationResponse;
-  if (!shortPublish)
-    throw new Error('A publicação não enviou requisição: ' + (await draftDialog.innerText()));
-  assert.equal(shortPublish.status(), 200, await shortPublish.text());
-  await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
-  const shortEvent = page.locator('.event-card').filter({ hasText: 'L02' });
-  const listResponse = await page.request.get(base + '/api/eventos?limit=50&publication=all&q=');
-  assert.equal(listResponse.status(), 200, await listResponse.text());
-  assert.ok((await listResponse.json()).items.some((e: any) => e.title === 'L02'),
-    'Evento publicado ausente da API: ' + (await listResponse.text()));
-  try {
-    await shortEvent.getByText('TESTE L02', { exact: true }).waitFor({ timeout: 5000 });
-  } catch {
-    throw new Error('Evento publicado ausente na tela. Erros JS: ' +
-      JSON.stringify(jsErrors) + '; DOM: ' + (await page.locator('.event-grid').innerText()) +
-      '; mensagens: ' + (await page.locator('[role="alert"]').allTextContents()));
+  let draftRequests = 0;
+  page.on('request', (request: any) => { if (request.url().includes('/api/eventos/rascunhos')) draftRequests++; });
+  assert.equal(await page.getByRole('region', {name:'Rascunhos de eventos'}).count(),0);
+  await page.getByRole('button', {name:'Criar evento',exact:true}).click();
+  let eventDialog = page.getByRole('dialog');
+  assert.equal(await eventDialog.getByRole('button', {name:'Salvar rascunho'}).count(),0);
+  await eventDialog.getByLabel('Título',{exact:true}).fill('L02');
+  // Sem os campos obrigatórios, Criar evento não grava um registro parcial.
+  await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
+  assert.equal(await eventDialog.isVisible(),true);
+  assert.equal((await pools.owner.query("SELECT 1 FROM events WHERE title='L02'")).rows.length,0);
+  const eventDate = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0,16);
+  async function fillEvent(dialog: any, title: string) {
+    await dialog.getByLabel('Título',{exact:true}).fill(title);
+    await dialog.getByLabel('Descrição',{exact:true}).fill('TESTE L02');
+    await dialog.getByLabel('Início do evento',{exact:true}).fill(eventDate(10));
+    await dialog.getByLabel('Término do evento',{exact:true}).fill(eventDate(11));
+    await dialog.getByLabel('Abertura das inscrições',{exact:true}).fill(eventDate(-1));
+    await dialog.getByLabel('Encerramento das inscrições',{exact:true}).fill(eventDate(9));
+    await dialog.getByLabel('Local ou modalidade',{exact:true}).fill('Auditório fictício');
   }
-  // Isola o cenário: o evento criado aqui não pode interferir na agenda vazia verificada depois.
+  await fillEvent(eventDialog,'L02');
+  await eventDialog.getByRole('spinbutton',{name:/Capacidade/}).fill('');
+  await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
+  await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
+  const shortEvent = page.locator('.event-card').filter({hasText:'L02'});
+  await shortEvent.getByText('Não publicado',{exact:true}).waitFor();
+  await page.reload();
+  await page.locator('.workspace-navigation').waitFor();
+  await navigateEvents(page);
+  await shortEvent.getByRole('button',{name:'Editar evento',exact:true}).waitFor();
+  await shortEvent.getByRole('button',{name:'Editar evento',exact:true}).click();
+  eventDialog = page.getByRole('dialog');
+  assert.equal(await eventDialog.locator('textarea[name="description"]').inputValue(),'TESTE L02');
+  assert.equal(await eventDialog.getByRole('spinbutton',{name:/Capacidade/}).inputValue(),'');
+  await eventDialog.getByRole('button',{name:'Salvar alterações',exact:true}).click();
+  await page.getByText('Evento atualizado, ainda não publicado.',{exact:true}).waitFor();
+  await shortEvent.getByRole('button',{name:'Editar evento',exact:true}).click();
+  eventDialog = page.getByRole('dialog');
+  await eventDialog.getByRole('button',{name:'Publicar evento',exact:true}).click();
+  await page.getByText('Evento publicado para o público definido.',{exact:true}).waitFor();
+  await shortEvent.getByText('Publicado',{exact:true}).waitFor();
   const shortCleanup = await pools.owner.query(
-    "UPDATE events SET status='cancelled',registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE title=$1 AND description=$2 RETURNING id",
-    ['L02', 'TESTE L02'],
-  );
-  assert.equal(shortCleanup.rowCount, 1);
+    "UPDATE events SET status='cancelled',registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE title=$1 AND description=$2 RETURNING id", ['L02','TESTE L02']);
+  assert.equal(shortCleanup.rowCount,1);
 
-  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
-  draftDialog = page.getByRole('dialog');
-  await draftDialog.getByLabel('Título', { exact: true }).fill('Cotas em rascunho para QA');
-  await draftDialog.getByRole('checkbox', { name: /Limitar vagas por órgão/ }).check();
-  assert.equal(await draftDialog.getByLabel('Público', { exact: true }).inputValue(), 'restricted');
-  await draftDialog.getByLabel('Buscar órgãos do público').fill('AURORA');
-  await draftDialog.getByRole('checkbox', { name: /AURORA.*Órgão Aurora/ }).check();
-  await draftDialog.getByLabel('Vagas para AURORA').fill('2');
-  await draftDialog.getByRole('button', { name: 'Salvar rascunho' }).click();
-  await page
-    .getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByText('Cotas em rascunho para QA')
-    .waitFor();
-  await page
-    .getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByRole('button', { name: 'Editar rascunho' })
-    .click();
-  draftDialog = page.getByRole('dialog');
-  assert.equal(await draftDialog.getByLabel('Vagas para AURORA').inputValue(), '2');
-  await draftDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
-  await page
-    .getByRole('region', { name: 'Rascunhos de eventos' })
-    .getByRole('button', { name: 'Excluir rascunho' })
-    .click();
-  await page
-    .getByRole('dialog', { name: 'Excluir rascunho?' })
-    .getByRole('button', { name: 'Sim, excluir rascunho' })
-    .click();
+  await page.getByRole('button',{name:'Criar evento',exact:true}).click();
+  eventDialog = page.getByRole('dialog');
+  await fillEvent(eventDialog,'Cotas não publicadas para QA');
+  await eventDialog.getByRole('checkbox',{name:/Limitar vagas por órgão/}).check();
+  assert.equal(await eventDialog.getByLabel('Público',{exact:true}).inputValue(),'restricted');
+  await eventDialog.getByLabel('Buscar órgãos do público').fill('AURORA');
+  await eventDialog.getByRole('checkbox',{name:/AURORA.*Órgão Aurora/}).check();
+  await eventDialog.getByLabel('Vagas para AURORA').fill('2');
+  await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
+  await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
+  const quotaEvent = page.locator('.event-card').filter({hasText:'Cotas não publicadas para QA'});
+  await quotaEvent.getByRole('button',{name:'Editar evento',exact:true}).click();
+  eventDialog = page.getByRole('dialog');
+  assert.equal(await eventDialog.getByLabel('Vagas para AURORA').inputValue(),'2');
+  await eventDialog.getByRole('button',{name:'Fechar',exact:true}).click();
+  await pools.owner.query("UPDATE events SET status='cancelled',registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE title='Cotas não publicadas para QA'");
+  assert.equal(draftRequests,0);
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
   protectedDialog = page.getByRole('dialog');
   await protectedDialog.getByLabel('Título', { exact: true }).fill('Evento interrompido');

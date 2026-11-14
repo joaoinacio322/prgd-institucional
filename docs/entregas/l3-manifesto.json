@@ -1,0 +1,70 @@
+{
+  "lote": "L3",
+  "base_integrada": "403135742e2853685a65ee1299485ba25f108046",
+  "fonte_integrada": "69fb356636e33e5b426d20da89cfd8e6e3fd8c44",
+  "pr": 49,
+  "aceite_breve": "09/11/2026: perfeito, conferido; versão 4825f62b55a04d9dfd54bb2f5835950f392106eb",
+  "normalizacao_hash": "SHA-256 dos bytes UTF-8 com CRLF convertido em LF; nenhuma outra normalização",
+  "componentes": {
+    "web": {
+      "ultimo_sha_institucional_confirmado": "84911857c291687e9b74525c151adff8a495286f",
+      "estado_remoto_atual": "A conferir no Windows antes de copiar; o SHA anterior não comprova o estado remoto atual",
+      "arquivos": [
+        {
+          "origem": "apps/web/src/components/EventEditor.tsx",
+          "destino": "apps/web/src/components/EventEditor.tsx",
+          "sha256_base_lf": "46e4f7304a6c9e6a923268824770b6a37c64f56bffb9e7b756b6b3e61e87e733",
+          "sha256_fonte_lf": "1bf807319fd17afb157e257eeb6e601d246b5cc5d7f3422ddce0c9a877e592a8"
+        },
+        {
+          "origem": "apps/web/src/pages/AttendanceReport.tsx",
+          "destino": "apps/web/src/pages/AttendanceReport.tsx",
+          "sha256_base_lf": "7f45ed653d897f09a05511196beeaf50780674efa7ef9098b63af7ddc9cdc1b2",
+          "sha256_fonte_lf": "9f1570a46ccf689c5997c4c7a7bf9d96da31b544a656f3813f2dd4e8a0e7d06f"
+        },
+        {
+          "origem": "apps/web/src/pages/Events.tsx",
+          "destino": "apps/web/src/pages/Events.tsx",
+          "sha256_base_lf": "87ad617ba1aab8cf24ad312bec9086a41defc9318d07757ef2cd8057185b2032",
+          "sha256_fonte_lf": "d1da5550a3ed3a9978fe7300c1efdab25e43fadac12c0531221962f13e6ab676"
+        }
+      ],
+      "readme": {
+        "modelo": "docs/gitlab/prgd-web-README.md",
+        "destino": "README.md",
+        "sha256_modelo_lf": "3ef12f6ce25c34c42fe7aa285a7ea5a1703b2229b639d4c58b149b789e9eb5ed",
+        "aplicacao": "Comparar com o README institucional atual e preservar conteúdo próprio antes de incorporar a mudança."
+      }
+    },
+    "api": {
+      "ultimo_sha_institucional_confirmado": "29b2d4c16c160619aaae96f5a39ce2f3fdbfecee",
+      "estado_remoto_atual": "A conferir no Windows antes de copiar; o SHA anterior não comprova o estado remoto atual",
+      "arquivos": [
+        {
+          "origem": "apps/api/src/modules/event-editor.ts",
+          "destino": "apps/api/src/modules/event-editor.ts",
+          "sha256_base_lf": "9d4c643443fa2f24330e386f5c7721688ac00dd5c958ff54c5c87d6264005050",
+          "sha256_fonte_lf": "e3cbee2856fd0a048791e81478e9fcb417451a31407981f98f206e326599ec2c"
+        },
+        {
+          "origem": "tests/event-organization-quotas.test.ts",
+          "destino": "tests/event-organization-quotas.test.ts",
+          "sha256_base_lf": "0484a32f60752a98bc1de5e40515247ab842362694b703f40a46a9769b86f9eb",
+          "sha256_fonte_lf": "6fb44ed2f6fc643492fd1192e99ed0636a4cabefb5d740f3e980074250fecc43"
+        },
+        {
+          "origem": "tests/z-event-profiles.test.ts",
+          "destino": "tests/z-event-profiles.test.ts",
+          "sha256_base_lf": "451221a6bc8b9170e0f09a24edccf8e1480d22a5f0511a0edb86eef9e18152b6",
+          "sha256_fonte_lf": "a7d8e80500c2d19ae7b437ef52a1364fa2c2feb49baa9b71fb4af12eca307307"
+        }
+      ],
+      "readme": {
+        "modelo": "docs/gitlab/prgd-api-README.md",
+        "destino": "README.md",
+        "sha256_modelo_lf": "7b80a9e6dc3cabd331602ca47edb8523af17a71d205f05ea4426766356864855",
+        "aplicacao": "Comparar com o README institucional atual e preservar conteúdo próprio antes de incorporar a mudança."
+      }
+    }
+  }
+}

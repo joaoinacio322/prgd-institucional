@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import type { AccessContext } from '../auth/access.js';
 export async function audit(
   client: PoolClient,
-  ctx: Pick<AccessContext, 'personId'> & {
+  ctx: {
+    personId: string | null;
     membershipId: string | null;
     organizationId: string | null;
   },

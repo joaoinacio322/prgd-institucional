@@ -29,3 +29,15 @@ Base integrada: `1aa10605d5f5d2acb15aaf6ee7c7aefd5a3275a5` (PR #44), com o [CI d
 O inicializador exclusivo foi preservado. O próximo deploy aplicará as migrações novas `017`–`020` se ainda não estiverem registradas no banco; nunca recriar banco nem executar seed. Verificar saúde, login Google e os fluxos de vagas após a publicação. O serviço mantém deploy automático desligado: atualizar a branch não prova que a versão esteja no ar.
 
 Verificação da preparação: build/tipos aprovados. O inicializador foi exercitado com PostgreSQL 18 descartável, registrou as 20 migrações, conferiu o papel limitado e serviu `/api/health` e a interface com HTTP 200. Isso valida a inicialização local do artefato, não o banco ou o deploy remoto do Render. Acesso à API, implantação e verificação da URL hospedada permanecem pendentes até a configuração de rede e autenticação do ambiente de trabalho.
+
+## Atualização DOE-2 autorizada — 13/11/2026
+
+João confirmou o teste local do PR #52 e autorizou expressamente seu merge na main e a atualização do serviço `prgd-homologacao`, no workspace confirmado “My Workspace”. Base aprovada: main `6098b8940ee374eb31322efdfe3c34e8f37952ad`, merge do PR #52. Inclui os incrementos L3 e DOE-1/DOE-2, preservando o contrato e o repositório do monitor.
+
+O serviço existente continua ligado à branch `render/homologacao`, com deploy automático desligado. O inicializador exclusivo permanece sem alteração e sem seed: aplica somente migrações pendentes até `022_doe_conference.sql`, confere as concessões atuais e inicia o servidor como `prgd_app`. Banco, dados, login Google e variáveis existentes devem ser preservados. Nenhuma credencial local ou amostra fictícia é transferida para o serviço.
+
+Verificações da preparação: build/tipos aprovados e inicializador exercitado em PostgreSQL 18 descartável, com 22 migrações, permissões das três estruturas DOE-2, HTTP 200 em saúde/interface, 401 na API privada sem sessão e 503 no receptor sem segredo configurado. Confirmados runtime limitado e ausência de pessoas criadas pelo início do servidor. A árvore funcional é a mesma aprovada nos 306 testes PostgreSQL nativos, navegador e CI 232 do PR #52.
+
+Publicar a branch não basta para implantar: iniciar deliberadamente o deploy, identificar o commit realmente utilizado e acompanhar até o estado final. Commit exclusivo, ID/estado do deploy e verificações finais ficam registrados na descrição do [PR #52](https://github.com/joaoinacio322/prgd-institucional/pull/52), separadamente do merge da main.
+
+A sessão de preparação não alcançou diretamente a URL pública nem a documentação online do Render e não pôde consultar o banco remotamente devido à lista externa de IPs vazia. Não abrir acesso externo ao banco para esse ensaio. Conferir a inicialização e saúde pelos estados/logs da plataforma e reservar a conferência do login Google/módulo hospedado à pessoa autorizada. Isso não representa implantação em VMs, entrega GitLab ou homologação institucional.

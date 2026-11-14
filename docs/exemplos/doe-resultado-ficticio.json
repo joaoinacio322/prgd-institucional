@@ -1,0 +1,41 @@
+{
+  "versaoEsquema": 1,
+  "geradoEm": "2026-11-13T12:00:00.000Z",
+  "documento": {
+    "arquivo": "amostra-ficticia-doe.pdf",
+    "sha256": "ee7b3774b8d47d6f6f9adb3ede2bc3cc111c06d47fd73d7f7287e90a82197f8e",
+    "fonte": "https://doe-ficticio.example/amostra.pdf",
+    "dataPublicacao": "2026-11-12"
+  },
+  "analise": {
+    "modelo": "amostra-de-contrato-sem-IA",
+    "parametrosSha256": "e3f1d4247ec3be3d9e5f3ca810fd730f71779d7c1792e2feab138383d6f72533",
+    "triagemPorTermos": false,
+    "paginasLidas": 1,
+    "trechosEnviadosIA": 1,
+    "paginasComPoucoTexto": [],
+    "coberturaParcial": false,
+    "resultado": "ocorrencias_identificadas"
+  },
+  "ocorrencias": [
+    {
+      "id": "doe-v1-f6e175ec397b832dfe513f7db68106c3e59588339d0ab25b6217ab4e677eed9e",
+      "tema": "Designação demonstrativa",
+      "tipo": "designação",
+      "pessoa": "PESSOA EXEMPLO DOE — FICTÍCIA",
+      "funcao": "Função demonstrativa",
+      "orgao": "Órgão Fictício DOE",
+      "ato": "Portaria fictícia 001",
+      "vigencia": null,
+      "condicao": null,
+      "pagina": 1,
+      "origemTexto": "PDF",
+      "trecho": "PORTARIA FICTÍCIA Nº 001. Fica designada PESSOA EXEMPLO DOE — FICTÍCIA para a Função demonstrativa no Órgão Fictício DOE. Esta amostra não representa publicação oficial.",
+      "pendencias": [
+        "Exemplo fictício; não representa publicação oficial."
+      ],
+      "situacao": "previa_para_conferencia"
+    }
+  ],
+  "revisoes": []
+}

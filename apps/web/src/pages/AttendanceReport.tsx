@@ -206,7 +206,7 @@ export default function AttendanceReport() {
                   scheduled: 'Agendado',
                   in_progress: 'Em andamento',
                   finished: 'Finalizado',
-                  draft: 'Rascunho',
+                  draft: 'Não publicado',
                   cancelled: 'Cancelado',
                 } as Record<string, string>
               )[live.event.lifecycle]
