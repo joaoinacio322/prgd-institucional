@@ -41,3 +41,12 @@ Verificações da preparação: build/tipos aprovados e inicializador exercitado
 Publicar a branch não basta para implantar: iniciar deliberadamente o deploy, identificar o commit realmente utilizado e acompanhar até o estado final. Commit exclusivo, ID/estado do deploy e verificações finais ficam registrados na descrição do [PR #52](https://github.com/joaoinacio322/prgd-institucional/pull/52), separadamente do merge da main.
 
 A sessão de preparação não alcançou diretamente a URL pública nem a documentação online do Render e não pôde consultar o banco remotamente devido à lista externa de IPs vazia. Não abrir acesso externo ao banco para esse ensaio. Conferir a inicialização e saúde pelos estados/logs da plataforma e reservar a conferência do login Google/módulo hospedado à pessoa autorizada. Isso não representa implantação em VMs, entrega GitLab ou homologação institucional.
+
+### Publicação efetiva e evidências
+
+- Main integrada: `6098b8940ee374eb31322efdfe3c34e8f37952ad` (PR #52), CI 233 aprovado nos três jobs, [execução](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43540924092).
+- Commit exclusivo efetivamente implantado: `60e8cadda6c3196d7dbeb8325679dbcf86820a4d`; somente o inicializador e este documento diferem da main aprovada.
+- Serviço `prgd-homologacao`, workspace confirmado “My Workspace”, deploy `dep-dbrrjs2fngtc73au4nn0`: estado `live` verificado, fonte Git conferida no deploy e deploy automático mantido desligado.
+- URL: https://prgd-homologacao.onrender.com . A nova instância registrou “Migrações aplicadas e permissões limitadas conferidas.” em `2026-11-14T01:32:11Z`, seguido de verificações de `/api/health` com resposta HTTP 200. Não houve seed, recriação do banco ou alteração da lista externa de IPs.
+- Verificação remota limitada ao estado do deploy e logs da instância nova. A rede da sessão bloqueou a abertura direta da URL; login Google e fluxo autenticado hospedado ficam para conferência do usuário. Isso não substitui a validação detalhada GRGD.
+- Este registro posterior altera somente documentação na branch exclusiva. Não exige outro deploy; o commit de aplicação no ar continua sendo `60e8cad`.
