@@ -4,7 +4,7 @@ Referência da revisão: 13/11/2026 (America/Sao_Paulo). Este resumo indica o es
 
 ## Lote ativo — DOE-2: leitura e conferência
 
-Novo lote autorizado em 13/11/2026, sobre a main reconferida em `257d5e9b70556c051285efdeec41e842d5ca5f39`. Branch `feat/alertas-doe-conferencia`: leitura individual, situação compartilhada pendente/validado/descartado e histórico de decisões explícitas. Escopo, permissões e roteiro em [DOE-2](alertas-doe-conferencia.md). Em execução, sem aceite presumido ou implantação. Monitor e demais módulos preservados.
+Novo lote autorizado em 13/11/2026, sobre a main reconferida em `257d5e9b70556c051285efdeec41e842d5ca5f39`. Branch `feat/alertas-doe-conferencia`: leitura individual, situação compartilhada pendente/validado/descartado e histórico de decisões explícitas. Escopo, permissões e roteiro em [DOE-2](alertas-doe-conferencia.md). [PR #52](https://github.com/joaoinacio322/prgd-institucional/pull/52) em rascunho, código `d6c954c`, em revisão. Build, 306 testes PostgreSQL nativos, 31 focados WASM e navegador de contas/agenda/DOE aprovados localmente. Resultado do CI final nos checks e na descrição do PR; aceite funcional pendente, sem merge ou implantação. Monitor e demais módulos preservados.
 
 ## Base integrada — DOE-1
 
