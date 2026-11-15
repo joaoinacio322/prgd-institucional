@@ -1,0 +1,467 @@
+[
+  {
+    "id": "doe-monitor-v1-bcc1070a0c65f9b24762a0a75f4aa1db73ae954a2dcf756cade16ee3ed8d553d",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-1bf9d8ac-24b5-4bfb-af2e-c74133f9fd8b",
+    "sequencia": 1,
+    "registradoEm": "2026-11-15T15:00:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": null,
+    "tipo": "execucao_iniciada",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-4cf7f35e14729423be60ea9b64058b4b1028ee829b17dd6a42bf3f64d1e9f25c",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-1bf9d8ac-24b5-4bfb-af2e-c74133f9fd8b",
+    "sequencia": 2,
+    "registradoEm": "2026-11-15T15:01:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": "2026-11-12",
+    "tipo": "documento_localizado",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": "https://diariooficial.cepe.com.br/ficticio-prgd-a.pdf",
+      "sha256": "ee7b3774b8d47d6f6f9adb3ede2bc3cc111c06d47fd73d7f7287e90a82197f8e",
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-43e8c1a32bc0cd8e2a5fb472f8c77999e5d0595fb982c9e96aa53c4618b0ffd4",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-1bf9d8ac-24b5-4bfb-af2e-c74133f9fd8b",
+    "sequencia": 3,
+    "registradoEm": "2026-11-15T15:02:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": "2026-11-12",
+    "tipo": "analise_iniciada",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-04adb38c2e316680b5d37f51a38a131d05b00aa0d6149724bc44c8bfafb197a3",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-1bf9d8ac-24b5-4bfb-af2e-c74133f9fd8b",
+    "sequencia": 4,
+    "registradoEm": "2026-11-15T15:03:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": "2026-11-12",
+    "tipo": "analise_pausada",
+    "codigo": "TEMPO_DA_ETAPA",
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-7cd2d05fbcd47a9b2521e3870e3c33c392e8387cada3444ae8bc2a91a7671457",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-1bf9d8ac-24b5-4bfb-af2e-c74133f9fd8b",
+    "sequencia": 5,
+    "registradoEm": "2026-11-15T15:04:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": null,
+    "tipo": "entregas_verificadas",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": 3,
+      "pendentesNaFila": 2,
+      "falhasImportacaoNaFila": 0
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-49c46ee222d2442c23f7a48590ec5c10c4e22b25230c3f4de93045e9858f698b",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-1bf9d8ac-24b5-4bfb-af2e-c74133f9fd8b",
+    "sequencia": 6,
+    "registradoEm": "2026-11-15T15:05:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": null,
+    "tipo": "execucao_finalizada",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-064fb15d5a63f6756d2e9359925aea22877c72495edd9ad547e2221ec70c8b05",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-8c489441-5a7d-4145-9aa9-0b68f3deb9fd",
+    "sequencia": 1,
+    "registradoEm": "2026-11-15T16:00:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": null,
+    "tipo": "execucao_iniciada",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-9fdb80cbbcd1d0b345dc00e5d114a8e3c5f22babb0d4ac2df471c1061008cef2",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-8c489441-5a7d-4145-9aa9-0b68f3deb9fd",
+    "sequencia": 2,
+    "registradoEm": "2026-11-15T16:01:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": "2026-11-12",
+    "tipo": "documento_localizado",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": "https://diariooficial.cepe.com.br/ficticio-prgd-b.pdf",
+      "sha256": "522bffcafac57c0916862b38ebdde8f545a0d22d7fc63ba253897c01ec22fe52",
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-d6a158383d06e4fd1a1a936918805ba5145eaefa3eb29c54dd0af3974ccb8929",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-8c489441-5a7d-4145-9aa9-0b68f3deb9fd",
+    "sequencia": 3,
+    "registradoEm": "2026-11-15T16:02:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": "2026-11-12",
+    "tipo": "analise_iniciada",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-1e5a40f1cdc5b6ba2c7a3dbb75fd9638c302ab4932cf9bcf47a773cf375433eb",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-8c489441-5a7d-4145-9aa9-0b68f3deb9fd",
+    "sequencia": 4,
+    "registradoEm": "2026-11-15T16:03:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": "2026-11-12",
+    "tipo": "analise_concluida",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": "https://diariooficial.cepe.com.br/ficticio-prgd-b.pdf",
+      "sha256": "522bffcafac57c0916862b38ebdde8f545a0d22d7fc63ba253897c01ec22fe52",
+      "paginas": 3,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": 0,
+      "revisoes": 0,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-66abce9b10a148ae47110f0e803665f3f7f36f60e06cf67d6915ab55f2f22705",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-8c489441-5a7d-4145-9aa9-0b68f3deb9fd",
+    "sequencia": 5,
+    "registradoEm": "2026-11-15T16:04:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": null,
+    "tipo": "entregas_verificadas",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": 5,
+      "pendentesNaFila": 0,
+      "falhasImportacaoNaFila": 0
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-ded336910d37483bbe06b005c3ef864309256defaa1c9513502f9e47cdddd690",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-8c489441-5a7d-4145-9aa9-0b68f3deb9fd",
+    "sequencia": 6,
+    "registradoEm": "2026-11-15T16:05:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-13",
+    "dataPublicacao": null,
+    "tipo": "execucao_finalizada",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-d908160adc2bc76812296312b0d63aa38a6b5b5ec739662c3389d44b74c89865",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-37529ee3-a701-4a4b-9fe0-f17ab8b90520",
+    "sequencia": 1,
+    "registradoEm": "2026-11-15T17:00:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-14",
+    "dataPublicacao": null,
+    "tipo": "execucao_iniciada",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-cbe10230aaedab91b66dd6572d53923e1a84740fc0cdb31c5b5872b137fefb08",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-37529ee3-a701-4a4b-9fe0-f17ab8b90520",
+    "sequencia": 2,
+    "registradoEm": "2026-11-15T17:01:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-14",
+    "dataPublicacao": "2026-11-14",
+    "tipo": "documento_nao_localizado",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  },
+  {
+    "id": "doe-monitor-v1-02167a28da07014b361cfad117847cffa4921e3db6116afb44d0b555393dc50b",
+    "versaoEsquema": 1,
+    "execucaoId": "doe-exec-37529ee3-a701-4a4b-9fe0-f17ab8b90520",
+    "sequencia": 3,
+    "registradoEm": "2026-11-15T17:02:00.000Z",
+    "origem": "local",
+    "acionamento": "manual",
+    "dataAlvo": "2026-11-14",
+    "dataPublicacao": null,
+    "tipo": "execucao_finalizada",
+    "codigo": null,
+    "versaoAnalise": "530077a9b0a05a7a4fd7415d8c6be8e7b9ca19e1f6ab82cc3039fd3f7741fb34",
+    "parametrosSha256": "3a464cbc0966573c84ed88c17dfaf89173d2258332b65aa9694d2b812af01444",
+    "documento": {
+      "fonte": null,
+      "sha256": null,
+      "paginas": null,
+      "caderno": "Poder Executivo",
+      "identificacaoEdicao": null,
+      "tipoEdicao": "nao_identificada"
+    },
+    "contagens": {
+      "ocorrencias": null,
+      "revisoes": null,
+      "confirmadasNaFila": null,
+      "pendentesNaFila": null,
+      "falhasImportacaoNaFila": null
+    },
+    "demonstracao": true
+  }
+]

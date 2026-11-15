@@ -2,9 +2,11 @@
 
 Referência da revisão: 13/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
 
-## Lote ativo — DOE-2: leitura e conferência
+## Lote ativo — DOE-3: acompanhamento do monitor
 
-Novo lote autorizado em 13/11/2026, sobre a main reconferida em `257d5e9b70556c051285efdeec41e842d5ca5f39`. Branch `feat/alertas-doe-conferencia`: leitura individual, situação compartilhada pendente/validado/descartado e histórico de decisões explícitas. Escopo, permissões e roteiro em [DOE-2](alertas-doe-conferencia.md). [PR #52](https://github.com/joaoinacio322/prgd-institucional/pull/52), código `d6c954c`, com aceite breve recebido e merge explicitamente autorizado. Build, 306 testes PostgreSQL nativos, 31 focados WASM e navegador de contas/agenda/DOE aprovados localmente. CI 231 aprovado; resultado da integração e dos checks finais na descrição do PR. Atualização do serviço de demonstração Render autorizada no workspace confirmado “My Workspace”; deploy e teste autenticado hospedado ainda em conferência. Validação detalhada GRGD pendente. Monitor, GitLab e infraestrutura institucional preservados.
+Novo lote autorizado em 13/11/2026, sobre a main `6098b8940ee374eb31322efdfe3c34e8f37952ad` (PR #52 integrado). Branch `feat/doe-monitoramento-historico`: recebimento autenticado de eventos imutáveis, visão geral, histórico e detalhe para Admin/GRGD. Contrato fixado no monitor em `e84608f7`; [configuração, interpretação e roteiro fictício](doe-monitoramento.md). Comandos de execução apenas desabilitados. Preserva recebimento de ocorrências, leitura e decisões existentes. Em revisão técnica; aceite funcional deste lote pendente. Sem implantação ou alteração de monitor/infraestrutura.
+
+DOE-2 recebeu aceite breve e autorização de merge no PR #52, integrado em `6098b89`; build, 306 testes PostgreSQL nativos e navegador aprovados. A atualização anteriormente autorizada do Render foi concluída no deploy `dep-dbrrjs2fngtc73au4nn0`, código `60e8cad`, com migrações/permissões e health 200 comprovados pelos logs. Acesso funcional hospedado por Google e validação detalhada GRGD continuam pendentes. Isso é registro da ação anterior, sem novo deploy neste lote.
 
 ## Base integrada — DOE-1
 

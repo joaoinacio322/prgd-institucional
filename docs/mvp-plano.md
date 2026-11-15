@@ -16,6 +16,8 @@ DOE-1 implementa somente no PRGD o recebimento autenticado e histórico de ocorr
 
 DOE-2 também foi autorizado em 13/11/2026, a partir da main `257d5e9`: leitura individual e decisões compartilhadas de validação, descarte e reabertura, sem modificar o monitor. Preserva DOE-1 integrado e demais lotes, com validação detalhada GRGD ainda pendente. [Escopo e roteiro DOE-2](alertas-doe-conferencia.md).
 
+DOE-3 autorizado em 13/11/2026, após integração do DOE-2 na main `6098b89`: acompanhamento do monitor por eventos imutáveis e telas Admin/GRGD. Preserva contrato/fluxos das ocorrências e o repositório do monitor. Recebimento segue a referência `e84608f7`; comandos ficam desabilitados, sem implantação. [Escopo e teste local DOE-3](doe-monitoramento.md). Aceite funcional deste novo lote pendente; o avanço autorizado preserva a validação detalhada GRGD dos lotes anteriores.
+
 ## Resultado esperado em linguagem simples
 
 A GRGD cria um evento, escolhe quem pode participar, revisa e publica. Para um evento de divulgação pública, cada evento tem um link próprio com página de informações. A pessoa abre o link, vê o evento e, para se inscrever, entra pelo login autorizado e completa seu cadastro. Gestores podem inscrever pessoas apenas no seu escopo; vagas e cotas não podem ser ultrapassadas. No evento, a presença é confirmada e a GRGD consulta ou exporta o resultado. Pessoas de outro órgão não veem dados reservados.

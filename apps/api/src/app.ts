@@ -1,3 +1,5 @@
+import { doeMonitorPath } from './modules/doe-monitor-contract.js';
+import { doeMonitorRoutes } from './modules/doe-monitor.js';
 import { authenticateDoeService } from './auth/doe-service.js';
 import { doeReceivePath } from './modules/doe-contract.js';
 import { doeAlertRoutes } from './modules/doe-alerts.js';
@@ -79,7 +81,10 @@ export async function buildApp(config: Config, db: Pool) {
     if (req.url.startsWith('/api') || req.url.startsWith('/auth'))
       reply.header('Cache-Control', 'no-store');
     // Exceção exclusiva da rota de máquina já resolvida pelo roteador.
-    if (req.method === 'POST' && req.routeOptions.url === doeReceivePath) {
+    if (
+      req.method === 'POST' &&
+      [doeReceivePath, doeMonitorPath].includes(req.routeOptions.url ?? '')
+    ) {
       authenticateDoeService(req, config);
       return;
     }
@@ -137,6 +142,7 @@ export async function buildApp(config: Config, db: Pool) {
     return { status: 'ok', version: '0.1.0', database: 'postgresql' };
   });
   await doeAlertRoutes(app, db);
+  await doeMonitorRoutes(app, db);
   await authRoutes(app, db, config);
   await catalogRoutes(app, db);
   await catalogChangeRoutes(app, db);
