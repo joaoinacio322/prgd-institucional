@@ -18,7 +18,7 @@ DOE-2 também foi autorizado em 13/11/2026, a partir da main `257d5e9`: leitura 
 
 DOE-3 autorizado em 13/11/2026, após integração do DOE-2 na main `6098b89`: acompanhamento do monitor por eventos imutáveis e telas Admin/GRGD. Preserva contrato/fluxos das ocorrências e o repositório do monitor. Recebimento segue a referência `e84608f7`; comandos ficam desabilitados, sem implantação. [Escopo e teste local DOE-3](doe-monitoramento.md). João confirmou o teste integrado local e a conferência funcional deste lote em 15/11/2026; integração à main ainda aguarda autorização. O avanço autorizado preserva a validação detalhada GRGD dos lotes anteriores.
 
-Próximo lote de navegação solicitado em 15/11/2026: grupo superior **Monitoramento DOE**, quarto item imediatamente à direita de Órgãos, com submenus **Alertas DOE** e **Acompanhamento** e filtros verticais à esquerda. Implementar em PR próprio após encaminhar a integração do DOE-3; preservar permissões e fluxos, sem habilitar comandos ao monitor.
+NAV-DOE autorizado e iniciado em 15/11/2026: grupo superior **Monitoramento DOE**, quarto item imediatamente à direita de Órgãos, com submenus **Alertas DOE** e **Acompanhamento** e filtros verticais à esquerda. Preparar em PR dependente do #53, aceito localmente e com CI aprovado, enquanto sua integração é encaminhada por autorização de João; preservar permissões e fluxos, sem habilitar comandos ao monitor. [Roteiro e dependência](menu-monitoramento-doe.md).
 
 ## Resultado esperado em linguagem simples
 

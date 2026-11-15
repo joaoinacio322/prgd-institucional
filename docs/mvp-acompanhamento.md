@@ -18,6 +18,7 @@ Este quadro acompanha o [mapa de execução](mvp-plano.md). **Uma linha de códi
 | DOE-1 — recebimento e histórico de Alertas DOE | Em revisão | Recebimento e reenvio conferidos por João, com autorização explícita de merge na main. Resultado da integração e checks no [PR #51](https://github.com/joaoinacio322/prgd-institucional/pull/51). Validação detalhada GRGD pendente |
 | DOE-2 — leitura e conferência de Alertas DOE | Em revisão | Aceite breve local recebido; merge do [PR #52](https://github.com/joaoinacio322/prgd-institucional/pull/52) e atualização Render explicitamente autorizados. Build, 306 testes PostgreSQL nativos, navegador e CI aprovados; validação detalhada GRGD pendente |
 | DOE-3 — acompanhamento do monitor | Em revisão | Base main `6098b89`; branch `feat/doe-monitoramento-historico`, contrato `e84608f7`. Recebimento imutável e telas Admin/GRGD; 327 testes PostgreSQL nativos, 21 focados WASM, 51 comparações com contrato e interoperabilidade HTTP aprovados. [PR #53](https://github.com/joaoinacio322/prgd-institucional/pull/53), código `f970a0c`; teste integrado local e conferência funcional confirmados por João em 15/11/2026 (`92030c0`). Aguarda autorização de integração à main |
+| NAV-DOE — menu de Monitoramento DOE | Em revisão | Branch `feat/menu-monitoramento-doe`, dependente do PR #53. Build/tipos e regressão completa de navegador aprovados; posição, submenus, estado ativo, filtros à esquerda, teclado, zoom 125% e celular conferidos. Aceite funcional e integração pendentes |
 
 ## Registro da linha de base — 04/11/2026
 
@@ -268,3 +269,13 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - Posicionar o grupo como **quarto item do menu superior, imediatamente à direita de Órgãos**, conforme pedido de João; conferir a ordem real ao implementar, preservando a experiência dos demais perfis e módulos.
 - Preservar Admin/GRGD como únicos perfis autorizados, as duas telas e seus filtros, leitura individual, decisões compartilhadas, histórico e integração do monitor. A reorganização não habilita os comandos futuros de execução.
 - Estado do próximo lote: **Pendente**, para branch/PR próprio após encaminhar a integração do DOE-3. Validar navegação, posição, filtros à esquerda, teclado, responsividade e ausência de regressões por perfil. Este PR apenas registra o pedido; não altera menus ou comportamento.
+
+
+### Abertura do NAV-DOE — reorganização do menu — 15/11/2026
+
+- João autorizou prosseguir com o próximo lote: grupo Monitoramento DOE na quarta posição, imediatamente após Órgãos; Alertas DOE e Acompanhamento como submenus, filtros verticais à esquerda.
+- Base main conferida `6098b89`; PR #53 aceito localmente e CI aprovado no HEAD `391fbd3`, mas ainda aberto. Branch própria `feat/menu-monitoramento-doe`, baseada em `391fbd396e34884b2409b033959f66361bc81a35`; PR dependente com base `feat/doe-monitoramento-historico`, para revisar apenas o delta de navegação. Após integrar o #53, retargetar para main e reconferir o diff.
+- Exceção de sequência registrada: a implementação DOE-3 está aceita e sem falha crítica; a instrução de João para prosseguir autoriza preparar este lote enquanto a integração anterior aguarda encaminhamento. Não integra PRs automaticamente nem altera o lote anterior.
+- Escopo exclusivo da interface, reaproveitando os dois destinos e PageFilters existentes; preservar autorização Admin/GRGD, integrações, evidência e decisões. Sem alterações de API, banco, monitor, infraestrutura ou implantação.
+- Estado: Em revisão. Build/tipos aprovados. Regressão completa `npm run test:browser` aprovada: contas, agenda, Alertas DOE e acompanhamento. Novas verificações cobrem quarta posição após Órgãos, submenus e estado ativo, Escape/Enter/foco, um grupo aberto por vez, filtros à esquerda nas duas telas, desktop 1440 e celular 390, Admin/GRGD e ausência do grupo nos demais perfis. Sem erros JavaScript; capturas conferidas. Ajustado espaçamento horizontal do cabeçalho após detectar transbordamento com zoom 125%; repetição aprovada também no teste de contas.
+- Testes nativos serão executados pelo CI existente; resultado/PR e commit serão registrados na entrega. Nenhuma mudança de backend exige nova migração ou novos testes de regras. Aceite funcional deste novo lote pendente.

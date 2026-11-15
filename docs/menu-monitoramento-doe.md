@@ -1,0 +1,39 @@
+# NAV-DOE — menu e submenus de Monitoramento DOE
+
+Novo lote autorizado por João em 15/11/2026, separado do recebimento e acompanhamento do PR #53. Reorganiza somente a navegação da interface; preserva API, banco, integração, leituras e decisões existentes.
+
+Para Admin e GRGD, o menu superior fica nesta ordem:
+
+1. Visão geral.
+2. Eventos.
+3. Órgãos.
+4. **Monitoramento DOE**.
+5. Acessos e segurança.
+
+O grupo Monitoramento DOE abre **Alertas DOE** e **Acompanhamento**. O destaque do grupo acompanha as duas telas, e somente o submenu da página atual fica ativo. Os filtros permanecem no painel vertical esquerdo no desktop, usando o componente de filtros já adotado. No celular, seguem o comportamento adaptável existente. Gestores e participantes continuam sem acesso ao grupo; a autorização da API não foi alterada.
+
+As ligações diretas entre as duas páginas continuam disponíveis. A consulta por documento, o histórico e os controles humanos não foram modificados. Buscar novas edições agora, Continuar leitura e Refazer verificação permanecem desabilitados.
+
+## Base e dependência
+
+Branch `feat/menu-monitoramento-doe`, derivada de `391fbd396e34884b2409b033959f66361bc81a35` (PR #53). Main reconferida em `6098b89`. O PR de navegação tem base `feat/doe-monitoramento-historico`, para mostrar apenas este incremento. Após integrar o #53, trocar a base para main e conferir novamente o diff antes de integrar este lote. Não mesclar esta branch dependente antes da base.
+
+A instrução de João para prosseguir autoriza preparar este lote após o aceite local e CI aprovado do DOE-3, enquanto a integração anterior é encaminhada. Isso está registrado como exceção de sequência no acompanhamento. Não há autorização de implantação.
+
+## Conferência local
+
+Usar o mesmo ambiente local já configurado e conferido no PR #53. Este incremento não exige novas variáveis, dependências, migrações ou seed. Com o PR de navegação disponível localmente, iniciar com `npm.cmd run doe:dev` e abrir `http://localhost:5173`.
+
+- Entrar como Administração PRGD: conferir Monitoramento DOE como quarto item, imediatamente à direita de Órgãos.
+- Abrir o grupo: devem aparecer Alertas DOE e Acompanhamento. Selecionar cada destino e conferir seu destaque e o grupo ativo.
+- Nas duas telas, usar os filtros à esquerda e confirmar que os resultados continuam correspondendo à seleção. Abrir detalhes e voltar; registros e decisões anteriores devem permanecer.
+- Com Tab, chegar ao grupo, abrir com Enter e fechar com Escape. A abertura de outro grupo deve fechar o anterior. Conferir o foco de retorno.
+- Conferir no celular: abrir o menu superior, escolher cada submenu e verificar que o menu recolhe após a seleção, sem rolagem horizontal. Conferir também desktop com zoom de 125%.
+- Repetir a entrada com equipe GRGD; o grupo deve estar disponível. Gestor e pessoa comum não devem receber esse acesso.
+
+O resultado técnico, PR, commit e CI ficam no acompanhamento do MVP e na descrição do PR. Aceite funcional desta reorganização ainda pendente; o aceite do PR #53 permanece preservado. Sem alterações de monitor, Render, GitLab, VMs, Nomad, portas ou infraestrutura.
+
+
+## Verificação técnica local
+
+Build/tipos e regressão completa de navegador aprovados (`npm run build`, `npm run test:browser`). Contas, agenda, Alertas DOE e acompanhamento sem erros JavaScript. Verificações específicas: ordem do menu e submenus, destaque correto nas duas páginas, filtros à esquerda, Escape/Enter e foco, fechamento ao abrir outro grupo, menu recolhido após seleção no celular, permissões por perfil e ausência de transbordamento. O teste de contas também aprovou rolagem e zoom de 125% após ajuste pequeno do espaçamento horizontal do cabeçalho. Testes PostgreSQL nativos e identidade histórica serão conferidos pelo CI existente, sem confundir esse piloto com LDAP institucional.

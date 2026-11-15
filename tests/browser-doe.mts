@@ -66,6 +66,7 @@ async function open(p: any) {
     (await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible())
   )
     await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+  await nav.getByRole('button', { name: 'Monitoramento DOE', exact: true }).click();
   await nav.getByRole('button', { name: 'Alertas DOE', exact: true }).click();
   await p.getByRole('heading', { name: 'Alertas DOE', exact: true }).waitFor();
 }

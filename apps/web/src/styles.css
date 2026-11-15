@@ -2267,6 +2267,7 @@ tr:last-child td {
 }
 .adaptive-workspace .horizontal nav > button,
 .adaptive-workspace .horizontal nav .nav-group-toggle {
+  padding-inline: 10px;
   border-bottom: 3px solid transparent;
 }
 .adaptive-workspace .horizontal nav button:hover {
