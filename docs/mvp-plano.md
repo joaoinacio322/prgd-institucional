@@ -16,7 +16,7 @@ DOE-1 implementa somente no PRGD o recebimento autenticado e histórico de ocorr
 
 DOE-2 também foi autorizado em 13/11/2026, a partir da main `257d5e9`: leitura individual e decisões compartilhadas de validação, descarte e reabertura, sem modificar o monitor. Preserva DOE-1 integrado e demais lotes, com validação detalhada GRGD ainda pendente. [Escopo e roteiro DOE-2](alertas-doe-conferencia.md).
 
-DOE-3 autorizado em 13/11/2026, após integração do DOE-2 na main `6098b89`: acompanhamento do monitor por eventos imutáveis e telas Admin/GRGD. Preserva contrato/fluxos das ocorrências e o repositório do monitor. Recebimento segue a referência `e84608f7`; comandos ficam desabilitados, sem implantação. [Escopo e teste local DOE-3](doe-monitoramento.md). Aceite funcional deste novo lote pendente; o avanço autorizado preserva a validação detalhada GRGD dos lotes anteriores.
+DOE-3 autorizado em 13/11/2026, após integração do DOE-2 na main `6098b89`: acompanhamento do monitor por eventos imutáveis e telas Admin/GRGD. Preserva contrato/fluxos das ocorrências e o repositório do monitor. Recebimento segue a referência `e84608f7`; comandos ficam desabilitados, sem implantação. [Escopo e teste local DOE-3](doe-monitoramento.md). João confirmou o teste integrado local e a conferência funcional deste lote em 15/11/2026; integração à main ainda aguarda autorização. O avanço autorizado preserva a validação detalhada GRGD dos lotes anteriores.
 
 ## Resultado esperado em linguagem simples
 
