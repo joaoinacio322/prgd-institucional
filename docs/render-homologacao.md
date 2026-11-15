@@ -60,3 +60,12 @@ Esta autorização posterior permite publicar a versão testada do PR na homolog
 Serviço reconferido no workspace previamente confirmado My Workspace: `prgd-homologacao`, `srv-dbfn4d3rjlhs73eonm1g`; deploy automático desligado, build/start e saúde `/api/health` mantidos. Antes desta atualização, a plataforma informou deploy live `dep-dbrs0k56e07s73829cj0`, código `60e8cad`.
 
 Preparação: merge da versão testada, árvore com apenas este documento e `scripts/render-start.ts` exclusivos em relação à versão de origem; inicializador sem alteração; build/tipos locais aprovados. Documentação online do Render indisponível por bloqueio de rede HTTP 403, tanto Markdown como HTML; operações feitas pela API conectada, conferindo serviço, branch e fonte. Resultado do novo deploy será registrado após estado terminal e conferência dos logs. Não alterar GitLab, monitor, VMs, Nomad, Nginx, portas ou recursos institucionais.
+
+### Deploy efetivo e verificação — DOE-3 / NAV-DOE
+
+- Commit de aplicação implantado: `01cb061bbe85fd8db341bebce62b899a98fc86b8`, derivado do PR #54 testado em `a7d8969`. Inicializador exclusivo preservado sem alterações; build/tipos aprovados antes do push.
+- Deploy `dep-dbt3rcdckfvc73cmjvh0` no serviço `prgd-homologacao`: **live**, fonte conferida, concluído em 15/11/2026 às 20:18:57 (America/Sao_Paulo).
+- Nova instância `srv-dbfn4d3rjlhs73eonm1g-fv7gw`: confirmou migrações e permissões às 20:18:48; logs correlacionados por reqId registraram HTTP 200 para `/api/health` e `/`. Consulta de erros dessa instância não retornou ocorrências na janela da conferência.
+- Branch, build/start, plano e deploy automático desligado reconferidos após a publicação. Banco/configurações preservados; sem seed, recriação, alteração de credenciais ou lista de IPs. Não foi habilitada integração hospedada com o monitor nem alterado seu destino local.
+- URL: https://prgd-homologacao.onrender.com . A rede desta sessão bloqueou o acesso HTTP direto com 403 no túnel; estado live e saúde foram comprovados pela API e pelos logs da instância nova. Conferência de login Google e menu autenticado hospedado permanece com o usuário; não declarar esse fluxo validado remotamente nesta sessão.
+- Este registro posterior modifica apenas documentação, sem exigir outro deploy. O código em execução continua `01cb061`, mesmo com o HEAD documental da branch avançado.
