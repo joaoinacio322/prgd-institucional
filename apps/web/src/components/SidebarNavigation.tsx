@@ -105,8 +105,16 @@ export default function SidebarNavigation({
       <button
         type="button"
         key={item.id}
-        className={view === item.id ? 'active' : ''}
-        aria-current={view === item.id ? 'page' : undefined}
+        className={
+          view === item.id || (item.id === 'alertas-doe' && view === 'monitoramento-doe')
+            ? 'active'
+            : ''
+        }
+        aria-current={
+          view === item.id || (item.id === 'alertas-doe' && view === 'monitoramento-doe')
+            ? 'page'
+            : undefined
+        }
         onClick={() => {
           setOpenGroup('');
           onNavigate(item.id);

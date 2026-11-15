@@ -24,13 +24,14 @@
     "user:provision": "node --env-file-if-exists=.env --import tsx scripts/provision-user.ts",
     "test:wasm": "PRGD_WASM_TEST=1 node --import tsx --test --test-concurrency=1 tests/*.test.ts",
     "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"scripts/*.{ts,mjs}\" \"tests/*.{ts,mjs}\" \"*.json\"",
-    "test:browser": "node --import tsx tests/browser-accounts.mts && node --import tsx tests/browser-agenda.mts && node --import tsx tests/browser-doe.mts",
+    "test:browser": "node --import tsx tests/browser-accounts.mts && node --import tsx tests/browser-agenda.mts && node --import tsx tests/browser-doe.mts && node --import tsx tests/browser-doe-monitor.mts",
     "identity:prepare": "node --import tsx scripts/identity/prepare.ts",
     "identity:start": "node --import tsx scripts/identity/pilot.ts start",
     "identity:stop": "node --import tsx scripts/identity/pilot.ts stop",
     "identity:app": "node --import tsx scripts/identity/pilot.ts app",
     "test:identity": "node --import tsx tests/browser-identity.mts",
-    "google:app": "node --env-file-if-exists=.env --env-file-if-exists=.env.google --import tsx scripts/google-app.ts"
+    "google:app": "node --env-file-if-exists=.env --env-file-if-exists=.env.google --import tsx scripts/google-app.ts",
+    "doe:monitoramento:amostra": "node --env-file=.env.doe.local --import tsx scripts/enviar-monitoramento-local.ts"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.3",
