@@ -16,7 +16,7 @@ As ligações diretas entre as duas páginas continuam disponíveis. A consulta 
 
 ## Base e dependência
 
-Branch `feat/menu-monitoramento-doe`, derivada de `391fbd396e34884b2409b033959f66361bc81a35` (PR #53). Main reconferida em `6098b89`. O PR de navegação tem base `feat/doe-monitoramento-historico`, para mostrar apenas este incremento. Após integrar o #53, trocar a base para main e conferir novamente o diff antes de integrar este lote. Não mesclar esta branch dependente antes da base.
+Branch `feat/menu-monitoramento-doe`, derivada de `391fbd396e34884b2409b033959f66361bc81a35` (PR #53). Main na abertura: `6098b89`. Inicialmente, o PR de navegação teve base `feat/doe-monitoramento-historico` para mostrar apenas este incremento. Em nova conferência, o #53 já estava integrado em `b69243a17b4fc7d38d5299ee3d00081a820b1b32`: PR #54 retargetado para **main**, árvore da base idêntica a `391fbd3` e diff reconferido, limitado a nove arquivos de interface, testes e documentação. A dependência está atendida.
 
 A instrução de João para prosseguir autoriza preparar este lote após o aceite local e CI aprovado do DOE-3, enquanto a integração anterior é encaminhada. Isso está registrado como exceção de sequência no acompanhamento. Não há autorização de implantação.
 
