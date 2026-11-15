@@ -37,3 +37,6 @@ O resultado técnico, PR, commit e CI ficam no acompanhamento do MVP e na descri
 ## Verificação técnica local
 
 Build/tipos e regressão completa de navegador aprovados (`npm run build`, `npm run test:browser`). Contas, agenda, Alertas DOE e acompanhamento sem erros JavaScript. Verificações específicas: ordem do menu e submenus, destaque correto nas duas páginas, filtros à esquerda, Escape/Enter e foco, fechamento ao abrir outro grupo, menu recolhido após seleção no celular, permissões por perfil e ausência de transbordamento. O teste de contas também aprovou rolagem e zoom de 125% após ajuste pequeno do espaçamento horizontal do cabeçalho. Testes PostgreSQL nativos e identidade histórica serão conferidos pelo CI existente, sem confundir esse piloto com LDAP institucional.
+
+
+Entrega: [PR #54](https://github.com/joaoinacio322/prgd-institucional/pull/54), rascunho, código testado `a1a218af3b05249dc7c215596106817baf05e4ad`. [CI do código](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43772262810); conclusão e checks finais na descrição do PR. Commits posteriores registram documentação/evidências. O PR depende da integração do #53 e da conferência funcional desta reorganização.
