@@ -50,3 +50,13 @@ A sessão de preparação não alcançou diretamente a URL pública nem a docume
 - URL: https://prgd-homologacao.onrender.com . A nova instância registrou “Migrações aplicadas e permissões limitadas conferidas.” em `2026-11-14T01:32:11Z`, seguido de verificações de `/api/health` com resposta HTTP 200. Não houve seed, recriação do banco ou alteração da lista externa de IPs.
 - Verificação remota limitada ao estado do deploy e logs da instância nova. A rede da sessão bloqueou a abertura direta da URL; login Google e fluxo autenticado hospedado ficam para conferência do usuário. Isso não substitui a validação detalhada GRGD.
 - Este registro posterior altera somente documentação na branch exclusiva. Não exige outro deploy; o commit de aplicação no ar continua sendo `60e8cad`.
+
+## Atualização DOE-3 e NAV-DOE autorizada — 15/11/2026
+
+João autorizou publicar o PR #54 e atualizar o Render. A versão preparada é `a7d8969d53420d4c7d624936779a1dc378f1c351`, com código de navegação `a1a218a` e CI aprovado nos três jobs em [43772784006](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43772784006). O DOE-3 está integrado à main em `b69243a`; o PR #54 fornece o grupo Monitoramento DOE após Órgãos, com Alertas DOE e Acompanhamento e filtros à esquerda.
+
+Esta autorização posterior permite publicar a versão testada do PR na homologação existente, mesmo com o PR ainda em revisão. Não representa merge automático na main ou aprovação institucional. A atualização é feita exclusivamente em `render/homologacao`, preservando o inicializador e as configurações existentes, sem seed/recriação do banco. A migração nova 023 e as permissões do papel limitado são aplicadas pelo inicializador já existente; nenhuma credencial é levada ao navegador ou à documentação.
+
+Serviço reconferido no workspace previamente confirmado My Workspace: `prgd-homologacao`, `srv-dbfn4d3rjlhs73eonm1g`; deploy automático desligado, build/start e saúde `/api/health` mantidos. Antes desta atualização, a plataforma informou deploy live `dep-dbrs0k56e07s73829cj0`, código `60e8cad`.
+
+Preparação: merge da versão testada, árvore com apenas este documento e `scripts/render-start.ts` exclusivos em relação à versão de origem; inicializador sem alteração; build/tipos locais aprovados. Documentação online do Render indisponível por bloqueio de rede HTTP 403, tanto Markdown como HTML; operações feitas pela API conectada, conferindo serviço, branch e fonte. Resultado do novo deploy será registrado após estado terminal e conferência dos logs. Não alterar GitLab, monitor, VMs, Nomad, Nginx, portas ou recursos institucionais.

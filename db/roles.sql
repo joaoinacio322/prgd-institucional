@@ -34,3 +34,7 @@ GRANT SELECT,INSERT,UPDATE ON doe_occurrence_reviews TO prgd_app;
 REVOKE DELETE,TRUNCATE ON doe_occurrence_reviews FROM prgd_app;
 GRANT SELECT,INSERT ON doe_occurrence_decisions TO prgd_app;
 REVOKE UPDATE,DELETE,TRUNCATE ON doe_occurrence_decisions FROM prgd_app;
+GRANT SELECT,INSERT ON doe_monitor_events TO prgd_app;
+REVOKE UPDATE,DELETE,TRUNCATE ON doe_monitor_events FROM prgd_app;
+GRANT SELECT,INSERT,UPDATE ON doe_monitor_runs TO prgd_app;
+REVOKE DELETE,TRUNCATE ON doe_monitor_runs FROM prgd_app;

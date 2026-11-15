@@ -68,13 +68,21 @@ function sourceUrl(value: string | null) {
     return undefined;
   }
 }
-export default function DoeAlerts() {
+export default function DoeAlerts({
+  onMonitor,
+  documentHash,
+  onClearDocument,
+}: {
+  onMonitor: () => void;
+  documentHash?: string;
+  onClearDocument: () => void;
+}) {
   const [q, setQ] = useState(''),
     [tipo, setTipo] = useState(''),
     [de, setDe] = useState(''),
     [ate, setAte] = useState(''),
     [pendencias, setPendencias] = useState(''),
-    [situacao, setSituacao] = useState('pendente'),
+    [situacao, setSituacao] = useState(documentHash ? 'todos' : 'pendente'),
     [leitura, setLeitura] = useState('todos'),
     [data, setData] = useState('publicacao'),
     [revision, setRevision] = useState(0),
@@ -82,6 +90,7 @@ export default function DoeAlerts() {
     [detail, setDetail] = useState<Detail | null>(null),
     [error, setError] = useState('');
   const query = new URLSearchParams({ q, situacao, leitura, data });
+  if (documentHash) query.set('documentoHash', documentHash);
   for (const [key, value] of Object.entries({ tipo, de, ate, pendencias }))
     if (value) query.set(key, value);
   const history = usePagedSearch<
@@ -128,14 +137,27 @@ export default function DoeAlerts() {
           <span className="eyebrow">DIÁRIO OFICIAL DO ESTADO</span>
           <h1>Alertas DOE</h1>
         </div>
-        <button
-          className="secondary"
-          disabled={history.loading}
-          onClick={() => setRevision((v) => v + 1)}
-        >
-          Atualizar histórico
-        </button>
+        <div className="doe-actions">
+          <button className="secondary" onClick={onMonitor}>
+            Monitoramento do Diário Oficial
+          </button>
+          <button
+            className="secondary"
+            disabled={history.loading}
+            onClick={() => setRevision((v) => v + 1)}
+          >
+            Atualizar histórico
+          </button>
+        </div>
       </div>
+      {documentHash && (
+        <p className="notice">
+          Mostrando ocorrências já recebidas para a publicação selecionada.{' '}
+          <button className="text-button" onClick={onClearDocument}>
+            Ver todas as publicações
+          </button>
+        </p>
+      )}
       <p className="notice">
         Leitura é individual; situação e decisões são compartilhadas pela equipe. O recebimento e a
         leitura não validam o acontecimento nem alteram cadastros.

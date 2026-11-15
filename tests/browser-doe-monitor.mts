@@ -1,0 +1,304 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { randomBytes } from 'node:crypto';
+import { readFile, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import { buildApp } from '../apps/api/src/app.ts';
+import { readConfig } from '../apps/api/src/config.ts';
+import { migrate } from '../apps/api/src/db/migrate.ts';
+import { seedDevelopment } from '../apps/api/src/db/seed.ts';
+import { createTestPools } from './pglite-pool.ts';
+import { monitorExamples, monitorEvent } from './doe-monitor-fixture.ts';
+import { doeDelivery } from './doe-fixture.ts';
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PRGD_BROWSER_PACKAGE || 'playwright');
+const output = await mkdtemp(resolve(tmpdir(), 'prgd-browser-monitor-'));
+const base = 'http://127.0.0.1:3979',
+  token = randomBytes(32).toString('hex');
+const pools = await createTestPools();
+await migrate(pools.owner);
+await seedDevelopment(pools.owner);
+await pools.owner.query('CREATE ROLE prgd_app NOLOGIN');
+await pools.owner.query(await readFile('db/roles.sql', 'utf8'));
+const app = await buildApp(
+  readConfig({
+    NODE_ENV: 'test',
+    AUTH_MODE: 'development',
+    APP_ORIGIN: base,
+    DATABASE_URL: 'postgresql://unused@localhost/prgd_monitor_browser_test',
+    DOE_INTEGRACAO_TOKEN: token,
+  }),
+  pools.runtime,
+);
+await app.register(require('@fastify/static'), { root: resolve('apps/web/dist'), prefix: '/' });
+await app.listen({ host: '127.0.0.1', port: 3979 });
+const browser = await chromium.launch({
+  headless: true,
+  ...(process.env.PRGD_BROWSER_EXECUTABLE
+    ? { executablePath: process.env.PRGD_BROWSER_EXECUTABLE }
+    : {}),
+});
+const errors: string[] = [];
+async function send(e: any, path = '/api/integracao/doe/monitoramento/eventos', expected = 201) {
+  const r = await fetch(base + path, {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer ' + token,
+      'content-type': 'application/json',
+      'idempotency-key': e.id || e.ocorrencia.id,
+    },
+    body: JSON.stringify(e),
+  });
+  assert.equal(r.status, expected, await r.text());
+}
+async function enter(p: any, label: string) {
+  p.on('pageerror', (e: Error) => errors.push(e.message));
+  await p.goto(base);
+  await p.getByLabel('Conta de desenvolvimento').selectOption({ label });
+  await p.getByRole('button', { name: 'Entrar no ambiente de testes' }).click();
+  await p.waitForFunction(async () => (await (await fetch('/api/session')).json()).authenticated);
+}
+async function open(p: any) {
+  const nav = p.locator('.workspace-navigation');
+  if (
+    !(await nav.getAttribute('class'))!.includes('open') &&
+    (await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible())
+  )
+    await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+  await nav.getByRole('button', { name: 'Monitoramento DOE', exact: true }).click();
+  await nav.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
+  await p.getByRole('heading', { name: 'Monitoramento do Diário Oficial', exact: true }).waitFor();
+  assert.deepEqual(await nav.locator('nav > button, nav > .nav-group > button').allTextContents(), [
+    'Visão geral',
+    'Eventos',
+    'Órgãos',
+    'Monitoramento DOE',
+    'Acessos e segurança',
+  ]);
+  const group = nav.getByRole('button', {
+    name: 'Monitoramento DOE',
+    exact: true,
+    includeHidden: true,
+  });
+  assert.match(await group.getAttribute('class'), /group-active/);
+  assert.equal(
+    await nav
+      .getByRole('button', { name: 'Acompanhamento', exact: true, includeHidden: true })
+      .getAttribute('aria-current'),
+    'page',
+  );
+  assert.equal(
+    await nav
+      .getByRole('button', { name: 'Alertas DOE', exact: true, includeHidden: true })
+      .getAttribute('aria-current'),
+    null,
+  );
+}
+async function checkLeftFilters(p: any, label: string) {
+  const rail = p.getByRole('complementary', { name: 'Filtros da página' });
+  await rail.getByLabel(label, { exact: true }).waitFor();
+  const a = await rail.boundingBox(),
+    b = await p.locator('.page-workspace-content').boundingBox();
+  assert.ok(
+    a && b && a.x + a.width <= b.x,
+    'Filtros devem ficar à esquerda do conteúdo no desktop',
+  );
+}
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const p = await ctx.newPage();
+  try {
+    await enter(p, 'Administração PRGD');
+    await open(p);
+    await p.getByText(/Nenhuma informação do monitor recebida/).waitFor();
+    await checkLeftFilters(p, 'Situação do acompanhamento');
+    const nav = p.locator('.workspace-navigation');
+    const toggle = nav.getByRole('button', { name: 'Monitoramento DOE', exact: true });
+    await toggle.click();
+    assert.deepEqual(await nav.locator('.nav-submenu:not([hidden]) button').allTextContents(), [
+      'Alertas DOE',
+      'Acompanhamento',
+    ]);
+    await p.keyboard.press('Escape');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await toggle.evaluate((e: HTMLElement) => document.activeElement === e), true);
+    await p.keyboard.press('Enter');
+    await nav.getByRole('button', { name: 'Órgãos', exact: true }).click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await p.keyboard.press('Escape');
+    await toggle.click();
+    await nav.getByRole('button', { name: 'Alertas DOE', exact: true }).click();
+    await p.getByRole('heading', { name: 'Alertas DOE', exact: true }).waitFor();
+    assert.match(await toggle.getAttribute('class'), /group-active/);
+    assert.equal(
+      await nav
+        .getByRole('button', { name: 'Alertas DOE', exact: true, includeHidden: true })
+        .getAttribute('aria-current'),
+      'page',
+    );
+    await checkLeftFilters(p, 'Buscar ocorrência');
+    await toggle.click();
+    await nav.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
+    await p.getByText(/Nenhuma informação do monitor recebida/).waitFor();
+    await p.screenshot({ path: output + '/menu-desktop.png' });
+
+    for (const e of monitorExamples) await send(e);
+    await send(doeDelivery(), '/api/integracao/doe/ocorrencias');
+    // A ocorrência recebida pode já ter sido conferida: o vínculo não deve escondê-la.
+    await pools.owner.query(
+      "INSERT INTO doe_occurrence_reviews (occurrence_id,status,version) SELECT id,'validado',1 FROM doe_occurrences",
+    );
+    await p.getByRole('button', { name: 'Atualizar acompanhamento', exact: true }).click();
+    const list = p.getByRole('region', { name: 'Histórico do acompanhamento', exact: true });
+    await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 3);
+    const overview = p.getByRole('region', { name: 'Visão geral do acompanhamento' });
+    assert.ok((await overview.innerText()).includes('Publicação ainda não localizada'));
+    assert.ok((await overview.innerText()).includes('fila do destino inteiro'));
+    for (const name of ['Buscar novas edições agora', 'Continuar leitura', 'Refazer verificação'])
+      assert.equal(await p.getByRole('button', { name, exact: true }).isDisabled(), true);
+    await p.getByLabel('Situação do acompanhamento').selectOption('interrompida');
+    await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 1);
+    assert.ok((await list.innerText()).includes('Resultados ainda não apurados'));
+    await list.getByRole('button', { name: 'Ver execução', exact: true }).click();
+    const modal = p.getByRole('dialog', { name: 'Detalhes da execução do monitor', exact: true });
+    await modal.getByRole('heading', { name: 'Sequência dos acontecimentos' }).waitFor();
+    await modal.locator('.doe-monitor-timeline li').last().waitFor();
+    const text = await modal.innerText();
+    for (const content of [
+      'progresso preservado',
+      'Ainda não apurada',
+      '13/11/2026',
+      '12/11/2026',
+      'não comprova leitura completa',
+      'pessoa não foi identificada',
+      'fuso de Recife',
+      'Demonstração — dados fictícios',
+    ])
+      assert.ok(text.includes(content), content);
+    assert.ok(!text.includes('TEMPO_DA_ETAPA'));
+    assert.equal(
+      await modal.getByRole('link', { name: 'Abrir diário original', exact: true }).count(),
+      1,
+    );
+    assert.equal(await modal.locator('.doe-monitor-timeline li').count(), 6);
+    // Recife: início às 15 UTC aparece às 12 horas, sem conversão do navegador.
+    assert.match(text, /12:00/);
+    await modal.getByText('Informações para o suporte da publicação', { exact: true }).click();
+    assert.ok((await modal.innerText()).includes('TEMPO_DA_ETAPA'));
+    await p.screenshot({ path: output + '/desktop-detalhe.png', fullPage: true });
+    await modal
+      .getByRole('button', { name: 'Consultar ocorrências recebidas', exact: true })
+      .click();
+    await p.getByRole('heading', { name: 'Alertas DOE', exact: true }).waitFor();
+    await p.waitForFunction(() => document.querySelectorAll('.doe-alert-card').length === 1);
+    assert.equal(
+      await p.getByRole('button', { name: /^Todos \(/ }).getAttribute('aria-pressed'),
+      'true',
+    );
+    assert.ok((await p.locator('.doe-alert-card').innerText()).includes('Validado'));
+    await p.getByRole('button', { name: 'Monitoramento do Diário Oficial', exact: true }).click();
+    await p.getByLabel('Resultados do acompanhamento').selectOption('sem');
+    await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 1);
+    assert.ok((await list.innerText()).includes('Nenhuma correspondência encontrada'));
+    await list.getByRole('button', { name: 'Ver execução', exact: true }).click();
+    await modal.getByRole('heading', { name: 'Sequência dos acontecimentos' }).waitFor();
+    assert.ok((await modal.innerText()).includes('Nenhuma correspondência encontrada'));
+    await p.keyboard.press('Escape');
+    await modal.waitFor({ state: 'hidden' });
+    assert.equal(
+      await p.evaluate(() => document.activeElement?.textContent?.trim()),
+      'Ver execução',
+    );
+    await p.getByLabel('De', { exact: true }).fill('2026-11-12');
+    await p.getByLabel('Até', { exact: true }).fill('2026-11-12');
+    await p.getByLabel('Data do período', { exact: true }).selectOption('alvo');
+    await p.getByText('Nenhuma execução encontrada para estes filtros.', { exact: true }).waitFor();
+    await p.getByRole('button', { name: 'Limpar filtros do acompanhamento', exact: true }).click();
+    await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 3);
+    for (let n = 0; n < 21; n++)
+      await send(
+        monitorEvent({
+          execucaoId: `doe-exec-00000000-0000-0000-0000-${String(n + 100).padStart(12, '0')}`,
+          registradoEm: '2026-11-01T12:00:00.000Z',
+        }),
+      );
+    await p.getByRole('button', { name: 'Atualizar acompanhamento', exact: true }).click();
+    await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 20);
+    await p.getByRole('button', { name: 'Carregar mais execuções', exact: true }).click();
+    await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 24);
+    for (const width of [390, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      await open(p);
+      assert.equal(
+        await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible(),
+        width === 390,
+      );
+      assert.equal(
+        await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        true,
+      );
+      await p.getByRole('button', { name: 'Detalhar execução mais recente' }).click();
+      await modal.getByRole('heading', { name: 'Sequência dos acontecimentos' }).waitFor();
+      assert.equal(await modal.evaluate((e: HTMLElement) => e.scrollWidth <= e.clientWidth), true);
+      await p.screenshot({ path: output + '/monitor-' + width + '.png', fullPage: true });
+      await p.keyboard.press('Escape');
+    }
+    assert.ok(!(await p.locator('body').innerText()).includes(token));
+    assert.ok(!(await (await p.request.get(base + '/api/session')).text()).includes(token));
+  } catch (e) {
+    await p.screenshot({ path: output + '/erro.png', fullPage: true });
+    console.error(output);
+    throw e;
+  } finally {
+    await ctx.close();
+  }
+  for (const label of [
+    'Marina — equipe GRGD',
+    'Rafael — gestor Aurora',
+    'Gestor do setor TI Aurora',
+    'Pessoa sem vínculo aprovado',
+  ]) {
+    const c = await browser.newContext(),
+      p = await c.newPage();
+    try {
+      await enter(p, label);
+      if (label.startsWith('Marina')) {
+        await open(p);
+        await p.getByRole('button', { name: 'Detalhar execução mais recente' }).waitFor();
+      } else {
+        assert.equal(
+          await p
+            .getByRole('button', { name: 'Monitoramento DOE', exact: true, includeHidden: true })
+            .count(),
+          0,
+        );
+        assert.equal(
+          await p
+            .getByRole('button', {
+              name: 'Monitoramento do Diário Oficial',
+              exact: true,
+              includeHidden: true,
+            })
+            .count(),
+          0,
+        );
+        assert.equal((await p.request.get(base + '/api/monitoramento-doe/resumo')).status(), 403);
+      }
+    } finally {
+      await c.close();
+    }
+  }
+  const c = await browser.newContext();
+  assert.equal((await c.request.get(base + '/api/monitoramento-doe/resumo')).status(), 401);
+  await c.close();
+  assert.deepEqual(errors, []);
+  console.log(
+    'PASSOU menu DOE na quarta posição após Órgãos, submenus/estado ativo, Escape/foco, filtros à esquerda nas duas telas e navegação móvel; monitor no navegador: vazio, Admin/GRGD, demais perfis recusados, filtros/data alvo e trabalhada, paginação, sequência, interrupção distinta de conclusão, valores desconhecidos/zero, fila global, demonstração, fonte, suporte, ocorrência validada preservada, teclado, Recife, desktop/celular e comandos desabilitados; zero erros JavaScript. Capturas:',
+    output,
+  );
+} finally {
+  await browser.close();
+  await app.close();
+  await pools.close();
+}
