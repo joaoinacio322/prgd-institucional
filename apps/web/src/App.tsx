@@ -315,7 +315,6 @@ export default function App() {
               ctx.role !== 'manager' ? (
                 <DoeAlerts
                   key={ctx.membershipId + (doeDocumentHash ?? '')}
-                  onMonitor={() => navigate('monitoramento-doe')}
                   documentHash={doeDocumentHash}
                   onClearDocument={() => setDoeDocumentHash(undefined)}
                 />

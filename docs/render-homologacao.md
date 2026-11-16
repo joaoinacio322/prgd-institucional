@@ -69,3 +69,9 @@ Preparação: merge da versão testada, árvore com apenas este documento e `scr
 - Branch, build/start, plano e deploy automático desligado reconferidos após a publicação. Banco/configurações preservados; sem seed, recriação, alteração de credenciais ou lista de IPs. Não foi habilitada integração hospedada com o monitor nem alterado seu destino local.
 - URL: https://prgd-homologacao.onrender.com . A rede desta sessão bloqueou o acesso HTTP direto com 403 no túnel; estado live e saúde foram comprovados pela API e pelos logs da instância nova. Conferência de login Google e menu autenticado hospedado permanece com o usuário; não declarar esse fluxo validado remotamente nesta sessão.
 - Este registro posterior modifica apenas documentação, sem exigir outro deploy. O código em execução continua `01cb061`, mesmo com o HEAD documental da branch avançado.
+
+### Ajuste dos cabeçalhos DOE — 15/11/2026
+
+João pediu retirar os atalhos gerais entre Alertas DOE e Acompanhamento porque já existem no menu superior. Versão de origem `4a5b5f64b1a4a36628569db393d23842f5dfa653`, no mesmo PR #54: somente os botões redundantes foram removidos, preservando atualização dos dados, filtros e consulta contextual por documento. Build/tipos e navegador DOE/monitor aprovados localmente; [CI do código](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43784894593).
+
+Correção preparada para a homologação existente conforme a autorização de atualização deste lote. Merge na branch exclusiva, inicializador preservado, build/tipos da árvore exclusiva aprovados; sem novas migrações, configurações, seed ou recursos. Publicação e saúde serão registradas após conferir o novo deploy.

@@ -12,7 +12,7 @@ Para Admin e GRGD, o menu superior fica nesta ordem:
 
 O grupo Monitoramento DOE abre **Alertas DOE** e **Acompanhamento**. O destaque do grupo acompanha as duas telas, e somente o submenu da página atual fica ativo. Os filtros permanecem no painel vertical esquerdo no desktop, usando o componente de filtros já adotado. No celular, seguem o comportamento adaptável existente. Gestores e participantes continuam sem acesso ao grupo; a autorização da API não foi alterada.
 
-As ligações diretas entre as duas páginas continuam disponíveis. A consulta por documento, o histórico e os controles humanos não foram modificados. Buscar novas edições agora, Continuar leitura e Refazer verificação permanecem desabilitados.
+A alternância geral entre as duas páginas é feita pelo menu superior, sem botões redundantes nos cabeçalhos. A ligação contextual “Consultar ocorrências recebidas” no detalhe de uma publicação permanece disponível com o filtro por documento. A consulta por documento, o histórico e os controles humanos não foram modificados. Buscar novas edições agora, Continuar leitura e Refazer verificação permanecem desabilitados.
 
 ## Base e dependência
 
@@ -39,6 +39,11 @@ O resultado técnico, PR, commit e CI ficam no acompanhamento do MVP e na descri
 Build/tipos e regressão completa de navegador aprovados (`npm run build`, `npm run test:browser`). Contas, agenda, Alertas DOE e acompanhamento sem erros JavaScript. Verificações específicas: ordem do menu e submenus, destaque correto nas duas páginas, filtros à esquerda, Escape/Enter e foco, fechamento ao abrir outro grupo, menu recolhido após seleção no celular, permissões por perfil e ausência de transbordamento. O teste de contas também aprovou rolagem e zoom de 125% após ajuste pequeno do espaçamento horizontal do cabeçalho. Testes PostgreSQL nativos e identidade histórica serão conferidos pelo CI existente, sem confundir esse piloto com LDAP institucional.
 
 
-Entrega: [PR #54](https://github.com/joaoinacio322/prgd-institucional/pull/54), rascunho, código testado `a1a218af3b05249dc7c215596106817baf05e4ad`. [CI do código](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43772262810); conclusão e checks finais na descrição do PR. Commits posteriores registram documentação/evidências. A dependência do #53 foi atendida; conferência funcional desta reorganização ainda pendente.
+Entrega: [PR #54](https://github.com/joaoinacio322/prgd-institucional/pull/54), publicado para revisão em 15/11/2026, código testado `a1a218af3b05249dc7c215596106817baf05e4ad`. [CI do código](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43772262810); conclusão e checks finais na descrição do PR. Commits posteriores registram documentação/evidências. A dependência do #53 foi atendida; conferência funcional desta reorganização ainda pendente.
 
 CI aprovado no código e no registro documental `541d7c7`: [execução 43772310317](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43772310317), três jobs verdes (build/PostgreSQL nativo, navegador e identidade histórica). Commits posteriores atualizam somente o registro da base integrada, sem mudar o código testado.
+
+
+## Atualização de homologação posteriormente autorizada
+
+Em 15/11/2026 João autorizou publicar o PR e atualizar o Render. PR retirado do rascunho, ainda sem merge. Homologação atualizada em https://prgd-homologacao.onrender.com : deploy `dep-dbt3rcdckfvc73cmjvh0` live, commit exclusivo `01cb061`, fonte do PR `a7d8969` com CI aprovado. Build/tipos da árvore exclusiva, aplicação de migrações/permissões e HTTP 200 para saúde/página inicial conferidos; sem seed ou mudança de configuração. O bloqueio de rede da sessão impede conferir diretamente o login e o menu hospedado; essa conferência permanece com o usuário. Detalhes no acompanhamento. Nenhum arquivo exclusivo de hospedagem foi incluído neste PR ou enviado à main/GitLab.

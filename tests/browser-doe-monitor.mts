@@ -113,6 +113,20 @@ try {
     await open(p);
     await p.getByText(/Nenhuma informação do monitor recebida/).waitFor();
     await checkLeftFilters(p, 'Situação do acompanhamento');
+    assert.equal(
+      await p
+        .locator('.section-heading')
+        .getByRole('button', { name: 'Alertas DOE', exact: true })
+        .count(),
+      0,
+    );
+    assert.equal(
+      await p
+        .locator('.section-heading')
+        .getByRole('button', { name: 'Atualizar acompanhamento', exact: true })
+        .isVisible(),
+      true,
+    );
     const nav = p.locator('.workspace-navigation');
     const toggle = nav.getByRole('button', { name: 'Monitoramento DOE', exact: true });
     await toggle.click();
@@ -138,6 +152,20 @@ try {
       'page',
     );
     await checkLeftFilters(p, 'Buscar ocorrência');
+    assert.equal(
+      await p
+        .locator('.section-heading')
+        .getByRole('button', { name: 'Monitoramento do Diário Oficial', exact: true })
+        .count(),
+      0,
+    );
+    assert.equal(
+      await p
+        .locator('.section-heading')
+        .getByRole('button', { name: 'Atualizar histórico', exact: true })
+        .isVisible(),
+      true,
+    );
     await toggle.click();
     await nav.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
     await p.getByText(/Nenhuma informação do monitor recebida/).waitFor();
@@ -197,7 +225,7 @@ try {
       'true',
     );
     assert.ok((await p.locator('.doe-alert-card').innerText()).includes('Validado'));
-    await p.getByRole('button', { name: 'Monitoramento do Diário Oficial', exact: true }).click();
+    await open(p);
     await p.getByLabel('Resultados do acompanhamento').selectOption('sem');
     await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 1);
     assert.ok((await list.innerText()).includes('Nenhuma correspondência encontrada'));
