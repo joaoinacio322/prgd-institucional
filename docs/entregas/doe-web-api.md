@@ -1,0 +1,39 @@
+# Entrega DOE — Web e API — 16/11/2026
+
+Preparação separada da versão que João conferiu no ambiente local e na homologação. Não enviar o repositório integrado inteiro. A origem está fixada no [manifesto](doe-manifesto.json): `a190f598d661449e172102c6909df343c93a377e`, código de interface `4a5b5f6`, PR #54 ainda aberto na preparação. A main conferida é `b69243a`; não tratar o menu como integrado antes do merge. O roteiro não faz merge nem push.
+
+Bases institucionais conferidas por João em 16/11/2026: Web `fbcb900`, API `64fa681`, HEAD e origin/main coincidentes, cópias limpas em `entrega/l3-20261109`. Origins HTTPS oficiais confirmados. Package.json de ambos e Dockerfile da API lidos; dependências necessárias já presentes, sem alteração de manifestos/lockfiles ou Dockerfiles.
+
+## O que será aplicado
+
+- Web: oito arquivos de interface e um acréscimo ao README existente.
+- API: 25 arquivos (rotas/configuração/auditoria, migrações novas 021–023, permissões, testes e amostras/helpers) e um acréscimo ao README existente.
+- O Dockerfile da API copia `apps/api`, `db`, `scripts` e `tests`, sem `docs`. Por isso as duas amostras fictícias são entregues em **tests/fixtures**. Só os caminhos de leitura das amostras em dois helpers de testes e no helper local de envio são adaptados; os JSONs, os contratos e a lógica de domínio permanecem iguais à fonte. O manifesto distingue hashes da fonte e da aplicação.
+- Não copiar QA de navegador para a API separada. Não copiar segredo, arquivo .env, inicializador de hospedagem, jobs, pipeline, Dockerfile, Nginx ou portas. Migrações 001–020 e demais arquivos institucionais não entram na lista de escrita.
+
+O aplicador usa apenas Node.js 24 e Git. A conferência verifica origin, raiz do repositório, estado limpo, HEAD/origin/main e a base conhecida. Confere hashes normalizados somente para LF, aceita CRLF no Windows, valida **todos** os arquivos antes de escrever e recusa divergências, novos arquivos ignorados e links simbólicos. Preserva o conteúdo próprio do README e acrescenta somente a seção institucional do lote.
+
+## Conferência sem alterar arquivos
+
+Na pasta prgd-institucional com esta preparação disponível:
+
+```powershell
+node scripts/entregar-doe-gitlab.mjs --componente web --destino "..\prgd-web\prgd-web"
+```
+
+Esperado: somente conferência, nove arquivos planejados, base começando por fbcb900 e nenhuma mudança. Para API, substituir componente por api e destino por `..\prgd-api\prgd-api`; esperado: 26 arquivos, base começando por 64fa681. Se houver divergência, parar e examinar; não contornar a proteção ou sobrescrever arquivos à força.
+
+## Aplicação local
+
+Depois da conferência, repetir o comando do componente com **--aplicar**. Ele cria a branch local `entrega/doe-20261116`, mantendo a referência L3 anterior, e aplica somente a lista aprovada. Não instala dependências, não faz commit/push, não chama o banco nem executa seed.
+
+Após aplicar cada componente: conferir diff e lista de arquivos, executar o build próprio e os testes necessários da API, depois preparar commits separados com os arquivos correspondentes. João executa o envio pelo fluxo institucional existente; se houver proteção/MR obrigatório, seguir a regra. Se o remoto avançar, revisar antes de enviar, sem force ou mirror. A orientação será dada um comando por vez.
+
+README de cada projeto será atualizado pelo aplicador. Registrar os dois novos SHAs, pipelines e digests das imagens após o envio. Pipeline verde só publica a imagem; não implanta em VMs nem aplica migrações institucionais. Banco e token são configurados pelo operador, por mecanismo protegido, sem colocar segredos no chat. Não importar amostras como histórico de produção.
+
+## Verificações da preparação
+
+- Tipos do projeto integrado e três testes do aplicador aprovados, incluindo conferência sem escrita, bases/origens divergentes, alterações locais, payload adulterado, preservação de README/infraestrutura e recusa de links simbólicos.
+- Aplicação em repositórios descartáveis reconstruídos da base L3, com os package.json informados por João: builds Web/API aprovados. A primeira simulação omitiu o helper antigo scripts/identity/realm.ts, corrigido somente na pasta temporária; a suíte completa da API então aprovou 327 testes WASM. Isso não acrescenta arquivos legados à entrega.
+- Para respeitar o contexto real do Dockerfile, amostras movidas para tests/fixtures no pacote e caminhos adaptados de forma fechada e verificável. Builds separados Web/API e 52/52 testes DOE WASM dessa composição final aprovados. As amostras não dependem de docs no contexto da imagem.
+- Esses ensaios não substituem o build, a suíte adicional já existente no projeto API institucional ou as pipelines dos destinos reais, ainda pendentes. Nenhuma cópia institucional ou banco real foi alterado nesta preparação.

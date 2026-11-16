@@ -20,6 +20,8 @@ DOE-3 autorizado em 13/11/2026, após integração do DOE-2 na main `6098b89`: a
 
 NAV-DOE autorizado e iniciado em 15/11/2026: grupo superior **Monitoramento DOE**, quarto item imediatamente à direita de Órgãos, com submenus **Alertas DOE** e **Acompanhamento** e filtros verticais à esquerda. PR #54 inicialmente dependente do #53, depois retargetado para main `b69243a` com diff reconferido após integração da base; preservar permissões e fluxos, sem habilitar comandos ao monitor. [Roteiro e dependência](menu-monitoramento-doe.md).
 
+E-DOE autorizado em 16/11/2026: preparar entrega separada Web/API com READMEs e validação prévia dos arquivos, preservando configurações institucionais e demais lotes. Bases reais confirmadas em `fbcb900`/`64fa681`, fonte selecionada `a190f59` (PR #54 ainda aberto). A instrução de João autoriza esta preparação após a conferência da homologação, sem novo módulo ou implantação automática. [Guia da entrega](entregas/doe-web-api.md).
+
 ## Resultado esperado em linguagem simples
 
 A GRGD cria um evento, escolhe quem pode participar, revisa e publica. Para um evento de divulgação pública, cada evento tem um link próprio com página de informações. A pessoa abre o link, vê o evento e, para se inscrever, entra pelo login autorizado e completa seu cadastro. Gestores podem inscrever pessoas apenas no seu escopo; vagas e cotas não podem ser ultrapassadas. No evento, a presença é confirmada e a GRGD consulta ou exporta o resultado. Pessoas de outro órgão não veem dados reservados.

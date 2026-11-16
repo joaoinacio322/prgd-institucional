@@ -1,8 +1,12 @@
 # Situação atual do PRGD
 
-Referência da revisão: 15/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
+Referência da revisão: 16/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
 
-## Lote ativo — NAV-DOE: menu de Monitoramento DOE
+## Lote ativo — E-DOE: entrega separada Web/API
+
+João autorizou a preparação de atualização GitLab em 16/11/2026. Bases conferidas: Web `fbcb900` e API `64fa681`, limpas e alinhadas a origin/main; manifestos e Dockerfile API lidos. Preparação em `entrega/doe-web-api-20261116`, fonte testada `a190f59` do PR #54 ainda aberto. [Guia e manifesto](entregas/doe-web-api.md). Conferir/aplicar somente o delta correspondente, preservando arquivos institucionais, com README atualizado por componente. Nenhum envio ou implantação institucional realizado; evidências dos destinos reais ainda pendentes. Exceção de sequência e novo escopo registrados no acompanhamento.
+
+## NAV-DOE — menu em revisão e homologação atualizada
 
 João autorizou prosseguir em 15/11/2026. [PR #54](https://github.com/joaoinacio322/prgd-institucional/pull/54), publicado para revisão em 15/11/2026, código `a1a218a`; branch própria `feat/menu-monitoramento-doe`, derivada do PR #53 aceito e com CI aprovado. O #53 já foi integrado à main em `b69243a`; o #54 foi retargetado para main, com diff reconferido apenas de navegação: grupo Monitoramento DOE em quarto lugar, após Órgãos; submenus Alertas DOE e Acompanhamento; filtros verticais à esquerda. [Escopo, dependência e roteiro](menu-monitoramento-doe.md). Permissões Admin/GRGD e fluxos existentes preservados. Build/tipos e regressão completa de navegador aprovados localmente, incluindo filtros à esquerda, teclado, celular e zoom 125%. Em revisão, com aceite funcional deste lote pendente. Atualização de homologação Render posteriormente autorizada por João e realizada: deploy mais recente `dep-dbt5hm8ae00c739nvc10` live, código exclusivo `a3cce3b` (retirada dos atalhos redundantes solicitada por João, origem `4a5b5f6`, CI aprovado), migrações/permissões e saúde HTTP 200 confirmadas em logs. Login Google e menu hospedado aguardam conferência do usuário, pois a rede desta sessão bloqueia a URL direta. PR #54 ainda não integrado à main; sem implantação institucional. Dependência de integração do DOE-3 atendida; autorização e conferência da base registradas no acompanhamento.
 

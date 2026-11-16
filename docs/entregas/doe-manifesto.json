@@ -1,0 +1,257 @@
+{
+  "lote": "DOE-WEB-API-20261116",
+  "baseIntegrada": "075eb43f136eff166f7739701011c39223bbb744",
+  "fonte": "a190f598d661449e172102c6909df343c93a377e",
+  "ciCodigo": "https://github.com/joaoinacio322/prgd-institucional/actions/runs/43784894593",
+  "origemPendenteMain": true,
+  "normalizacao": "SHA-256 UTF-8; somente CRLF convertido para LF",
+  "componentes": {
+    "web": {
+      "baseInstitucional": "fbcb900",
+      "origin": "https://gitlab.pe.gov.br/ati/grgd-dpg/prgd/prgd-web.git",
+      "readmeAcrescimo": "docs/gitlab/doe-web-atualizacao.md",
+      "sha256Readme": "2d451b087d665d31af192048a701fe16d4263cf0cdda8b37723e835fd536118b",
+      "arquivos": [
+        {
+          "origem": "apps/web/src/App.tsx",
+          "destino": "apps/web/src/App.tsx",
+          "base": "61acf2899e246f35dd60547c49122ffadf97a4055257ef7af8b575bc98577f8f",
+          "fonte": "6f002015f30553a72282e0f5cff338584895671a1b88f4c4c16b249031c30840",
+          "aplicacao": "6f002015f30553a72282e0f5cff338584895671a1b88f4c4c16b249031c30840"
+        },
+        {
+          "origem": "apps/web/src/components/Interface.tsx",
+          "destino": "apps/web/src/components/Interface.tsx",
+          "base": "1b976881dc73559999c853c89b1c35131c024aadcc5838f9639ce942f4f96909",
+          "fonte": "ef0f4b85ab1591a29e95ce017290216cbe92d6812e8e07532fb378e5c5f1cad0",
+          "aplicacao": "ef0f4b85ab1591a29e95ce017290216cbe92d6812e8e07532fb378e5c5f1cad0"
+        },
+        {
+          "origem": "apps/web/src/components/SidebarNavigation.tsx",
+          "destino": "apps/web/src/components/SidebarNavigation.tsx",
+          "base": "0d02fe606c497772392bc52b7f44571f0f42c020b17dbe5f1401bd3ba103995d",
+          "fonte": "a6885e2dfc2da26e950ee94a4b4129ab37a0ce1c2e11c905f429117d03742a36",
+          "aplicacao": "a6885e2dfc2da26e950ee94a4b4129ab37a0ce1c2e11c905f429117d03742a36"
+        },
+        {
+          "origem": "apps/web/src/components/usePagedSearch.ts",
+          "destino": "apps/web/src/components/usePagedSearch.ts",
+          "base": "7c2e679ae244d90bee54d43a5d36d15f46edabaeb519e49b13b977b082307d81",
+          "fonte": "ba3467e10b534204a6c57866a443abbedb99780843ad2ea69b640a5dc1366eaa",
+          "aplicacao": "ba3467e10b534204a6c57866a443abbedb99780843ad2ea69b640a5dc1366eaa"
+        },
+        {
+          "origem": "apps/web/src/pages/DoeAlerts.tsx",
+          "destino": "apps/web/src/pages/DoeAlerts.tsx",
+          "base": null,
+          "fonte": "57b5e421d504a9be1169a4a3abf9d2c3c71316be399ba85938e46f1b877e491e",
+          "aplicacao": "57b5e421d504a9be1169a4a3abf9d2c3c71316be399ba85938e46f1b877e491e"
+        },
+        {
+          "origem": "apps/web/src/pages/DoeMonitor.tsx",
+          "destino": "apps/web/src/pages/DoeMonitor.tsx",
+          "base": null,
+          "fonte": "8b408544b014a92d293128ef107948fd46ad8af73a699432911ac7c735fe8141",
+          "aplicacao": "8b408544b014a92d293128ef107948fd46ad8af73a699432911ac7c735fe8141"
+        },
+        {
+          "origem": "apps/web/src/pages/DoeReviewControls.tsx",
+          "destino": "apps/web/src/pages/DoeReviewControls.tsx",
+          "base": null,
+          "fonte": "3d429ebcae11b0b274b302a912a833ccfae4d988ebeab65ba67cfb0724fbc876",
+          "aplicacao": "3d429ebcae11b0b274b302a912a833ccfae4d988ebeab65ba67cfb0724fbc876"
+        },
+        {
+          "origem": "apps/web/src/styles.css",
+          "destino": "apps/web/src/styles.css",
+          "base": "60092c7e3433f741073d900a62c1a8372354c7ae7d18e119bc376d0368e2a110",
+          "fonte": "6dcefbbbffa9f2df307784455d5bc8b8bfb9d8c8aca6c48c7d31006eb9e601ce",
+          "aplicacao": "6dcefbbbffa9f2df307784455d5bc8b8bfb9d8c8aca6c48c7d31006eb9e601ce"
+        }
+      ]
+    },
+    "api": {
+      "baseInstitucional": "64fa681",
+      "origin": "https://gitlab.pe.gov.br/ati/grgd-dpg/prgd/prgd-api.git",
+      "readmeAcrescimo": "docs/gitlab/doe-api-atualizacao.md",
+      "sha256Readme": "8fb4d4e390759a638c0b01875f9e393105935ec448081d3d54d0574f4eb36975",
+      "arquivos": [
+        {
+          "origem": "apps/api/src/app.ts",
+          "destino": "apps/api/src/app.ts",
+          "base": "7d4d60cd3b6ded5cd18eafdc18ad1f0a22dcf5a12d169e2d9b750f6607b8ae57",
+          "fonte": "a9bd9dafd35168f1f9c7eb09ee48a9f4881bba6f8e35a5f9e1e29847a4441cef",
+          "aplicacao": "a9bd9dafd35168f1f9c7eb09ee48a9f4881bba6f8e35a5f9e1e29847a4441cef"
+        },
+        {
+          "origem": "apps/api/src/auth/doe-service.ts",
+          "destino": "apps/api/src/auth/doe-service.ts",
+          "base": null,
+          "fonte": "931683d8738bf510659db51a585de25f5a2ed1a9a7641a9706f2a500629dc2d4",
+          "aplicacao": "931683d8738bf510659db51a585de25f5a2ed1a9a7641a9706f2a500629dc2d4"
+        },
+        {
+          "origem": "apps/api/src/config.ts",
+          "destino": "apps/api/src/config.ts",
+          "base": "7820d37be29af5748127782e1777c46bf94d1297e0ca6f2f5e4be08b1ed381ea",
+          "fonte": "7dd4248cfa7f6c3f07510f964a040a17f7aa8ad88cb25b41b044784755f4bb50",
+          "aplicacao": "7dd4248cfa7f6c3f07510f964a040a17f7aa8ad88cb25b41b044784755f4bb50"
+        },
+        {
+          "origem": "apps/api/src/modules/doe-alerts.ts",
+          "destino": "apps/api/src/modules/doe-alerts.ts",
+          "base": null,
+          "fonte": "8c9ccacb510d72ed66c83bb0491d555c6f64d438944b107d61873ea7c00e4fd3",
+          "aplicacao": "8c9ccacb510d72ed66c83bb0491d555c6f64d438944b107d61873ea7c00e4fd3"
+        },
+        {
+          "origem": "apps/api/src/modules/doe-conference.ts",
+          "destino": "apps/api/src/modules/doe-conference.ts",
+          "base": null,
+          "fonte": "4d97898e1cd76265c9dab94098180a2ec355639f0fd8873181966e504b5b73d6",
+          "aplicacao": "4d97898e1cd76265c9dab94098180a2ec355639f0fd8873181966e504b5b73d6"
+        },
+        {
+          "origem": "apps/api/src/modules/doe-contract.ts",
+          "destino": "apps/api/src/modules/doe-contract.ts",
+          "base": null,
+          "fonte": "8867a0fd59eb730793f2d00a1c9ae5708c6356f4c9e607a3096656ff62dc4a1b",
+          "aplicacao": "8867a0fd59eb730793f2d00a1c9ae5708c6356f4c9e607a3096656ff62dc4a1b"
+        },
+        {
+          "origem": "apps/api/src/modules/doe-monitor-contract.ts",
+          "destino": "apps/api/src/modules/doe-monitor-contract.ts",
+          "base": null,
+          "fonte": "e9f3b9efc48eeb6acbb7456c7252e3de963fdff8022e914af70d6b2769669e96",
+          "aplicacao": "e9f3b9efc48eeb6acbb7456c7252e3de963fdff8022e914af70d6b2769669e96"
+        },
+        {
+          "origem": "apps/api/src/modules/doe-monitor-model.ts",
+          "destino": "apps/api/src/modules/doe-monitor-model.ts",
+          "base": null,
+          "fonte": "84ac0e4b0ecf7a5a1e8500d97af4d7d2f54fa5c5031a70647548b814ac1f98c1",
+          "aplicacao": "84ac0e4b0ecf7a5a1e8500d97af4d7d2f54fa5c5031a70647548b814ac1f98c1"
+        },
+        {
+          "origem": "apps/api/src/modules/doe-monitor.ts",
+          "destino": "apps/api/src/modules/doe-monitor.ts",
+          "base": null,
+          "fonte": "fe5b0d75611ff6704ef033282234f034f0538a28af7b6347d996b80b8bb181dc",
+          "aplicacao": "fe5b0d75611ff6704ef033282234f034f0538a28af7b6347d996b80b8bb181dc"
+        },
+        {
+          "origem": "apps/api/src/shared/audit.ts",
+          "destino": "apps/api/src/shared/audit.ts",
+          "base": "9fcecd124f1c72a2b39d272741b2dfe1ccb7d685ed645cd897d47be39f8da0a1",
+          "fonte": "e0d2066a66ee1edc86aad0c3413656a9451fc28bd96dacb54f2181226f70e678",
+          "aplicacao": "e0d2066a66ee1edc86aad0c3413656a9451fc28bd96dacb54f2181226f70e678"
+        },
+        {
+          "origem": "db/migrations/021_doe_occurrences.sql",
+          "destino": "db/migrations/021_doe_occurrences.sql",
+          "base": null,
+          "fonte": "9d4f986a70b3ed329488f7de278795d57878a5959e05394a9e3f3922705d271f",
+          "aplicacao": "9d4f986a70b3ed329488f7de278795d57878a5959e05394a9e3f3922705d271f"
+        },
+        {
+          "origem": "db/migrations/022_doe_conference.sql",
+          "destino": "db/migrations/022_doe_conference.sql",
+          "base": null,
+          "fonte": "f90f41d13bfc6327618a787d71a3b87d6fd9cbf1eaa9e87bd6172dd635e9e9d1",
+          "aplicacao": "f90f41d13bfc6327618a787d71a3b87d6fd9cbf1eaa9e87bd6172dd635e9e9d1"
+        },
+        {
+          "origem": "db/migrations/023_doe_monitoring.sql",
+          "destino": "db/migrations/023_doe_monitoring.sql",
+          "base": null,
+          "fonte": "ce2cf6b2fd893aa59f581cc7a310e31871ea1ff719b3dfd1e0a8da7228f1e74f",
+          "aplicacao": "ce2cf6b2fd893aa59f581cc7a310e31871ea1ff719b3dfd1e0a8da7228f1e74f"
+        },
+        {
+          "origem": "db/roles.sql",
+          "destino": "db/roles.sql",
+          "base": "001cda6a231b517d530e7898fd568fe31b51bdab71592ca684f1cf64e0480aa5",
+          "fonte": "659171b3c401bca46d38c78375d5d5d9875d16ede8a4eb31c83ed6708fb18b23",
+          "aplicacao": "659171b3c401bca46d38c78375d5d5d9875d16ede8a4eb31c83ed6708fb18b23"
+        },
+        {
+          "origem": "docs/exemplos/doe-monitoramento-demonstracao.json",
+          "destino": "tests/fixtures/doe-monitoramento-demonstracao.json",
+          "base": null,
+          "fonte": "1a65fa15dcdcbc7fc8ae13ab561989780c8d6112db14eb001578f74f3ca46c01",
+          "aplicacao": "1a65fa15dcdcbc7fc8ae13ab561989780c8d6112db14eb001578f74f3ca46c01"
+        },
+        {
+          "origem": "docs/exemplos/doe-resultado-ficticio.json",
+          "destino": "tests/fixtures/doe-resultado-ficticio.json",
+          "base": null,
+          "fonte": "166a16d880e30c0571cbd55efdfb1fb7bef50488ec7668f418791df8b547cdf6",
+          "aplicacao": "166a16d880e30c0571cbd55efdfb1fb7bef50488ec7668f418791df8b547cdf6"
+        },
+        {
+          "origem": "scripts/enviar-amostra-doe-local.mjs",
+          "destino": "scripts/enviar-amostra-doe-local.mjs",
+          "base": null,
+          "fonte": "7b012effdb993ccdcf865fdc6a70ba891af66243b8f4baee1e96855a4c1318f5",
+          "aplicacao": "46b337077b889c1f1a484daa5a138b71976152863d90a92e3da81f701538f462"
+        },
+        {
+          "origem": "scripts/preparar-doe-local.mjs",
+          "destino": "scripts/preparar-doe-local.mjs",
+          "base": null,
+          "fonte": "52963a3b6f5391317973c9e98269978163c4a40ef1f48a267821c89eaa6076d2",
+          "aplicacao": "52963a3b6f5391317973c9e98269978163c4a40ef1f48a267821c89eaa6076d2"
+        },
+        {
+          "origem": "tests/doe-alerts.test.ts",
+          "destino": "tests/doe-alerts.test.ts",
+          "base": null,
+          "fonte": "62e58e0c89a77bdba589d46ad892b5f12821b632f911200bbf7d5f37ad3d4a9e",
+          "aplicacao": "62e58e0c89a77bdba589d46ad892b5f12821b632f911200bbf7d5f37ad3d4a9e"
+        },
+        {
+          "origem": "tests/doe-conference.test.ts",
+          "destino": "tests/doe-conference.test.ts",
+          "base": null,
+          "fonte": "5e604f59610bb1c2de054916c4f2e40a75dfec0cad24de0382fbc006dc8d8d94",
+          "aplicacao": "5e604f59610bb1c2de054916c4f2e40a75dfec0cad24de0382fbc006dc8d8d94"
+        },
+        {
+          "origem": "tests/doe-contract.test.ts",
+          "destino": "tests/doe-contract.test.ts",
+          "base": null,
+          "fonte": "910036053217303dd2c9b5b6e82d2ec5eb88acc527f750b1c42007fcd1a1aa87",
+          "aplicacao": "910036053217303dd2c9b5b6e82d2ec5eb88acc527f750b1c42007fcd1a1aa87"
+        },
+        {
+          "origem": "tests/doe-fixture.ts",
+          "destino": "tests/doe-fixture.ts",
+          "base": null,
+          "fonte": "ea6df8039d184174d2c29e2c4c86d6a63868f62892e0e688f1fc7449b8b8a1f8",
+          "aplicacao": "751d9440a3f04c54b42feacba4b04c2f1138233e8d27cc0de7c1c157de87741d"
+        },
+        {
+          "origem": "tests/doe-monitor-contract.test.ts",
+          "destino": "tests/doe-monitor-contract.test.ts",
+          "base": null,
+          "fonte": "15336852b8763e8dfabac048f41ec4d706c17812e3a2ab2917d4247d496ade13",
+          "aplicacao": "15336852b8763e8dfabac048f41ec4d706c17812e3a2ab2917d4247d496ade13"
+        },
+        {
+          "origem": "tests/doe-monitor-fixture.ts",
+          "destino": "tests/doe-monitor-fixture.ts",
+          "base": null,
+          "fonte": "f37b17bf4cde54d86b20df2623eef50e8dbb0c8ad6efbe04292026c80dcf1688",
+          "aplicacao": "50a6747955e89b566575359b156655f28b587a15fd183f58585911033b433d0c"
+        },
+        {
+          "origem": "tests/doe-monitor.test.ts",
+          "destino": "tests/doe-monitor.test.ts",
+          "base": null,
+          "fonte": "980cca51fefb204defe2ab6c28a7a4d531181df91abb389a58d4493d74cfb98d",
+          "aplicacao": "980cca51fefb204defe2ab6c28a7a4d531181df91abb389a58d4493d74cfb98d"
+        }
+      ]
+    }
+  }
+}
