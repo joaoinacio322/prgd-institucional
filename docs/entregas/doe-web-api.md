@@ -37,3 +37,6 @@ README de cada projeto será atualizado pelo aplicador. Registrar os dois novos 
 - Aplicação em repositórios descartáveis reconstruídos da base L3, com os package.json informados por João: builds Web/API aprovados. A primeira simulação omitiu o helper antigo scripts/identity/realm.ts, corrigido somente na pasta temporária; a suíte completa da API então aprovou 327 testes WASM. Isso não acrescenta arquivos legados à entrega.
 - Para respeitar o contexto real do Dockerfile, amostras movidas para tests/fixtures no pacote e caminhos adaptados de forma fechada e verificável. Builds separados Web/API e 52/52 testes DOE WASM dessa composição final aprovados. As amostras não dependem de docs no contexto da imagem.
 - Esses ensaios não substituem o build, a suíte adicional já existente no projeto API institucional ou as pipelines dos destinos reais, ainda pendentes. Nenhuma cópia institucional ou banco real foi alterado nesta preparação.
+
+
+Preparação no [PR #55](https://github.com/joaoinacio322/prgd-institucional/pull/55), branch `entrega/doe-web-api-20261116`, código do aplicador `38bd1332a51730f0746caf859ec57c7f96d5359b`. [CI](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43890411654); resultado final e checks atuais no PR. A primeira etapa no destino é somente conferência, sem escrita.

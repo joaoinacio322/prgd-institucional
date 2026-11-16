@@ -4,7 +4,7 @@ Referência da revisão: 16/11/2026 (America/Sao_Paulo). Este resumo indica o es
 
 ## Lote ativo — E-DOE: entrega separada Web/API
 
-João autorizou a preparação de atualização GitLab em 16/11/2026. Bases conferidas: Web `fbcb900` e API `64fa681`, limpas e alinhadas a origin/main; manifestos e Dockerfile API lidos. Preparação em `entrega/doe-web-api-20261116`, fonte testada `a190f59` do PR #54 ainda aberto. [Guia e manifesto](entregas/doe-web-api.md). Conferir/aplicar somente o delta correspondente, preservando arquivos institucionais, com README atualizado por componente. Nenhum envio ou implantação institucional realizado; evidências dos destinos reais ainda pendentes. Exceção de sequência e novo escopo registrados no acompanhamento.
+João autorizou a preparação de atualização GitLab em 16/11/2026. Bases conferidas: Web `fbcb900` e API `64fa681`, limpas e alinhadas a origin/main; manifestos e Dockerfile API lidos. Preparação no [PR #55](https://github.com/joaoinacio322/prgd-institucional/pull/55), branch `entrega/doe-web-api-20261116`, aplicador `38bd133`; tipos, testes de proteção e builds separados aprovados, composição API com 52 testes DOE aprovados. Fonte testada `a190f59` do PR #54 ainda aberto. [Guia e manifesto](entregas/doe-web-api.md). Conferir/aplicar somente o delta correspondente, preservando arquivos institucionais, com README atualizado por componente. Nenhum envio ou implantação institucional realizado; evidências dos destinos reais ainda pendentes. Exceção de sequência e novo escopo registrados no acompanhamento.
 
 ## NAV-DOE — menu em revisão e homologação atualizada
 
