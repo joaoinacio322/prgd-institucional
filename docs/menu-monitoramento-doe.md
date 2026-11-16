@@ -12,7 +12,7 @@ Para Admin e GRGD, o menu superior fica nesta ordem:
 
 O grupo Monitoramento DOE abre **Alertas DOE** e **Acompanhamento**. O destaque do grupo acompanha as duas telas, e somente o submenu da página atual fica ativo. Os filtros permanecem no painel vertical esquerdo no desktop, usando o componente de filtros já adotado. No celular, seguem o comportamento adaptável existente. Gestores e participantes continuam sem acesso ao grupo; a autorização da API não foi alterada.
 
-As ligações diretas entre as duas páginas continuam disponíveis. A consulta por documento, o histórico e os controles humanos não foram modificados. Buscar novas edições agora, Continuar leitura e Refazer verificação permanecem desabilitados.
+A alternância geral entre as duas páginas é feita pelo menu superior, sem botões redundantes nos cabeçalhos. A ligação contextual “Consultar ocorrências recebidas” no detalhe de uma publicação permanece disponível com o filtro por documento. A consulta por documento, o histórico e os controles humanos não foram modificados. Buscar novas edições agora, Continuar leitura e Refazer verificação permanecem desabilitados.
 
 ## Base e dependência
 

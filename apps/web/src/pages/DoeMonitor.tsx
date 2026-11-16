@@ -173,7 +173,7 @@ function PublicationCard({
 }: {
   item: Publication;
   index: number;
-  onAlerts: (hash?: string) => void;
+  onAlerts: (hash: string) => void;
 }) {
   return (
     <article className="panel doe-monitor-publication">
@@ -406,7 +406,7 @@ function Timeline({ id, revision }: { id: string; revision: number }) {
     </section>
   );
 }
-export default function DoeMonitor({ onAlerts }: { onAlerts: (hash?: string) => void }) {
+export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => void }) {
   const [overview, setOverview] = useState<Overview | null>(null),
     [error, setError] = useState(''),
     [revision, setRevision] = useState(0),
@@ -460,9 +460,6 @@ export default function DoeMonitor({ onAlerts }: { onAlerts: (hash?: string) => 
           <h1>Monitoramento do Diário Oficial</h1>
         </div>
         <div className="doe-actions">
-          <button className="secondary" onClick={() => onAlerts()}>
-            Alertas DOE
-          </button>
           <button className="secondary" onClick={() => setRevision((v) => v + 1)}>
             Atualizar acompanhamento
           </button>
