@@ -47,3 +47,15 @@ Preparação no [PR #55](https://github.com/joaoinacio322/prgd-institucional/pul
 A conferência real da API parou sem escrever porque o GRANT de event_organization_releases está no final do arquivo institucional, enquanto na base ele aparece junto das demais permissões de eventos. A estratégia específica de roles valida todo o restante da base, exige exatamente a mesma permissão uma única vez e permite somente essa diferença de posição e espaços finais. Preserva o arquivo institucional byte a byte como prefixo e acrescenta o bloco DOE verificado contra a fonte. Qualquer outra alteração continua bloqueada; não substitui o arquivo pelas permissões da origem.
 
 Quatro testes do aplicador aprovados, incluindo a base original e a variante CRLF, preservação integral do prefixo/GRANT, recusa de mudança de permissão, duplicação ou fonte adulterada. Tipos aprovados; aplicação do manifesto completo em cópia descartável com a variante informada por João aprovada. Nenhum SQL foi executado ou arquivo real aplicado nessa conferência.
+
+
+## Envio realizado — 16/11/2026
+
+João aplicou a preparação `94fe8cf` nas cópias reais, preservando a permissão de liberação no arquivo institucional. Builds Web/API e os 327 testes API em WASM foram aprovados (zero falhas ou ignorados). Listas de arquivos e commits conferidos: nove arquivos Web, 26 API, READMEs incluídos.
+
+| Projeto | Main antes | Commit enviado | Pipeline |
+| --- | --- | --- | --- |
+| Web | fbcb900 | **6819365** | Aprovada conforme conferência de João |
+| API | 64fa681 | **a084bff** | Aprovada conforme conferência de João |
+
+As saídas dos dois pushes confirmam avanço fast-forward de `entrega/doe-20261116` para main. Os SHAs novos acima são abreviados, como fornecidos nas saídas. Links/IDs de pipelines e evidência específica dos jobs/imagens/digests ainda não foram recebidos. Publicação de código/imagens não equivale a implantação ou migração em banco institucional. Não executar seed/recriação; manter a implantação para etapa autorizada própria. Os PRs GitHub e o lote completo permanecem em revisão; este registro documental não requer novo commit nos projetos GitLab.

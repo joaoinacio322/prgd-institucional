@@ -20,7 +20,7 @@ DOE-3 autorizado em 13/11/2026, após integração do DOE-2 na main `6098b89`: a
 
 NAV-DOE autorizado e iniciado em 15/11/2026: grupo superior **Monitoramento DOE**, quarto item imediatamente à direita de Órgãos, com submenus **Alertas DOE** e **Acompanhamento** e filtros verticais à esquerda. PR #54 inicialmente dependente do #53, depois retargetado para main `b69243a` com diff reconferido após integração da base; preservar permissões e fluxos, sem habilitar comandos ao monitor. [Roteiro e dependência](menu-monitoramento-doe.md).
 
-E-DOE autorizado em 16/11/2026: preparar entrega separada Web/API com READMEs e validação prévia dos arquivos, preservando configurações institucionais e demais lotes. Bases reais confirmadas em `fbcb900`/`64fa681`, fonte selecionada `a190f59` (PR #54 ainda aberto). A instrução de João autoriza esta preparação após a conferência da homologação, sem novo módulo ou implantação automática. [Guia da entrega](entregas/doe-web-api.md).
+E-DOE autorizado em 16/11/2026: preparar entrega separada Web/API com READMEs e validação prévia dos arquivos, preservando configurações institucionais e demais lotes. Bases reais confirmadas em `fbcb900`/`64fa681`, fonte selecionada `a190f59` (PR #54 ainda aberto). A instrução de João autoriza esta preparação após a conferência da homologação, sem novo módulo ou implantação automática. [Guia da entrega](entregas/doe-web-api.md). Em 16/11, pushes Web `6819365` e API `a084bff` confirmados, com pipelines aprovadas conforme relato de João; imagens/digests e implantação institucional seguem como evidências/etapas independentes.
 
 ## Resultado esperado em linguagem simples
 
