@@ -66,9 +66,44 @@ async function open(p: any) {
     (await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible())
   )
     await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
-  await nav.getByRole('button', { name: 'Alertas DOE', exact: true }).click();
-  await p.getByRole('button', { name: 'Monitoramento do Diário Oficial', exact: true }).click();
+  await nav.getByRole('button', { name: 'Monitoramento DOE', exact: true }).click();
+  await nav.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
   await p.getByRole('heading', { name: 'Monitoramento do Diário Oficial', exact: true }).waitFor();
+  assert.deepEqual(await nav.locator('nav > button, nav > .nav-group > button').allTextContents(), [
+    'Visão geral',
+    'Eventos',
+    'Órgãos',
+    'Monitoramento DOE',
+    'Acessos e segurança',
+  ]);
+  const group = nav.getByRole('button', {
+    name: 'Monitoramento DOE',
+    exact: true,
+    includeHidden: true,
+  });
+  assert.match(await group.getAttribute('class'), /group-active/);
+  assert.equal(
+    await nav
+      .getByRole('button', { name: 'Acompanhamento', exact: true, includeHidden: true })
+      .getAttribute('aria-current'),
+    'page',
+  );
+  assert.equal(
+    await nav
+      .getByRole('button', { name: 'Alertas DOE', exact: true, includeHidden: true })
+      .getAttribute('aria-current'),
+    null,
+  );
+}
+async function checkLeftFilters(p: any, label: string) {
+  const rail = p.getByRole('complementary', { name: 'Filtros da página' });
+  await rail.getByLabel(label, { exact: true }).waitFor();
+  const a = await rail.boundingBox(),
+    b = await p.locator('.page-workspace-content').boundingBox();
+  assert.ok(
+    a && b && a.x + a.width <= b.x,
+    'Filtros devem ficar à esquerda do conteúdo no desktop',
+  );
 }
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -77,6 +112,65 @@ try {
     await enter(p, 'Administração PRGD');
     await open(p);
     await p.getByText(/Nenhuma informação do monitor recebida/).waitFor();
+    await checkLeftFilters(p, 'Situação do acompanhamento');
+    assert.equal(
+      await p
+        .locator('.section-heading')
+        .getByRole('button', { name: 'Alertas DOE', exact: true })
+        .count(),
+      0,
+    );
+    assert.equal(
+      await p
+        .locator('.section-heading')
+        .getByRole('button', { name: 'Atualizar acompanhamento', exact: true })
+        .isVisible(),
+      true,
+    );
+    const nav = p.locator('.workspace-navigation');
+    const toggle = nav.getByRole('button', { name: 'Monitoramento DOE', exact: true });
+    await toggle.click();
+    assert.deepEqual(await nav.locator('.nav-submenu:not([hidden]) button').allTextContents(), [
+      'Alertas DOE',
+      'Acompanhamento',
+    ]);
+    await p.keyboard.press('Escape');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await toggle.evaluate((e: HTMLElement) => document.activeElement === e), true);
+    await p.keyboard.press('Enter');
+    await nav.getByRole('button', { name: 'Órgãos', exact: true }).click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await p.keyboard.press('Escape');
+    await toggle.click();
+    await nav.getByRole('button', { name: 'Alertas DOE', exact: true }).click();
+    await p.getByRole('heading', { name: 'Alertas DOE', exact: true }).waitFor();
+    assert.match(await toggle.getAttribute('class'), /group-active/);
+    assert.equal(
+      await nav
+        .getByRole('button', { name: 'Alertas DOE', exact: true, includeHidden: true })
+        .getAttribute('aria-current'),
+      'page',
+    );
+    await checkLeftFilters(p, 'Buscar ocorrência');
+    assert.equal(
+      await p
+        .locator('.section-heading')
+        .getByRole('button', { name: 'Monitoramento do Diário Oficial', exact: true })
+        .count(),
+      0,
+    );
+    assert.equal(
+      await p
+        .locator('.section-heading')
+        .getByRole('button', { name: 'Atualizar histórico', exact: true })
+        .isVisible(),
+      true,
+    );
+    await toggle.click();
+    await nav.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
+    await p.getByText(/Nenhuma informação do monitor recebida/).waitFor();
+    await p.screenshot({ path: output + '/menu-desktop.png' });
+
     for (const e of monitorExamples) await send(e);
     await send(doeDelivery(), '/api/integracao/doe/ocorrencias');
     // A ocorrência recebida pode já ter sido conferida: o vínculo não deve escondê-la.
@@ -131,7 +225,7 @@ try {
       'true',
     );
     assert.ok((await p.locator('.doe-alert-card').innerText()).includes('Validado'));
-    await p.getByRole('button', { name: 'Monitoramento do Diário Oficial', exact: true }).click();
+    await open(p);
     await p.getByLabel('Resultados do acompanhamento').selectOption('sem');
     await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 1);
     assert.ok((await list.innerText()).includes('Nenhuma correspondência encontrada'));
@@ -163,6 +257,11 @@ try {
     await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 24);
     for (const width of [390, 1440]) {
       await p.setViewportSize({ width, height: 900 });
+      await open(p);
+      assert.equal(
+        await p.getByRole('button', { name: 'Abrir menu', exact: true }).isVisible(),
+        width === 390,
+      );
       assert.equal(
         await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         true,
@@ -198,6 +297,12 @@ try {
       } else {
         assert.equal(
           await p
+            .getByRole('button', { name: 'Monitoramento DOE', exact: true, includeHidden: true })
+            .count(),
+          0,
+        );
+        assert.equal(
+          await p
             .getByRole('button', {
               name: 'Monitoramento do Diário Oficial',
               exact: true,
@@ -217,7 +322,7 @@ try {
   await c.close();
   assert.deepEqual(errors, []);
   console.log(
-    'PASSOU monitor no navegador: vazio, Admin/GRGD, demais perfis recusados, filtros/data alvo e trabalhada, paginação, sequência, interrupção distinta de conclusão, valores desconhecidos/zero, fila global, demonstração, fonte, suporte, ocorrência validada preservada, teclado, Recife, desktop/celular e comandos desabilitados; zero erros JavaScript. Capturas:',
+    'PASSOU menu DOE na quarta posição após Órgãos, submenus/estado ativo, Escape/foco, filtros à esquerda nas duas telas e navegação móvel; monitor no navegador: vazio, Admin/GRGD, demais perfis recusados, filtros/data alvo e trabalhada, paginação, sequência, interrupção distinta de conclusão, valores desconhecidos/zero, fila global, demonstração, fonte, suporte, ocorrência validada preservada, teclado, Recife, desktop/celular e comandos desabilitados; zero erros JavaScript. Capturas:',
     output,
   );
 } finally {

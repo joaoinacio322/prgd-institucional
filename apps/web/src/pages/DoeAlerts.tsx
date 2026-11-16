@@ -69,11 +69,9 @@ function sourceUrl(value: string | null) {
   }
 }
 export default function DoeAlerts({
-  onMonitor,
   documentHash,
   onClearDocument,
 }: {
-  onMonitor: () => void;
   documentHash?: string;
   onClearDocument: () => void;
 }) {
@@ -138,9 +136,6 @@ export default function DoeAlerts({
           <h1>Alertas DOE</h1>
         </div>
         <div className="doe-actions">
-          <button className="secondary" onClick={onMonitor}>
-            Monitoramento do Diário Oficial
-          </button>
           <button
             className="secondary"
             disabled={history.loading}
