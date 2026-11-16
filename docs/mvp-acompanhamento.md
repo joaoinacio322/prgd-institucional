@@ -321,3 +321,11 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - Estado: **Em execução**. Guia e manifesto em docs/entregas/doe-web-api.md e doe-manifesto.json. Próximo passo: concluir a preparação, conferir sem escrita nos destinos reais, aplicar/buildar e colher os diffs antes dos commits/pushes de João. Novos SHAs, pipelines/imagens e permissões/migrações institucionais ainda pendentes; não declarar entrega sincronizada ou concluída.
 
 - Preparação publicada no [PR #55](https://github.com/joaoinacio322/prgd-institucional/pull/55), rascunho com base na branch do #54 para revisar somente entrega. Código do aplicador `38bd1332a51730f0746caf859ec57c7f96d5359b`; [CI da preparação](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43890411654), conclusão/checks atuais na descrição do PR. Estado da preparação: Em revisão; primeiro comando no Windows apenas baixa a branch, seguido de conferência sem escrita. Nenhuma cópia real, commit/push institucional ou banco alterado.
+
+
+### E-DOE — preservação da organização institucional de roles — 16/11/2026
+
+- Web: conferência sem escrita aprovada por João, nove arquivos, base completa `fbcb90098f75265f8fd89483651595b1143e033e`. API: conferência parou antes de escrever em db/roles.sql; arquivo fornecido por João mostra o mesmo GRANT de event_organization_releases da base, mas no final do arquivo, não uma permissão nova a criar ou remover.
+- Ajuste fechado no aplicador/manifesto do PR #55: validar o restante da base, exigir esse GRANT exato uma única vez e preservar bytes/posição existentes, acrescentando apenas o bloco DOE obtido da fonte verificada. Demais divergências continuam recusadas; READMEs e infraestrutura preservados.
+- Tipos e quatro testes do aplicador aprovados: LF/CRLF, base/GRANT movido, preservação do prefixo, nenhuma duplicação, bloqueio de SQL alterado/duplicado ou fonte adulterada. Aplicação do manifesto completo em alvos descartáveis reproduzindo a variante institucional aprovada. Fonte funcional não mudou; nenhum teste de domínio novo necessário. CI do ajuste será registrado no PR.
+- Próximo passo no Windows: atualizar a preparação por fast-forward e repetir somente a conferência sem escrita da API. Estado Em revisão; nenhuma cópia real aplicada nem push/banco institucional executado.

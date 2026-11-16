@@ -183,3 +183,64 @@ test('entrega: diretório com link simbólico não recebe arquivos fora do repos
     await rm(f.dir, { recursive: true, force: true });
   }
 });
+
+test('entrega: preserva roles institucional com GRANT de liberação no final, acrescentando só DOE e recusando outras mudanças', async () => {
+  const release = 'GRANT SELECT,INSERT,UPDATE,DELETE ON event_organization_releases TO prgd_app;';
+  const base = `-- base institucional\nGRANT SELECT ON events TO prgd_app;\n${release}\nREVOKE UPDATE ON audit_events FROM prgd_app;\n\n`;
+  const addition =
+    '-- Alertas DOE recebidos são imutáveis pelo papel normal da aplicação.\nGRANT SELECT,INSERT ON doe_occurrences TO prgd_app;\nREVOKE UPDATE,DELETE,TRUNCATE ON doe_occurrences FROM prgd_app;\n';
+  for (const variant of ['base', 'movido', 'alterado', 'duplicado', 'fonte-adulterada']) {
+    const f = await fixture('api');
+    try {
+      await write(resolve(f.source, 'db/roles.sql'), base);
+      git(f.source, 'add', 'db/roles.sql');
+      git(f.source, 'commit', '-m', 'permissões base');
+      const baseSha = git(f.source, 'rev-parse', 'HEAD');
+      await write(resolve(f.source, 'db/roles.sql'), base + addition);
+      git(f.source, 'add', 'db/roles.sql');
+      git(f.source, 'commit', '-m', 'permissões DOE');
+      const institution =
+        (variant === 'base'
+          ? base
+          : base.replace(release + '\n', '').trimEnd() + '\n\n\n' + release + '\n'
+        ).replace(/\n/g, '\r\n') +
+        (variant === 'alterado'
+          ? 'GRANT ALL ON people TO prgd_app;\r\n'
+          : variant === 'duplicado'
+            ? release + '\r\n'
+            : '');
+      await write(resolve(f.target, 'db/roles.sql'), institution);
+      git(f.target, 'add', 'db/roles.sql');
+      git(f.target, 'commit', '-m', 'permissões institucionais');
+      const targetSha = git(f.target, 'rev-parse', 'HEAD');
+      git(f.target, 'update-ref', 'refs/remotes/origin/main', targetSha);
+      const m = f.manifest as any;
+      m.baseIntegrada = baseSha;
+      m.fonte = git(f.source, 'rev-parse', 'HEAD');
+      m.componentes.api.baseInstitucional = targetSha;
+      Object.assign(m.componentes.api.arquivos[0], {
+        base: hashLf(Buffer.from(base)),
+        fonte: hashLf(Buffer.from(base + addition)),
+        aplicacao: hashLf(Buffer.from(base + addition)),
+        estrategia: 'acrescentar-doe-preservando-release',
+      });
+      if (variant === 'fonte-adulterada') m.componentes.api.arquivos[0].fonte = '0'.repeat(64);
+      await f.save();
+      if (['alterado', 'duplicado', 'fonte-adulterada'].includes(variant)) {
+        await assert.rejects(entregarDoe({ ...f.args, aplicar: true }));
+        assert.equal(await readFile(resolve(f.target, 'db/roles.sql'), 'utf8'), institution);
+        assert.equal(git(f.target, 'branch', '--show-current'), 'main');
+      } else {
+        await entregarDoe(f.args);
+        assert.equal(git(f.target, 'status', '--porcelain'), '');
+        await entregarDoe({ ...f.args, aplicar: true });
+        const result = await readFile(resolve(f.target, 'db/roles.sql'), 'utf8');
+        assert.ok(result.startsWith(institution));
+        assert.equal(result.split(release).length - 1, 1);
+        assert.equal(result, institution + '\r\n' + addition.replace(/\n/g, '\r\n'));
+      }
+    } finally {
+      await rm(f.dir, { recursive: true, force: true });
+    }
+  }
+});

@@ -40,3 +40,10 @@ README de cada projeto será atualizado pelo aplicador. Registrar os dois novos 
 
 
 Preparação no [PR #55](https://github.com/joaoinacio322/prgd-institucional/pull/55), branch `entrega/doe-web-api-20261116`, código do aplicador `38bd1332a51730f0746caf859ec57c7f96d5359b`. [CI](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43890411654); resultado final e checks atuais no PR. A primeira etapa no destino é somente conferência, sem escrita.
+
+
+### Variação institucional de db/roles.sql
+
+A conferência real da API parou sem escrever porque o GRANT de event_organization_releases está no final do arquivo institucional, enquanto na base ele aparece junto das demais permissões de eventos. A estratégia específica de roles valida todo o restante da base, exige exatamente a mesma permissão uma única vez e permite somente essa diferença de posição e espaços finais. Preserva o arquivo institucional byte a byte como prefixo e acrescenta o bloco DOE verificado contra a fonte. Qualquer outra alteração continua bloqueada; não substitui o arquivo pelas permissões da origem.
+
+Quatro testes do aplicador aprovados, incluindo a base original e a variante CRLF, preservação integral do prefixo/GRANT, recusa de mudança de permissão, duplicação ou fonte adulterada. Tipos aprovados; aplicação do manifesto completo em cópia descartável com a variante informada por João aprovada. Nenhum SQL foi executado ou arquivo real aplicado nessa conferência.

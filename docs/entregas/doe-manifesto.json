@@ -172,7 +172,8 @@
           "destino": "db/roles.sql",
           "base": "001cda6a231b517d530e7898fd568fe31b51bdab71592ca684f1cf64e0480aa5",
           "fonte": "659171b3c401bca46d38c78375d5d5d9875d16ede8a4eb31c83ed6708fb18b23",
-          "aplicacao": "659171b3c401bca46d38c78375d5d5d9875d16ede8a4eb31c83ed6708fb18b23"
+          "aplicacao": "659171b3c401bca46d38c78375d5d5d9875d16ede8a4eb31c83ed6708fb18b23",
+          "estrategia": "acrescentar-doe-preservando-release"
         },
         {
           "origem": "docs/exemplos/doe-monitoramento-demonstracao.json",

@@ -131,6 +131,41 @@ export async function entregarDoe({ componente, destino, aplicar = false, root =
       if (ignored)
         throw Error('Arquivo excluído por .gitignore; conferir antes de aplicar: ' + entry.destino);
     }
+    if (entry.estrategia === 'acrescentar-doe-preservando-release') {
+      if (componente !== 'api' || entry.origem !== 'db/roles.sql' || !before)
+        throw Error('Estratégia de permissões inválida.');
+      const base = execFileSync('git', ['-C', root, 'show', `${m.baseIntegrada}:db/roles.sql`], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      if (hashLf(base) !== entry.base)
+        throw Error('Integridade da base de permissões não confere.');
+      const release =
+        'GRANT SELECT,INSERT,UPDATE,DELETE ON event_organization_releases TO prgd_app;';
+      const normalize = (buffer) => buffer.toString('utf8').replace(/\r\n/g, '\n');
+      const withoutRelease = (buffer) => {
+        const lines = normalize(buffer).split('\n');
+        if (lines.filter((line) => line === release).length !== 1)
+          throw Error('Permissão de liberação ausente ou duplicada; nada aplicado.');
+        return lines
+          .filter((line) => line !== release)
+          .join('\n')
+          .trimEnd();
+      };
+      if (withoutRelease(before) !== withoutRelease(base))
+        throw Error('Conteúdo institucional divergente; nada aplicado: db/roles.sql');
+      const baseText = normalize(base),
+        sourceText = normalize(data);
+      if (!sourceText.startsWith(baseText))
+        throw Error('Bloco DOE não corresponde à base de permissões.');
+      const addition = sourceText.slice(baseText.length);
+      if (!addition.startsWith('-- Alertas DOE recebidos'))
+        throw Error('Bloco DOE de permissões inesperado.');
+      const text = before.toString('utf8'),
+        nl = text.includes('\r\n') ? '\r\n' : '\n';
+      data = Buffer.from(text + (text.endsWith('\n') ? nl : nl + nl) + addition.replace(/\n/g, nl));
+      changes.push({ path, destino: entry.destino, before, data });
+      continue;
+    }
     const actual = before === null ? null : hashLf(before);
     if (actual !== entry.base && actual !== expected)
       throw Error('Conteúdo institucional divergente; nada aplicado: ' + entry.destino);
