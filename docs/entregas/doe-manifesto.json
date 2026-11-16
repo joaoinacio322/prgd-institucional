@@ -3,7 +3,7 @@
   "baseIntegrada": "075eb43f136eff166f7739701011c39223bbb744",
   "fonte": "a190f598d661449e172102c6909df343c93a377e",
   "ciCodigo": "https://github.com/joaoinacio322/prgd-institucional/actions/runs/43784894593",
-  "origemPendenteMain": true,
+  "origemPendenteMain": false,
   "normalizacao": "SHA-256 UTF-8; somente CRLF convertido para LF",
   "componentes": {
     "web": {
@@ -254,5 +254,6 @@
         }
       ]
     }
-  }
+  },
+  "fonteIntegradaMain": "c7421f141412d8ea26060717112a703a9439fc9b"
 }

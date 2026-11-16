@@ -1,6 +1,6 @@
 # Entrega DOE — Web e API — 16/11/2026
 
-Preparação separada da versão que João conferiu no ambiente local e na homologação. Não enviar o repositório integrado inteiro. A origem está fixada no [manifesto](doe-manifesto.json): `a190f598d661449e172102c6909df343c93a377e`, código de interface `4a5b5f6`, PR #54 ainda aberto na preparação. A main conferida é `b69243a`; não tratar o menu como integrado antes do merge. O roteiro não faz merge nem push.
+Preparação separada da versão que João conferiu no ambiente local e na homologação. Não enviar o repositório integrado inteiro. A origem está fixada no [manifesto](doe-manifesto.json): `a190f598d661449e172102c6909df343c93a377e`, código de interface `4a5b5f6`, PR #54 ainda aberto na preparação inicial. Depois da entrega, João autorizou integrar os PRs #54/#55: #54 integrado à main em `c7421f141412d8ea26060717112a703a9439fc9b`, árvore idêntica à fonte `a190f59`; #55 retargetado para main. A origem de aplicação e os hashes permanecem fixos para rastreabilidade. O roteiro não faz merge nem push.
 
 Bases institucionais conferidas por João em 16/11/2026: Web `fbcb900`, API `64fa681`, HEAD e origin/main coincidentes, cópias limpas em `entrega/l3-20261109`. Origins HTTPS oficiais confirmados. Package.json de ambos e Dockerfile da API lidos; dependências necessárias já presentes, sem alteração de manifestos/lockfiles ou Dockerfiles.
 
@@ -59,3 +59,6 @@ João aplicou a preparação `94fe8cf` nas cópias reais, preservando a permiss�
 | API | 64fa681 | **a084bff** | Aprovada conforme conferência de João |
 
 As saídas dos dois pushes confirmam avanço fast-forward de `entrega/doe-20261116` para main. Os SHAs novos acima são abreviados, como fornecidos nas saídas. Links/IDs de pipelines e evidência específica dos jobs/imagens/digests ainda não foram recebidos. Publicação de código/imagens não equivale a implantação ou migração em banco institucional. Não executar seed/recriação; manter a implantação para etapa autorizada própria. Os PRs GitHub e o lote completo permanecem em revisão; este registro documental não requer novo commit nos projetos GitLab.
+
+
+Consolidação posterior autorizada por João: PR #54 integrado em `c7421f1`; PR #55 retargetado para main, integração autorizada após checks do registro. Resultado final/SHA do #55 na descrição do PR. Não reenviar Web/API nem redeployar para uma atualização só de integração/documentação; as versões GitLab permanecem `6819365`/`a084bff`.
