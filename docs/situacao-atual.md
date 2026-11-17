@@ -1,8 +1,12 @@
 # Situação atual do PRGD
 
-Referência da revisão: 16/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
+Referência da revisão: 17/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
 
-## Lote ativo — E-DOE: entrega separada Web/API
+## Lote ativo — DOE-4: caixa de entrada de alertas
+
+Autorizado por João em 17/11/2026, a partir da main `9bf6e06` (PRs #54/#55 integrados). Branch `feat/doe-caixa-entrada`, **Em execução**. Lista compacta, indicação azul de não lido individual, identificação de leitores e detalhe completo por clique. Preservar filtros, evidência, decisões e permissões; nenhuma mudança no monitor ou infraestrutura. Escopo e exceção de sequência registrados no acompanhamento; verificações e aceite pendentes.
+
+## E-DOE: entrega separada Web/API
 
 João autorizou a preparação de atualização GitLab em 16/11/2026. Bases conferidas: Web `fbcb900` e API `64fa681`, limpas e alinhadas a origin/main; manifestos e Dockerfile API lidos. Preparação no [PR #55](https://github.com/joaoinacio322/prgd-institucional/pull/55), branch `entrega/doe-web-api-20261116`, aplicador `38bd133`; tipos, testes de proteção e builds separados aprovados, composição API com 52 testes DOE aprovados. Fonte testada `a190f59` do PR #54, integrado à main em `c7421f141412d8ea26060717112a703a9439fc9b` com árvore idêntica à versão conferida. João autorizou explicitamente integrar também o PR #55, retargetado para main; resultado final e SHA na descrição do PR. [Guia e manifesto](entregas/doe-web-api.md). Conferir/aplicar somente o delta correspondente, preservando arquivos institucionais, com README atualizado por componente. Envios às mains confirmados por João: Web `6819365`, API `a084bff`. Builds dos dois projetos e 327 testes API WASM aprovados no computador; pipelines verdes nos dois conforme conferência do operador. Links/IDs dos jobs e digests das imagens ainda não fornecidos. Sem implantação em VMs ou aplicação das migrações no banco institucional. Exceção de sequência e novo escopo registrados no acompanhamento.
 

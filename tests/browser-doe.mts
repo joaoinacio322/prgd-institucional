@@ -75,12 +75,17 @@ try {
   await send(sample);
   for (let n = 0; n < 24; n++)
     await send(
-      doeDelivery({
-        pessoa: 'Pessoa fictícia de paginação ' + n,
-        pagina: 100 + n,
-        tipo: n % 2 ? 'retificação' : 'designação',
-        pendencias: n % 2 ? [] : ['Conferir amostra fictícia'],
-      }),
+      doeDelivery(
+        {
+          pessoa: 'Pessoa fictícia de paginação ' + n,
+          orgao:
+            n === 23 ? 'Secretaria fictícia com nome extenso '.repeat(12) : 'Órgão Fictício DOE',
+          pagina: 100 + n,
+          tipo: n % 2 ? 'retificação' : 'designação',
+          pendencias: n % 2 ? [] : ['Conferir amostra fictícia'],
+        },
+        n === 0 ? { dataPublicacao: null } : {},
+      ),
     );
   const literal = doeDelivery({
     pessoa: 'Teste literal <img src=x onerror=alert(1)>',
@@ -96,21 +101,44 @@ try {
     try {
       await enter(p, label);
       await open(p);
-      await p.waitForFunction(() => document.querySelectorAll('.doe-alert-card').length === 20);
+      await p.waitForFunction(() => document.querySelectorAll('.doe-inbox-row').length === 20);
+      assert.equal(await p.locator('.doe-inbox-row.is-unread .doe-unread-tag').count(), 20);
+      assert.equal(await p.locator('.doe-inbox-row dl, .doe-inbox-row blockquote').count(), 0);
+      assert.ok(
+        await p
+          .locator('.doe-inbox-row')
+          .first()
+          .evaluate((el: HTMLElement) => el.getBoundingClientRect().height < 110),
+      );
+      await p.locator('.doe-inbox-row').first().focus();
+      await p.keyboard.press('Enter');
+      await p
+        .getByRole('dialog', { name: 'Ocorrência DOE', exact: true })
+        .locator('blockquote')
+        .waitFor();
+      await p.keyboard.press('Escape');
+      assert.equal(
+        await p.evaluate(() => document.activeElement?.classList.contains('doe-inbox-row')),
+        true,
+      );
       await p.getByRole('button', { name: 'Carregar mais alertas', exact: true }).click();
       await p.waitForFunction(
-        (n: number) => document.querySelectorAll('.doe-alert-card').length === n,
+        (n: number) => document.querySelectorAll('.doe-inbox-row').length === n,
         total,
       );
+      assert.equal(await p.getByLabel('Data do DOE: Não informada', { exact: true }).count(), 1);
+
       await p.getByLabel('Buscar ocorrência', { exact: true }).fill(sample.ocorrencia.pessoa);
-      await p.waitForFunction(() => document.querySelectorAll('.doe-alert-card').length === 1);
-      await p.getByRole('button', { name: 'Ver ocorrência', exact: true }).click();
+      await p.waitForFunction(() => document.querySelectorAll('.doe-inbox-row').length === 1);
+      await p.getByRole('button', { name: /^Ver ocorrência:/ }).click();
       const modal = p.getByRole('dialog', { name: 'Ocorrência DOE' });
       await modal.locator('blockquote').waitFor();
       assert.equal(await modal.locator('blockquote').textContent(), sample.ocorrencia.trecho);
       assert.ok((await modal.innerText()).includes('conferência humana'));
       assert.ok((await modal.innerText()).includes(sample.ocorrencia.pendencias[0]));
+      await modal.getByText('Informações para o suporte', { exact: true }).click();
       assert.ok((await modal.innerText()).includes(sample.ocorrencia.id));
+      await modal.getByText('Informações para o suporte', { exact: true }).click();
       assert.equal(
         await modal
           .getByRole('link', { name: 'Abrir publicação', exact: true })
@@ -125,16 +153,16 @@ try {
       await p.keyboard.press('Escape');
       await modal.waitFor({ state: 'hidden' });
       assert.equal(
-        await p.evaluate(() => document.activeElement?.textContent?.trim()),
-        'Ver ocorrência',
+        await p.evaluate(() => document.activeElement?.classList.contains('doe-inbox-row')),
+        true,
       );
       await p.getByLabel('Buscar ocorrência', { exact: true }).fill('Teste literal');
       await p.waitForFunction(
         () =>
-          document.querySelectorAll('.doe-alert-card').length === 1 &&
-          document.querySelector('.doe-alert-card h2')?.textContent?.startsWith('Teste literal'),
+          document.querySelectorAll('.doe-inbox-row').length === 1 &&
+          document.querySelector('.doe-inbox-person')?.textContent?.startsWith('Teste literal'),
       );
-      await p.getByRole('button', { name: 'Ver ocorrência', exact: true }).click();
+      await p.getByRole('button', { name: /^Ver ocorrência:/ }).click();
       await modal.locator('blockquote').waitFor();
       assert.equal(await modal.locator('blockquote').textContent(), literal.ocorrencia.trecho);
       assert.equal(await modal.locator('img, script').count(), 0);
@@ -145,13 +173,13 @@ try {
       await p.getByLabel('Pendências', { exact: true }).selectOption('sem');
       await p.getByLabel('Publicação de', { exact: true }).fill('2026-11-12');
       await p.getByLabel('Publicação até', { exact: true }).fill('2026-11-12');
-      await p.waitForFunction(() => document.querySelectorAll('.doe-alert-card').length === 12);
+      await p.waitForFunction(() => document.querySelectorAll('.doe-inbox-row').length === 12);
       await p
         .getByLabel('Buscar ocorrência', { exact: true })
         .fill('nenhuma ocorrência deste texto');
       await p.getByText('Nenhuma ocorrência encontrada.', { exact: true }).waitFor();
       await p.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
-      await p.waitForFunction(() => document.querySelectorAll('.doe-alert-card').length === 20);
+      await p.waitForFunction(() => document.querySelectorAll('.doe-inbox-row').length === 20);
       for (const width of [390, 1440]) {
         await p.setViewportSize({ width, height: 900 });
         assert.equal(
@@ -188,8 +216,8 @@ try {
       await enter(p, label);
       await open(p);
       await p.getByLabel('Buscar ocorrência', { exact: true }).fill(sample.ocorrencia.pessoa);
-      await p.waitForFunction(() => document.querySelectorAll('.doe-alert-card').length === 1);
-      await p.getByRole('button', { name: 'Ver ocorrência', exact: true }).click();
+      await p.waitForFunction(() => document.querySelectorAll('.doe-inbox-row').length === 1);
+      await p.getByRole('button', { name: /^Ver ocorrência:/ }).click();
       await p
         .getByRole('dialog', { name: 'Ocorrência DOE', exact: true })
         .locator('blockquote')
@@ -200,6 +228,12 @@ try {
     await adminModal.getByRole('button', { name: 'Marcar como lido', exact: true }).click();
     await adminModal.getByRole('button', { name: 'Marcar como não lido', exact: true }).waitFor();
     await staffModal.getByRole('button', { name: 'Marcar como lido', exact: true }).waitFor();
+    await adminModal.locator('.doe-team-reads summary').click();
+    await adminModal
+      .locator('.doe-team-reads li')
+      .filter({ hasText: 'Administração PRGD' })
+      .waitFor();
+
     assert.equal(
       await adminModal
         .getByRole('link', { name: 'Abrir PDF na página ' + sample.ocorrencia.pagina, exact: true })
@@ -207,11 +241,25 @@ try {
       sample.documento.fonte + '#page=' + sample.ocorrencia.pagina,
     );
     await adminModal.getByRole('button', { name: 'Fechar', exact: true }).click();
-    await adminPage.getByLabel('Leitura individual', { exact: true }).selectOption('lidos');
-    await adminPage.waitForFunction(
-      () => document.querySelectorAll('.doe-alert-card').length === 1,
+    await adminPage.waitForFunction(() =>
+      Boolean(
+        document
+          .querySelector('.doe-inbox-row .doe-inbox-readers')
+          ?.textContent?.includes('Administração PRGD'),
+      ),
     );
-    await adminPage.getByRole('button', { name: 'Ver ocorrência', exact: true }).click();
+    assert.equal(await adminPage.locator('.doe-unread-tag').count(), 0);
+    await adminPage.screenshot({ path: output + '/inbox-lido.png', fullPage: true });
+    await staffModal.getByRole('button', { name: 'Atualizar ocorrência', exact: true }).click();
+    await staffModal.getByRole('button', { name: 'Marcar como lido', exact: true }).waitFor();
+    await staffModal.locator('.doe-team-reads summary').click();
+    await staffModal
+      .locator('.doe-team-reads li')
+      .filter({ hasText: 'Administração PRGD' })
+      .waitFor();
+    await adminPage.getByLabel('Leitura individual', { exact: true }).selectOption('lidos');
+    await adminPage.waitForFunction(() => document.querySelectorAll('.doe-inbox-row').length === 1);
+    await adminPage.getByRole('button', { name: /^Ver ocorrência:/ }).click();
     await adminModal.getByRole('button', { name: 'Validar ocorrência', exact: true }).click();
     let confirm = adminPage.getByRole('alertdialog', { name: 'Validar ocorrência?', exact: true });
     assert.equal(
@@ -295,10 +343,8 @@ try {
     await staffModal.getByRole('button', { name: 'Fechar', exact: true }).click();
     await staffPage.getByText('Nenhuma ocorrência encontrada.', { exact: true }).waitFor();
     await staffPage.getByRole('button', { name: /^Descartados \(/ }).click();
-    await staffPage.waitForFunction(
-      () => document.querySelectorAll('.doe-alert-card').length === 1,
-    );
-    await staffPage.getByRole('button', { name: 'Ver ocorrência', exact: true }).click();
+    await staffPage.waitForFunction(() => document.querySelectorAll('.doe-inbox-row').length === 1);
+    await staffPage.getByRole('button', { name: /^Ver ocorrência:/ }).click();
     await staffModal.getByRole('button', { name: 'Reabrir ocorrência', exact: true }).waitFor();
     await staffModal.locator('.doe-decision').nth(2).waitFor();
     assert.ok((await staffModal.innerText()).includes('Justificativa fictícia de descarte.'));
@@ -334,9 +380,7 @@ try {
     await staffPage.getByLabel('Leitura individual', { exact: true }).selectOption('lidos');
     await staffPage.getByText('Nenhuma ocorrência encontrada.', { exact: true }).waitFor();
     await staffPage.getByLabel('Leitura individual', { exact: true }).selectOption('nao_lidos');
-    await staffPage.waitForFunction(
-      () => document.querySelectorAll('.doe-alert-card').length === 1,
-    );
+    await staffPage.waitForFunction(() => document.querySelectorAll('.doe-inbox-row').length === 1);
     await staffPage.getByLabel('Data utilizada', { exact: true }).selectOption('conferencia');
     await staffPage.getByLabel('Conferência de', { exact: true }).fill('2001-01-01');
     await staffPage.getByLabel('Conferência até', { exact: true }).fill('2001-01-01');
@@ -344,7 +388,7 @@ try {
     await staffPage.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
     await staffPage.getByRole('button', { name: /^Todos \(/ }).click();
     await staffPage.waitForFunction(
-      () => document.querySelectorAll('.doe-alert-card').length === 20,
+      () => document.querySelectorAll('.doe-inbox-row').length === 20,
     );
     await staffPage.getByLabel('Data utilizada', { exact: true }).selectOption('recebimento');
     assert.equal(await staffPage.getByLabel('Recebimento de', { exact: true }).count(), 1);

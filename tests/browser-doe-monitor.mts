@@ -219,12 +219,12 @@ try {
       .getByRole('button', { name: 'Consultar ocorrências recebidas', exact: true })
       .click();
     await p.getByRole('heading', { name: 'Alertas DOE', exact: true }).waitFor();
-    await p.waitForFunction(() => document.querySelectorAll('.doe-alert-card').length === 1);
+    await p.waitForFunction(() => document.querySelectorAll('.doe-inbox-row').length === 1);
     assert.equal(
       await p.getByRole('button', { name: /^Todos \(/ }).getAttribute('aria-pressed'),
       'true',
     );
-    assert.ok((await p.locator('.doe-alert-card').innerText()).includes('Validado'));
+    assert.ok((await p.locator('.doe-inbox-row').innerText()).includes('Validado'));
     await open(p);
     await p.getByLabel('Resultados do acompanhamento').selectOption('sem');
     await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 1);

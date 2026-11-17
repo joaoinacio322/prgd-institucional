@@ -128,6 +128,7 @@ void test('DOE-2: leitura individual e decisões compartilhadas preservam o rece
           assert.equal(d.status, 'pendente');
           assert.equal(d.version, 0);
           assert.equal(d.read_at, null);
+          assert.deepEqual(d.readership, { count: 0, last_name: null });
           assert.deepEqual(d.payload, a.data);
         }
         assert.equal(
@@ -151,11 +152,46 @@ void test('DOE-2: leitura individual e decisões compartilhadas preservam o rece
         assert.equal((await detail(staff, a.id)).json().read_at, null);
         assert.equal((await read(admin, a.id, true)).statusCode, 200);
         assert.equal((await detail(admin, a.id)).json().read_at, first);
+        for (const actor of [admin, staff]) {
+          assert.deepEqual((await detail(actor, a.id)).json().readership, {
+            count: 1,
+            last_name: 'Administração PRGD',
+          });
+          assert.deepEqual(
+            (await list(actor)).json().items.find((row: { id: string }) => row.id === a.id)
+              .readership,
+            {
+              count: 1,
+              last_name: 'Administração PRGD',
+            },
+          );
+        }
+
         assert.equal((await list(admin, '&leitura=lidos')).json().items.length, 1);
         assert.equal((await list(staff, '&leitura=lidos')).json().items.length, 0);
         assert.equal((await list(admin, '&leitura=nao_lidos')).json().items.length, 2);
         await read(staff, a.id, true);
+        const readersUrl = `/api/alertas-doe/${a.id}/leituras`;
+        const readers = (await get(admin, readersUrl + '?limit=1')).json();
+        assert.equal(readers.items.length, 1);
+        assert.equal(readers.items[0].name, 'Marina — equipe GRGD');
+        assert.ok(readers.items[0].read_at);
+        assert.deepEqual(Object.keys(readers.items[0]).sort(), ['name', 'read_at']);
+        assert.equal(readers.nextOffset, 1);
+        const second = (await get(staff, readersUrl + '?limit=1&offset=1')).json();
+        assert.equal(second.items[0].name, 'Administração PRGD');
+        assert.equal(second.nextOffset, null);
+        assert.equal((await detail(admin, a.id)).json().readership.count, 2);
+        assert.equal((await get(admin, readersUrl + '?limit=0')).statusCode, 400);
         await read(admin, a.id, false);
+        assert.deepEqual(
+          (await get(admin, readersUrl)).json().items.map((r: { name: string }) => r.name),
+          ['Marina — equipe GRGD'],
+        );
+        assert.deepEqual((await detail(admin, a.id)).json().readership, {
+          count: 1,
+          last_name: 'Marina — equipe GRGD',
+        });
         assert.equal((await detail(admin, a.id)).json().read_at, null);
         assert.ok((await detail(staff, a.id)).json().read_at);
         assert.equal((await detail(staff, a.id)).json().status, 'pendente');
@@ -434,6 +470,7 @@ void test('DOE-2: leitura individual e decisões compartilhadas preservam o rece
       async () => {
         for (const actor of [manager, sector, common]) {
           assert.equal((await detail(actor, a.id)).statusCode, 403);
+          assert.equal((await get(actor, `/api/alertas-doe/${a.id}/leituras`)).statusCode, 403);
           assert.equal((await get(actor, `/api/alertas-doe/${a.id}/decisoes`)).statusCode, 403);
           assert.equal((await read(actor, a.id, true)).statusCode, 403);
           assert.equal((await decide(actor, a.id)).statusCode, 403);
@@ -454,6 +491,14 @@ void test('DOE-2: leitura individual e decisões compartilhadas preservam o rece
             assert.ok([401, 403].includes(r.statusCode), r.body);
           }
         }
+        for (const h of [{}, { authorization: 'Bearer ' + token }]) {
+          const r = await app.inject({ url: `/api/alertas-doe/${a.id}/leituras`, headers: h });
+          assert.equal(r.statusCode, 401);
+        }
+        assert.equal(
+          (await get(admin, `/api/alertas-doe/${randomUUID()}/leituras`)).statusCode,
+          404,
+        );
         assert.equal((await read(admin, randomUUID(), true)).statusCode, 404);
         assert.equal((await decide(admin, randomUUID())).statusCode, 404);
         assert.equal(
