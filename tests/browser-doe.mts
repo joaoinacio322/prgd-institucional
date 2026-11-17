@@ -193,6 +193,18 @@ try {
           fullPage: true,
         });
       }
+      await p.getByRole('button', { name: 'Alternar tema', exact: true }).click();
+      await p.waitForFunction(
+        () =>
+          document.documentElement.dataset.theme === 'dark' &&
+          getComputedStyle(document.querySelector('.doe-inbox-row.is-unread')!).backgroundColor ===
+            'rgb(21, 43, 67)',
+      );
+      await p.screenshot({
+        path: output + '/' + (label.startsWith('Marina') ? 'grgd' : 'admin') + '-noturno.png',
+        fullPage: true,
+      });
+      await p.getByRole('button', { name: 'Alternar tema', exact: true }).click();
       assert.ok(!(await p.locator('body').innerText()).includes(token));
       assert.ok(!(await (await p.request.get(base + '/api/session')).text()).includes(token));
     } catch (error) {

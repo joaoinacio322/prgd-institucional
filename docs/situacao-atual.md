@@ -4,7 +4,7 @@ Referência da revisão: 17/11/2026 (America/Sao_Paulo). Este resumo indica o es
 
 ## Lote ativo — DOE-4: caixa de entrada de alertas
 
-Autorizado por João em 17/11/2026, a partir da main `9bf6e06` (PRs #54/#55 integrados). Branch `feat/doe-caixa-entrada`, **Em execução**. Lista compacta, indicação azul de não lido individual, identificação de leitores e detalhe completo por clique. Preservar filtros, evidência, decisões e permissões; nenhuma mudança no monitor ou infraestrutura. Escopo e exceção de sequência registrados no acompanhamento; verificações e aceite pendentes.
+Autorizado por João em 17/11/2026, a partir da main `9bf6e06` (PRs #54/#55 integrados). Branch `feat/doe-caixa-entrada`, [PR #56](https://github.com/joaoinacio322/prgd-institucional/pull/56), **Em revisão**. Lista compacta, indicação azul de não lido individual, identificação de leitores e detalhe completo por clique. Preservar filtros, evidência, decisões e permissões; nenhuma mudança no monitor ou infraestrutura. Escopo e exceção de sequência registrados no acompanhamento. Build/tipos, 331 testes PostgreSQL nativos, 12 focados WASM e regressão completa de navegador aprovados localmente, incluindo desktop/celular, teclado, nomes de leitores e tema escuro. CI final e aceite visual pendentes; [roteiro local](alertas-doe-caixa-entrada.md).
 
 ## E-DOE: entrega separada Web/API
 
