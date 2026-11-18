@@ -77,3 +77,14 @@ João pediu retirar os atalhos gerais entre Alertas DOE e Acompanhamento porque 
 Correção preparada para a homologação existente conforme a autorização de atualização deste lote. Merge na branch exclusiva, inicializador preservado, build/tipos da árvore exclusiva aprovados; sem novas migrações, configurações, seed ou recursos. Publicação e saúde serão registradas após conferir o novo deploy.
 
 Resultado do ajuste: commit exclusivo implantado `a3cce3bc4065c4486038d49c0d55bbd482932c51`, deploy `dep-dbt5hm8ae00c739nvc10` **live** em 15/11/2026 às 22:14:57 (America/Sao_Paulo). Instância nova `srv-dbfn4d3rjlhs73eonm1g-9jv2m` confirmou migrações/permissões e serviu `/api/health` e `/` com HTTP 200, correlacionados por reqId. Consulta de erros dessa instância sem ocorrências na janela conferida. Sem alteração de configuração ou recursos; inicializador inalterado. CI do código de origem `4a5b5f6` aprovado nos três jobs em [43784894593](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43784894593). Este registro posterior é só documental e não exige outro deploy; a aplicação no ar permanece `a3cce3b`.
+
+
+## Caixa de entrada DOE — atualização autorizada em 18/11/2026
+
+João aprovou visualmente o PR #56 no teste local da versão `ec638cd` e depois pediu prosseguir com sua integração e atualizar o Render. Fonte preparada: `94cc983b5cb9656616b56941d3c147d13058b7f1`, incluindo o registro dessa autorização; código funcional `efaf1cc`, já aprovado nos testes e no navegador. [CI do aceite](https://github.com/joaoinacio322/prgd-institucional/actions/runs/44314768776) aprovado; [checks finais do registro](https://github.com/joaoinacio322/prgd-institucional/actions/runs/44341096646) devem passar antes da publicação.
+
+Inclui lista compacta, destaque azul individual para não lidos e consulta paginada de leitores Admin/GRGD, com detalhe completo. Não cria migração, variável ou dependência nova. O merge na branch exclusiva mantém o inicializador sem alterações e somente este documento e `scripts/render-start.ts` diferem da versão integrada. Build/tipos da árvore exclusiva são conferidos antes do push e do deploy.
+
+O destino continua sendo o serviço existente `prgd-homologacao`, workspace confirmado My Workspace, branch `render/homologacao`, deploy automático desligado. Preservar banco, login Google, configurações e recursos existentes; sem seed/recriação ou transferência de configurações locais. Nenhuma atualização de GitLab, monitor, VMs, Nomad, Nginx ou portas institucionais.
+
+As referências atuais de deploys/health-checks do Render ficaram indisponíveis nesta sessão: Markdown e HTML bloquearam com 403 no túnel. A operação usa as capacidades existentes da API conectada, sem alterar opções da plataforma. Commit de aplicação, ID/estado final do deploy e saúde efetiva serão registrados após a verificação; não tratar o disparo como conclusão.
