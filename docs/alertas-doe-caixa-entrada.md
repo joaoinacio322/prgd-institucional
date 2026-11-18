@@ -27,4 +27,4 @@ Com a branch deste PR, Node.js 24, PostgreSQL local e configuração de desenvol
 5. Usar busca, tipo, período de publicação/recebimento/conferência, leitura, situação e Carregar mais. Conferir lista vazia, largura de celular e nomes/órgãos extensos.
 6. Reenviar a amostra: não cria outra ocorrência nem altera evidência, leituras ou decisões. Encerrar os serviços locais após o teste.
 
-Aceite visual de João/GRGD pendente. Não houve atualização de Render, GitLab, infraestrutura ou monitor neste lote.
+Conferência visual breve aprovada por João em 18/11/2026, na versão `ec638cd09a1592d354aee8236fb940380aac5639`, após build e abertura local via VS Code. Resposta: “tudo certo. perfeito”. Os cenários detalhados acima continuam como roteiro; essa resposta não comprova sua execução integral pela GRGD. Integração na main e atualizações de Render/GitLab aguardam etapa própria; sem alteração de infraestrutura ou monitor.
