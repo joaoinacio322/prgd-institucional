@@ -47,3 +47,6 @@ CI aprovado no código e no registro documental `541d7c7`: [execução 437723103
 ## Atualização de homologação posteriormente autorizada
 
 Em 15/11/2026 João autorizou publicar o PR e atualizar o Render. PR retirado do rascunho, ainda sem merge. Homologação atualizada em https://prgd-homologacao.onrender.com : deploy `dep-dbt3rcdckfvc73cmjvh0` live, commit exclusivo `01cb061`, fonte do PR `a7d8969` com CI aprovado. Build/tipos da árvore exclusiva, aplicação de migrações/permissões e HTTP 200 para saúde/página inicial conferidos; sem seed ou mudança de configuração. O bloqueio de rede da sessão impede conferir diretamente o login e o menu hospedado; essa conferência permanece com o usuário. Detalhes no acompanhamento. Nenhum arquivo exclusivo de hospedagem foi incluído neste PR ou enviado à main/GitLab.
+
+
+Ajuste posterior solicitado por João: retirados os botões genéricos de alternância dos cabeçalhos, mantendo os botões de atualização e a consulta contextual por documento. Origem `4a5b5f6`, build e navegador DOE/monitor aprovados; [CI 43784894593](https://github.com/joaoinacio322/prgd-institucional/actions/runs/43784894593) verde nos três jobs. Correção publicada na homologação: `a3cce3b`, deploy `dep-dbt5hm8ae00c739nvc10` live, saúde HTTP 200 confirmada em logs. Usar o menu superior para trocar entre Alertas DOE e Acompanhamento.

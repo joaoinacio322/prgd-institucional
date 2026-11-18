@@ -1,6 +1,7 @@
 import DoeReviewControls, { doeStatusLabel, type DoeReview } from './DoeReviewControls';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { ChevronRight, Mail, MailOpen } from 'lucide-react';
 import { Empty, ErrorNotice, Modal, formatDate } from '../components/Interface';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { usePagedSearch } from '../components/usePagedSearch';
@@ -20,7 +21,9 @@ const types = [
   'outro ato',
 ];
 type Document = { sha256: string; fonte: string | null; dataPublicacao: string | null };
+type Readership = { count: number; last_name: string | null };
 type Summary = DoeReview & {
+  readership: Readership;
   id: string;
   external_id: string;
   received_at: string;
@@ -33,6 +36,7 @@ type Summary = DoeReview & {
   total_pendencias: number;
 };
 type Detail = DoeReview & {
+  readership: Readership;
   id: string;
   external_id: string;
   received_at: string;
@@ -153,9 +157,9 @@ export default function DoeAlerts({
           </button>
         </p>
       )}
-      <p className="notice">
-        Leitura é individual; situação e decisões são compartilhadas pela equipe. O recebimento e a
-        leitura não validam o acontecimento nem alteram cadastros.
+      <p className="doe-inbox-hint">
+        Abra um alerta para conferir a publicação. A marcação de leitura é individual e não valida a
+        ocorrência.
       </p>
       <div className="doe-status-filters" role="group" aria-label="Situação das ocorrências">
         {Object.entries({
@@ -259,43 +263,57 @@ export default function DoeAlerts({
         </button>
       </PageFilters>
       <ErrorNotice message={history.error} />
-      <section className="doe-alert-list" aria-label="Histórico de alertas DOE">
+      <section
+        className="doe-inbox"
+        aria-label="Histórico de alertas DOE"
+        aria-busy={history.loading}
+      >
+        <div className="doe-inbox-heading">
+          <span>Ocorrências</span>
+          <span>Data do DOE</span>
+        </div>
         {history.items.map((item) => (
-          <article key={item.id} className="panel doe-alert-card">
-            <span className="badge gray">{doeStatusLabel[item.status]}</span>{' '}
-            <span className="badge gray">
-              {item.read_at ? 'Lido por você' : 'Não lido por você'}
+          <button
+            key={item.id}
+            className={`doe-inbox-row${item.read_at ? '' : ' is-unread'}`}
+            aria-label={`Ver ocorrência: ${item.pessoa}, ${item.tipo}, ${item.orgao ?? 'órgão não informado'}, DOE ${publication(item.documento.dataPublicacao)}, ${doeStatusLabel[item.status]}, ${item.read_at ? 'lido por você' : 'não lido por você'}${item.readership.count ? `, lido por ${item.readership.last_name}${item.readership.count > 1 ? ` e mais ${item.readership.count - 1}` : ''}` : ''}`}
+            onClick={() => setSelected(item.id)}
+          >
+            <span className="doe-inbox-icon" aria-hidden="true">
+              {item.read_at ? <MailOpen size={19} /> : <Mail size={19} />}
             </span>
-            <h2>{item.pessoa}</h2>
-            <p>
-              {item.tipo} · {item.tema}
-            </p>
-            <dl>
-              <dt>Órgão informado</dt>
-              <dd>{item.orgao ?? 'Não informado'}</dd>
-              <dt>Publicação</dt>
-              <dd>
-                {publication(item.documento.dataPublicacao)} · página {item.pagina}
-              </dd>
-              <dt>Recebimento</dt>
-              <dd>{formatDate(item.received_at)}</dd>
-              {item.reviewed_at && (
-                <>
-                  <dt>Última decisão</dt>
-                  <dd>
-                    {item.reviewer_name} · {formatDate(item.reviewed_at)}
-                  </dd>
-                  <dt>Observação ou justificativa</dt>
-                  <dd>{item.observation || 'Sem observação.'}</dd>
-                </>
+            <span className="doe-inbox-content">
+              <span className="doe-inbox-subject">
+                <strong className="doe-inbox-person">{item.pessoa}</strong>
+                {!item.read_at && (
+                  <span className="doe-unread-tag">
+                    <span />
+                    Não lido
+                  </span>
+                )}
+                {(situacao === 'todos' || item.status !== 'pendente') && (
+                  <span className="badge gray">{doeStatusLabel[item.status]}</span>
+                )}
+              </span>
+              <span className="doe-inbox-description">
+                <span className="doe-inbox-type">{item.tipo}</span>
+                {item.orgao && <span className="doe-inbox-organization">{item.orgao}</span>}
+              </span>
+              {item.readership.count > 0 && (
+                <span className="doe-inbox-readers">
+                  Lido por {item.readership.last_name}
+                  {item.readership.count > 1 && ` e mais ${item.readership.count - 1}`}
+                </span>
               )}
-              <dt>Pendências informadas</dt>
-              <dd>{item.total_pendencias}</dd>
-            </dl>
-            <button className="secondary" onClick={() => setSelected(item.id)}>
-              Ver ocorrência
-            </button>
-          </article>
+            </span>
+            <span
+              className="doe-inbox-date"
+              aria-label={`Data do DOE: ${publication(item.documento.dataPublicacao)}`}
+            >
+              {publication(item.documento.dataPublicacao)}
+            </span>
+            <ChevronRight className="doe-inbox-chevron" size={18} aria-hidden="true" />
+          </button>
         ))}
         {history.loading && <p role="status">Carregando alertas DOE…</p>}
         {!history.loading && !history.error && !history.items.length && (
@@ -317,15 +335,15 @@ export default function DoeAlerts({
                 Evidência original do monitor, preservada. A conferência humana é registrada
                 separadamente e não aplica atos em cadastros.
               </p>
-              <h3>{o.pessoa}</h3>
-              <p>
-                <strong>{o.tipo}</strong> · {o.funcao ?? 'Função não informada'} ·{' '}
-                {o.orgao ?? 'Órgão não informado'}
-              </p>
-              <dl>
+              <div className="doe-detail-heading">
+                <span className="badge gray">{doeStatusLabel[detail.status]}</span>
+                <h3>{o.pessoa}</h3>
+                <p>
+                  {o.tipo} · {o.orgao ?? 'Órgão não informado'}
+                </p>
+              </div>
+              <dl className="doe-detail-facts">
                 {Object.entries({
-                  'Nome no DOE': o.pessoa,
-                  'Tipo informado': o.tipo,
                   Tema: o.tema,
                   Função: o.funcao,
                   Órgão: o.orgao,
@@ -338,59 +356,63 @@ export default function DoeAlerts({
                     <dd>{value ?? 'Não informado'}</dd>
                   </div>
                 ))}
-                <dt>Publicação</dt>
-                <dd>{publication(d.dataPublicacao)}</dd>
-                <dt>Página</dt>
-                <dd>{o.pagina}</dd>
-                <dt>Origem do texto</dt>
-                <dd>{o.origemTexto}</dd>
-                <dt>Recebimento</dt>
-                <dd>{formatDate(detail.received_at)}</dd>
-                <dt>Fonte</dt>
-                <dd>
-                  {sourceUrl(d.fonte) ? (
-                    <a
-                      className="text-button"
-                      href={sourceUrl(d.fonte)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      referrerPolicy="no-referrer"
-                    >
-                      Abrir publicação
-                    </a>
-                  ) : (
-                    'Não informada'
-                  )}
-                </dd>
+                <div>
+                  <dt>Publicação</dt>
+                  <dd>{publication(d.dataPublicacao)}</dd>
+                </div>
+                <div>
+                  <dt>Página</dt>
+                  <dd>{o.pagina}</dd>
+                </div>
+                <div>
+                  <dt>Origem do texto</dt>
+                  <dd>{o.origemTexto}</dd>
+                </div>
+                <div>
+                  <dt>Recebimento</dt>
+                  <dd>{formatDate(detail.received_at)}</dd>
+                </div>
+                <div>
+                  <dt>Fonte</dt>
+                  <dd>
+                    {sourceUrl(d.fonte) ? (
+                      <a
+                        className="text-button"
+                        href={sourceUrl(d.fonte)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        referrerPolicy="no-referrer"
+                      >
+                        Abrir publicação
+                      </a>
+                    ) : (
+                      'Não informada'
+                    )}
+                  </dd>
+                </div>
                 {sourceUrl(d.fonte) &&
                   new URL(sourceUrl(d.fonte)!).pathname.toLowerCase().endsWith('.pdf') && (
                     <>
-                      <dt>Página no PDF</dt>
-                      <dd>
-                        <a
-                          className="text-button"
-                          href={(() => {
-                            const url = new URL(sourceUrl(d.fonte)!);
-                            url.hash = 'page=' + o.pagina;
-                            return url.href;
-                          })()}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          referrerPolicy="no-referrer"
-                        >
-                          Abrir PDF na página {o.pagina}
-                        </a>
-                      </dd>
+                      <div>
+                        <dt>Página no PDF</dt>
+                        <dd>
+                          <a
+                            className="text-button"
+                            href={(() => {
+                              const url = new URL(sourceUrl(d.fonte)!);
+                              url.hash = 'page=' + o.pagina;
+                              return url.href;
+                            })()}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            referrerPolicy="no-referrer"
+                          >
+                            Abrir PDF na página {o.pagina}
+                          </a>
+                        </dd>
+                      </div>
                     </>
                   )}
-                <dt>Hash SHA-256 do documento</dt>
-                <dd>
-                  <code>{d.sha256}</code>
-                </dd>
-                <dt>Identificador da ocorrência</dt>
-                <dd>
-                  <code>{detail.external_id}</code>
-                </dd>
               </dl>
               <h3>Trecho literal</h3>
               <blockquote>{o.trecho}</blockquote>
@@ -407,11 +429,55 @@ export default function DoeAlerts({
                   mostrada separadamente.
                 </p>
               )}
+              <DoeReaders key={detail.id} id={detail.id} revision={revision} />
+              <details className="doe-support-info">
+                <summary>Informações para o suporte</summary>
+                <dl>
+                  <dt>Hash SHA-256 do documento</dt>
+                  <dd>
+                    <code>{d.sha256}</code>
+                  </dd>
+                  <dt>Identificador da ocorrência</dt>
+                  <dd>
+                    <code>{detail.external_id}</code>
+                  </dd>
+                </dl>
+              </details>
               <DoeReviewControls id={detail.id} review={detail} onRefresh={refreshDetail} />
             </div>
           )}
         </Modal>
       )}
     </>
+  );
+}
+
+function DoeReaders({ id, revision }: { id: string; revision: number }) {
+  const readers = usePagedSearch<{ name: string; read_at: string }>(
+    `/api/alertas-doe/${id}/leituras`,
+    revision,
+  );
+  return (
+    <details className="doe-team-reads">
+      <summary>Quem leu este alerta</summary>
+      <p>A marcação de cada pessoa é independente. Ler não significa validar.</p>
+      <ErrorNotice message={readers.error} />
+      <ul>
+        {readers.items.map((reader, index) => (
+          <li key={index}>
+            {reader.name} · {formatDate(reader.read_at)}
+          </li>
+        ))}
+      </ul>
+      {readers.loading && <p role="status">Carregando leituras…</p>}
+      {!readers.loading && !readers.error && !readers.items.length && (
+        <p>Ninguém marcou este alerta como lido.</p>
+      )}
+      {readers.nextOffset !== null && (
+        <button className="secondary" disabled={readers.loading} onClick={readers.loadMore}>
+          Mostrar mais leituras
+        </button>
+      )}
+    </details>
   );
 }
