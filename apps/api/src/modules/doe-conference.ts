@@ -48,6 +48,12 @@ const columns = `o.id,o.external_id,o.received_at,o.payload_json,
  r.read_at,d.author_id AS reviewer_id,d.author_name AS reviewer_name,
  d.decided_at AS reviewed_at,d.observation`;
 
+// Somente nomes e contagem; a relação de marcações atuais é paginada no detalhe.
+const readership = (alias: 'o' | 't') => `(SELECT jsonb_build_object(
+ 'count',count(*),'last_name',(array_agg(p.full_name ORDER BY reads.read_at DESC,reads.person_id))[1])
+ FROM doe_occurrence_reads reads JOIN people p ON p.id=reads.person_id
+ WHERE reads.occurrence_id=${alias}.id)`;
+
 export async function doeConferenceRoutes(app: FastifyInstance, db: Pool) {
   app.get('/api/alertas-doe', async (req) => {
     const ctx = await staffContext(db, req);
@@ -72,9 +78,9 @@ export async function doeConferenceRoutes(app: FastifyInstance, db: Pool) {
       SELECT * FROM base WHERE $9='todos' OR ($9='lidos' AND read_at IS NOT NULL)
         OR ($9='nao_lidos' AND read_at IS NULL)
     ) SELECT
-      (SELECT jsonb_agg(t ORDER BY t.publication_date DESC NULLS LAST,t.received_at DESC,t.id DESC)
-       FROM (SELECT * FROM readable WHERE $8='todos' OR status=$8
-         ORDER BY publication_date DESC NULLS LAST,received_at DESC,id DESC LIMIT $10 OFFSET $11) t) AS rows,
+      (SELECT jsonb_agg(listed ORDER BY listed.publication_date DESC NULLS LAST,listed.received_at DESC,listed.id DESC)
+       FROM (SELECT t.*,${readership('t')} AS readership FROM (SELECT * FROM readable WHERE $8='todos' OR status=$8
+         ORDER BY publication_date DESC NULLS LAST,received_at DESC,id DESC LIMIT $10 OFFSET $11) t) listed) AS rows,
       (SELECT jsonb_build_object('pendente',count(*) FILTER(WHERE status='pendente'),
         'validado',count(*) FILTER(WHERE status='validado'),
         'descartado',count(*) FILTER(WHERE status='descartado'),'todos',count(*)) FROM readable) AS counts,
@@ -119,11 +125,34 @@ export async function doeConferenceRoutes(app: FastifyInstance, db: Pool) {
   app.get('/api/alertas-doe/:id', async (req) => {
     const ctx = await staffContext(db, req),
       id = occurrenceId(req.params);
-    const row = (await db.query(`SELECT ${columns} ${joins} WHERE o.id=$2`, [ctx.personId, id]))
-      .rows[0];
+    const row = (
+      await db.query(`SELECT ${columns},${readership('o')} AS readership ${joins} WHERE o.id=$2`, [
+        ctx.personId,
+        id,
+      ])
+    ).rows[0];
     ensure(row, 404, 'Alerta DOE não encontrado.');
     const { payload_json, publication_date: _date, ...review } = row;
     return { ...review, payload: JSON.parse(payload_json) };
+  });
+  app.get('/api/alertas-doe/:id/leituras', async (req) => {
+    await staffContext(db, req);
+    const id = occurrenceId(req.params),
+      f = pagination.pick({ limit: true, offset: true }).parse(req.query);
+    ensure(
+      (await db.query('SELECT id FROM doe_occurrences WHERE id=$1', [id])).rows[0],
+      404,
+      'Alerta DOE não encontrado.',
+    );
+    const rows = (
+      await db.query(
+        `SELECT p.full_name AS name,r.read_at FROM doe_occurrence_reads r
+       JOIN people p ON p.id=r.person_id WHERE r.occurrence_id=$1
+       ORDER BY r.read_at DESC,r.person_id LIMIT $2 OFFSET $3`,
+        [id, f.limit + 1, f.offset],
+      )
+    ).rows;
+    return page(rows, f.limit, f.offset);
   });
   app.get('/api/alertas-doe/:id/decisoes', async (req) => {
     await staffContext(db, req);
