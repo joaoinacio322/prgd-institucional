@@ -29,6 +29,7 @@ const monitoring: NavigationItem[] = [
 ];
 const events: NavigationItem[] = [
   { id: 'eventos', name: 'Agenda de eventos', icon: CalendarDays },
+  { id: 'locais', name: 'Locais', icon: Building2, roles: ['admin', 'grgd'] },
   { id: 'inscricoes', name: 'Inscrições', icon: ClipboardList },
   { id: 'relatorios', name: 'Relatórios', icon: History },
 ];
@@ -148,7 +149,9 @@ export default function SidebarNavigation({
           <ChevronDown size={15} className="nav-chevron" aria-hidden="true" />
         </button>
         <div id={eventsId} className="nav-submenu" hidden={!eventsOpen}>
-          {events.map((item) => itemButton(item, true))}
+          {events
+            .filter((item) => !item.roles || item.roles.includes(role))
+            .map((item) => itemButton(item, true))}
         </div>
       </div>
       <div className="nav-group">

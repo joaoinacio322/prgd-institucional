@@ -1965,7 +1965,7 @@ try {
     await page.getByLabel('Situação de presença', { exact: true }).selectOption('present');
     await presenceRow.waitFor();
     const printPopup = page.waitForEvent('popup');
-    await page.getByRole('button', { name: 'Imprimir / Salvar PDF', exact: true }).click();
+    await page.getByRole('button', { name: 'Imprimir no navegador', exact: true }).click();
     const printablePage = await printPopup;
     await printablePage
       .getByRole('heading', { name: 'PRGD — Relatório de participação', exact: true })

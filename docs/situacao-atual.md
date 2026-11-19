@@ -1,8 +1,14 @@
 # Situação atual do PRGD
 
-Referência da revisão: 18/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
+Referência da revisão: 19/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
 
-## Lote ativo — DOE-4: caixa de entrada de alertas
+## Lote ativo — LOC-1: locais para eventos
+
+Autorizado em 19/11/2026, base main `41b248c`, branch `feat/locais-eventos`, **Em revisão / aguardando marca ATI e aceite funcional**. Catálogo de locais/ambientes, cadastro com quadradinhos de recursos, filtros, prévia de importação CSV e comparativos PDF/XLSX sem preços. Migração nova 024 e permissões limitadas; Admin/GRGD, auditoria transacional e proteção de edição concorrente. Recursos desconhecidos permanecem não informados. Renderer comum também usado no novo PDF direto de presenças, com escopos preservados. Build/tipos, 342 testes PostgreSQL nativos, 11 focados finais WASM e regressão completa de navegador aprovados localmente. CI/PR/SHA finais ficam no acompanhamento e no próprio PR. [Guia e roteiro fictício](locais-eventos.md).
+
+Referência: aba Espaços da planilha fornecida por João, somente leitura; 54 linhas compatíveis, 23 com informações a conferir, sem importação real nem contatos versionados. Marca GRGD do projeto; ATI oficial ainda pendente, com aviso explícito nos PDFs. Vínculo de eventos/reservas e validação humana em Excel/LibreOffice são etapas próprias. Nenhuma implantação autorizada neste lote; Render e GitLab permanecem nas versões anteriores.
+
+## DOE-4: caixa de entrada de alertas
 
 Autorizado por João em 17/11/2026, a partir da main `9bf6e06` (PRs #54/#55 integrados). Branch `feat/doe-caixa-entrada`, [PR #56](https://github.com/joaoinacio322/prgd-institucional/pull/56), **Em revisão**. Lista compacta, indicação azul de não lido individual, identificação de leitores e detalhe completo por clique. Preservar filtros, evidência, decisões e permissões; nenhuma mudança no monitor ou infraestrutura. Escopo e exceção de sequência registrados no acompanhamento. Build/tipos, 331 testes PostgreSQL nativos, 12 focados WASM e regressão completa de navegador aprovados localmente, incluindo desktop/celular, teclado, nomes de leitores e tema escuro. [CI inicial](https://github.com/joaoinacio322/prgd-institucional/actions/runs/44150754363) aprovado nos três jobs; código final de temas `efaf1cc`, execução/checks finais registrados no PR. João aprovou a conferência visual local em 18/11/2026, após build e abertura da tela no Windows/VS Code, na versão `ec638cd`; [CI dessa versão](https://github.com/joaoinacio322/prgd-institucional/actions/runs/44151541810) aprovado. João autorizou integrar o PR e atualizar a homologação Render em 18/11/2026; SHA/CI integrados e resultado do deploy ficam na descrição do PR após conferência. Entrega GitLab permanece etapa própria; [roteiro local](alertas-doe-caixa-entrada.md).
 

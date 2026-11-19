@@ -26,6 +26,8 @@ DOE-4 autorizado em 17/11/2026: reformular Alertas DOE como caixa de entrada com
 
 ## Resultado esperado em linguagem simples
 
+**LOC-1 autorizado em 19/11/2026:** João pediu implementar Eventos > Locais a partir da aba Espaços da planilha fornecida, com novos cadastros e quadradinhos de recursos. Catálogo Admin/GRGD, filtros, prévia/importação CSV e comparativos PDF/XLSX sem preços; modelo comum de PDF também aplicado ao relatório de presenças. Preservar dados anteriores e separar natureza/administração, capacidade/quantidades e recurso desconhecido/ausente. Vínculo de eventos, reservas e disponibilidade por data ficam para outro lote. Sem alterações de infraestrutura, monitor, Render ou entrega GitLab; marca ATI oficial e aceite funcional são dependências. [Escopo e roteiro](locais-eventos.md), resultados no acompanhamento. Esta autorização inicia LOC-1 após integração/aceite visual de DOE-4, mantendo a conferência detalhada GRGD e evidências institucionais anteriores como pendências próprias.
+
 A GRGD cria um evento, escolhe quem pode participar, revisa e publica. Para um evento de divulgação pública, cada evento tem um link próprio com página de informações. A pessoa abre o link, vê o evento e, para se inscrever, entra pelo login autorizado e completa seu cadastro. Gestores podem inscrever pessoas apenas no seu escopo; vagas e cotas não podem ser ultrapassadas. No evento, a presença é confirmada e a GRGD consulta ou exporta o resultado. Pessoas de outro órgão não veem dados reservados.
 
 Há **dois marcos diferentes**:

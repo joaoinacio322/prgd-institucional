@@ -6,10 +6,15 @@ import { ErrorNotice, Empty, Modal, formatDate } from '../components/Interface';
 import SearchSelect from '../components/SearchSelect';
 import { usePagedSearch } from '../components/usePagedSearch';
 export const actionLabels: Record<string, string> = {
+  'venue.created': 'Local para eventos cadastrado',
+  'venue.updated': 'Local para eventos atualizado',
+  'venue.imported': 'Planilha de locais importada',
+  'venue.exported': 'Comparativo de locais exportado',
   'attendance.configured': 'Código e período de presença configurados',
   'attendance.confirmed': 'Presença confirmada pelo participante',
   'attendance.finalized': 'Presença encerrada',
-  'attendance.printed': 'Relatório preparado para impressão/PDF',
+  'attendance.pdf_exported': 'PDF de participação exportado',
+  'attendance.printed': 'Relatório preparado para impressão',
   'attendance.exported': 'Relatório de presença exportado',
   'account.profile_changed': 'Perfil de acesso alterado',
   'access_change.submitted': 'Alteração de acesso solicitada',

@@ -1,3 +1,4 @@
+import { venueRoutes } from './modules/venues.js';
 import { doeMonitorPath } from './modules/doe-monitor-contract.js';
 import { doeMonitorRoutes } from './modules/doe-monitor.js';
 import { authenticateDoeService } from './auth/doe-service.js';
@@ -152,6 +153,7 @@ export async function buildApp(config: Config, db: Pool) {
   await sessionRoutes(app, db);
   await auditHistoryRoutes(app, db);
   await eventRoutes(app, db);
+  await venueRoutes(app, db);
   await eventDistributionRoutes(app, db);
   await eventEditorRoutes(app, db);
   await attendanceRoutes(app, db, config);

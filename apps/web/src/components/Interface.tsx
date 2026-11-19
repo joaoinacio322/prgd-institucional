@@ -74,6 +74,7 @@ export function Modal({
   dismissOnEscape = false,
   confirmOnDirty = true,
   role,
+  className = '',
 }: {
   title: string;
   children: ReactNode;
@@ -82,6 +83,7 @@ export function Modal({
   dismissOnEscape?: boolean;
   confirmOnDirty?: boolean;
   role?: 'dialog' | 'alertdialog';
+  className?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     previous = useRef<HTMLElement | null>(null);
@@ -103,7 +105,7 @@ export function Modal({
     <>
       <dialog
         ref={dialog}
-        className="modal"
+        className={'modal' + (className ? ' ' + className : '')}
         role={role}
         aria-label={title}
         onCancel={(event) => {

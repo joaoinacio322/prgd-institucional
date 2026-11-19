@@ -24,7 +24,7 @@
     "user:provision": "node --env-file-if-exists=.env --import tsx scripts/provision-user.ts",
     "test:wasm": "PRGD_WASM_TEST=1 node --import tsx --test --test-concurrency=1 tests/*.test.ts",
     "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"scripts/*.{ts,mjs}\" \"tests/*.{ts,mjs}\" \"*.json\"",
-    "test:browser": "node --import tsx tests/browser-accounts.mts && node --import tsx tests/browser-agenda.mts && node --import tsx tests/browser-doe.mts && node --import tsx tests/browser-doe-monitor.mts",
+    "test:browser": "node --import tsx tests/browser-accounts.mts && node --import tsx tests/browser-agenda.mts && node --import tsx tests/browser-doe.mts && node --import tsx tests/browser-doe-monitor.mts && node --import tsx tests/browser-venues.mts",
     "identity:prepare": "node --import tsx scripts/identity/prepare.ts",
     "identity:start": "node --import tsx scripts/identity/pilot.ts start",
     "identity:stop": "node --import tsx scripts/identity/pilot.ts stop",
@@ -38,9 +38,11 @@
     "@fastify/helmet": "13.2.0",
     "@fastify/rate-limit": "11.2.1",
     "@fastify/static": "10.1.10",
+    "exceljs": "4.4.0",
     "fastify": "5.12.7",
     "lucide-react": "1.31.0",
     "openid-client": "6.8.8",
+    "pdfkit": "0.20.2",
     "pg": "8.23.1",
     "qrcode": "1.5.4",
     "react": "19.3.1",
@@ -50,14 +52,21 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.5.11",
     "@types/node": "^24.0.0",
+    "@types/pdfkit": "0.17.7",
     "@types/pg": "^8.15.0",
     "@types/qrcode": "1.5.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.2",
+    "pdfjs-dist": "6.5.438",
     "prettier": "3.6.2",
     "tsx": "^4.20.0",
     "typescript": "5.9.3",
     "vite": "8.3.5"
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "11.1.1"
+    }
   }
 }

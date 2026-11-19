@@ -93,6 +93,14 @@ O modo demonstrativo exige endereço local e é recusado em produção. O servid
 
 ## Comandos principais
 
+### Locais para eventos — lote em revisão
+
+**Eventos > Locais** permite a Admin/GRGD cadastrar ambientes, marcar recursos, informar quantidades e filtrar espaços. Importação CSV com prévia segue a aba Espaços da planilha de referência; nenhum dado real é incluído automaticamente. Há comparativos PDF/XLSX sem valores monetários. O relatório de presenças também ganha **Exportar PDF**, usando o mesmo renderer institucional.
+
+Requer migração **024** e permissões de `db/roles.sql`; não exige variável ou segredo novo. Preserve os dados existentes: não execute seed/recriação para atualizar. A marca oficial ATI está pendente; os PDFs identificam o modelo em conferência. [Funcionamento, limites e roteiro local](docs/locais-eventos.md).
+
+### Rotina do projeto
+
 | Comando                 | Resultado                                                              |
 | ----------------------- | ---------------------------------------------------------------------- |
 | `npm run dev`           | Inicia telas e API para desenvolvimento                                |
