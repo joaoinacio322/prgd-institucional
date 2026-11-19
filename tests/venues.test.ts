@@ -10,7 +10,7 @@ import { readConfig } from '../apps/api/src/config.js';
 import { migrate } from '../apps/api/src/db/migrate.js';
 import { ids, seedDevelopment } from '../apps/api/src/db/seed.js';
 import { createTestPools } from './pglite-pool.js';
-import { parseVenueCsv } from '../apps/api/src/modules/venue-import.js';
+import { parseVenueCsv, venueImportHeaders } from '../apps/api/src/modules/venue-import.js';
 
 void test('Locais: cadastro, conferência, importação e comparativos privados', async (t) => {
   const embedded = process.env.PRGD_WASM_TEST === '1' ? await createTestPools() : null;
@@ -425,10 +425,17 @@ void test('Locais: cadastro, conferência, importação e comparativos privados'
     await t.test(
       'limites de exportação e duplicidades divergentes exigem conferência',
       async () => {
-        // Caso independente da representação de milhares: mesma identidade, capacidade diferente.
-        const onlyFirst = csv.slice(0, csv.indexOf('\r\n', csv.indexOf('\r\n') + 2) + 2);
+        // Mesma identidade, capacidade diferente; independente da quebra de linha da fixture.
+        const columns = Array<string>(23).fill('');
+        columns[0] = prefix + ' DUPLICADO';
+        columns[1] = 'Sala fictícia';
+        columns[3] = '300';
         const conflict = parseVenueCsv(
-          onlyFirst + onlyFirst.slice(onlyFirst.indexOf('\r\n') + 2).replace('300', '301'),
+          [
+            venueImportHeaders.join(','),
+            columns.join(','),
+            columns.map((v, i) => (i === 3 ? '301' : v)).join(','),
+          ].join('\n'),
         );
         assert.ok(conflict.rows.some((r) => r.issues.some((i) => i.includes('dados diferentes'))));
         const idsBulk = Array.from({ length: 501 }, () => randomUUID());
