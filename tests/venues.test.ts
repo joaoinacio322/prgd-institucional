@@ -243,12 +243,46 @@ void test('Locais: cadastro, CEP e comparativos privados', async (t) => {
           0,
         );
         assert.equal(
-          (await get(admin, '/api/locais?q=' + prefix + '%20ALFA&status=todos')).json().items
+          (await get(admin, '/api/locais?q=' + prefix + '%20ALFA&status=inativo')).json().items
             .length,
           1,
         );
       },
     );
+    await t.test('arquiva e restaura com versionamento, sem expor no catálogo normal', async () => {
+      const record = await create('ARQUIVO', { address_reference: 'Marco a preservar' });
+      const path = `/api/locais/${record.id}/arquivo`;
+      assert.equal(
+        (await post(manager, path, { version: record.version, archived: true })).statusCode,
+        403,
+      );
+      assert.equal(
+        (await post(staff, path, { version: record.version, archived: true })).statusCode,
+        200,
+      );
+      assert.equal(
+        (await post(staff, path, { version: record.version, archived: false })).statusCode,
+        409,
+      );
+      const query = '/api/locais?q=' + encodeURIComponent(record.name);
+      for (const status of ['ativo', 'todos', 'indisponivel'])
+        assert.deepEqual((await get(admin, query + '&status=' + status)).json().items, []);
+      const archived = (await get(admin, query + '&status=inativo')).json().items[0];
+      assert.equal(archived.id, record.id);
+      assert.equal(archived.address_reference, 'Marco a preservar');
+      const pdf = await post(admin, '/api/locais/exportar', {
+        format: 'pdf',
+        filters: { q: record.name, status: 'todos' },
+      });
+      assert.ok((await pdfText(pdf.rawPayload)).join(' ').includes('Nenhum espaço'));
+      assert.equal(
+        (await post(admin, path, { version: archived.version, archived: false })).statusCode,
+        200,
+      );
+      const restored = (await get(admin, query)).json().items[0];
+      assert.equal(restored.id, record.id);
+      assert.equal(restored.version, record.version + 2);
+    });
     await t.test(
       'consulta CEP com sessão autorizada, valida resposta e permite preenchimento manual',
       async (t) => {
@@ -320,9 +354,9 @@ void test('Locais: cadastro, CEP e comparativos privados', async (t) => {
         assert.equal(pdf.rawPayload.subarray(0, 5).toString(), '%PDF-');
         const pages = await pdfText(pdf.rawPayload),
           text = pages.join(' ');
-        assert.ok(pages.length > 1);
+        assert.ok(pages.length > 1 && pages.length <= 4, String(pages.length));
         assert.ok(text.includes(prefix + ' PÁGINA 22'));
-        assert.ok(text.includes('Não informado'));
+        assert.ok(text.includes('Quantidade não informada'));
         assert.ok(text.includes('<script>alert(1)</script>'));
         for (let n = 0; n < pages.length; n++) {
           assert.ok(pages[n].includes('Comparativo de locais para eventos'));
@@ -334,7 +368,7 @@ void test('Locais: cadastro, CEP e comparativos privados', async (t) => {
         await book.xlsx.load(xlsx.rawPayload as any);
         assert.deepEqual(
           book.worksheets.map((s) => s.name),
-          ['Comparativo', 'Recursos', 'Detalhes'],
+          ['Comparativo'],
         );
         const sheet = book.getWorksheet('Comparativo')!;
         assert.ok(sheet.rowCount > 26);
@@ -346,7 +380,7 @@ void test('Locais: cadastro, CEP e comparativos privados', async (t) => {
         const selected = await post(admin, '/api/locais/exportar', {
           format: 'pdf',
           ids: [first.id],
-          filters: { status: 'todos' },
+          filters: { status: 'inativo' },
         });
         const selectedText = (await pdfText(selected.rawPayload)).join(' ');
         assert.ok(selectedText.includes(prefix + ' ALFA'));

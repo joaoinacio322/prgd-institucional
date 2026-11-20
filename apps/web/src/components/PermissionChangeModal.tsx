@@ -53,8 +53,7 @@ export default function PermissionChangeModal({
     [proposal, setProposal] = useState<ProfileProposal>({ ...commonProfile }),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
-    [reauth, setReauth] = useState(false),
-    [revision, setRevision] = useState(0);
+    [reauth, setReauth] = useState(false);
   useEffect(() => {
     let active = true;
     setState(null);
@@ -69,7 +68,7 @@ export default function PermissionChangeModal({
     return () => {
       active = false;
     };
-  }, [personId, revision]);
+  }, [personId]);
   async function save(data: FormData) {
     if (!state || busy) return;
     setBusy(true);
@@ -128,16 +127,6 @@ export default function PermissionChangeModal({
         </>
       ) : (
         !error && <p role="status">Carregando permissões…</p>
-      )}
-      {error && (
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={() => setRevision((r) => r + 1)}
-        >
-          Recarregar permissões
-        </button>
       )}
     </ProtectedModal>
   );

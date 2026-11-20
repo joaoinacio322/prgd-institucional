@@ -262,7 +262,8 @@ try {
     );
     assert.equal(await adminPage.locator('.doe-unread-tag').count(), 0);
     await adminPage.screenshot({ path: output + '/inbox-lido.png', fullPage: true });
-    await staffModal.getByRole('button', { name: 'Atualizar ocorrência', exact: true }).click();
+    await staffModal.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await staffPage.getByRole('button', { name: /^Ver ocorrência:/ }).click();
     await staffModal.getByRole('button', { name: 'Marcar como lido', exact: true }).waitFor();
     await staffModal.locator('.doe-team-reads summary').click();
     await staffModal
@@ -331,7 +332,7 @@ try {
     await stale.getByRole('button', { name: 'Confirmar descarte', exact: true }).click();
     await stale.getByRole('alert').filter({ hasText: 'Outra pessoa alterou' }).waitFor();
     await staffPage.screenshot({ path: output + '/conflito-celular.png', fullPage: true });
-    await stale.getByRole('button', { name: 'Atualizar detalhe', exact: true }).click();
+    await stale.getByRole('button', { name: 'Voltar à ocorrência', exact: true }).click();
     await staffModal.getByRole('button', { name: 'Reabrir ocorrência', exact: true }).waitFor();
     await staffModal.locator('.doe-decision').first().waitFor();
     assert.equal(await staffModal.locator('.doe-decision').count(), 1);

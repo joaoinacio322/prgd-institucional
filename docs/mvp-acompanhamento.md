@@ -407,3 +407,9 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - João testou a versão inicial do PR #57 no VS Code e pediu reduzir o formulário. A revisão passa a ter um nome, capacidade, quatro tipos e endereço por CEP com número e referência opcionais. Recursos começam desmarcados, com quantidade exibida quando aplicável. A importação foi retirada da tela e da API.
 - ViaCEP consultado apenas pela API autenticada. Campos manuais disponíveis para consulta indisponível ou incompleta. Migração nova 025 preserva registros anteriores. A edição conserva campos antigos removidos da tela e os tipos legados são agrupados em Outro na consulta. Exportações incluem o endereço revisado.
 - Verificação da revisão e link do CI registrados no PR #57. A rede desta sessão bloqueia consulta externa direta ao ViaCEP; integração coberta com respostas simuladas. Conferência do preenchimento com CEP real no computador de João e marca ATI continuam pendentes. [Roteiro atualizado](locais-eventos.md).
+
+### LOC-1 — comparativos e arquivamento — 20/11/2026
+
+- Após a conferência da versão com CEP, João solicitou comparativos curtos, arquivamento discreto e retirada dos botões de atualização manual, com exceção de Sessões ativas.
+- PDF e XLSX passam a usar uma tabela com uma linha por local. Arquivar e restaurar ficam dentro da edição, com confirmação, auditoria e controle de versão. A visualização e a exportação de arquivados são explícitas no filtro. A situação existente é reaproveitada sem migração nova.
+- Retirados os botões de atualização manual da aplicação. Após conflito no DOE, voltar à ocorrência carrega a versão disponível. Presença em espera verifica automaticamente a liberação. Fluxos e verificações registrados no [PR #57](https://github.com/joaoinacio322/prgd-institucional/pull/57). [Roteiro atualizado](locais-eventos.md).

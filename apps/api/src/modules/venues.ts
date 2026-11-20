@@ -54,7 +54,7 @@ function where(f: z.infer<typeof filters>) {
   return {
     sql: ` WHERE(v.name ILIKE $1 OR v.space ILIKE $1 OR COALESCE(v.neighborhood,'') ILIKE $1 OR COALESCE(v.address,'') ILIKE $1)
   AND COALESCE(v.municipality,'') ILIKE $2 AND COALESCE(v.administrator,'') ILIKE $3
-  AND($4::text IS NULL OR v.nature=$4 OR ($4='outro' AND v.nature IN ('federal','entidade','nao_informado'))) AND($5='todos' OR v.status=$5)
+  AND($4::text IS NULL OR v.nature=$4 OR ($4='outro' AND v.nature IN ('federal','entidade','nao_informado'))) AND(($5='todos' AND v.status<>'inativo') OR v.status=$5)
   AND($6::int IS NULL OR v.capacity >= $6) AND($7::int IS NULL OR v.chair_count >= $7)
   AND v.resources @> $8::jsonb`,
     params: [
@@ -193,6 +193,41 @@ export async function venueRoutes(app: FastifyInstance, db: Pool) {
         fields: venueColumns,
       });
       return { id, version: version + 1 };
+    });
+  });
+  app.post('/api/locais/:id/arquivo', async (req) => {
+    const id = idOf(req.params);
+    const { version, archived } = z
+      .object({
+        version: z.number().int().min(1).max(2147483646),
+        archived: z.boolean(),
+      })
+      .strict()
+      .parse(req.body);
+    return transaction(db, async (client) => {
+      const ctx = await staffContext(client, req, true);
+      const record = (
+        await client.query('SELECT version,status FROM event_venues WHERE id=$1 FOR UPDATE', [id])
+      ).rows[0];
+      ensure(record, 404, 'Local não encontrado.');
+      ensure(
+        record.version === version,
+        409,
+        'Outra pessoa alterou este local. Feche e abra novamente o detalhe.',
+      );
+      const status = archived ? 'inativo' : 'ativo';
+      if (status === record.status || (!archived && record.status !== 'inativo')) return { id };
+      await client.query(
+        'UPDATE event_venues SET status=$2,updated_by=$3,updated_at=clock_timestamp(),version=version+1 WHERE id=$1',
+        [id, status, ctx.personId],
+      );
+      await audit(client, ctx, 'venue.updated', 'event_venue', id, {
+        previousStatus: record.status,
+        newStatus: status,
+        version: version + 1,
+        fields: ['status'],
+      });
+      return { id };
     });
   });
   app.post('/api/locais/exportar', async (req, reply) => {

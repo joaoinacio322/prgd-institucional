@@ -51,7 +51,6 @@ export default function AttendanceReport() {
     [attendance, setAttendance] = useState(''),
     [search, setSearch] = useState(''),
     [q, setQ] = useState(''),
-    [revision, setRevision] = useState(0),
     [result, setResult] = useState<Result | null>(null),
     [loading, setLoading] = useState(false),
     [busy, setBusy] = useState(false),
@@ -126,7 +125,7 @@ export default function AttendanceReport() {
     return () => {
       request.current++;
     };
-  }, [query, revision]);
+  }, [query]);
   async function more() {
     if (loading || result?.nextOffset == null) return;
     const token = ++request.current;
@@ -336,13 +335,6 @@ export default function AttendanceReport() {
                 placeholder="Nome, e-mail ou cargo"
               />
             </label>
-            <button
-              className="secondary"
-              disabled={loading}
-              onClick={() => setRevision((v) => v + 1)}
-            >
-              Atualizar relatório
-            </button>
           </div>
         </PageFilters>
         {result && (

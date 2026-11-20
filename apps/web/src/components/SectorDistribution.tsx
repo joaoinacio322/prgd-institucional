@@ -203,9 +203,6 @@ export default function SectorDistribution({
             />
           </label>
           <div className="sector-reservation-actions">
-            <button type="button" className="secondary" disabled={busy} onClick={() => void refresh().catch((e) => setError((e as Error).message))}>
-              Atualizar saldos
-            </button>
             <button type="button" className="primary" disabled={busy || (mode === 'sector' && !data.sectors.length)} onClick={() => void save()}>
               {busy ? 'Concluindo…' : 'Concluir liberação'}
             </button>

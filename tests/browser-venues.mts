@@ -151,9 +151,26 @@ try {
   await editor.getByRole('checkbox', { name: 'Internet / Wi-Fi', exact: true }).uncheck();
   await editor.getByRole('button', { name: 'Salvar local', exact: true }).click();
   await editor.waitFor({ state: 'hidden' });
-  await detail.getByRole('button', { name: 'Fechar', exact: true }).click();
-  await p.locator('.venue-row').waitFor();
+  await detail.getByRole('button', { name: 'Editar local', exact: true }).click();
+  editor = p.getByRole('dialog', { name: 'Editar local', exact: true });
+  const archive = editor.getByRole('button', { name: 'Arquivar local', exact: true });
+  assert.equal(await archive.isVisible(), false);
+  await editor.locator('summary').filter({ hasText: 'Situação do cadastro' }).click();
+  await archive.click();
+  await editor.getByRole('button', { name: 'Confirmar arquivamento', exact: true }).click();
+  await p.getByText('Local arquivado.', { exact: true }).waitFor();
+  await detail.waitFor({ state: 'hidden' });
+  await p.getByText('Nenhum local encontrado com estes filtros.', { exact: true }).waitFor();
   const rail = p.getByLabel('Filtros da página', { exact: true });
+  await rail.getByLabel('Situação do local', { exact: true }).selectOption('inativo');
+  await p.locator('.venue-open').click();
+  await detail.getByRole('button', { name: 'Editar local', exact: true }).click();
+  await editor.locator('summary').filter({ hasText: 'Situação do cadastro' }).click();
+  await editor.getByRole('button', { name: 'Restaurar local', exact: true }).click();
+  await editor.getByRole('button', { name: 'Confirmar restauração', exact: true }).click();
+  await p.getByText('Local restaurado.', { exact: true }).waitFor();
+  await rail.getByLabel('Situação do local', { exact: true }).selectOption('ativo');
+  await p.locator('.venue-row').waitFor();
   await rail.locator('.venue-filter-resources summary').click();
   await rail.getByRole('checkbox', { name: 'Internet / Wi-Fi', exact: true }).check();
   await p.getByText('Nenhum local encontrado com estes filtros.', { exact: true }).waitFor();
@@ -274,7 +291,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    'PASSOU locais no navegador: cadastro compacto com CEP e fallback manual, quadradinhos e quantidades, edição, filtros, paginação, seleção e downloads PDF/XLSX, teclado/foco, celular e tema escuro; Admin/GRGD permitidos, demais perfis recusados; zero erros JavaScript. Capturas:',
+    'PASSOU locais no navegador: cadastro compacto com CEP e fallback manual, quadradinhos e quantidades, edição, arquivamento e restauração, filtros, paginação, seleção e downloads PDF/XLSX, teclado/foco, celular e tema escuro; Admin/GRGD permitidos, demais perfis recusados; zero erros JavaScript. Capturas:',
     output,
   );
 } catch (e) {

@@ -99,11 +99,12 @@ export default function Venues() {
       setBusy(false);
     }
   }
-  async function saved(id: string) {
-    if (detail?.id === id) setDetail(await api<Venue>('/api/locais/' + id));
+  async function saved(id: string, message = 'Cadastro do local salvo.', closeDetail = false) {
+    if (closeDetail) setDetail(null);
+    else if (detail?.id === id) setDetail(await api<Venue>('/api/locais/' + id));
     setEditor(null);
     setRevision((v) => v + 1);
-    setSuccess('Cadastro do local salvo.');
+    setSuccess(message);
     refocus();
   }
   async function exportAs(format: 'pdf' | 'xlsx') {
@@ -180,7 +181,7 @@ export default function Venues() {
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
-            <option value="todos">Todas</option>
+            <option value="todos">Ativos e indisponíveis</option>
             {Object.entries(options?.statuses ?? {}).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
@@ -258,13 +259,6 @@ export default function Venues() {
           <small>A disponibilidade na data desejada deve ser confirmada com o local.</small>
         </span>
         <div className="venue-actions">
-          <button
-            className="text-button"
-            disabled={busy || history.loading}
-            onClick={() => setRevision((v) => v + 1)}
-          >
-            Atualizar catálogo
-          </button>
           <button
             className="secondary"
             disabled={busy || history.loading}
@@ -451,7 +445,7 @@ function VenueEditor({
   options: Options;
   record?: Venue;
   onClose: () => void;
-  onSaved: (id: string) => Promise<void>;
+  onSaved: (id: string, message?: string, closeDetail?: boolean) => Promise<void>;
 }) {
   const [name, setName] = useState(record?.name ?? '');
   const [nature, setNature] = useState(record ? category(record.nature) : '');
@@ -481,6 +475,7 @@ function VenueEditor({
   const [reference, setReference] = useState(record?.address_reference ?? '');
   const [manual, setManual] = useState(false);
   const [lookup, setLookup] = useState('');
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -567,6 +562,20 @@ function VenueEditor({
         data,
       );
       await onSaved(result.id);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function changeArchive() {
+    if (!record || busy) return;
+    const archived = record.status !== 'inativo';
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/api/locais/${record.id}/arquivo`, { version: record.version, archived });
+      await onSaved(record.id, archived ? 'Local arquivado.' : 'Local restaurado.', true);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -762,18 +771,57 @@ function VenueEditor({
         {record && (
           <details className="venue-editor-status">
             <summary>Situação do cadastro</summary>
-            <select
-              aria-label="Situação do cadastro"
-              disabled={busy}
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              {Object.entries(options.statuses).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            {record.status !== 'inativo' && (
+              <select
+                aria-label="Situação do cadastro"
+                disabled={busy}
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                {Object.entries(options.statuses)
+                  .filter(([key]) => key !== 'inativo')
+                  .map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+              </select>
+            )}
+            {confirmArchive ? (
+              <div className="venue-actions">
+                <p>
+                  {record.status === 'inativo'
+                    ? 'O local voltará à lista de ativos.'
+                    : 'O local ficará disponível apenas no filtro Arquivado.'}{' '}
+                  Alterações pendentes no formulário serão descartadas.
+                </p>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => setConfirmArchive(false)}
+                >
+                  Voltar
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => void changeArchive()}
+                >
+                  {record.status === 'inativo' ? 'Confirmar restauração' : 'Confirmar arquivamento'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="text-button"
+                disabled={busy}
+                onClick={() => setConfirmArchive(true)}
+              >
+                {record.status === 'inativo' ? 'Restaurar local' : 'Arquivar local'}
+              </button>
+            )}
           </details>
         )}
         <ErrorNotice message={error} />

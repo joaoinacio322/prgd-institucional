@@ -8,7 +8,7 @@ Em **Novo local**, preencha o nome, escolha Estadual, Municipal, Privado ou Outr
 
 Ao completar os oito dígitos do CEP, a API consulta o ViaCEP e preenche logradouro, bairro, município e UF. Informe número e ponto de referência quando houver. Use **Corrigir endereço** para ajustar a busca. Se o serviço estiver indisponível ou retornar um CEP genérico, os campos manuais aparecem. O serviço externo recebe apenas o CEP e a API precisa de acesso HTTPS a `viacep.com.br`.
 
-Marque os recursos disponíveis. Só aparecem campos de quantidade para cadeiras e microfones depois de marcá-los. A edição de um cadastro existente mantém as informações antigas que saíram do formulário, inclusive eventuais campos de ambiente e administração. Tipos antigos fora das quatro opções aparecem em **Outro**. É possível desativar um local na edição.
+Marque os recursos disponíveis. Só aparecem campos de quantidade para cadeiras e microfones depois de marcá-los. A edição de um cadastro existente mantém as informações antigas que saíram do formulário, inclusive eventuais campos de ambiente e administração. Tipos antigos fora das quatro opções aparecem em **Outro**. Para arquivar, abra **Editar local > Situação do cadastro**, escolha **Arquivar local** e confirme. O registro fica disponível no filtro **Arquivado**. Use **Restaurar local** no mesmo lugar para devolvê-lo à lista de ativos.
 
 A aba Espaços da planilha de referência foi consultada durante o desenho do módulo. Por solicitação de João em 20/11, a importação CSV saiu do fluxo.
 
@@ -16,7 +16,7 @@ A aba Espaços da planilha de referência foi consultada durante o desenho do m�
 
 Use busca, capacidade e cadeiras mínimas, município, tipo, situação e recursos necessários. A lista inicial mostra os ativos, com paginação. Clique no local para abrir o detalhe.
 
-Selecione os locais desejados para baixar **PDF** ou **planilha**. Com seleção vazia, o arquivo inclui todos os resultados dos filtros, até 500. O PDF traz cabeçalho, data de Recife, responsável, identificador e paginação. A planilha XLSX tem abas Comparativo, Recursos e Detalhes. Os documentos são comparativos de espaços e recursos, sem valores monetários.
+Selecione os locais desejados para baixar **PDF** ou **planilha**. Com seleção vazia, o arquivo inclui todos os resultados dos filtros, até 500. O PDF traz cabeçalho, data de Recife, responsável, identificador e paginação. PDF e XLSX usam uma tabela com uma linha por local, mesmo quando a linha ocupa mais de uma linha de texto. Ela mostra nome, tipo, situação, endereço, capacidade, quantidades e recursos confirmados. Dados de ficha como contatos, fotos e observações continuam no detalhe do sistema. Locais arquivados só entram na exportação com o filtro Arquivado. Os documentos são comparativos de espaços e recursos, sem valores monetários.
 
 O PDF de presenças usa o mesmo padrão. A marca GRGD já está incluída. Enquanto faltar o arquivo oficial `scripts/assets/documentos/ati-logo.png`, o PDF usa a identificação textual da ATI e indica que o modelo está em conferência. [Arquivos e fontes do documento](../scripts/assets/documentos/README.md).
 
@@ -42,5 +42,7 @@ npm.cmd run dev
 2. Confira o nome único, os quatro tipos e os recursos desmarcados. Digite um CEP conhecido, veja o endereço preenchido e informe um número e uma referência fictícios.
 3. Marque cadeiras, informe a quantidade, salve e reabra o detalhe. Confira também um CEP inválido ou genérico e o preenchimento manual.
 4. Selecione o registro e baixe PDF e planilha. Confira o endereço nos dois e veja o formulário também no celular.
+5. Arquive um local fictício e confira que ele desaparece da lista e dos comparativos comuns. Selecione Arquivado e restaure o cadastro na edição.
+6. Confira as telas sem botões de atualização manual. **Sessões ativas** mantém **Atualizar sessões**. A confirmação de presença verifica automaticamente se foi liberada enquanto está aguardando.
 
 API de CEP em `GET /api/locais/cep/:cep`, restrita a Admin e GRGD. Criação, edição e exportação usam sessão, origem e CSRF. Edições concorrentes são protegidas por versão e as gravações mantêm auditoria transacional.

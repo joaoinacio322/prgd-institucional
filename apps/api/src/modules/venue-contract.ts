@@ -37,7 +37,7 @@ export const venueCategory = (nature: keyof typeof venueNatures) =>
 export const venueStatuses = {
   ativo: 'Ativo',
   indisponivel: 'Temporariamente indisponível',
-  inativo: 'Inativo',
+  inativo: 'Arquivado',
 };
 export const resourceKeys = Object.keys(venueResources) as (keyof typeof venueResources)[];
 export const venueText = (max: number) =>

@@ -61,9 +61,6 @@ export default function CatalogRevisions({ ctx }: { ctx: Context }) {
           <span className="eyebrow">GOVERNANÇA DOS CADASTROS</span>
           <h1>Revisões cadastrais</h1>
         </div>
-        <button className="secondary" onClick={() => setRefresh((old) => old + 1)}>
-          Atualizar revisões
-        </button>
       </div>
       <Success message={success} />
       <ErrorNotice message={listing.error} />
