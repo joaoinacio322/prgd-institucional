@@ -425,3 +425,9 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - João pediu levar a versão ao GitLab. Bases reais reconferidas após fetch, limpas e iguais às referências remotas, Web 6819365 e API a084bff em entrega/doe-20261116. Nova branch de preparação entrega/locais-web-api-20261120.
 - Manifesto e aplicador próprios para Locais, com 21 arquivos Web e 24 API, READMEs incluídos. API acrescenta dependências de documentos preservando seu manifesto e exige regenerar o lockfile correspondente. Migrações 024–026 e permissões próprias, fontes e GRGD incluídas. Aplicador antigo DOE congelado.
 - Simulação em cópias descartáveis das bases documentadas aprovada, incluindo a variante institucional de roles, com builds Web/API. Seis testes do novo aplicador aprovados. Roteiro em [entrega de Locais](entregas/locais-web-api.md). Estado Em revisão. Resultados finais, PR/commit e CI na descrição do PR de preparação. Aplicação real e envios são executados por João após a conferência, com SHAs e pipelines a registrar. Nenhuma ação em banco institucional, VMs ou Render.
+
+### E-LOC — envios e pipelines confirmados — 20/11/2026
+
+- João aplicou o pacote de preparação `5e366c4` nas cópias institucionais. Os builds Web/API e os 340 testes WASM da API passaram no Windows. O log confirmou o avanço da main da API `a084bff..241bdc3` e da Web `6819365..fc4030d`.
+- João confirmou que as pipelines de ambos os commits passaram no GitLab. A evidência é a conferência do operador. IDs das pipelines e digests das imagens ainda não foram informados. [Registro da entrega no PR #58](https://github.com/joaoinacio322/prgd-institucional/pull/58).
+- Estado: código enviado e pipelines aprovadas conforme conferência de João. Implantação, execução das migrações 024–026 e permissões no banco institucional aguardam etapa própria. Marca oficial ATI segue pendente.
