@@ -221,13 +221,13 @@ export async function doeConferenceRoutes(app: FastifyInstance, db: Pool) {
       ensure(
         current.version === f.versao,
         409,
-        'Outra pessoa alterou esta ocorrência. Atualize o detalhe e confira a situação antes de decidir novamente.',
+        'Outra pessoa alterou esta ocorrência. Volte à ocorrência e confira a situação antes de decidir novamente.',
         'DOE_REVIEW_CONFLICT',
       );
       ensure(
         f.acao === 'reabrir' ? current.status !== 'pendente' : current.status === 'pendente',
         409,
-        'Esta situação não permite a ação. Atualize o detalhe antes de decidir novamente.',
+        'Esta situação não permite a ação. Volte à ocorrência antes de decidir novamente.',
         'DOE_REVIEW_CONFLICT',
       );
       const next =

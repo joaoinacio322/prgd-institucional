@@ -124,8 +124,8 @@ try {
       await p
         .locator('.section-heading')
         .getByRole('button', { name: 'Atualizar acompanhamento', exact: true })
-        .isVisible(),
-      true,
+        .count(),
+      0,
     );
     const nav = p.locator('.workspace-navigation');
     const toggle = nav.getByRole('button', { name: 'Monitoramento DOE', exact: true });
@@ -163,8 +163,8 @@ try {
       await p
         .locator('.section-heading')
         .getByRole('button', { name: 'Atualizar histórico', exact: true })
-        .isVisible(),
-      true,
+        .count(),
+      0,
     );
     await toggle.click();
     await nav.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
@@ -177,7 +177,9 @@ try {
     await pools.owner.query(
       "INSERT INTO doe_occurrence_reviews (occurrence_id,status,version) SELECT id,'validado',1 FROM doe_occurrences",
     );
-    await p.getByRole('button', { name: 'Atualizar acompanhamento', exact: true }).click();
+    await p.reload();
+    await p.getByRole('button', { name: 'Monitoramento DOE', exact: true }).waitFor();
+    await open(p);
     const list = p.getByRole('region', { name: 'Histórico do acompanhamento', exact: true });
     await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 3);
     const overview = p.getByRole('region', { name: 'Visão geral do acompanhamento' });
@@ -251,7 +253,9 @@ try {
           registradoEm: '2026-11-01T12:00:00.000Z',
         }),
       );
-    await p.getByRole('button', { name: 'Atualizar acompanhamento', exact: true }).click();
+    await p.reload();
+    await p.getByRole('button', { name: 'Monitoramento DOE', exact: true }).waitFor();
+    await open(p);
     await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 20);
     await p.getByRole('button', { name: 'Carregar mais execuções', exact: true }).click();
     await p.waitForFunction(() => document.querySelectorAll('.doe-monitor-run').length === 24);

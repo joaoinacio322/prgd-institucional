@@ -43,7 +43,6 @@ export default function InstitutionRecordModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reason, setReason] = useState('');
-  const [retry, setRetry] = useState(0);
   const proposal = ctx.role === 'grgd' && mode !== 'create';
   const blocked =
     mode === 'delete' && kind === 'orgaos' && ctx.role === 'admin' && id === ctx.organizationId;
@@ -64,7 +63,7 @@ export default function InstitutionRecordModal({
     return () => {
       active = false;
     };
-  }, [id, kind, mode, retry]);
+  }, [id, kind, mode]);
   async function save() {
     setBusy(true);
     setError('');
@@ -111,18 +110,9 @@ export default function InstitutionRecordModal({
   return (
     <Modal title={title} onClose={() => !busy && onClose()}>
       <ErrorNotice message={error} />
-      {error && detail && (
-        <button className="secondary" disabled={busy} onClick={() => setRetry((n) => n + 1)}>
-          Recarregar ficha
-        </button>
-      )}
       {loading ? (
         <p className="modal-description">Carregando ficha…</p>
-      ) : mode !== 'create' && !detail ? (
-        <button className="secondary" onClick={() => setRetry((n) => n + 1)}>
-          Recarregar ficha
-        </button>
-      ) : (
+      ) : mode !== 'create' && !detail ? null : (
         <>
           {detail?.record.organization_name && (
             <p className="modal-description">Órgão: {detail.record.organization_name}</p>

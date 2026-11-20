@@ -6,10 +6,15 @@ import { ErrorNotice, Empty, Modal, formatDate } from '../components/Interface';
 import SearchSelect from '../components/SearchSelect';
 import { usePagedSearch } from '../components/usePagedSearch';
 export const actionLabels: Record<string, string> = {
+  'venue.created': 'Local para eventos cadastrado',
+  'venue.updated': 'Local para eventos atualizado',
+  'venue.imported': 'Planilha de locais importada',
+  'venue.exported': 'Comparativo de locais exportado',
   'attendance.configured': 'Código e período de presença configurados',
   'attendance.confirmed': 'Presença confirmada pelo participante',
   'attendance.finalized': 'Presença encerrada',
-  'attendance.printed': 'Relatório preparado para impressão/PDF',
+  'attendance.pdf_exported': 'PDF de participação exportado',
+  'attendance.printed': 'Relatório preparado para impressão',
   'attendance.exported': 'Relatório de presença exportado',
   'account.profile_changed': 'Perfil de acesso alterado',
   'access_change.submitted': 'Alteração de acesso solicitada',
@@ -61,7 +66,6 @@ export default function AuditHistory() {
     [organization, setOrganization] = useState<Organization | null>(null),
     [from, setFrom] = useState(''),
     [to, setTo] = useState(''),
-    [revision, setRevision] = useState(0),
     [detail, setDetail] = useState<Audit | null>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
@@ -71,7 +75,7 @@ export default function AuditHistory() {
   if (from && Number.isFinite(new Date(from).getTime()))
     query.set('from', new Date(from).toISOString());
   if (to && Number.isFinite(new Date(to).getTime())) query.set('to', new Date(to).toISOString());
-  const result = usePagedSearch<Audit>('/api/auditoria?' + query.toString(), revision);
+  const result = usePagedSearch<Audit>('/api/auditoria?' + query.toString());
   async function show(a: Audit) {
     setBusy(true);
     setError('');
@@ -115,9 +119,6 @@ export default function AuditHistory() {
                 ))}
               </select>
             </label>
-            <button className="secondary" onClick={() => setRevision((v) => v + 1)}>
-              Atualizar histórico
-            </button>
           </div>
           <details>
             <summary>Filtrar por período e órgão</summary>

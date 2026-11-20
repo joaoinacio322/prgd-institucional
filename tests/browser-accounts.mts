@@ -1069,7 +1069,8 @@ try {
       await review.getByRole('button', { name: 'Enviar para aprovação', exact: true }).click();
       await review.waitFor({ state: 'hidden' });
       await staffPage.getByText('Alteração enviada para aprovação', { exact: false }).waitFor();
-      await page.getByRole('button', { name: 'Atualizar revisões de acesso', exact: true }).click();
+      await page.getByRole('tab', { name: 'Contas', exact: true }).click();
+      await page.getByRole('tab', { name: 'Revisões de acesso', exact: true }).click();
       await page
         .locator('tbody tr')
         .filter({ hasText: 'Pessoa Google do cadastro' })
@@ -1191,8 +1192,8 @@ try {
       .click();
     await permission.waitFor({ state: 'hidden' });
     await page.getByText('Perfil atualizado.', { exact: false }).waitFor();
-    // A tela já está em Colaboradores: atualizar faz uma nova consulta ao servidor.
-    await googlePage.getByRole('button', { name: 'Atualizar colaboradores', exact: true }).click();
+    // Recarregar a aplicação consulta o acesso novamente.
+    await googlePage.reload();
     await googlePage.getByRole('heading', { name: 'Eventos públicos', exact: true }).waitFor();
     await googlePage.getByText('Encontro de Governo Digital', { exact: true }).waitFor();
     assert.equal(
@@ -1485,7 +1486,9 @@ try {
         .rows[0].active,
       true,
     );
-    await page.getByRole('button', { name: 'Atualizar revisões', exact: true }).click();
+    await page.reload();
+    await page.getByRole('button', { name: 'Órgãos', exact: true }).waitFor();
+    await navigateOrganization(page, 'Revisões cadastrais');
     await page
       .locator('tbody tr')
       .filter({ hasText: approvedOrgName })
@@ -1528,7 +1531,9 @@ try {
         .rows[0].active,
       true,
     );
-    await page.getByRole('button', { name: 'Atualizar revisões', exact: true }).click();
+    await page.reload();
+    await page.getByRole('button', { name: 'Órgãos', exact: true }).waitFor();
+    await navigateOrganization(page, 'Revisões cadastrais');
     await page
       .locator('tbody tr')
       .filter({ hasText: governedSectorName })
@@ -1865,7 +1870,6 @@ try {
 
     await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
-    await attendeePage.getByRole('button', { name: 'Atualizar presença', exact: true }).click();
     await attendeePage.getByRole('button', { name: 'Confirmar presença', exact: true }).click();
     await attendeePage
       .getByLabel('Código de presença', { exact: true })
@@ -1965,7 +1969,7 @@ try {
     await page.getByLabel('Situação de presença', { exact: true }).selectOption('present');
     await presenceRow.waitFor();
     const printPopup = page.waitForEvent('popup');
-    await page.getByRole('button', { name: 'Imprimir / Salvar PDF', exact: true }).click();
+    await page.getByRole('button', { name: 'Imprimir no navegador', exact: true }).click();
     const printablePage = await printPopup;
     await printablePage
       .getByRole('heading', { name: 'PRGD — Relatório de participação', exact: true })

@@ -1,3 +1,4 @@
+import { attendancePdf } from './attendance-pdf.js';
 import { eventForAccess } from './event-presentation.js';
 import { eventEndSql, eventUpcomingSql, historicalRows, ownEvent } from './event-visibility.js';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -578,6 +579,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
   for (const [path, print] of [
     ['/api/presencas/exportar', false],
     ['/api/presencas/imprimir', true],
+    ['/api/presencas/pdf', true],
   ] as const)
     app.post(path, async (req, reply) => {
       const f = reportFilters.strict().parse(req.body);
@@ -593,7 +595,11 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
         await audit(
           client,
           ctx,
-          print ? 'attendance.printed' : 'attendance.exported',
+          path.endsWith('/pdf')
+            ? 'attendance.pdf_exported'
+            : print
+              ? 'attendance.printed'
+              : 'attendance.exported',
           'export',
           emissionId,
           {
@@ -635,7 +641,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
                 )
               ).rows[0]
             : null;
-          return institutionalAttendanceReport({
+          const report = {
             rows,
             metadata: metadata ? eventForAccess(metadata, isGrgd(ctx)) : null,
             emissionId,
@@ -654,7 +660,10 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
               f.attendance ? labels[f.attendance] : 'Todas as situações',
               f.q ? 'Busca: ' + f.q : '',
             ],
-          });
+          };
+          return path.endsWith('/pdf')
+            ? attendancePdf({ ...report, emittedBy: ctx.name })
+            : institutionalAttendanceReport(report);
         }
         return (
           '\ufeff' +
@@ -688,6 +697,11 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
             .join('\r\n')
         );
       });
+      if (path.endsWith('/pdf'))
+        return reply
+          .header('Content-Type', 'application/pdf')
+          .header('Content-Disposition', 'attachment; filename="prgd-participacao.pdf"')
+          .send(csv);
       if (print) return reply.header('Content-Type', 'text/html; charset=utf-8').send(csv);
       return reply
         .header('Content-Type', 'text/csv; charset=utf-8')

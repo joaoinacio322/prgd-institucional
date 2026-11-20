@@ -152,9 +152,6 @@ export default function DoeReviewControls({
             Reabrir ocorrência
           </button>
         )}
-        <button className="text-button" disabled={busy} onClick={() => void refresh()}>
-          Atualizar ocorrência
-        </button>
       </div>
       <h3>Histórico das decisões</h3>
       <ErrorNotice message={history.error} />
@@ -185,14 +182,14 @@ export default function DoeReviewControls({
           role="alertdialog"
           confirmOnDirty={false}
           onClose={() => {
-            if (!busy) setAction(null);
+            if (!busy) conflict ? void refresh() : setAction(null);
           }}
           dismissOnEscape
         >
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void decide();
+              if (!conflict) void decide();
             }}
           >
             <p>
@@ -228,20 +225,11 @@ export default function DoeReviewControls({
                 type="button"
                 className="secondary"
                 disabled={busy}
-                onClick={() => setAction(null)}
+                onClick={() => (conflict ? void refresh() : setAction(null))}
               >
-                Cancelar
+                {conflict ? 'Voltar à ocorrência' : 'Cancelar'}
               </button>
-              {conflict ? (
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={busy}
-                  onClick={() => void refresh()}
-                >
-                  Atualizar detalhe
-                </button>
-              ) : (
+              {!conflict && (
                 <button
                   className="primary"
                   disabled={busy || !confirmed || (action !== 'validar' && !note.trim())}

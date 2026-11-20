@@ -1,7 +1,8 @@
 import DoeMonitor from './pages/DoeMonitor';
 import DoeAlerts from './pages/DoeAlerts';
 import BrandLogo from './components/BrandLogo';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+const Venues = lazy(() => import('./pages/Venues'));
 import {
   CalendarDays,
   Users,
@@ -330,6 +331,14 @@ export default function App() {
                     setDoeDocumentHash(hash);
                   }}
                 />
+              ) : (
+                <ErrorNotice message="Acesso restrito à administração e GRGD." />
+              )
+            ) : view === 'locais' ? (
+              ['admin', 'grgd'].includes(ctx.role) ? (
+                <Suspense fallback={<p role="status">Carregando locais…</p>}>
+                  <Venues key={ctx.membershipId} />
+                </Suspense>
               ) : (
                 <ErrorNotice message="Acesso restrito à administração e GRGD." />
               )

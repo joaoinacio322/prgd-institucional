@@ -189,9 +189,6 @@ export default function Collaborators({
             <button className="text-button" onClick={clearFilters}>
               Limpar filtros
             </button>
-            <button className="text-button" onClick={() => setRevision((v) => v + 1)}>
-              Atualizar colaboradores
-            </button>
           </div>
           <p className="field-help">
             O tipo de acesso considera os vínculos aprovados e válidos neste momento. Cargo e

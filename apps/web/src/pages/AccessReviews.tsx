@@ -33,8 +33,7 @@ function ReviewModal({
     [why, setWhy] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [reauth, setReauth] = useState(false),
-    [revision, setRevision] = useState(0);
+    [reauth, setReauth] = useState(false);
   useEffect(() => {
     let active = true;
     setError('');
@@ -51,7 +50,7 @@ function ReviewModal({
     return () => {
       active = false;
     };
-  }, [id, revision]);
+  }, [id]);
   async function decide(decision: 'approve' | 'reject' | 'cancel') {
     if (!detail || !proposal || busy) return;
     if (decision !== 'cancel' && why.trim().length < 3) {
@@ -231,16 +230,6 @@ function ReviewModal({
       ) : (
         !error && <p role="status">Carregando revisão…</p>
       )}
-      {error && (
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={() => setRevision((v) => v + 1)}
-        >
-          Recarregar revisão
-        </button>
-      )}
     </Modal>
   );
 }
@@ -292,9 +281,6 @@ export default function AccessReviews({
                 <option value="all">Todas</option>
               </select>
             </label>
-            <button className="secondary" onClick={() => setRevision((v) => v + 1)}>
-              Atualizar revisões de acesso
-            </button>
           </div>
         </section>
       </PageFilters>

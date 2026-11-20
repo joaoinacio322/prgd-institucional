@@ -81,8 +81,7 @@ export default function EventEditor({
     [jobs, setJobs] = useState(''),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
-    [revision, setRevision] = useState(0);
+    [error, setError] = useState('');
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -123,7 +122,7 @@ export default function EventEditor({
     return () => {
       active = false;
     };
-  }, [id, revision]);
+  }, [id]);
   function chooseOrganizations(ids: string[]) {
     setOrgIds(ids);
     setSectorIds((old) =>
@@ -601,16 +600,6 @@ export default function EventEditor({
             )}
           </Form>
         )
-      )}
-      {error && (
-        <button
-          className="secondary"
-          type="button"
-          disabled={busy}
-          onClick={() => setRevision((v) => v + 1)}
-        >
-          Recarregar dados do evento
-        </button>
       )}
     </ProtectedModal>
   );
