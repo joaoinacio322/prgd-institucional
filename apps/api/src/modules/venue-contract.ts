@@ -54,6 +54,11 @@ const optionalText = (max: number) =>
     .nullable()
     .default(null)
     .transform((v) => v || null);
+const contactPhone = z
+  .string()
+  .regex(/^[0-9]{10,11}$/, 'Informe o DDD e o número de telefone, com 10 ou 11 dígitos.')
+  .nullable()
+  .default(null);
 const quantity = z.number().int().min(0).max(1000000).nullable().default(null);
 const resources = z
   .object(
@@ -112,6 +117,10 @@ export const venueFields = z
       }
     }, 'Informe um link HTTPS válido, sem credenciais.'),
     contact: optionalText(500),
+    contact_name_1: optionalText(150),
+    contact_phone_1: contactPhone,
+    contact_name_2: optionalText(150),
+    contact_phone_2: contactPhone,
     email: optionalText(254).refine(
       (v) => !v || z.email().safeParse(v).success,
       'Informe um e-mail válido.',

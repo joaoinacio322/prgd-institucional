@@ -5,7 +5,12 @@ import { Empty, ErrorNotice, Modal, Success, formatDate } from '../components/In
 import { PageFilters } from '../components/WorkspaceLayout';
 import { usePagedSearch } from '../components/usePagedSearch';
 type Address = { address: string; neighborhood: string; municipality: string; state: string };
-type Data = { [K in keyof Address]: string | null } & {
+const contactSlots = [
+  [1, 'contact_phone_1', 'contact_name_1'],
+  [2, 'contact_phone_2', 'contact_name_2'],
+] as const;
+type ContactKey = (typeof contactSlots)[number][1 | 2] | 'email';
+type Data = Record<keyof Address | ContactKey, string | null> & {
   name: string;
   space: string;
   administrator: string | null;
@@ -15,7 +20,6 @@ type Data = { [K in keyof Address]: string | null } & {
   stage_dimensions: string | null;
   photos_url: string | null;
   contact: string | null;
-  email: string | null;
   notes: string | null;
   postal_code: string | null;
   address_number: string | null;
@@ -42,6 +46,14 @@ type Options = {
 const category = (nature: string) =>
   ['estadual', 'municipal', 'privado'].includes(nature) ? nature : 'outro';
 const formattedCep = (cep: string) => cep.replace(/^(\d{5})(\d+)/, '$1-$2');
+function formattedPhone(digits: string) {
+  if (!digits || digits.length > 11) return digits;
+  if (digits.length < 3) return '(' + digits;
+  const ddd = digits.slice(0, 2);
+  const number = digits.slice(2);
+  const prefix = digits.length === 11 ? 5 : 4;
+  return `(${ddd}) ${number.slice(0, prefix)}${number.length > prefix ? '-' + number.slice(prefix) : ''}`;
+}
 const venueName = (v: Venue) => (v.name === v.space ? v.name : `${v.name} — ${v.space}`);
 const resourceState = (v: boolean | null | undefined) =>
   v === true ? 'Disponível' : v === false ? 'Não disponível' : 'Não informado';
@@ -396,8 +408,6 @@ function VenueFacts({ data: v, options }: { data: Data; options: Options }) {
           'Medidas do espaço': v.dimensions,
           'Medidas do palco': v.stage_dimensions,
           'Quantidade de microfones': v.microphone_count,
-          'Contato institucional': v.contact,
-          'E-mail': v.email,
         }).map(([k, l]) => (
           <div key={k}>
             <dt>{k}</dt>
@@ -405,6 +415,36 @@ function VenueFacts({ data: v, options }: { data: Data; options: Options }) {
           </div>
         ))}
       </dl>
+      {(v.contact || v.email || contactSlots.some(([, phone, name]) => v[phone] || v[name])) && (
+        <>
+          <h3>Contatos</h3>
+          <dl className="venue-facts">
+            {contactSlots.map(
+              ([i, phone, name]) =>
+                (v[phone] || v[name]) && (
+                  <div key={i}>
+                    <dt>Telefone {i}</dt>
+                    <dd>
+                      {[v[phone] && formattedPhone(v[phone]), v[name]].filter(Boolean).join(' · ')}
+                    </dd>
+                  </div>
+                ),
+            )}
+            {v.email && (
+              <div>
+                <dt>E-mail</dt>
+                <dd>{v.email}</dd>
+              </div>
+            )}
+            {v.contact && (
+              <div>
+                <dt>Contato institucional</dt>
+                <dd>{v.contact}</dd>
+              </div>
+            )}
+          </dl>
+        </>
+      )}
       {v.photos_url && (
         <a
           className="text-button"
@@ -473,6 +513,13 @@ function VenueEditor({
   });
   const [number, setNumber] = useState(record?.address_number ?? '');
   const [reference, setReference] = useState(record?.address_reference ?? '');
+  const [contacts, setContacts] = useState<Record<ContactKey, string>>({
+    contact_phone_1: record?.contact_phone_1 ?? '',
+    contact_name_1: record?.contact_name_1 ?? '',
+    contact_phone_2: record?.contact_phone_2 ?? '',
+    contact_name_2: record?.contact_name_2 ?? '',
+    email: record?.email ?? '',
+  });
   const [manual, setManual] = useState(false);
   const [lookup, setLookup] = useState('');
   const [confirmArchive, setConfirmArchive] = useState(false);
@@ -528,7 +575,11 @@ function VenueEditor({
         stage_dimensions: record?.stage_dimensions,
         photos_url: record?.photos_url,
         contact: record?.contact,
-        email: record?.email,
+        contact_phone_1: contacts.contact_phone_1 || null,
+        contact_name_1: contacts.contact_name_1,
+        contact_phone_2: contacts.contact_phone_2 || null,
+        contact_name_2: contacts.contact_name_2,
+        email: contacts.email,
         notes: record?.notes,
         nature: record && category(record.nature) === nature ? record.nature : nature,
         status,
@@ -768,6 +819,54 @@ function VenueEditor({
             </div>
           )}
         </fieldset>
+        <details
+          className="venue-editor-status"
+          onInvalidCapture={(e) => {
+            e.currentTarget.open = true;
+          }}
+        >
+          <summary>Contatos (opcional)</summary>
+          <fieldset className="venue-fieldset" disabled={busy}>
+            <div className="venue-form-grid">
+              {contactSlots.map(([i, phone, name]) => (
+                <div className="venue-form-grid venue-span" key={i}>
+                  <label>
+                    Telefone {i}
+                    <input
+                      type="tel"
+                      autoComplete={`section-contato${i} tel-national`}
+                      placeholder="(00) 00000-0000"
+                      pattern={String.raw`\([0-9]{2}\) [0-9]{4,5}-[0-9]{4}`}
+                      title="Preencha o DDD e o telefone com 10 ou 11 dígitos."
+                      value={formattedPhone(contacts[phone])}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, '');
+                        setContacts((old) => ({ ...old, [phone]: digits }));
+                      }}
+                    />
+                  </label>
+                  <label>
+                    Nome do contato {i}
+                    <input
+                      maxLength={150}
+                      value={contacts[name]}
+                      onChange={(e) => setContacts({ ...contacts, [name]: e.target.value })}
+                    />
+                  </label>
+                </div>
+              ))}
+              <label className="venue-span">
+                E-mail
+                <input
+                  type="email"
+                  maxLength={254}
+                  value={contacts.email}
+                  onChange={(e) => setContacts({ ...contacts, email: e.target.value })}
+                />
+              </label>
+            </div>
+          </fieldset>
+        </details>
         {record && (
           <details className="venue-editor-status">
             <summary>Situação do cadastro</summary>

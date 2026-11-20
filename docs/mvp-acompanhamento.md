@@ -413,3 +413,8 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - Após a conferência da versão com CEP, João solicitou comparativos curtos, arquivamento discreto e retirada dos botões de atualização manual, com exceção de Sessões ativas.
 - PDF e XLSX passam a usar uma tabela com uma linha por local. Arquivar e restaurar ficam dentro da edição, com confirmação, auditoria e controle de versão. A visualização e a exportação de arquivados são explícitas no filtro. A situação existente é reaproveitada sem migração nova.
 - Retirados os botões de atualização manual da aplicação. Após conflito no DOE, voltar à ocorrência carrega a versão disponível. Presença em espera verifica automaticamente a liberação. Fluxos e verificações registrados no [PR #57](https://github.com/joaoinacio322/prgd-institucional/pull/57). [Roteiro atualizado](locais-eventos.md).
+
+### LOC-1 — contatos dos locais — 20/11/2026
+
+- João autorizou dois telefones opcionais com DDD, nomes opcionais e e-mail no cadastro. A tela aplica a máscara conforme o número de dígitos. A migração 026 acrescenta os pares de telefone e nome e preserva os dados existentes.
+- PDF e XLSX mantêm uma linha por local e incluem a coluna Contatos. Sem dados, a coluna informa NÃO INFORMADO. Testes e CI da revisão ficam no [PR #57](https://github.com/joaoinacio322/prgd-institucional/pull/57). [Roteiro atualizado](locais-eventos.md).

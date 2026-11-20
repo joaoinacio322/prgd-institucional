@@ -97,7 +97,7 @@ O modo demonstrativo exige endereço local e é recusado em produção. O servid
 
 **Eventos > Locais** permite a Admin/GRGD cadastrar locais por nome, preencher o endereço pelo CEP, marcar recursos e filtrar espaços. Há comparativos PDF/XLSX sem valores monetários. O relatório de presenças também ganha **Exportar PDF**, usando o mesmo renderer institucional.
 
-Requer migrações **024–025** e permissões de `db/roles.sql`; não exige variável ou segredo novo. Preserve os dados existentes: não execute seed/recriação para atualizar. A marca oficial ATI está pendente; os PDFs identificam o modelo em conferência. [Funcionamento, limites e roteiro local](docs/locais-eventos.md).
+Requer migrações **024–026** e permissões de `db/roles.sql`; não exige variável ou segredo novo. Preserve os dados existentes: não execute seed/recriação para atualizar. A marca oficial ATI está pendente; os PDFs identificam o modelo em conferência. [Funcionamento, limites e roteiro local](docs/locais-eventos.md).
 
 ### Rotina do projeto
 

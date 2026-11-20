@@ -129,6 +129,21 @@ try {
     await editor.getByRole('checkbox', { name, exact: true }).check();
   await editor.getByLabel('Quantidade de cadeiras', { exact: true }).fill('90');
   await editor.getByLabel('Quantidade de microfones', { exact: true }).fill('2');
+  const contacts = editor.getByText('Contatos (opcional)', { exact: true });
+  await contacts.click();
+  const phone1 = editor.getByRole('textbox', { name: 'Telefone 1', exact: true });
+  const phone2 = editor.getByRole('textbox', { name: 'Telefone 2', exact: true });
+  await phone1.fill('819');
+  await contacts.click();
+  await editor.getByRole('button', { name: 'Salvar local', exact: true }).click();
+  assert.equal(await phone1.isVisible(), true);
+  assert.equal(await phone1.evaluate((el: HTMLInputElement) => el.validity.patternMismatch), true);
+  await phone1.fill('81991234567');
+  await phone2.fill('(81) 3234-5678');
+  assert.equal(await phone1.inputValue(), '(81) 99123-4567');
+  assert.equal(await phone2.inputValue(), '(81) 3234-5678');
+  await editor.getByLabel('Nome do contato 1', { exact: true }).fill('Contato fictício A');
+  await editor.getByLabel('E-mail', { exact: true }).fill('local@example.invalid');
   await p.screenshot({ path: output + '/cadastro-desktop.png', fullPage: true });
   await editor.getByRole('button', { name: 'Salvar local', exact: true }).click();
   await editor.waitFor({ state: 'hidden' });
@@ -144,13 +159,23 @@ try {
     'Marco fictício',
     'Recife - PE',
     'Não disponível',
+    '(81) 99123-4567 · Contato fictício A',
+    '(81) 3234-5678',
+    'local@example.invalid',
   ])
     assert.ok(detailText.includes(part), part);
   await detail.getByRole('button', { name: 'Editar local', exact: true }).click();
   editor = p.getByRole('dialog', { name: 'Editar local', exact: true });
+  await editor.getByText('Contatos (opcional)', { exact: true }).click();
+  assert.equal(
+    await editor.getByRole('textbox', { name: 'Telefone 2', exact: true }).inputValue(),
+    '(81) 3234-5678',
+  );
+  await editor.getByLabel('Nome do contato 2', { exact: true }).fill('Contato fictício B');
   await editor.getByRole('checkbox', { name: 'Internet / Wi-Fi', exact: true }).uncheck();
   await editor.getByRole('button', { name: 'Salvar local', exact: true }).click();
   await editor.waitFor({ state: 'hidden' });
+  await detail.getByText('(81) 3234-5678 · Contato fictício B', { exact: true }).waitFor();
   await detail.getByRole('button', { name: 'Editar local', exact: true }).click();
   editor = p.getByRole('dialog', { name: 'Editar local', exact: true });
   const archive = editor.getByRole('button', { name: 'Arquivar local', exact: true });
@@ -190,6 +215,13 @@ try {
       name: 'PAGINAÇÃO FICTÍCIA ' + String(i).padStart(2, '0'),
       space: 'Sala fictícia',
       capacity: 50 + i,
+      ...(i === 0
+        ? {
+            contact_phone_1: '8132345678',
+            contact_name_1: 'Portaria fictícia',
+            email: 'local@example.invalid',
+          }
+        : {}),
     });
     assert.equal(r.status(), 201, await r.text());
   }
@@ -216,6 +248,8 @@ try {
   assert.ok(pdfText.includes('PAGINAÇÃO FICTÍCIA 00'));
   assert.ok(pdfText.includes('PAGINAÇÃO FICTÍCIA 01'));
   assert.ok(!pdfText.includes('PAGINAÇÃO FICTÍCIA 02'));
+  assert.ok(pdfText.includes('(81) 3234-5678'));
+  assert.ok(pdfText.includes('NÃO INFORMADO'));
   downloadPromise = p.waitForEvent('download');
   await p.getByRole('button', { name: 'Exportar planilha', exact: true }).click();
   download = await downloadPromise;
@@ -224,6 +258,11 @@ try {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(xlsxPath);
   assert.equal(wb.getWorksheet('Comparativo')!.rowCount, 8);
+  assert.equal(
+    wb.getWorksheet('Comparativo')!.getCell('I7').value,
+    '(81) 3234-5678 · Portaria fictícia\nlocal@example.invalid',
+  );
+  assert.equal(wb.getWorksheet('Comparativo')!.getCell('I8').value, 'NÃO INFORMADO');
   await rail.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
   await p.waitForFunction(() => document.querySelectorAll('.venue-row').length === 20);
   assert.equal(

@@ -344,6 +344,59 @@ void test('Locais: cadastro, CEP e comparativos privados', async (t) => {
           assert.ok(content.includes(part), part);
       },
     );
+    await t.test('valida, salva e exporta os contatos opcionais', async () => {
+      const contacts = {
+        contact_name_1: 'Portaria fictícia',
+        contact_phone_1: '8132345678',
+        contact_name_2: 'Equipe fictícia',
+        contact_phone_2: '81991234567',
+        email: 'local@example.invalid',
+        contact: 'Recepção (cadastro antigo)',
+      };
+      const record = await create('CONTATOS', contacts);
+      for (const [key, value] of Object.entries(contacts)) assert.equal(record[key], value);
+      for (const phone of ['819123', '819234567890', 'abcdefghij'])
+        assert.equal(
+          (await post(admin, '/api/locais', { ...fixture('INVÁLIDO'), contact_phone_1: phone }))
+            .statusCode,
+          400,
+        );
+      assert.equal(
+        (
+          await post(admin, '/api/locais', {
+            ...fixture('E-MAIL INVÁLIDO'),
+            email: 'endereco-invalido',
+          })
+        ).statusCode,
+        400,
+      );
+
+      const empty = await create('SEM CONTATOS');
+      assert.equal(empty.contact_phone_1, null);
+      const filters = { ids: [record.id, empty.id] };
+      const pdf = await post(admin, '/api/locais/exportar', { ...filters, format: 'pdf' });
+      assert.equal(pdf.statusCode, 200);
+      const content = (await pdfText(pdf.rawPayload)).join(' ');
+      for (const part of [
+        '(81) 3234-5678',
+        '(81) 99123-4567',
+        'local@example.invalid',
+        'NÃO INFORMADO',
+      ])
+        assert.ok(content.includes(part), part);
+
+      const xlsx = await post(admin, '/api/locais/exportar', { ...filters, format: 'xlsx' });
+      assert.equal(xlsx.statusCode, 200);
+      const book = new ExcelJS.Workbook();
+      await book.xlsx.load(xlsx.rawPayload as any);
+      const sheet = book.getWorksheet('Comparativo')!;
+      assert.equal(sheet.getCell('I6').value, 'Contatos');
+      assert.equal(
+        sheet.getCell('I7').value,
+        '(81) 3234-5678 · Portaria fictícia\n(81) 99123-4567 · Equipe fictícia\nlocal@example.invalid\nRecepção (cadastro antigo)',
+      );
+      assert.equal(sheet.getCell('I8').value, 'NÃO INFORMADO');
+    });
     await t.test(
       'PDF padronizado e XLSX incluem todos os resultados, textos literais e dados não informados',
       async () => {

@@ -58,6 +58,20 @@ const address = (r: Venue) => {
     [street, location(r), cep, r.address_reference].filter(Boolean).join(' · ') || 'Não informado'
   );
 };
+function venueContacts(r: Venue) {
+  const format = (phone: string | null, name: string | null) =>
+    [phone?.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3'), name].filter(Boolean).join(' · ');
+  return (
+    [
+      format(r.contact_phone_1, r.contact_name_1),
+      format(r.contact_phone_2, r.contact_name_2),
+      r.email,
+      r.contact,
+    ]
+      .filter(Boolean)
+      .join('\n') || 'NÃO INFORMADO'
+  );
+}
 const venueType = (r: Venue) => venueCategories[venueCategory(r.nature)];
 export async function venuePdf(input: VenueExport) {
   const pdf = new InstitutionalDocument({
@@ -73,7 +87,15 @@ export async function venuePdf(input: VenueExport) {
     pdf.paragraph('— Quantidade não informada.');
   if (input.rows.length)
     pdf.table(
-      ['Local', 'Endereço', 'Capacidade', 'Cadeiras', 'Microfones', 'Recursos confirmados'],
+      [
+        'Local',
+        'Endereço',
+        'Capacidade',
+        'Cadeiras',
+        'Microfones',
+        'Recursos confirmados',
+        'Contatos',
+      ],
       input.rows.map((r) => [
         venueName(r) + '\n' + [venueType(r), venueStatuses[r.status]].join(' · '),
         address(r),
@@ -81,8 +103,9 @@ export async function venuePdf(input: VenueExport) {
         r.chair_count ?? '—',
         r.microphone_count ?? '—',
         presentResources(r),
+        venueContacts(r),
       ]),
-      [160, 200, 68, 58, 70, 214].map((n) => (n * (pdf.doc.page.width - 72)) / 770),
+      [140, 164, 68, 58, 70, 132, 138].map((n) => (n * (pdf.doc.page.width - 72)) / 770),
     );
   if (!input.rows.length) pdf.paragraph('Nenhum espaço encontrado para esta seleção.');
   return pdf.finish();
@@ -137,10 +160,13 @@ export async function venueWorkbook(input: VenueExport) {
     r.eachCell({ includeEmpty: true }, (c) => {
       c.border = { bottom: { style: 'hair', color: { argb: 'FFD7DFE9' } } };
     });
-    r.height = Math.min(
-      409,
-      Math.max(32, ...values.map((v) => Math.ceil(String(v ?? '').length / 45) * 14)),
-    );
+    const lines = values.map((value, index) => {
+      const width = Math.floor((s.getColumn(index + 1).width ?? 12) * 0.85);
+      return String(value ?? '')
+        .split('\n')
+        .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / width)), 0);
+    });
+    r.height = Math.min(409, Math.max(32, Math.max(...lines) * 14));
   }
   const summary = sheet(
     'Comparativo',
@@ -153,8 +179,9 @@ export async function venueWorkbook(input: VenueExport) {
       'Cadeiras',
       'Microfones',
       'Recursos confirmados',
+      'Contatos',
     ],
-    [32, 13, 20, 45, 13, 11, 13, 50],
+    [30, 13, 19, 36, 13, 11, 13, 42, 38],
   );
   for (const r of input.rows) {
     row(summary, [
@@ -166,6 +193,7 @@ export async function venueWorkbook(input: VenueExport) {
       r.chair_count ?? '—',
       r.microphone_count ?? '—',
       presentResources(r),
+      venueContacts(r),
     ]);
   }
   if (!input.rows.length) row(summary, ['Nenhum espaço encontrado.']);
