@@ -70,32 +70,53 @@ try {
   await p.getByText('Nenhum local encontrado com estes filtros.', { exact: true }).waitFor();
   await p.getByRole('button', { name: 'Novo local', exact: true }).click();
   let editor = p.getByRole('dialog', { name: 'Novo local', exact: true });
-  await editor.getByLabel('Nome do local *', { exact: true }).fill('LOCAL DE DEMONSTRAÇÃO');
-  await editor.getByLabel('Ambiente / espaço *', { exact: true }).fill('Auditório fictício');
-  await editor.getByLabel('Bairro', { exact: true }).fill('Bairro fictício');
-  await editor.getByLabel('Município', { exact: true }).fill('Município fictício');
-  await editor.getByLabel('Capacidade de pessoas', { exact: true }).fill('120');
-  await editor.getByLabel('Natureza do espaço', { exact: true }).selectOption('privado');
-  await editor
-    .getByLabel('Instituição administradora', { exact: true })
-    .fill('Administração fictícia');
-  assert.equal(
-    await editor
-      .getByRole('checkbox', { name: 'Acessibilidade', exact: true })
-      .evaluate((el: HTMLInputElement) => el.indeterminate),
-    true,
+  await p.route('**/api/locais/cep/50030015', (route: any) =>
+    route.fulfill({
+      json: {
+        address: 'Rua fictícia',
+        neighborhood: 'Bairro fictício',
+        municipality: 'Recife',
+        state: 'PE',
+      },
+    }),
   );
-  await editor.getByRole('checkbox', { name: 'Acessibilidade', exact: true }).check();
-  await editor.getByRole('checkbox', { name: 'Acessibilidade', exact: true }).uncheck();
-  await editor
-    .getByRole('button', { name: 'Limpar informação: Acessibilidade', exact: true })
-    .click();
-  assert.equal(
-    await editor
-      .getByRole('checkbox', { name: 'Acessibilidade', exact: true })
-      .evaluate((el: HTMLInputElement) => el.indeterminate),
-    true,
+  await p.route('**/api/locais/cep/00000000', (route: any) =>
+    route.fulfill({
+      status: 404,
+      json: { error: 'CEP não encontrado. Preencha o endereço manualmente.' },
+    }),
   );
+  await editor.getByLabel('Nome do local', { exact: true }).fill('LOCAL DE DEMONSTRAÇÃO');
+  await editor.getByLabel('Capacidade', { exact: true }).fill('120');
+  const category = editor.getByLabel('Tipo de local', { exact: true });
+  assert.deepEqual(await category.locator('option:not([disabled])').allTextContents(), [
+    'Estadual',
+    'Municipal',
+    'Privado',
+    'Outro',
+  ]);
+  await category.selectOption('privado');
+  assert.equal(await editor.getByLabel('Instituição administradora', { exact: true }).count(), 0);
+  assert.equal(await editor.getByLabel('Ambiente / espaço', { exact: true }).count(), 0);
+  assert.ok(
+    await editor
+      .getByRole('checkbox')
+      .evaluateAll(
+        (boxes: HTMLInputElement[]) =>
+          boxes.length > 0 && boxes.every((box) => !box.checked && !box.indeterminate),
+      ),
+  );
+  assert.equal(await editor.getByLabel('Quantidade de cadeiras', { exact: true }).count(), 0);
+  await editor.getByLabel('CEP', { exact: true }).fill('00000000');
+  await editor.getByLabel('Logradouro', { exact: true }).waitFor();
+  await editor.getByLabel('CEP', { exact: true }).fill('50030015');
+  await editor
+    .getByRole('status')
+    .filter({ hasText: 'Rua fictícia, Bairro fictício, Recife - PE' })
+    .waitFor();
+  assert.equal(await editor.getByLabel('Logradouro', { exact: true }).count(), 0);
+  await editor.getByLabel('Número', { exact: true }).fill('120A');
+  await editor.getByLabel('Ponto de referência (opcional)', { exact: true }).fill('Marco fictício');
   for (const name of [
     'Cadeiras',
     'Iluminação',
@@ -108,9 +129,6 @@ try {
     await editor.getByRole('checkbox', { name, exact: true }).check();
   await editor.getByLabel('Quantidade de cadeiras', { exact: true }).fill('90');
   await editor.getByLabel('Quantidade de microfones', { exact: true }).fill('2');
-  await editor
-    .getByLabel('Observações / condições de uso', { exact: true })
-    .fill('DEMONSTRAÇÃO: confirmar a data com a administração. <img src=x onerror=alert(1)>');
   await p.screenshot({ path: output + '/cadastro-desktop.png', fullPage: true });
   await editor.getByRole('button', { name: 'Salvar local', exact: true }).click();
   await editor.waitFor({ state: 'hidden' });
@@ -119,9 +137,15 @@ try {
   await p.locator('.venue-open').click();
   let detail = p.getByRole('dialog', { name: 'Local para eventos', exact: true });
   await detail.getByText('Recursos do espaço', { exact: true }).waitFor();
-  assert.ok((await detail.innerText()).includes('Não informado'));
-  assert.equal(await detail.locator('script,img').count(), 0);
-  assert.ok((await detail.innerText()).includes('<img src=x'));
+  const detailText = await detail.innerText();
+  for (const part of [
+    'Rua fictícia, 120A',
+    '50030-015',
+    'Marco fictício',
+    'Recife - PE',
+    'Não disponível',
+  ])
+    assert.ok(detailText.includes(part), part);
   await detail.getByRole('button', { name: 'Editar local', exact: true }).click();
   editor = p.getByRole('dialog', { name: 'Editar local', exact: true });
   await editor.getByRole('checkbox', { name: 'Internet / Wi-Fi', exact: true }).uncheck();
@@ -143,48 +167,7 @@ try {
   await p.getByText('Nenhum local encontrado com estes filtros.', { exact: true }).waitFor();
   await rail.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
   await p.locator('.venue-row').waitFor();
-  // CSV original somente em formato; todos os registros desta amostra são fictícios.
-  await p.getByRole('button', { name: 'Importar CSV', exact: true }).click();
-  const importer = p.getByRole('dialog', { name: 'Importar espaços', exact: true });
-  await importer
-    .getByLabel('Arquivo CSV', { exact: true })
-    .setInputFiles('tests/fixtures/locais-ficticios.csv');
-  await importer.getByRole('button', { name: 'Gerar prévia', exact: true }).click();
-  await importer.getByRole('status').filter({ hasText: '2 novos espaços' }).waitFor();
-  await importer.locator('.venue-preview > li').first().locator('summary').first().click();
-  assert.ok((await importer.innerText()).includes('250'));
-  assert.ok((await importer.innerText()).includes('Contato fictício'));
-  await p.screenshot({ path: output + '/previa-importacao.png', fullPage: true });
-  await importer
-    .getByRole('checkbox', {
-      name: 'Conferi a prévia e autorizo cadastrar os novos espaços.',
-      exact: true,
-    })
-    .check();
-  await importer.getByRole('button', { name: 'Confirmar importação', exact: true }).click();
-  await importer.waitFor({ state: 'hidden' });
-  await p
-    .getByText('2 espaços cadastrados; 0 registros repetidos preservados.', { exact: true })
-    .waitFor();
-  await p.getByRole('button', { name: 'Importar CSV', exact: true }).click();
-  await importer
-    .getByLabel('Arquivo CSV', { exact: true })
-    .setInputFiles('tests/fixtures/locais-ficticios.csv');
-  await importer.getByRole('button', { name: 'Gerar prévia', exact: true }).click();
-  await importer.getByRole('status').filter({ hasText: '0 novos espaços' }).waitFor();
-  assert.equal(
-    await importer.getByRole('button', { name: 'Confirmar importação', exact: true }).count(),
-    0,
-  );
-  await importer.getByLabel('Arquivo CSV', { exact: true }).setInputFiles({
-    name: 'erro.csv',
-    mimeType: 'text/csv',
-    buffer: Buffer.from('Nome,Capacidade\nFictício,100'),
-  });
-  assert.equal(await importer.locator('.venue-preview').count(), 0);
-  await importer.getByRole('button', { name: 'Gerar prévia', exact: true }).click();
-  await importer.getByRole('alert').filter({ hasText: '23 colunas' }).waitFor();
-  await importer.getByRole('button', { name: 'Fechar', exact: true }).click();
+  assert.equal(await p.getByRole('button', { name: 'Importar CSV', exact: true }).count(), 0);
   for (let i = 0; i < 24; i++) {
     const r = await post(p, '/api/locais', {
       name: 'PAGINAÇÃO FICTÍCIA ' + String(i).padStart(2, '0'),
@@ -291,7 +274,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    'PASSOU locais no navegador: cadastro com quadradinhos/quantidades/estado desconhecido, edição, filtros, importação conferida e repetida, paginação, seleção e downloads PDF/XLSX, teclado/foco, celular e tema escuro; Admin/GRGD permitidos, demais perfis recusados; zero erros JavaScript. Capturas:',
+    'PASSOU locais no navegador: cadastro compacto com CEP e fallback manual, quadradinhos e quantidades, edição, filtros, paginação, seleção e downloads PDF/XLSX, teclado/foco, celular e tema escuro; Admin/GRGD permitidos, demais perfis recusados; zero erros JavaScript. Capturas:',
     output,
   );
 } catch (e) {

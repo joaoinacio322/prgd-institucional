@@ -26,6 +26,14 @@ export const venueNatures = {
   outro: 'Outra natureza',
   nao_informado: 'Não informada',
 };
+export const venueCategories = {
+  estadual: 'Estadual',
+  municipal: 'Municipal',
+  privado: 'Privado',
+  outro: 'Outro',
+};
+export const venueCategory = (nature: keyof typeof venueNatures) =>
+  nature === 'estadual' || nature === 'municipal' || nature === 'privado' ? nature : 'outro';
 export const venueStatuses = {
   ativo: 'Ativo',
   indisponivel: 'Temporariamente indisponível',
@@ -68,6 +76,18 @@ export const venueFields = z
     neighborhood: optionalText(120),
     municipality: optionalText(120),
     address: optionalText(500),
+    postal_code: z
+      .string()
+      .regex(/^[0-9]{8}$/)
+      .nullable()
+      .default(null),
+    state: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .nullable()
+      .default(null),
+    address_number: optionalText(30),
+    address_reference: optionalText(250),
     capacity: quantity,
     nature: z
       .enum(
@@ -132,7 +152,14 @@ export const venueIdentity = (v: VenueData) =>
   createHash('sha256')
     .update(
       JSON.stringify(
-        [v.name, v.space, v.neighborhood, v.municipality, v.address].map((s) =>
+        [
+          v.name,
+          v.space,
+          v.neighborhood,
+          v.municipality,
+          v.address,
+          ...(v.address_number ? [v.address_number] : []),
+        ].map((s) =>
           (s ?? '')
             .normalize('NFKD')
             .replace(/\p{M}/gu, '')

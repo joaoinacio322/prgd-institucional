@@ -15,12 +15,12 @@ import {
   venueIdentity,
   venueResources,
   venueNatures,
+  venueCategories,
   venueStatuses,
   resourceKeys,
   type VenueData,
   type Venue,
 } from './venue-contract.js';
-import { parseVenueCsv, venueImportHeaders, type VenueImportRow } from './venue-import.js';
 import { venuePdf, venueWorkbook } from './venue-exports.js';
 const filters = pagination
   .extend({
@@ -54,7 +54,7 @@ function where(f: z.infer<typeof filters>) {
   return {
     sql: ` WHERE(v.name ILIKE $1 OR v.space ILIKE $1 OR COALESCE(v.neighborhood,'') ILIKE $1 OR COALESCE(v.address,'') ILIKE $1)
   AND COALESCE(v.municipality,'') ILIKE $2 AND COALESCE(v.administrator,'') ILIKE $3
-  AND($4::text IS NULL OR v.nature=$4) AND($5='todos' OR v.status=$5)
+  AND($4::text IS NULL OR v.nature=$4 OR ($4='outro' AND v.nature IN ('federal','entidade','nao_informado'))) AND($5='todos' OR v.status=$5)
   AND($6::int IS NULL OR v.capacity >= $6) AND($7::int IS NULL OR v.chair_count >= $7)
   AND v.resources @> $8::jsonb`,
     params: [
@@ -76,48 +76,59 @@ function where(f: z.infer<typeof filters>) {
     ],
   };
 }
-async function add(
-  client: PoolClient,
-  data: VenueData,
-  personId: string,
-  importKey: string | null = null,
-) {
+async function add(client: PoolClient, data: VenueData, personId: string) {
   const id = randomUUID(),
     cols = venueColumns.map((k) => `"${k}"`),
     values = venueColumns.map((k) => (k === 'resources' ? JSON.stringify(data[k]) : data[k]));
   const row = (
     await client.query(
-      `INSERT INTO event_venues(id,${cols.join(',')},identity_key,import_key,created_by,updated_by)
-    VALUES(${Array.from({ length: values.length + 5 }, (_, i) => '$' + (i + 1)).join(',')}) ON CONFLICT DO NOTHING RETURNING id`,
-      [id, ...values, venueIdentity(data), importKey, personId, personId],
+      `INSERT INTO event_venues(id,${cols.join(',')},identity_key,created_by,updated_by)
+    VALUES(${Array.from({ length: values.length + 4 }, (_, i) => '$' + (i + 1)).join(',')}) ON CONFLICT DO NOTHING RETURNING id`,
+      [id, ...values, venueIdentity(data), personId, personId],
     )
   ).rows[0];
   return row?.id as string | undefined;
 }
-async function markExisting(db: Pool | PoolClient, rows: VenueImportRow[]) {
-  const keys = rows.map((r) => r.identity).filter(Boolean),
-    importKeys = rows.map((r) => r.importKey).filter(Boolean);
-  const existing = (
-    await db.query(
-      'SELECT identity_key,import_key FROM event_venues WHERE identity_key=ANY($1::text[]) OR import_key=ANY($2::text[])',
-      [keys, importKeys],
-    )
-  ).rows;
-  for (const row of rows)
-    row.exists = existing.some(
-      (e) =>
-        e.identity_key === row.identity || Boolean(row.importKey && e.import_key === row.importKey),
-    );
-}
+const postalCode = z.string().regex(/^[0-9]{8}$/);
+const postalAddress = z.object({
+  logradouro: z.string().max(500),
+  bairro: z.string().max(120),
+  localidade: z.string().min(1).max(120),
+  uf: z.string().regex(/^[A-Z]{2}$/),
+});
+
 export async function venueRoutes(app: FastifyInstance, db: Pool) {
   app.get('/api/locais/opcoes', async (req) => {
     await staffContext(db, req);
     return {
       resources: venueResources,
-      natures: venueNatures,
+      natures: venueCategories,
       statuses: venueStatuses,
-      importHeaders: venueImportHeaders,
     };
+  });
+  app.get('/api/locais/cep/:cep', async (req) => {
+    await staffContext(db, req);
+    const { cep } = z.object({ cep: postalCode }).parse(req.params);
+    let result: unknown;
+    try {
+      const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(4500),
+      });
+      if (response.ok) result = await response.json();
+    } catch {
+      // A indisponibilidade do serviço não impede o cadastro manual.
+    }
+    const unknownCep = z.object({ erro: z.union([z.literal(true), z.literal('true')]) });
+    ensure(
+      !unknownCep.safeParse(result).success,
+      404,
+      'CEP não encontrado. Preencha o endereço manualmente.',
+    );
+    const parsed = postalAddress.safeParse(result);
+    ensure(parsed.success, 503, 'Consulta de CEP indisponível. Preencha o endereço manualmente.');
+    const { logradouro, bairro, localidade, uf } = parsed.data;
+    return { address: logradouro, neighborhood: bairro, municipality: localidade, state: uf };
   });
   app.get('/api/locais', async (req) => {
     await staffContext(db, req);
@@ -182,56 +193,6 @@ export async function venueRoutes(app: FastifyInstance, db: Pool) {
         fields: venueColumns,
       });
       return { id, version: version + 1 };
-    });
-  });
-  const importBody = z.object({ csv: z.string().max(262144) }).strict();
-  app.post('/api/locais/importar/previa', { bodyLimit: 524288 }, async (req) => {
-    await staffContext(db, req);
-    const { csv } = importBody.parse(req.body),
-      result = parseVenueCsv(csv);
-    await markExisting(db, result.rows);
-    return result;
-  });
-  app.post('/api/locais/importar/confirmar', { bodyLimit: 524288 }, async (req) => {
-    const { csv, sourceHash } = importBody
-      .extend({ sourceHash: z.string().regex(/^[a-f0-9]{64}$/), confirm: z.literal(true) })
-      .parse(req.body);
-    const result = parseVenueCsv(csv);
-    ensure(
-      result.sourceHash === sourceHash,
-      409,
-      'O arquivo mudou. Gere e confira uma nova prévia.',
-    );
-    ensure(
-      result.rows.every((r) => r.data && !r.issues.length),
-      400,
-      'Corrija as linhas com erro antes de importar.',
-    );
-    return transaction(db, async (client) => {
-      const ctx = await staffContext(client, req, true);
-      let created = 0,
-        skipped = 0;
-      for (const row of result.rows) {
-        if (row.duplicate) {
-          skipped++;
-          continue;
-        }
-        const id = await add(client, row.data!, ctx.personId, row.importKey);
-        if (id) {
-          created++;
-          await audit(client, ctx, 'venue.created', 'event_venue', id, {
-            source: 'csv',
-            sourceHash,
-            row: row.rowNumber,
-          });
-        } else skipped++;
-      }
-      await audit(client, ctx, 'venue.imported', 'venue_import', randomUUID(), {
-        sourceHash,
-        created,
-        skipped,
-      });
-      return { created, skipped };
     });
   });
   app.post('/api/locais/exportar', async (req, reply) => {

@@ -10,9 +10,8 @@ import { readConfig } from '../apps/api/src/config.js';
 import { migrate } from '../apps/api/src/db/migrate.js';
 import { ids, seedDevelopment } from '../apps/api/src/db/seed.js';
 import { createTestPools } from './pglite-pool.js';
-import { parseVenueCsv, venueImportHeaders } from '../apps/api/src/modules/venue-import.js';
 
-void test('Locais: cadastro, conferência, importação e comparativos privados', async (t) => {
+void test('Locais: cadastro, CEP e comparativos privados', async (t) => {
   const embedded = process.env.PRGD_WASM_TEST === '1' ? await createTestPools() : null;
   if (!embedded)
     for (const url of [process.env.DATABASE_URL, process.env.MIGRATION_DATABASE_URL].filter(
@@ -95,9 +94,6 @@ void test('Locais: cadastro, conferência, importação e comparativos privados'
     );
   const before = await snapshot();
   let first: any;
-  const csv = (await readFile('tests/fixtures/locais-ficticios.csv', 'utf8'))
-    .replaceAll('LOCAL ALFA — FICTÍCIO', prefix + ' IMPORT ALFA')
-    .replaceAll('LOCAL BETA — FICTÍCIO', prefix + ' IMPORT BETA');
   try {
     await t.test(
       'migração preserva o banco; cadastro mantém recursos desconhecidos e natureza separada',
@@ -121,7 +117,14 @@ void test('Locais: cadastro, conferência, importação e comparativos privados'
         assert.equal(duplicate.statusCode, 409, duplicate.body);
         const options = (await get(staff, '/api/locais/opcoes')).json();
         assert.equal(options.resources.iluminacao, 'Iluminação');
-        assert.equal(options.importHeaders.length, 23);
+        assert.deepEqual(options.natures, {
+          estadual: 'Estadual',
+          municipal: 'Municipal',
+          privado: 'Privado',
+          outro: 'Outro',
+        });
+        const legacy = (await get(admin, '/api/locais?nature=outro&q=' + prefix)).json();
+        assert.ok(legacy.items.some((row: { id: string }) => row.id === first.id));
       },
     );
     await t.test('valida quantidades, URLs, e-mail, Unicode e campos permitidos', async () => {
@@ -247,120 +250,64 @@ void test('Locais: cadastro, conferência, importação e comparativos privados'
       },
     );
     await t.test(
-      'CSV da referência mantém duas quantidades, milhares, campos vazios e confirmação',
-      async () => {
-        const parsed = parseVenueCsv(csv);
-        assert.equal(parsed.rows.length, 2);
-        const windowsCsv = parseVenueCsv('\uFEFF' + csv.replaceAll('\n', '\r\n'));
-        assert.equal(windowsCsv.rows.length, 2);
-        assert.equal(windowsCsv.rows[0].data!.microphone_count, 3);
-        assert.equal(parseVenueCsv(csv.replaceAll(',', ';')).rows[1].data!.capacity, 2500);
-        assert.equal(parsed.rows[0].data!.chair_count, 250);
-        assert.equal(parsed.rows[0].data!.microphone_count, 3);
-        assert.equal(parsed.rows[1].data!.capacity, 2500);
-        assert.equal(parsed.rows[1].data!.resources.internet, null);
-        assert.equal(parsed.rows[1].data!.resources.cadeiras, false);
-        const response = await post(staff, '/api/locais/importar/previa', { csv });
-        assert.equal(response.statusCode, 200, response.body);
-        const p = response.json();
-        assert.ok(p.rows.every((r: any) => r.data && !r.exists));
-        assert.equal(
-          (
-            await post(staff, '/api/locais/importar/confirmar', {
-              csv,
-              sourceHash: p.sourceHash,
-              confirm: false,
-            })
-          ).statusCode,
-          400,
+      'consulta CEP com sessão autorizada, valida resposta e permite preenchimento manual',
+      async (t) => {
+        const mock = t.mock.method(
+          globalThis,
+          'fetch',
+          async (url: string, options: RequestInit) => {
+            assert.equal(options.redirect, 'error');
+            if (url.endsWith('/00000000/json/')) return Response.json({ erro: 'true' });
+            if (url.endsWith('/11111111/json/')) return Response.json({}, { status: 502 });
+            if (url.endsWith('/22222222/json/')) return Response.json({ localidade: 'Cidade' });
+            assert.equal(url, 'https://viacep.com.br/ws/50030015/json/');
+            return Response.json({
+              logradouro: 'Rua fictícia',
+              bairro: 'Bairro fictício',
+              localidade: 'Recife',
+              uf: 'PE',
+            });
+          },
         );
-        assert.equal(
-          (
-            await post(staff, '/api/locais/importar/confirmar', {
-              csv: csv + '\n',
-              sourceHash: p.sourceHash,
-              confirm: true,
-            })
-          ).statusCode,
-          409,
-        );
-        const r = await post(staff, '/api/locais/importar/confirmar', {
-          csv,
-          sourceHash: p.sourceHash,
-          confirm: true,
+        const url = '/api/locais/cep/';
+        assert.equal((await app.inject(url + '50030015')).statusCode, 401);
+        assert.equal((await get(manager, url + '50030015')).statusCode, 403);
+        assert.equal((await get(admin, url + '123')).statusCode, 400);
+        assert.equal(mock.mock.callCount(), 0);
+        assert.deepEqual((await get(staff, url + '50030015')).json(), {
+          address: 'Rua fictícia',
+          neighborhood: 'Bairro fictício',
+          municipality: 'Recife',
+          state: 'PE',
         });
-        assert.equal(r.statusCode, 200, r.body);
-        assert.deepEqual(r.json(), { created: 2, skipped: 0 });
-        const rows = (await get(admin, '/api/locais?q=' + prefix + '%20IMPORT')).json().items;
-        assert.equal(rows.length, 2);
-        const imported = rows.find((r: any) => r.name.endsWith('ALFA'));
-        const { id, version, ...full } = imported;
-        delete full.created_at;
-        delete full.updated_at;
-        delete full.updated_by_name;
-        assert.equal(
-          (
-            await post(admin, '/api/locais/' + id, {
-              ...full,
-              address: 'Endereço fictício atualizado',
-              version,
-            })
-          ).statusCode,
-          200,
-        );
-        const repeat = await post(admin, '/api/locais/importar/confirmar', {
-          csv,
-          sourceHash: p.sourceHash,
-          confirm: true,
-        });
-        assert.deepEqual(repeat.json(), { created: 0, skipped: 2 });
-        assert.equal(
-          (await get(admin, '/api/locais/' + id)).json().address,
-          'Endereço fictício atualizado',
-        );
-        assert.ok(
-          (await post(admin, '/api/locais/importar/previa', { csv }))
-            .json()
-            .rows.every((r: any) => r.exists),
-        );
+        assert.equal((await get(admin, url + '00000000')).statusCode, 404);
+        assert.equal((await get(admin, url + '11111111')).statusCode, 503);
+        assert.equal((await get(admin, url + '22222222')).statusCode, 503);
       },
     );
     await t.test(
-      'importação concorrente e CSV inválido não duplicam nem descartam lacunas',
+      'persiste endereço do CEP, número e referência e expõe os dados no comparativo',
       async () => {
-        const another = csv.replaceAll('IMPORT', 'CONCORRENTE'),
-          p = (await post(admin, '/api/locais/importar/previa', { csv: another })).json();
-        const r = await Promise.all([
-          post(admin, '/api/locais/importar/confirmar', {
-            csv: another,
-            sourceHash: p.sourceHash,
-            confirm: true,
-          }),
-          post(staff, '/api/locais/importar/confirmar', {
-            csv: another,
-            sourceHash: p.sourceHash,
-            confirm: true,
-          }),
-        ]);
-        assert.ok(r.every((v) => v.statusCode === 200));
-        assert.equal(
-          r.reduce((n, r) => n + r.json().created, 0),
-          2,
-        );
-        for (const bad of ['Nome,Capacidade\nA,100', '"Local', '', csv.replace('300', '-300')]) {
-          const result = await post(admin, '/api/locais/importar/previa', { csv: bad });
-          if (result.statusCode === 200) {
-            assert.ok(result.json().rows.some((r: any) => r.warnings.length || r.issues.length));
-          } else assert.equal(result.statusCode, 400, result.body);
-        }
-        const warning = parseVenueCsv(
-          csv.replace(',Sim,Sim,Sim,Sim,Sim,Não,', ',Talvez,Sim,Sim,Sim,Sim,Não,'),
-        );
-        assert.ok(warning.rows.some((r) => r.warnings.length));
-        const inconsistent = parseVenueCsv(csv.replace(',Sim,250,', ',Sim,0,'));
-        assert.equal(inconsistent.rows[0].data?.resources.cadeiras, null);
-        assert.equal(inconsistent.rows[0].data?.chair_count, null);
-        assert.ok(inconsistent.rows[0].data?.notes?.includes('quantidade (0) incompatíveis'));
+        const address = {
+          postal_code: '50030015',
+          address: 'Rua fictícia',
+          state: 'PE',
+          municipality: 'Recife',
+          address_number: '120A',
+          address_reference: 'Marco fictício',
+        };
+        const saved = await create('ENDEREÇO', address);
+        for (const [key, value] of Object.entries(address)) assert.equal(saved[key], value);
+        const differentNumber = await create('ENDEREÇO', { ...address, address_number: '122' });
+        assert.notEqual(differentNumber.id, saved.id);
+        const response = await post(admin, '/api/locais/exportar', {
+          format: 'pdf',
+          ids: [saved.id],
+        });
+        assert.equal(response.statusCode, 200);
+        const content = (await pdfText(response.rawPayload)).join(' ');
+        for (const part of ['Rua fictícia, 120A', '50030-015', 'Marco fictício', 'Recife - PE'])
+          assert.ok(content.includes(part), part);
       },
     );
     await t.test(
@@ -393,7 +340,9 @@ void test('Locais: cadastro, conferência, importação e comparativos privados'
         assert.ok(sheet.rowCount > 26);
         assert.equal(sheet.getRow(6).getCell(1).value, 'Local');
         assert.ok(sheet.views[0].state === 'frozen');
-        assert.ok(sheet.getColumn(1).values.some((v) => v === prefix + ' PÁGINA 22'));
+        assert.ok(
+          sheet.getColumn(1).values.some((v) => String(v).startsWith(prefix + ' PÁGINA 22')),
+        );
         const selected = await post(admin, '/api/locais/exportar', {
           format: 'pdf',
           ids: [first.id],
@@ -419,79 +368,58 @@ void test('Locais: cadastro, conferência, importação e comparativos privados'
         const wb = new ExcelJS.Workbook();
         await wb.xlsx.load(safe.rawPayload as any);
         assert.equal(wb.getWorksheet('Comparativo')!.getCell('A7').type, ExcelJS.ValueType.String);
-        assert.equal(wb.getWorksheet('Comparativo')!.getCell('A7').value, formula.name);
-      },
-    );
-    await t.test(
-      'limites de exportação e duplicidades divergentes exigem conferência',
-      async () => {
-        // Mesma identidade, capacidade diferente; independente da quebra de linha da fixture.
-        const columns = Array<string>(23).fill('');
-        columns[0] = prefix + ' DUPLICADO';
-        columns[1] = 'Sala fictícia';
-        columns[3] = '300';
-        const conflict = parseVenueCsv(
-          [
-            venueImportHeaders.join(','),
-            columns.join(','),
-            columns.map((v, i) => (i === 3 ? '301' : v)).join(','),
-          ].join('\n'),
-        );
-        assert.ok(conflict.rows.some((r) => r.issues.some((i) => i.includes('dados diferentes'))));
-        const idsBulk = Array.from({ length: 501 }, () => randomUUID());
-        await owner.query(
-          `INSERT INTO event_venues(id,name,space,nature,status,resources,identity_key,created_by,updated_by)
-        SELECT id,$2||n::text,'Sala fictícia','nao_informado','ativo','{}'::jsonb,id::text,$3,$3 FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id,n)`,
-          [idsBulk, prefix + ' LIMITE ', ids.admin],
-        );
-        const limited = await post(admin, '/api/locais/exportar', {
-          format: 'pdf',
-          filters: { q: prefix + ' LIMITE' },
-        });
-        assert.equal(limited.statusCode, 422, limited.body);
         assert.equal(
-          (await post(admin, '/api/locais/exportar', { format: 'xlsx', ids: idsBulk, filters: {} }))
-            .statusCode,
-          400,
+          wb.getWorksheet('Comparativo')!.getCell('A7').value,
+          formula.name + ' — ' + formula.space,
         );
       },
     );
-    await t.test(
-      'autorização, sessão, origem e CSRF em cadastro/importação/exportações',
-      async () => {
-        for (const actor of [manager, sector, common]) {
-          for (const url of ['/api/locais', '/api/locais/opcoes', '/api/locais/' + first.id])
-            assert.equal((await get(actor, url)).statusCode, 403);
-          for (const [url, payload] of [
-            ['/api/locais', fixture('NEGADO')],
-            ['/api/locais/' + first.id, { ...fixture('NEGADO'), version: 2 }],
-            ['/api/locais/importar/previa', { csv }],
-            [
-              '/api/locais/importar/confirmar',
-              { csv, sourceHash: parseVenueCsv(csv).sourceHash, confirm: true },
-            ],
-            ['/api/locais/exportar', { format: 'pdf', filters: {} }],
-          ])
-            assert.equal((await post(actor, String(url), payload)).statusCode, 403);
-        }
-        for (const headers of [{}, { authorization: 'Bearer token-invalido' }])
-          assert.equal((await app.inject({ url: '/api/locais', headers })).statusCode, 401);
-        for (const headers of [
-          { cookie: admin.cookie, origin },
-          { ...admin, 'x-csrf-token': 'errado' },
-          { ...admin, origin: 'http://outro.example' },
-        ]) {
-          const r = await app.inject({
-            method: 'POST',
-            url: '/api/locais',
-            headers,
-            payload: fixture('CSRF'),
-          });
-          assert.equal(r.statusCode, 403);
-        }
-        assert.equal((await get(admin, '/api/locais/' + randomUUID())).statusCode, 404);
-      },
-    );
+    await t.test('limites de exportação exigem refinar a seleção', async () => {
+      const idsBulk = Array.from({ length: 501 }, () => randomUUID());
+      await owner.query(
+        `INSERT INTO event_venues(id,name,space,nature,status,resources,identity_key,created_by,updated_by)
+        SELECT id,$2||n::text,'Sala fictícia','nao_informado','ativo','{}'::jsonb,id::text,$3,$3 FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id,n)`,
+        [idsBulk, prefix + ' LIMITE ', ids.admin],
+      );
+      const limited = await post(admin, '/api/locais/exportar', {
+        format: 'pdf',
+        filters: { q: prefix + ' LIMITE' },
+      });
+      assert.equal(limited.statusCode, 422, limited.body);
+      assert.equal(
+        (await post(admin, '/api/locais/exportar', { format: 'xlsx', ids: idsBulk, filters: {} }))
+          .statusCode,
+        400,
+      );
+    });
+    await t.test('autorização, sessão, origem e CSRF em cadastro e exportações', async () => {
+      for (const actor of [manager, sector, common]) {
+        for (const url of ['/api/locais', '/api/locais/opcoes', '/api/locais/' + first.id])
+          assert.equal((await get(actor, url)).statusCode, 403);
+        for (const [url, payload] of [
+          ['/api/locais', fixture('NEGADO')],
+          ['/api/locais/' + first.id, { ...fixture('NEGADO'), version: 2 }],
+          ['/api/locais/exportar', { format: 'pdf', filters: {} }],
+        ])
+          assert.equal((await post(actor, String(url), payload)).statusCode, 403);
+      }
+      for (const headers of [{}, { authorization: 'Bearer token-invalido' }])
+        assert.equal((await app.inject({ url: '/api/locais', headers })).statusCode, 401);
+      for (const headers of [
+        { cookie: admin.cookie, origin },
+        { ...admin, 'x-csrf-token': 'errado' },
+        { ...admin, origin: 'http://outro.example' },
+      ]) {
+        const r = await app.inject({
+          method: 'POST',
+          url: '/api/locais',
+          headers,
+          payload: fixture('CSRF'),
+        });
+        assert.equal(r.statusCode, 403);
+      }
+      assert.equal((await get(admin, '/api/locais/' + randomUUID())).statusCode, 404);
+    });
     await t.test(
       'auditoria e mudança confirmam juntas; papel limitado não apaga locais',
       async () => {
@@ -507,7 +435,7 @@ void test('Locais: cadastro, conferência, importação e comparativos privados'
             (
               await post(admin, '/api/locais/exportar', {
                 format: 'xlsx',
-                filters: { q: prefix + ' IMPORT' },
+                filters: { q: prefix + ' ENDEREÇO' },
               })
             ).statusCode,
             500,

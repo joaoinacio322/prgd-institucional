@@ -7,6 +7,8 @@ import {
 import {
   venueResources,
   venueNatures,
+  venueCategories,
+  venueCategory,
   venueStatuses,
   resourceKeys,
   type Venue,
@@ -29,7 +31,8 @@ function filterLabels(f: Record<string, unknown>) {
     chairsMin: 'Cadeiras mínimas',
   }))
     if (f[key] !== undefined && f[key] !== '') labels.push(label + ': ' + f[key]);
-  if (f.nature) labels.push('Natureza: ' + venueNatures[f.nature as keyof typeof venueNatures]);
+  if (f.nature)
+    labels.push('Tipo: ' + venueCategories[venueCategory(f.nature as keyof typeof venueNatures)]);
   labels.push('Situação: ' + (venueStatuses[f.status as keyof typeof venueStatuses] ?? 'Todas'));
   const resources = String(f.resources ?? '')
     .split(',')
@@ -46,8 +49,17 @@ const presentResources = (r: Venue) =>
     .filter((k) => r.resources[k] === true)
     .map((k) => venueResources[k])
     .join(' · ') || 'Nenhum recurso confirmado';
+const venueName = (r: Venue) => (r.name === r.space ? r.name : r.name + ' — ' + r.space);
 const location = (r: Venue) =>
-  [r.neighborhood, r.municipality].filter(Boolean).join(' · ') || 'Não informado';
+  [r.neighborhood, [r.municipality, r.state].filter(Boolean).join(' - ')]
+    .filter(Boolean)
+    .join(' · ') || 'Não informado';
+const addressFields = (r: Venue) => ({
+  Endereço: [r.address, r.address_number].filter(Boolean).join(', '),
+  CEP: r.postal_code?.replace(/^(\d{5})(\d{3})$/, '$1-$2'),
+  'Ponto de referência': r.address_reference,
+  Tipo: venueCategories[venueCategory(r.nature)],
+});
 export async function venuePdf(input: VenueExport) {
   const pdf = new InstitutionalDocument({
     title: 'Comparativo de locais para eventos',
@@ -60,7 +72,7 @@ export async function venuePdf(input: VenueExport) {
   );
   pdf.table(
     [
-      'Local / ambiente',
+      'Local',
       'Bairro / município',
       'Capacidade',
       'Cadeiras',
@@ -69,7 +81,7 @@ export async function venuePdf(input: VenueExport) {
       'Situação',
     ],
     input.rows.map((r) => [
-      r.name + '\n' + r.space,
+      venueName(r),
       location(r),
       r.capacity,
       r.chair_count,
@@ -80,14 +92,12 @@ export async function venuePdf(input: VenueExport) {
     [170, 102, 68, 55, 60, 165, 150].map((n) => (n * (pdf.doc.page.width - 72)) / 770),
   );
   for (const r of input.rows) {
-    pdf.heading(r.name + ' — ' + r.space);
+    pdf.heading(venueName(r));
     pdf.table(
       ['Informação', 'Dados do espaço'],
       Object.entries({
         'Bairro / município': location(r),
-        Endereço: r.address,
-        Natureza: venueNatures[r.nature],
-        Administração: r.administrator,
+        ...addressFields(r),
         Capacidade: r.capacity,
         'Quantidade de cadeiras': r.chair_count,
         'Tipo de cadeira': r.chair_type,
@@ -175,7 +185,6 @@ export async function venueWorkbook(input: VenueExport) {
     'Comparativo',
     [
       'Local',
-      'Ambiente',
       'Bairro / município',
       'Capacidade',
       'Cadeiras',
@@ -183,18 +192,17 @@ export async function venueWorkbook(input: VenueExport) {
       'Recursos confirmados',
       'Situação',
     ],
-    [30, 24, 28, 14, 14, 14, 64, 24],
+    [38, 28, 14, 14, 14, 64, 24],
   );
   const resources = sheet(
     'Recursos',
-    ['Local', 'Ambiente', ...resourceKeys.map((k) => venueResources[k])],
-    [32, 24, ...resourceKeys.map(() => 22)],
+    ['Local', ...resourceKeys.map((k) => venueResources[k])],
+    [38, ...resourceKeys.map(() => 22)],
   );
-  const details = sheet('Detalhes', ['Local', 'Ambiente', 'Informação', 'Valor'], [32, 24, 30, 90]);
+  const details = sheet('Detalhes', ['Local', 'Informação', 'Valor'], [38, 30, 90]);
   for (const r of input.rows) {
     row(summary, [
-      r.name,
-      r.space,
+      venueName(r),
       location(r),
       r.capacity ?? 'Não informado',
       r.chair_count ?? 'Não informado',
@@ -202,11 +210,9 @@ export async function venueWorkbook(input: VenueExport) {
       presentResources(r),
       venueStatuses[r.status],
     ]);
-    row(resources, [r.name, r.space, ...resourceKeys.map((k) => resourceLabel(r.resources[k]))]);
+    row(resources, [venueName(r), ...resourceKeys.map((k) => resourceLabel(r.resources[k]))]);
     for (const [label, value] of Object.entries({
-      Endereço: r.address,
-      Natureza: venueNatures[r.nature],
-      Administração: r.administrator,
+      ...addressFields(r),
       'Tipo de cadeira': r.chair_type,
       'Tipos de uso': r.usage,
       'Medidas do espaço': r.dimensions,
@@ -217,7 +223,7 @@ export async function venueWorkbook(input: VenueExport) {
       Observações: r.notes,
       'Atualizado em': documentDate(r.updated_at),
     }))
-      row(details, [r.name, r.space, label, displayValue(value)]);
+      row(details, [venueName(r), label, displayValue(value)]);
   }
   if (!input.rows.length) row(summary, ['Nenhum espaço encontrado.']);
   return Buffer.from(await book.xlsx.writeBuffer());

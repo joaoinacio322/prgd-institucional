@@ -4,9 +4,9 @@ Referência da revisão: 19/11/2026 (America/Sao_Paulo). Este resumo indica o es
 
 ## Lote ativo — LOC-1: locais para eventos
 
-Autorizado em 19/11/2026, base main `41b248c`, branch `feat/locais-eventos`, [PR #57](https://github.com/joaoinacio322/prgd-institucional/pull/57) rascunho, **Em revisão / aguardando marca ATI e aceite funcional**. Catálogo de locais/ambientes, cadastro com quadradinhos de recursos, filtros, prévia de importação CSV e comparativos PDF/XLSX sem preços. Migração nova 024 e permissões limitadas; Admin/GRGD, auditoria transacional e proteção de edição concorrente. Recursos desconhecidos permanecem não informados. Renderer comum também usado no novo PDF direto de presenças, com escopos preservados. Build/tipos, 342 testes PostgreSQL nativos, 11 focados finais WASM e regressão completa de navegador aprovados localmente. Código funcional `a9bdf9c`; ajuste do teste para fixture LF/CRLF `4bdb268`. CI inicial apontou essa dependência da amostra, corrigida e testada localmente; resultado/checks do novo HEAD na descrição do PR. [Guia e roteiro fictício](locais-eventos.md).
+O [PR #57](https://github.com/joaoinacio322/prgd-institucional/pull/57), branch `feat/locais-eventos`, está **Em revisão**. Em 20/11, após testar a primeira versão localmente, João pediu um formulário compacto com nome único, quatro tipos, preenchimento pelo CEP e recursos desmarcados. A importação CSV foi removida. Admin/GRGD mantêm o catálogo, os filtros e os comparativos PDF/XLSX. A migração 025 acrescenta campos ao endereço e conserva os cadastros da migração 024. [Roteiro atualizado](locais-eventos.md).
 
-Referência: aba Espaços da planilha fornecida por João, somente leitura; 54 linhas compatíveis, 23 com informações a conferir, sem importação real nem contatos versionados. Marca GRGD do projeto; ATI oficial ainda pendente, com aviso explícito nos PDFs. Vínculo de eventos/reservas e validação humana em Excel/LibreOffice são etapas próprias. Nenhuma implantação autorizada neste lote; Render e GitLab permanecem nas versões anteriores.
+O CEP depende do acesso da API ao ViaCEP. Preenchimento manual disponível. Marca GRGD incluída, marca oficial ATI e conferência funcional da revisão pendentes. Resultados por versão no acompanhamento e no PR.
 
 ## DOE-4: caixa de entrada de alertas
 

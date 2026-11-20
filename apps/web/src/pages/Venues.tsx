@@ -1,27 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, ChevronRight, Download, Plus, Upload } from 'lucide-react';
+import { Building2, ChevronRight, Download, Plus } from 'lucide-react';
 import { api, downloadFile } from '../api';
 import { Empty, ErrorNotice, Modal, Success, formatDate } from '../components/Interface';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { usePagedSearch } from '../components/usePagedSearch';
-const fields = [
-  ['name', 'Nome do local'],
-  ['space', 'Ambiente / espaço'],
-  ['neighborhood', 'Bairro'],
-  ['municipality', 'Município'],
-  ['address', 'Endereço'],
-  ['administrator', 'Instituição administradora'],
-  ['chair_type', 'Tipo de cadeira'],
-  ['usage', 'Tipos de uso'],
-  ['dimensions', 'Medidas do espaço'],
-  ['stage_dimensions', 'Medidas do palco'],
-  ['photos_url', 'Link de fotos'],
-  ['contact', 'Contato institucional'],
-  ['email', 'E-mail'],
-  ['notes', 'Observações / condições de uso'],
-] as const;
-type TextKey = (typeof fields)[number][0];
-type Data = Record<TextKey, string | null> & {
+type Address = { address: string; neighborhood: string; municipality: string; state: string };
+type Data = { [K in keyof Address]: string | null } & {
+  name: string;
+  space: string;
+  administrator: string | null;
+  chair_type: string | null;
+  usage: string | null;
+  dimensions: string | null;
+  stage_dimensions: string | null;
+  photos_url: string | null;
+  contact: string | null;
+  email: string | null;
+  notes: string | null;
+  postal_code: string | null;
+  address_number: string | null;
+  address_reference: string | null;
   resources: Record<string, boolean | null>;
   capacity: number | null;
   chair_count: number | null;
@@ -40,51 +38,19 @@ type Options = {
   resources: Record<string, string>;
   natures: Record<string, string>;
   statuses: Record<string, string>;
-  importHeaders: string[];
 };
-type Draft = Record<TextKey, string> & {
-  resources: Record<string, boolean | null>;
-  capacity: string;
-  chair_count: string;
-  microphone_count: string;
-  nature: string;
-  status: string;
-};
-type Preview = {
-  sourceHash: string;
-  rows: {
-    rowNumber: number;
-    sourceName: string;
-    sourceSpace: string;
-    data: Data | null;
-    warnings: string[];
-    issues: string[];
-    duplicate: boolean;
-    exists: boolean;
-  }[];
-};
+const category = (nature: string) =>
+  ['estadual', 'municipal', 'privado'].includes(nature) ? nature : 'outro';
+const formattedCep = (cep: string) => cep.replace(/^(\d{5})(\d+)/, '$1-$2');
+const venueName = (v: Venue) => (v.name === v.space ? v.name : `${v.name} — ${v.space}`);
 const resourceState = (v: boolean | null | undefined) =>
   v === true ? 'Disponível' : v === false ? 'Não disponível' : 'Não informado';
 const value = (v: unknown) =>
   v === null || v === undefined || v === '' ? 'Não informado' : String(v);
-function draftOf(o: Options, v?: Venue): Draft {
-  return {
-    ...Object.fromEntries(fields.map(([k]) => [k, v?.[k] ?? ''])),
-    resources: Object.fromEntries(
-      Object.keys(o.resources).map((k) => [k, v?.resources[k] ?? null]),
-    ),
-    capacity: v?.capacity?.toString() ?? '',
-    chair_count: v?.chair_count?.toString() ?? '',
-    microphone_count: v?.microphone_count?.toString() ?? '',
-    nature: v?.nature ?? 'nao_informado',
-    status: v?.status ?? 'ativo',
-  } as Draft;
-}
 export default function Venues() {
   const [options, setOptions] = useState<Options | null>(null),
     [q, setQ] = useState(''),
     [municipality, setMunicipality] = useState(''),
-    [administrator, setAdministrator] = useState(''),
     [nature, setNature] = useState(''),
     [status, setStatus] = useState('ativo'),
     [capacity, setCapacity] = useState(''),
@@ -94,7 +60,6 @@ export default function Venues() {
     [selected, setSelected] = useState<Set<string>>(new Set()),
     [detail, setDetail] = useState<Venue | null>(null),
     [editor, setEditor] = useState<{ record?: Venue } | null>(null),
-    [importing, setImporting] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [success, setSuccess] = useState('');
@@ -108,7 +73,6 @@ export default function Venues() {
   const filters = {
     q,
     municipality,
-    administrator,
     status,
     ...(nature ? { nature } : {}),
     ...(capacity !== '' ? { capacityMin: capacity } : {}),
@@ -170,14 +134,6 @@ export default function Venues() {
           <p className="venue-intro">Encontre e compare espaços para suas atividades.</p>
         </div>
         <div className="venue-actions">
-          <button
-            className="secondary"
-            disabled={!options || busy}
-            onClick={() => setImporting(true)}
-          >
-            <Upload size={16} />
-            Importar CSV
-          </button>
           <button className="primary" disabled={!options || busy} onClick={() => setEditor({})}>
             <Plus size={16} />
             Novo local
@@ -192,7 +148,7 @@ export default function Venues() {
             maxLength={100}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Local, ambiente, bairro ou endereço"
+            placeholder="Nome, bairro ou endereço"
           />
         </label>
         <label>
@@ -250,7 +206,7 @@ export default function Venues() {
           ))}
         </details>
         <details className="venue-more-filters">
-          <summary>Localização e administração</summary>
+          <summary>Localização e tipo</summary>
           <label>
             Município
             <input
@@ -260,13 +216,13 @@ export default function Venues() {
             />
           </label>
           <label>
-            Natureza do local
+            Tipo de local
             <select
-              aria-label="Natureza do local"
+              aria-label="Tipo de local"
               value={nature}
               onChange={(e) => setNature(e.target.value)}
             >
-              <option value="">Todas as naturezas</option>
+              <option value="">Todos os tipos</option>
               {Object.entries(options?.natures ?? {}).map(([k, l]) => (
                 <option key={k} value={k}>
                   {l}
@@ -274,21 +230,12 @@ export default function Venues() {
               ))}
             </select>
           </label>
-          <label>
-            Administração
-            <input
-              value={administrator}
-              maxLength={180}
-              onChange={(e) => setAdministrator(e.target.value)}
-            />
-          </label>
         </details>
         <button
           className="text-button"
           onClick={() => {
             setQ('');
             setMunicipality('');
-            setAdministrator('');
             setNature('');
             setStatus('ativo');
             setCapacity('');
@@ -341,7 +288,7 @@ export default function Venues() {
           <article className="venue-row" key={v.id}>
             <input
               type="checkbox"
-              aria-label={`Selecionar: ${v.name} — ${v.space}`}
+              aria-label={`Selecionar: ${venueName(v)}`}
               checked={selected.has(v.id)}
               onChange={(e) => {
                 const checked = e.target.checked;
@@ -363,20 +310,18 @@ export default function Venues() {
               className="venue-open"
               disabled={busy}
               onClick={(e) => void open(v.id, e.currentTarget)}
-              aria-label={`Ver local: ${v.name} — ${v.space}`}
+              aria-label={`Ver local: ${venueName(v)}`}
             >
               <Building2 size={21} aria-hidden="true" />
               <span className="venue-row-content">
-                <strong>{v.name}</strong>
+                <strong>{venueName(v)}</strong>
                 <span>
-                  {v.space} ·{' '}
                   {[v.neighborhood, v.municipality].filter(Boolean).join(' · ') ||
                     'Localização não informada'}
                 </span>
                 <span className="venue-row-meta">
                   Capacidade: {value(v.capacity)} · Cadeiras: {value(v.chair_count)}
-                  {v.nature !== 'nao_informado' && ` · ${options?.natures[v.nature] ?? v.nature}`}
-                  {v.administrator && ` · ${v.administrator}`}
+                  {options && ` · ${options.natures[category(v.nature)]}`}
                   {v.status !== 'ativo' && ` · ${options?.statuses[v.status] ?? v.status}`}
                 </span>
               </span>
@@ -411,8 +356,7 @@ export default function Venues() {
         >
           <div className="venue-detail-title">
             <span className="badge gray">{options.statuses[detail.status]}</span>
-            <h3>{detail.name}</h3>
-            <p>{detail.space}</p>
+            <h3>{venueName(detail)}</h3>
           </div>
           <VenueFacts data={detail} options={options} />
           <p className="field-help">
@@ -437,19 +381,6 @@ export default function Venues() {
           onSaved={saved}
         />
       )}
-      {importing && options && (
-        <VenueImport
-          options={options}
-          onClose={() => setImporting(false)}
-          onImported={(r) => {
-            setImporting(false);
-            setRevision((v) => v + 1);
-            setSuccess(
-              `${r.created} espaços cadastrados; ${r.skipped} registros repetidos preservados.`,
-            );
-          }}
-        />
-      )}
     </>
   );
 }
@@ -459,10 +390,11 @@ function VenueFacts({ data: v, options }: { data: Data; options: Options }) {
       <dl className="venue-facts">
         {Object.entries({
           Bairro: v.neighborhood,
-          Município: v.municipality,
-          Endereço: v.address,
-          Natureza: options.natures[v.nature],
-          Administração: v.administrator,
+          Município: [v.municipality, v.state].filter(Boolean).join(' - '),
+          Endereço: [v.address, v.address_number].filter(Boolean).join(', '),
+          CEP: v.postal_code && formattedCep(v.postal_code),
+          'Ponto de referência': v.address_reference,
+          Tipo: options.natures[category(v.nature)],
           Capacidade: v.capacity,
           'Quantidade de cadeiras': v.chair_count,
           'Tipo de cadeira': v.chair_type,
@@ -521,62 +453,135 @@ function VenueEditor({
   onClose: () => void;
   onSaved: (id: string) => Promise<void>;
 }) {
-  const [draft, setDraft] = useState(() => draftOf(options, record)),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
-  function resource(key: string, next: boolean | null) {
-    setDraft((old) => ({
-      ...old,
-      resources: { ...old.resources, [key]: next },
-      ...(key === 'cadeiras'
-        ? {
-            chair_count:
-              next === false
-                ? '0'
-                : next === null || old.chair_count === '0'
-                  ? ''
-                  : old.chair_count,
-          }
-        : {}),
-      ...(key === 'microfone'
-        ? {
-            microphone_count:
-              next === false
-                ? '0'
-                : next === null || old.microphone_count === '0'
-                  ? ''
-                  : old.microphone_count,
-          }
-        : {}),
-    }));
+  const [name, setName] = useState(record?.name ?? '');
+  const [nature, setNature] = useState(record ? category(record.nature) : '');
+  const [capacity, setCapacity] = useState(record?.capacity?.toString() ?? '');
+  const [status, setStatus] = useState(record?.status ?? 'ativo');
+  const [resources, setResources] = useState(() =>
+    Object.fromEntries(
+      Object.keys(options.resources).map((key) => [
+        key,
+        record ? (record.resources[key] ?? null) : false,
+      ]),
+    ),
+  );
+  const [chairs, setChairs] = useState(record?.chair_count ? String(record.chair_count) : '');
+  const [microphones, setMicrophones] = useState(
+    record?.microphone_count ? String(record.microphone_count) : '',
+  );
+  const [cep, setCep] = useState(record?.postal_code ?? '');
+  const [lookupCep, setLookupCep] = useState('');
+  const [address, setAddress] = useState<Address>({
+    address: record?.address ?? '',
+    neighborhood: record?.neighborhood ?? '',
+    municipality: record?.municipality ?? '',
+    state: record?.state ?? '',
+  });
+  const [number, setNumber] = useState(record?.address_number ?? '');
+  const [reference, setReference] = useState(record?.address_reference ?? '');
+  const [manual, setManual] = useState(false);
+  const [lookup, setLookup] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (lookupCep.length !== 8 || manual) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await api<Address>('/api/locais/cep/' + lookupCep);
+        if (active) {
+          setAddress(result);
+          setLookup(result.address && result.neighborhood ? '' : 'Complete os dados do endereço.');
+          if (!result.address || !result.neighborhood) setManual(true);
+        }
+      } catch (e) {
+        if (active) {
+          setManual(true);
+          setLookup((e as Error).message);
+        }
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [lookupCep, manual]);
+
+  function changeCep(value: string) {
+    const digits = value.replace(/\D/g, '').slice(0, 8);
+    if (digits === cep) return;
+    setCep(digits);
+    setLookupCep(digits);
+    setManual(false);
+    setLookup(digits.length === 8 ? 'Consultando CEP…' : '');
+    setAddress({ address: '', neighborhood: '', municipality: '', state: '' });
   }
+
   async function save() {
     setBusy(true);
     setError('');
     try {
+      const cleanedName = name.trim();
       const data = {
-        ...draft,
-        ...Object.fromEntries(
-          fields
-            .filter(([k]) => k !== 'name' && k !== 'space')
-            .map(([k]) => [k, draft[k].trim() || null]),
-        ),
-        capacity: draft.capacity === '' ? null : Number(draft.capacity),
-        chair_count: draft.chair_count === '' ? null : Number(draft.chair_count),
-        microphone_count: draft.microphone_count === '' ? null : Number(draft.microphone_count),
+        name: cleanedName,
+        space: record && record.space !== record.name ? record.space : cleanedName,
+        administrator: record?.administrator,
+        chair_type: record?.chair_type,
+        usage: record?.usage,
+        dimensions: record?.dimensions,
+        stage_dimensions: record?.stage_dimensions,
+        photos_url: record?.photos_url,
+        contact: record?.contact,
+        email: record?.email,
+        notes: record?.notes,
+        nature: record && category(record.nature) === nature ? record.nature : nature,
+        status,
+        capacity: capacity ? Number(capacity) : null,
+        resources,
+        chair_count: resources.cadeiras
+          ? chairs
+            ? Number(chairs)
+            : null
+          : resources.cadeiras === false
+            ? 0
+            : null,
+        microphone_count: resources.microfone
+          ? microphones
+            ? Number(microphones)
+            : null
+          : resources.microfone === false
+            ? 0
+            : null,
+        postal_code: cep || null,
+        address: address.address || null,
+        neighborhood: address.neighborhood || null,
+        municipality: address.municipality || null,
+        state: address.state || null,
+        address_number: number || null,
+        address_reference: reference || null,
         ...(record ? { version: record.version } : {}),
       };
-      const r = await api<{ id: string }>(
+      const result = await api<{ id: string }>(
         record ? '/api/locais/' + record.id : '/api/locais',
         data,
       );
-      await onSaved(r.id);
+      await onSaved(result.id);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
+  const lookingUp = lookup === 'Consultando CEP…';
+  const resolvedAddress = [
+    address.address,
+    address.neighborhood,
+    [address.municipality, address.state].filter(Boolean).join(' - '),
+  ]
+    .filter(Boolean)
+    .join(', ');
+
   return (
     <Modal
       title={record ? 'Editar local' : 'Novo local'}
@@ -584,355 +589,203 @@ function VenueEditor({
         if (!busy) onClose();
       }}
       dismissOnEscape
-      className="venue-modal"
+      className="venue-editor-modal"
     >
       <form
+        className="venue-editor"
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          if (!lookingUp) void save();
         }}
       >
-        <fieldset disabled={busy} className="venue-fieldset">
-          <legend>Identificação e condições do espaço</legend>
-          <div className="venue-form-grid">
-            {fields.map(([key, label]) => (
-              <label key={key} className={['address', 'notes'].includes(key) ? 'venue-span' : ''}>
-                {label}
-                {key === 'name' || key === 'space' ? ' *' : ''}
-                {key === 'notes' ? (
-                  <textarea
-                    value={draft[key]}
-                    maxLength={4000}
-                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                  />
-                ) : (
-                  <input
-                    name={key}
-                    value={draft[key]}
-                    type={key === 'email' ? 'email' : key === 'photos_url' ? 'url' : 'text'}
-                    maxLength={
-                      ['name', 'space', 'administrator'].includes(key)
-                        ? 180
-                        : key === 'email'
-                          ? 254
-                          : key === 'photos_url'
-                            ? 2000
-                            : key === 'address' ||
-                                key === 'contact' ||
-                                key === 'dimensions' ||
-                                key === 'stage_dimensions' ||
-                                key === 'chair_type'
-                              ? 500
-                              : key === 'usage'
-                                ? 1000
-                                : 120
-                    }
-                    required={key === 'name' || key === 'space'}
-                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                  />
-                )}
-              </label>
-            ))}
+        <fieldset className="venue-fieldset" disabled={busy} aria-label="Dados do local">
+          <div className="venue-form-grid venue-basic">
+            <label className="venue-span">
+              Nome do local
+              <input
+                required
+                maxLength={180}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
             <label>
-              Capacidade de pessoas
+              Tipo de local
+              <select
+                aria-label="Tipo de local"
+                required
+                value={nature}
+                onChange={(e) => setNature(e.target.value)}
+              >
+                <option value="" disabled>
+                  Selecione
+                </option>
+                {Object.entries(options.natures).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Capacidade
               <input
                 type="number"
                 min={0}
                 max={1000000}
-                step={1}
-                value={draft.capacity}
-                onChange={(e) => setDraft({ ...draft, capacity: e.target.value })}
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
               />
-            </label>
-            <label>
-              Natureza do espaço
-              <select
-                aria-label="Natureza do espaço"
-                value={draft.nature}
-                onChange={(e) => setDraft({ ...draft, nature: e.target.value })}
-              >
-                {Object.entries(options.natures).map(([k, l]) => (
-                  <option key={k} value={k}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Situação do cadastro
-              <select
-                aria-label="Situação do cadastro"
-                value={draft.status}
-                onChange={(e) => setDraft({ ...draft, status: e.target.value })}
-              >
-                {Object.entries(options.statuses).map(([k, l]) => (
-                  <option key={k} value={k}>
-                    {l}
-                  </option>
-                ))}
-              </select>
             </label>
           </div>
         </fieldset>
         <fieldset className="venue-fieldset" disabled={busy}>
+          <legend>Endereço</legend>
+          <div className="venue-form-grid venue-address">
+            <label>
+              CEP
+              <input
+                inputMode="numeric"
+                autoComplete="postal-code"
+                pattern="[0-9]{5}-?[0-9]{3}"
+                maxLength={9}
+                placeholder="00000-000"
+                value={formattedCep(cep)}
+                onChange={(e) => changeCep(e.target.value)}
+              />
+            </label>
+            <label>
+              Número
+              <input
+                autoComplete="address-line2"
+                maxLength={30}
+                value={number}
+                onChange={(e) => setNumber(e.target.value)}
+              />
+            </label>
+            <label>
+              Ponto de referência (opcional)
+              <input
+                maxLength={250}
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="venue-address-summary">
+            <span role="status">{lookup || (!manual && resolvedAddress)}</span>
+            {!manual && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setManual(true);
+                  setLookup('');
+                }}
+              >
+                {resolvedAddress ? 'Corrigir endereço' : 'Preencher endereço manualmente'}
+              </button>
+            )}
+          </div>
+          {manual && (
+            <div className="venue-form-grid">
+              {(
+                [
+                  ['address', 'Logradouro', 500],
+                  ['neighborhood', 'Bairro', 120],
+                  ['municipality', 'Município', 120],
+                  ['state', 'UF', 2],
+                ] as const
+              ).map(([key, label, maxLength]) => (
+                <label key={key}>
+                  {label}
+                  <input
+                    maxLength={maxLength}
+                    pattern={key === 'state' ? '[A-Z]{2}' : undefined}
+                    value={address[key]}
+                    onChange={(e) => {
+                      const value = key === 'state' ? e.target.value.toUpperCase() : e.target.value;
+                      setAddress((old) => ({ ...old, [key]: value }));
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+        </fieldset>
+        <fieldset className="venue-fieldset" disabled={busy}>
           <legend>Recursos disponíveis</legend>
-          <p className="field-help">
-            Marque o que o local possui. Um traço no quadradinho indica informação ainda não
-            conferida. Use “Limpar informação” para voltar ao estado não informado.
-          </p>
           <div className="venue-resource-grid">
             {Object.entries(options.resources).map(([key, label]) => (
-              <div
-                className={
-                  'venue-resource-card' + (draft.resources[key] === true ? ' available' : '')
-                }
-                key={key}
-              >
-                <label>
-                  <input
-                    type="checkbox"
-                    aria-label={label}
-                    checked={draft.resources[key] === true}
-                    ref={(el) => {
-                      if (el) el.indeterminate = draft.resources[key] === null;
-                    }}
-                    onChange={(e) => resource(key, e.target.checked)}
-                  />
-                  <span>
-                    {label}
-                    <small>{resourceState(draft.resources[key])}</small>
-                  </span>
-                </label>
-                {draft.resources[key] !== null && (
-                  <button
-                    type="button"
-                    className="text-button"
-                    aria-label={`Limpar informação: ${label}`}
-                    onClick={() => resource(key, null)}
-                  >
-                    Limpar informação
-                  </button>
-                )}
-              </div>
+              <label className="venue-resource-card" key={key}>
+                <input
+                  type="checkbox"
+                  checked={resources[key] === true}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setResources((old) => ({ ...old, [key]: checked }));
+                  }}
+                />
+                {label}
+              </label>
             ))}
           </div>
-          <div className="venue-form-grid">
-            <label>
-              Quantidade de cadeiras
-              <input
-                type="number"
-                min={1}
-                max={1000000}
-                step={1}
-                disabled={draft.resources.cadeiras !== true}
-                value={draft.chair_count}
-                onChange={(e) => setDraft({ ...draft, chair_count: e.target.value })}
-              />
-            </label>
-            <label>
-              Quantidade de microfones
-              <input
-                type="number"
-                min={1}
-                max={1000000}
-                step={1}
-                disabled={draft.resources.microfone !== true}
-                value={draft.microphone_count}
-                onChange={(e) => setDraft({ ...draft, microphone_count: e.target.value })}
-              />
-            </label>
-          </div>
+          {(resources.cadeiras || resources.microfone) && (
+            <div className="venue-form-grid">
+              {resources.cadeiras && (
+                <label>
+                  Quantidade de cadeiras
+                  <input
+                    type="number"
+                    min={1}
+                    max={1000000}
+                    value={chairs}
+                    onChange={(e) => setChairs(e.target.value)}
+                  />
+                </label>
+              )}
+              {resources.microfone && (
+                <label>
+                  Quantidade de microfones
+                  <input
+                    type="number"
+                    min={1}
+                    max={1000000}
+                    value={microphones}
+                    onChange={(e) => setMicrophones(e.target.value)}
+                  />
+                </label>
+              )}
+            </div>
+          )}
         </fieldset>
+        {record && (
+          <details className="venue-editor-status">
+            <summary>Situação do cadastro</summary>
+            <select
+              aria-label="Situação do cadastro"
+              disabled={busy}
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
+              {Object.entries(options.statuses).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </details>
+        )}
         <ErrorNotice message={error} />
         <div className="form-actions">
           <button type="button" className="secondary" disabled={busy} onClick={onClose}>
             Cancelar
           </button>
-          <button className="primary" disabled={busy}>
+          <button className="primary" disabled={busy || lookingUp}>
             {busy ? 'Salvando…' : 'Salvar local'}
           </button>
         </div>
       </form>
-    </Modal>
-  );
-}
-function VenueImport({
-  options,
-  onClose,
-  onImported,
-}: {
-  options: Options;
-  onClose: () => void;
-  onImported: (r: { created: number; skipped: number }) => void;
-}) {
-  const [csv, setCsv] = useState(''),
-    [preview, setPreview] = useState<Preview | null>(null),
-    [confirmed, setConfirmed] = useState(false),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
-  const ticket = useRef(0),
-    newCount = preview?.rows.filter((r) => r.data && !r.exists && !r.duplicate).length ?? 0;
-  async function choose(file?: File) {
-    const current = ++ticket.current;
-    setPreview(null);
-    setCsv('');
-    setConfirmed(false);
-    setError('');
-    if (!file) return;
-    if (file.size > 262144) {
-      setError('O CSV deve ter até 256 KiB.');
-      return;
-    }
-    try {
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-      if (current === ticket.current) setCsv(text);
-    } catch {
-      if (current === ticket.current)
-        setError('Não foi possível ler o arquivo. Salve como CSV UTF-8 e tente novamente.');
-    }
-  }
-  async function inspect() {
-    setBusy(true);
-    setError('');
-    setConfirmed(false);
-    try {
-      setPreview(await api<Preview>('/api/locais/importar/previa', { csv }));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function confirm() {
-    if (!preview) return;
-    setBusy(true);
-    setError('');
-    try {
-      onImported(
-        await api('/api/locais/importar/confirmar', {
-          csv,
-          sourceHash: preview.sourceHash,
-          confirm: confirmed,
-        }),
-      );
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  function model() {
-    const text =
-      options.importHeaders.map((v) => '"' + v.replaceAll('"', '""') + '"').join(',') + '\r\n';
-    const url = URL.createObjectURL(
-      new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' }),
-    );
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'prgd-modelo-locais.csv';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-  return (
-    <Modal
-      title="Importar espaços"
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-      dismissOnEscape
-      confirmOnDirty={false}
-      className="venue-modal"
-    >
-      <p>
-        No Google Sheets, abra a aba Espaços e use Arquivo → Fazer download → CSV. O arquivo
-        original não será alterado. Confira os dados antes de cadastrar.
-      </p>
-      <div className="venue-actions">
-        <button className="text-button" onClick={model}>
-          Baixar modelo CSV
-        </button>
-      </div>
-      <label>
-        Arquivo CSV
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          disabled={busy}
-          onChange={(e) => void choose(e.target.files?.[0])}
-        />
-      </label>
-      <div className="venue-actions">
-        <button className="secondary" disabled={!csv || busy} onClick={() => void inspect()}>
-          Gerar prévia
-        </button>
-      </div>
-      <ErrorNotice message={error} />
-      {preview && (
-        <>
-          <p role="status">
-            {newCount} novos espaços · {preview.rows.filter((r) => r.exists || r.duplicate).length}{' '}
-            repetidos · {preview.rows.filter((r) => r.issues.length).length} linhas com erro.
-          </p>
-          <p className="field-help">
-            Registros existentes serão preservados. Campos desconhecidos permanecem não informados;
-            valores que precisam de conferência ficam nas observações.
-          </p>
-          <ul className="venue-preview">
-            {preview.rows.map((r) => (
-              <li key={r.rowNumber}>
-                <details>
-                  <summary>
-                    Linha {r.rowNumber}: {r.data?.name ?? r.sourceName} —{' '}
-                    {r.data?.space ?? r.sourceSpace} ·{' '}
-                    {r.issues.length
-                      ? 'Corrigir'
-                      : r.exists
-                        ? 'Já cadastrado'
-                        : r.duplicate
-                          ? 'Repetido no arquivo'
-                          : 'Novo'}
-                    {r.warnings.length ? ` · ${r.warnings.length} pendências` : ''}
-                  </summary>
-                  {r.issues.length > 0 && (
-                    <ul>
-                      {r.issues.map((i, n) => (
-                        <li key={n}>{i}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {r.data && <VenueFacts data={r.data} options={options} />}
-                </details>
-              </li>
-            ))}
-          </ul>
-          {preview.rows.some((r) => r.issues.length) ? (
-            <p className="notice">Corrija as linhas com erro no CSV e gere uma nova prévia.</p>
-          ) : newCount === 0 ? (
-            <p>Nenhum novo espaço para cadastrar. Os registros atuais serão mantidos.</p>
-          ) : (
-            <>
-              <label className="venue-check">
-                <input
-                  type="checkbox"
-                  checked={confirmed}
-                  disabled={busy}
-                  onChange={(e) => setConfirmed(e.target.checked)}
-                />
-                Conferi a prévia e autorizo cadastrar os novos espaços.
-              </label>
-              <div className="form-actions">
-                <button
-                  className="primary"
-                  disabled={!confirmed || busy}
-                  onClick={() => void confirm()}
-                >
-                  {busy ? 'Importando…' : 'Confirmar importação'}
-                </button>
-              </div>
-            </>
-          )}
-        </>
-      )}
     </Modal>
   );
 }
