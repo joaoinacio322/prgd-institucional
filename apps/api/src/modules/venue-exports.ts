@@ -50,11 +50,13 @@ const venueName = (r: Venue) => (r.name === r.space ? r.name : r.name + ' — ' 
 const location = (r: Venue) =>
   [r.neighborhood, [r.municipality, r.state].filter(Boolean).join(' - ')]
     .filter(Boolean)
-    .join(' · ') || 'Não informado';
+    .join(' · ');
 const address = (r: Venue) => {
   const street = [r.address, r.address_number].filter(Boolean).join(', ');
   const cep = r.postal_code?.replace(/^(\d{5})(\d{3})$/, '$1-$2');
-  return [street, location(r), cep, r.address_reference].filter(Boolean).join(' · ');
+  return (
+    [street, location(r), cep, r.address_reference].filter(Boolean).join(' · ') || 'Não informado'
+  );
 };
 const venueType = (r: Venue) => venueCategories[venueCategory(r.nature)];
 export async function venuePdf(input: VenueExport) {
@@ -67,6 +69,8 @@ export async function venuePdf(input: VenueExport) {
   pdf.paragraph(
     `${input.rows.length} locais · Confirme a disponibilidade para a data com o local.`,
   );
+  if (input.rows.some((r) => [r.capacity, r.chair_count, r.microphone_count].includes(null)))
+    pdf.paragraph('— Quantidade não informada.');
   if (input.rows.length)
     pdf.table(
       ['Local', 'Endereço', 'Capacidade', 'Cadeiras', 'Microfones', 'Recursos confirmados'],
@@ -78,10 +82,8 @@ export async function venuePdf(input: VenueExport) {
         r.microphone_count ?? '—',
         presentResources(r),
       ]),
-      [160, 200, 68, 48, 58, 236].map((n) => (n * (pdf.doc.page.width - 72)) / 770),
+      [160, 200, 68, 58, 70, 214].map((n) => (n * (pdf.doc.page.width - 72)) / 770),
     );
-  if (input.rows.some((r) => [r.capacity, r.chair_count, r.microphone_count].includes(null)))
-    pdf.paragraph('— Quantidade não informada.');
   if (!input.rows.length) pdf.paragraph('Nenhum espaço encontrado para esta seleção.');
   return pdf.finish();
 }
