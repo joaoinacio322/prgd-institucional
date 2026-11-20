@@ -2,7 +2,11 @@
 
 Referência da revisão: 19/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
 
-## Lote ativo — LOC-1: locais para eventos
+## Entrega ativa — E-LOC para Web e API
+
+João autorizou o envio em 20/11/2026. PR #57 aceito e integrado à main d1fa2f0, código e4b801d com CI 44801599492 aprovado. Web 6819365 e API a084bff reconferidos no Windows, limpos e iguais a origin/main após fetch. Preparação na branch entrega/locais-web-api-20261120, com manifesto próprio e dependências de documentos da API. [Roteiro da entrega](entregas/locais-web-api.md). Estado Em revisão, com aplicação e pipelines institucionais pendentes.
+
+## LOC-1: locais para eventos
 
 O [PR #57](https://github.com/joaoinacio322/prgd-institucional/pull/57), branch `feat/locais-eventos`, está **Em revisão**. Em 20/11, após testar a primeira versão localmente, João pediu um formulário compacto com nome único, quatro tipos, preenchimento pelo CEP e recursos desmarcados. A importação CSV foi removida. Admin/GRGD mantêm o catálogo, os filtros e os comparativos PDF/XLSX. A migração 025 acrescenta campos ao endereço e conserva os cadastros da migração 024. [Roteiro atualizado](locais-eventos.md).
 

@@ -418,3 +418,10 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 
 - João autorizou dois telefones opcionais com DDD, nomes opcionais e e-mail no cadastro. A tela aplica a máscara conforme o número de dígitos. A migração 026 acrescenta os pares de telefone e nome e preserva os dados existentes.
 - PDF e XLSX mantêm uma linha por local e incluem a coluna Contatos. Sem dados, a coluna informa NÃO INFORMADO. Testes e CI da revisão ficam no [PR #57](https://github.com/joaoinacio322/prgd-institucional/pull/57). [Roteiro atualizado](locais-eventos.md).
+
+### E-LOC — entrega Web/API autorizada — 20/11/2026
+
+- João aprovou a revisão final de Locais e autorizou a publicação. PR #57 integrado à main em d1fa2f0c62fcd8f4a3c5325dc87e0850f09fb6e0, árvore idêntica ao head e4b801d. CI 44801599492 aprovado com 344 testes PostgreSQL nativos, build e navegador. Marca ATI permanece pendente.
+- João pediu levar a versão ao GitLab. Bases reais reconferidas após fetch, limpas e iguais às referências remotas, Web 6819365 e API a084bff em entrega/doe-20261116. Nova branch de preparação entrega/locais-web-api-20261120.
+- Manifesto e aplicador próprios para Locais, com 21 arquivos Web e 24 API, READMEs incluídos. API acrescenta dependências de documentos preservando seu manifesto e exige regenerar o lockfile correspondente. Migrações 024–026 e permissões próprias, fontes e GRGD incluídas. Aplicador antigo DOE congelado.
+- Simulação em cópias descartáveis das bases documentadas aprovada, incluindo a variante institucional de roles, com builds Web/API. Seis testes do novo aplicador aprovados. Roteiro em [entrega de Locais](entregas/locais-web-api.md). Estado Em revisão. Resultados finais, PR/commit e CI na descrição do PR de preparação. Aplicação real e envios são executados por João após a conferência, com SHAs e pipelines a registrar. Nenhuma ação em banco institucional, VMs ou Render.
