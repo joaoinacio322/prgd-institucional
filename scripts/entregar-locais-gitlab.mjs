@@ -152,7 +152,7 @@ export async function entregarLocais({ componente, destino, aplicar = false, roo
         if (lines.filter((line) => line === release).length !== 1)
           throw Error('Permissão de liberação ausente ou duplicada; nada aplicado.');
         return lines
-          .filter((line) => line !== release)
+          .filter((line) => line !== release && line.trim() !== '')
           .join('\n')
           .trimEnd();
       };

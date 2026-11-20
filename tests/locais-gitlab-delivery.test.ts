@@ -189,7 +189,14 @@ test('entrega: preserva roles institucional com GRANT de liberação no final, a
   const base = `-- base institucional\nGRANT SELECT ON events TO prgd_app;\n${release}\nREVOKE UPDATE ON audit_events FROM prgd_app;\n\n`;
   const addition =
     '-- Locais são inativados, preservando o cadastro e sua auditoria.\nGRANT SELECT,INSERT ON event_venues TO prgd_app;\nREVOKE UPDATE,DELETE,TRUNCATE ON event_venues FROM prgd_app;\n';
-  for (const variant of ['base', 'movido', 'alterado', 'duplicado', 'fonte-adulterada']) {
+  for (const variant of [
+    'base',
+    'movido',
+    'movido-com-linhas-vazias',
+    'alterado',
+    'duplicado',
+    'fonte-adulterada',
+  ]) {
     const f = await fixture('api');
     try {
       await write(resolve(f.source, 'db/roles.sql'), base);
@@ -202,7 +209,16 @@ test('entrega: preserva roles institucional com GRANT de liberação no final, a
       const institution =
         (variant === 'base'
           ? base
-          : base.replace(release + '\n', '').trimEnd() + '\n\n\n' + release + '\n'
+          : base
+              .replace(release + '\n', '')
+              .trimEnd()
+              .replace(
+                'REVOKE UPDATE',
+                variant === 'movido-com-linhas-vazias' ? '\n\nREVOKE UPDATE' : 'REVOKE UPDATE',
+              ) +
+            '\n\n\n' +
+            release +
+            '\n'
         ).replace(/\n/g, '\r\n') +
         (variant === 'alterado'
           ? 'GRANT ALL ON people TO prgd_app;\r\n'
