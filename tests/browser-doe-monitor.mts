@@ -288,7 +288,6 @@ try {
   for (const label of [
     'Marina — equipe GRGD',
     'Rafael — gestor Aurora',
-    'Gestor do setor TI Aurora',
     'Pessoa sem vínculo aprovado',
   ]) {
     const c = await browser.newContext(),

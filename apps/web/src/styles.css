@@ -2992,6 +2992,9 @@ tr:last-child td {
   color: var(--ink);
 }
 @media (max-width: 700px) {
+  .stakeholder-table {
+    min-width: 0;
+  }
   .stakeholder-table,
   .stakeholder-table tbody {
     display: block;

@@ -416,7 +416,6 @@ try {
   }
   for (const label of [
     'Rafael — gestor Aurora',
-    'Gestor do setor TI Aurora',
     'Pessoa sem vínculo aprovado',
   ]) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });

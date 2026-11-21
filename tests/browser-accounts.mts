@@ -2217,6 +2217,13 @@ try {
     assert.ok(
       await stakeholderPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     );
+    const stakeholderList = stakeholderPage.getByRole('table', { name: 'Stakeholders' });
+    assert.ok(
+      await stakeholderList.evaluate((table: HTMLTableElement) => {
+        const frame = table.parentElement!;
+        return frame.scrollWidth <= frame.clientWidth + 1;
+      }),
+    );
     await stakeholderPage.evaluate(() => window.scrollTo(0, 0));
     await stakeholderPage.screenshot({ path: output + '/stakeholders-mobile.png', fullPage: true });
     await stakeholderPage.setViewportSize({ width: 1440, height: 1000 });
