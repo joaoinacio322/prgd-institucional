@@ -98,3 +98,9 @@ As referências atuais de deploys/health-checks do Render ficaram indisponíveis
 - Nova instância `srv-dbfn4d3rjlhs73eonm1g-nqprv`: “Migrações aplicadas e permissões limitadas conferidas.” às 13:00:35. Logs correlacionados por reqId confirmaram GET `/api/health` HTTP 200 (`req-2`/`req-3`) e GET `/` HTTP 200 (`req-4`), após a publicação. Consulta de erros/fatais na instância nova não retornou registros no intervalo conferido.
 - URL: https://prgd-homologacao.onrender.com . A tentativa HTTP direta desta sessão permaneceu bloqueada com 403 no túnel; saúde verificada pelo estado do deploy e pelos logs da nova instância. Conferência autenticada de Google e da tela hospedada permanece com João; a aprovação visual anterior foi no computador local.
 - Banco/configurações, login Google, recursos e inicializador preservados. Sem seed, recriação, novas migrações, variáveis ou alterações no monitor/GitLab/infraestrutura institucional. Este registro posterior é documental, sem outro deploy: a aplicação no ar continua `8d92631`, mesmo com o avanço documental da branch exclusiva.
+
+### Agenda simplificada e Locais — 21/11/2026
+
+- João autorizou atualizar a homologação após o aceite local e a integração do PR #59. Origem `ff35e15809d9f636a3aef2239160e523b3ad24b1`; versão Render `df9f313c9283dad852f714fcac1ad0dbf3d27dbc`, incluindo Locais e as migrações 024–027.
+- Deploy `dep-dc0tbl2vcj2c73bmu770` entrou em serviço às 14:34 em Recife. Os logs da nova instância confirmaram migrações e permissões limitadas, inicialização da API e HTTP 200 para a página inicial.
+- A rede desta sessão bloqueou o acesso HTTP externo direto. O fluxo funcional autenticado na homologação permanece sem conferência nesta sessão. Deploy automático continua desligado.
