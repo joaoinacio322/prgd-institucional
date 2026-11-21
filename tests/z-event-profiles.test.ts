@@ -182,6 +182,21 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
   const managed = (id: string, p: string, u = staff) =>
     call(u, '/api/eventos/' + id + '/inscricoes', { participantId: p, requestKey: randomUUID() });
   try {
+    await t.test('agenda rejeita dias inválidos, capa externa e local indisponível', async () => {
+      const future = (offset: number) => new Date(Date.now() + offset * day)
+        .toLocaleDateString('sv-SE', { timeZone: 'America/Recife' });
+      for (const extra of [
+        { additionalDays: [future(2)] },
+        { additionalDays: [future(5), future(5)] },
+        { additionalDays: ['2027-02-30'] },
+        { coverImage: 'https://example.invalid/capa.png' },
+        { venueId: randomUUID() },
+      ]) {
+        const { status: _status, ...body } = data(extra);
+        const result = await call(staff, '/api/eventos/publicar', body);
+        assert.equal(result.statusCode, 400, result.body);
+      }
+    });
     await t.test(
       'rotas de rascunhos retiradas preservam os dados legados sem exposição ou conversão',
       async () => {

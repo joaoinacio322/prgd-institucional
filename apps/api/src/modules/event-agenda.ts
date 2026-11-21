@@ -13,7 +13,11 @@ type Agenda = {
 export function agendaWhere(f: Agenda) {
   return [
     f.period === 'upcoming'
-      ? "e.starts_at>now() AND e.status NOT IN ('draft','cancelled')"
+      ? `(e.starts_at>now() OR EXISTS(
+          SELECT 1 FROM unnest(e.additional_days) AS schedule(day)
+          WHERE (schedule.day::date + (e.starts_at AT TIME ZONE 'America/Recife')::time)
+            AT TIME ZONE 'America/Recife' > now()
+        )) AND e.status NOT IN ('draft','cancelled')`
       : 'true',
     f.registration === 'open'
       ? "e.status='open' AND e.starts_at>now() AND e.registration_opens_at<=now() AND e.registration_closes_at>now() AND NOT coalesce(e.full,false)"
