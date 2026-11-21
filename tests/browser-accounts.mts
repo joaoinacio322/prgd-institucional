@@ -2190,6 +2190,44 @@ try {
   await page.getByLabel('Ordenar por', { exact: true }).selectOption('title');
   await page.locator('.event-card').first().waitFor();
   await page.screenshot({ path: output + '/agenda-filtros-admin.png', fullPage: true });
+  const stakeholderPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  stakeholderPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
+  try {
+    await enter(stakeholderPage, 'Administração PRGD');
+    await navigateOrganization(stakeholderPage, 'Stakeholders');
+    await stakeholderPage.getByRole('heading', { name: 'Stakeholders', exact: true }).waitFor();
+    await stakeholderPage.getByRole('button', { name: 'Cadastrar stakeholder', exact: true }).click();
+    const form = stakeholderPage.getByRole('dialog', { name: 'Cadastrar stakeholder' });
+    await form.getByLabel('Cadastro da pessoa', { exact: true }).selectOption('new');
+    await form.getByLabel('Nome completo', { exact: true }).fill('Pessoa DOE fictícia');
+    await form
+      .getByRole('group', { name: 'Órgão', exact: true })
+      .getByLabel('Buscar por nome')
+      .fill('Aurora');
+    await form.getByLabel('Selecionar órgão', { exact: true }).selectOption(ids.aurora);
+    await form.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+    const stakeholder = stakeholderPage.getByRole('row').filter({ hasText: 'Pessoa DOE fictícia' });
+    await stakeholder.getByText('Sem login', { exact: true }).waitFor();
+    await stakeholder.getByRole('button', { name: 'Conceder Gestor de TIC' }).click();
+    await stakeholderPage
+      .getByRole('dialog', { name: 'Conceder Gestor de TIC' })
+      .getByRole('button', { name: 'Confirmar concessão' })
+      .click();
+    await stakeholder.getByText('Gestor de TIC', { exact: true }).waitFor();
+    assert.ok(
+      await stakeholderPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
+    await stakeholderPage.evaluate(() => window.scrollTo(0, 0));
+    await stakeholderPage.screenshot({ path: output + '/stakeholders-mobile.png', fullPage: true });
+    await stakeholderPage.setViewportSize({ width: 1440, height: 1000 });
+    const download = stakeholderPage.waitForEvent('download');
+    await stakeholderPage.getByRole('button', { name: 'Exportar nomes para o DOE' }).click();
+    const names = JSON.parse(await readFile((await (await download).path())!, 'utf8'));
+    assert.ok(names.pessoas.includes('Pessoa DOE fictícia'));
+    await stakeholderPage.screenshot({ path: output + '/stakeholders.png', fullPage: true });
+  } finally {
+    await stakeholderPage.close();
+  }
   await pools.owner.query(
     await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),
   );
@@ -2218,26 +2256,6 @@ try {
     true,
   );
   await page.getByRole('button', { name: 'Fechar', exact: true }).click();
-  await navigateOrganization(page, 'Stakeholders');
-  await page.getByRole('heading', { name: 'Stakeholders', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Cadastrar stakeholder', exact: true }).click();
-  const stakeholderDialog = page.getByRole('dialog', { name: 'Cadastrar stakeholder' });
-  await stakeholderDialog.getByLabel('Cadastro da pessoa', { exact: true }).selectOption('new');
-  await stakeholderDialog.getByLabel('Nome completo').fill('Pessoa DOE fictícia');
-  await stakeholderDialog.getByRole('group', { name: 'Órgão', exact: true }).getByLabel('Buscar por nome').fill('Aurora');
-  await stakeholderDialog.getByLabel('Selecionar órgão').locator('option[value="' + ids.aurora + '"]').waitFor({ state: 'attached' });
-  await stakeholderDialog.getByLabel('Selecionar órgão').selectOption(ids.aurora);
-  await stakeholderDialog.getByRole('button', { name: 'Cadastrar', exact: true }).click();
-  const stakeholder = page.getByRole('row').filter({ hasText: 'Pessoa DOE fictícia' });
-  await stakeholder.getByText('Sem login', { exact: true }).waitFor();
-  await stakeholder.getByRole('button', { name: 'Conceder Gestor de TIC' }).click();
-  await page.getByRole('dialog', { name: 'Conceder Gestor de TIC' }).getByRole('button', { name: 'Confirmar concessão' }).click();
-  await stakeholder.getByText('Gestor de TIC', { exact: true }).waitFor();
-  const downloadDOE = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exportar nomes para o DOE' }).click();
-  const doeNames = JSON.parse(await readFile((await (await downloadDOE).path())!, 'utf8'));
-  assert.ok(doeNames.pessoas.includes('Pessoa DOE fictícia'));
-  await page.screenshot({ path: output + '/stakeholders.png', fullPage: true });
   assert.equal(jsErrors.length, 0, JSON.stringify(jsErrors));
   console.log('Imagens de QA:', output);
   console.log(

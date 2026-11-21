@@ -76,6 +76,7 @@ export default function Stakeholders({
     setBusy(true);
     try {
       await downloadFile('/api/stakeholders/exportar-doe', {}, 'prgd-stakeholders-doe.json');
+      setSuccess('Lista baixada. Atualize o campo pessoas na configuração do monitor.');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -88,9 +89,9 @@ export default function Stakeholders({
       <div className="section-heading">
         <div>
           <h1>Stakeholders</h1>
-          <p>Pessoas acompanhadas nas publicações do Diário Oficial.</p>
+          <p>Lista de pessoas para acompanhamento no Diário Oficial.</p>
         </div>
-        <div className="form-actions">
+        <div className="stakeholder-toolbar">
           <button className="secondary" disabled={busy} onClick={() => void exportNames()}>
             <Download size={16} aria-hidden="true" /> Exportar nomes para o DOE
           </button>
@@ -129,7 +130,7 @@ export default function Stakeholders({
       <Success message={success} />
       <div className="panel table-scroll" aria-busy={result.loading}>
         {!!result.items.length && (
-          <table>
+          <table className="stakeholder-table" role="table" aria-label="Stakeholders">
             <thead>
               <tr>
                 <th scope="col">Nome</th>
@@ -139,13 +140,19 @@ export default function Stakeholders({
                 <th scope="col">Ações</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {result.items.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.full_name}</td>
-                  <td>{item.organization_name}</td>
-                  <td>{item.tic_manager ? 'Gestor de TIC' : 'Sem gestão neste órgão'}</td>
-                  <td>
+                <tr key={item.id} role="row">
+                  <td role="cell" className="stakeholder-name">
+                    {item.full_name}
+                  </td>
+                  <td role="cell" className="stakeholder-organization">
+                    {item.organization_name}
+                  </td>
+                  <td role="cell">
+                    {item.tic_manager ? 'Gestor de TIC' : 'Sem gestão neste órgão'}
+                  </td>
+                  <td role="cell">
                     <span
                       className={
                         'badge ' + (item.login_status === 'institutional' ? 'green' : 'gray')
@@ -154,7 +161,7 @@ export default function Stakeholders({
                       {loginLabels[item.login_status]}
                     </span>
                   </td>
-                  <td>
+                  <td role="cell" className="stakeholder-row-actions">
                     <div className="actions">
                       {!item.tic_manager && item.login_status !== 'blocked' && (
                         <button
@@ -226,7 +233,11 @@ export default function Stakeholders({
           >
             <label>
               Cadastro da pessoa
-              <select aria-label="Cadastro da pessoa" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+              <select
+                aria-label="Cadastro da pessoa"
+                value={mode}
+                onChange={(e) => setMode(e.target.value as typeof mode)}
+              >
                 <option value="existing">Usar cadastro existente</option>
                 <option value="new">Cadastrar pessoa nova</option>
               </select>

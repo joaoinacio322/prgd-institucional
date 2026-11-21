@@ -4,7 +4,7 @@ Referência da revisão: 21/11/2026 (America/Sao_Paulo). Este resumo indica o es
 
 ## Lote ativo — Stakeholders e perfis de acesso
 
-Autorizado em 21/11/2026, a partir da main `ff35e15` após o PR #59. Cadastro de stakeholders, exportação dos nomes para o monitor DOE, concessão de Gestor de TIC por órgão, retirada do perfil setorial e simplificação da administração de contas. O primeiro acesso institucional depende de homologação do provedor OIDC ligado ao LDAP. [Roteiro e dependências](stakeholders-acessos.md). Aceite funcional pendente.
+Autorizado em 21/11/2026, a partir da main `ff35e15` após o PR #59. [PR #60 em revisão](https://github.com/joaoinacio322/prgd-institucional/pull/60). Cadastro de stakeholders, exportação dos nomes para o monitor DOE, concessão de Gestor de TIC por órgão, retirada do perfil setorial e simplificação da administração de contas. O primeiro acesso institucional depende de homologação do provedor OIDC ligado ao LDAP. [Roteiro e dependências](stakeholders-acessos.md). Aceite funcional pendente.
 
 ## LOC-1: locais para eventos
 
