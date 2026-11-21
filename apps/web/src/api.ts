@@ -97,3 +97,12 @@ export async function printAttendance(body: Record<string, string>) {
     throw e;
   }
 }
+
+/** Downloads privados usam a mesma sessão, origem e CSRF das demais ações. */
+export async function downloadFile(path: string, body: unknown, filename: string) {
+  const response = await request(path, body);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url; link.download = filename; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

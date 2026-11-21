@@ -310,6 +310,12 @@ try {
   let draftRequests = 0;
   page.on('request', (request: any) => { if (request.url().includes('/api/eventos/rascunhos')) draftRequests++; });
   assert.equal(await page.getByRole('region', {name:'Rascunhos de eventos'}).count(),0);
+  const qaVenueId = '50000000-0000-4000-8000-000000000071';
+  await pools.owner.query(
+    `INSERT INTO event_venues(id,name,space,address,address_number,municipality,state,capacity,nature,status,identity_key,resources,created_by,updated_by)
+     SELECT $1,'Local fictício QA','Local fictício QA','Rua Fictícia','42','Recife','PE',90,'outro','ativo',repeat('b',64),'{}'::jsonb,id,id FROM people WHERE full_name='Administração PRGD' LIMIT 1`,
+    [qaVenueId],
+  );
   await page.getByRole('button', {name:'Criar evento',exact:true}).click();
   let eventDialog = page.getByRole('dialog');
   assert.equal(await eventDialog.getByRole('button', {name:'Salvar rascunho'}).count(),0);
@@ -322,17 +328,51 @@ try {
   async function fillEvent(dialog: any, title: string) {
     await dialog.getByLabel('Título',{exact:true}).fill(title);
     await dialog.getByLabel('Descrição',{exact:true}).fill('TESTE L02');
-    await dialog.getByLabel('Início do evento',{exact:true}).fill(eventDate(10));
-    await dialog.getByLabel('Término do evento',{exact:true}).fill(eventDate(11));
+    await dialog.getByLabel('Data do evento', { exact: true }).fill(eventDate(10).slice(0, 10));
+    await dialog.getByLabel('Hora do evento', { exact: true }).fill(eventDate(10).slice(11, 16));
+    await dialog.getByText('Inscrições e responsável', { exact: true }).click();
     await dialog.getByLabel('Abertura das inscrições',{exact:true}).fill(eventDate(-1));
     await dialog.getByLabel('Encerramento das inscrições',{exact:true}).fill(eventDate(9));
     await dialog.getByLabel('Local ou modalidade',{exact:true}).fill('Auditório fictício');
   }
-  await fillEvent(eventDialog,'L02');
+  await eventDialog.getByLabel('Título', { exact: true }).fill('L02');
+  await eventDialog.getByLabel('Descrição', { exact: true }).fill('TESTE L02');
+  await eventDialog.getByLabel('Data do evento', { exact: true }).fill(eventDate(10).slice(0, 10));
+  await eventDialog.getByLabel('Hora do evento', { exact: true }).fill('09:15');
+  await eventDialog.getByRole('button', { name: 'Adicionar dia', exact: true }).click();
+  await eventDialog.getByLabel('Dia adicional 1', { exact: true }).fill(eventDate(12).slice(0, 10));
+  await eventDialog.getByLabel('Local cadastrado', { exact: true }).selectOption(qaVenueId);
+  await eventDialog.getByText(/Rua Fictícia, 42.*Capacidade do local: 90/).waitFor();
+  await eventDialog.getByText('Imagem do cartão (opcional)', { exact: true }).click();
+  const cover = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64; canvas.height = 32;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#275d78';
+    context.fillRect(0, 0, 64, 32);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await eventDialog.getByLabel('Arquivo de imagem', { exact: true }).setInputFiles({
+    name: 'capa.png', mimeType: 'image/png', buffer: Buffer.from(cover, 'base64'),
+  });
+  await eventDialog.getByAltText('Prévia do cartão').waitFor();
+  await eventDialog.getByText('Inscrições e responsável', { exact: true }).click();
   await eventDialog.getByRole('spinbutton',{name:/Capacidade/}).fill('');
   await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
   await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
   const shortEvent = page.locator('.event-card').filter({hasText:'L02'});
+  await shortEvent.locator('.event-cover img').waitFor();
+  assert.equal(await shortEvent.locator('.event-cover img').evaluate(async (img: HTMLImageElement) => { await img.decode(); return img.naturalWidth > 0; }), true);
+  const storedSchedule = (await pools.owner.query(
+    'SELECT starts_at,ends_at,additional_days,venue_id,venue_address FROM events WHERE title=$1',
+    ['L02'],
+  )).rows[0];
+  assert.equal(storedSchedule.starts_at.toISOString().slice(11, 16), '12:15');
+  assert.deepEqual(storedSchedule.additional_days, [eventDate(12).slice(0, 10)]);
+  const nextMidnight = new Date(new Date(eventDate(12).slice(0, 10) + 'T00:00:00-03:00').getTime() + 86400000);
+  assert.equal(storedSchedule.ends_at.toISOString(), nextMidnight.toISOString());
+  assert.equal(storedSchedule.venue_id, qaVenueId);
+  assert.match(storedSchedule.venue_address, /Rua Fictícia, 42/);
   await shortEvent.getByText('Não publicado',{exact:true}).waitFor();
   await page.reload();
   await page.locator('.workspace-navigation').waitFor();
@@ -341,6 +381,7 @@ try {
   await shortEvent.getByRole('button',{name:'Editar evento',exact:true}).click();
   eventDialog = page.getByRole('dialog');
   assert.equal(await eventDialog.locator('textarea[name="description"]').inputValue(),'TESTE L02');
+  await eventDialog.getByText('Inscrições e responsável', { exact: true }).click();
   assert.equal(await eventDialog.getByRole('spinbutton',{name:/Capacidade/}).inputValue(),'');
   await eventDialog.getByRole('button',{name:'Salvar alterações',exact:true}).click();
   await page.getByText('Evento atualizado, ainda não publicado.',{exact:true}).waitFor();
@@ -399,8 +440,9 @@ try {
     const d = new Date(Date.now() + days * 86400000);
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   }
-  await audienceDialog.getByLabel('Início do evento', { exact: true }).fill(localDate(10));
-  await audienceDialog.getByLabel('Término do evento', { exact: true }).fill(localDate(11));
+  await audienceDialog.getByLabel('Data do evento', { exact: true }).fill(localDate(10).slice(0, 10));
+  await audienceDialog.getByLabel('Hora do evento', { exact: true }).fill(localDate(10).slice(11, 16));
+  await audienceDialog.getByText('Inscrições e responsável', { exact: true }).click();
   await audienceDialog.getByLabel('Abertura das inscrições', { exact: true }).fill(localDate(-1));
   await audienceDialog
     .getByLabel('Encerramento das inscrições', { exact: true })
@@ -1069,7 +1111,8 @@ try {
       await review.getByRole('button', { name: 'Enviar para aprovação', exact: true }).click();
       await review.waitFor({ state: 'hidden' });
       await staffPage.getByText('Alteração enviada para aprovação', { exact: false }).waitFor();
-      await page.getByRole('button', { name: 'Atualizar revisões de acesso', exact: true }).click();
+      await page.getByRole('tab', { name: 'Contas', exact: true }).click();
+      await page.getByRole('tab', { name: 'Revisões de acesso', exact: true }).click();
       await page
         .locator('tbody tr')
         .filter({ hasText: 'Pessoa Google do cadastro' })
@@ -1191,8 +1234,8 @@ try {
       .click();
     await permission.waitFor({ state: 'hidden' });
     await page.getByText('Perfil atualizado.', { exact: false }).waitFor();
-    // A tela já está em Colaboradores: atualizar faz uma nova consulta ao servidor.
-    await googlePage.getByRole('button', { name: 'Atualizar colaboradores', exact: true }).click();
+    // Recarregar a aplicação consulta o acesso novamente.
+    await googlePage.reload();
     await googlePage.getByRole('heading', { name: 'Eventos públicos', exact: true }).waitFor();
     await googlePage.getByText('Encontro de Governo Digital', { exact: true }).waitFor();
     assert.equal(
@@ -1485,7 +1528,9 @@ try {
         .rows[0].active,
       true,
     );
-    await page.getByRole('button', { name: 'Atualizar revisões', exact: true }).click();
+    await page.reload();
+    await page.getByRole('button', { name: 'Órgãos', exact: true }).waitFor();
+    await navigateOrganization(page, 'Revisões cadastrais');
     await page
       .locator('tbody tr')
       .filter({ hasText: approvedOrgName })
@@ -1528,7 +1573,9 @@ try {
         .rows[0].active,
       true,
     );
-    await page.getByRole('button', { name: 'Atualizar revisões', exact: true }).click();
+    await page.reload();
+    await page.getByRole('button', { name: 'Órgãos', exact: true }).waitFor();
+    await navigateOrganization(page, 'Revisões cadastrais');
     await page
       .locator('tbody tr')
       .filter({ hasText: governedSectorName })
@@ -1623,8 +1670,9 @@ try {
   await eventEditor
     .getByLabel('Descrição', { exact: true })
     .fill('Encontro de QA com perfis de acesso aprovados.');
-  await eventEditor.getByLabel('Início do evento', { exact: true }).fill(localDate(10));
-  await eventEditor.getByLabel('Término do evento', { exact: true }).fill(localDate(11));
+  await eventEditor.getByLabel('Data do evento', { exact: true }).fill(localDate(10).slice(0, 10));
+  await eventEditor.getByLabel('Hora do evento', { exact: true }).fill(localDate(10).slice(11, 16));
+  await eventEditor.getByText('Inscrições e responsável', { exact: true }).click();
   await eventEditor.getByLabel('Abertura das inscrições', { exact: true }).fill(localDate(-1));
   await eventEditor.getByLabel('Encerramento das inscrições', { exact: true }).fill(localDate(9));
   await eventEditor.getByLabel('Local ou modalidade', { exact: true }).fill('Auditório para QA');
@@ -1865,7 +1913,6 @@ try {
 
     await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
-    await attendeePage.getByRole('button', { name: 'Atualizar presença', exact: true }).click();
     await attendeePage.getByRole('button', { name: 'Confirmar presença', exact: true }).click();
     await attendeePage
       .getByLabel('Código de presença', { exact: true })
@@ -1965,7 +2012,7 @@ try {
     await page.getByLabel('Situação de presença', { exact: true }).selectOption('present');
     await presenceRow.waitFor();
     const printPopup = page.waitForEvent('popup');
-    await page.getByRole('button', { name: 'Imprimir / Salvar PDF', exact: true }).click();
+    await page.getByRole('button', { name: 'Imprimir no navegador', exact: true }).click();
     const printablePage = await printPopup;
     await printablePage
       .getByRole('heading', { name: 'PRGD — Relatório de participação', exact: true })

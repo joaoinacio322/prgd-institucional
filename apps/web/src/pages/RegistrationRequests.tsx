@@ -348,13 +348,6 @@ export default function RegistrationRequests({
           <span className="eyebrow">PAINEL GERENCIAL</span>
           <h1>Solicitações de acesso</h1>
         </div>
-        <button
-          className="secondary"
-          disabled={result.loading}
-          onClick={() => setRevision((v) => v + 1)}
-        >
-          Atualizar lista
-        </button>
       </div>
       <ErrorNotice message={error || result.error} />
       <Success message={success} />

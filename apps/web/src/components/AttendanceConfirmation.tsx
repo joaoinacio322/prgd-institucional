@@ -41,6 +41,26 @@ export default function AttendanceConfirmation({
       active = false;
     };
   }, [registrationId]);
+  const waiting = state?.state === 'waiting' || state?.state === 'unconfigured';
+  useEffect(() => {
+    if (!waiting) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function check() {
+      try {
+        const result = await api<State>('/api/minhas-inscricoes/' + registrationId + '/presenca');
+        if (active) setState(result);
+      } catch {
+        // A próxima consulta verifica novamente se a confirmação foi liberada.
+      }
+      if (active) timer = setTimeout(check, 5000);
+    }
+    timer = setTimeout(check, 5000);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [registrationId, waiting]);
   async function confirm() {
     if (busy) return;
     setBusy(true);
@@ -145,11 +165,6 @@ export default function AttendanceConfirmation({
                     ? 'A organização ainda não liberou a confirmação de presença.'
                     : 'Confirmação de presença indisponível.'}
             </p>
-            {['waiting', 'unconfigured'].includes(state.state) && (
-              <button className="text-button" type="button" onClick={() => void refresh()}>
-                Atualizar presença
-              </button>
-            )}
           </>
         )
       )}

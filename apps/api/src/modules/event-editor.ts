@@ -13,10 +13,18 @@ const eventData = z
     title: z.string().trim().min(1).max(180),
     description: z.string().trim().min(1).max(3000),
     startsAt: z.string().datetime(),
+    additionalDays: z.array(z.iso.date()).max(30).optional(),
+    venueId: z.uuid().nullable().optional(),
+    coverImage: z.string().max(120000).refine((value) => {
+      if (!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
+      const image = Buffer.from(value.slice('data:image/webp;base64,'.length), 'base64');
+      return image.length >= 16 && image.toString('ascii', 0, 4) === 'RIFF' &&
+        image.toString('ascii', 8, 12) === 'WEBP' && image.readUInt32LE(4) + 8 === image.length;
+    }, 'Envie uma imagem WebP em tamanho compatível.').nullable().optional(),
     endsAt: z.string().datetime().nullable().optional(),
     registrationOpensAt: z.string().datetime(),
     registrationClosesAt: z.string().datetime(),
-    location: z.string().trim().min(3).max(200),
+    location: z.string().trim().max(200).default(''),
     capacity: z.number().int().min(1).max(10000).nullable(),
     audience: z.enum(['all', 'restricted']),
     organizationIds: z.array(z.string().uuid()).max(1000).default([]),
@@ -205,7 +213,46 @@ async function save(
       400,
       'Os setores precisam estar ativos e pertencer aos órgãos selecionados.',
     );
-  const endsAt = data.endsAt === undefined ? (before?.ends_at ?? null) : data.endsAt;
+  const days = [...(data.additionalDays ?? before?.additional_days ?? [])].sort() as string[];
+  const firstDay = new Date(data.startsAt).toLocaleDateString('sv-SE', { timeZone: 'America/Recife' });
+  ensure(
+    new Set(days).size === days.length && days.every((day) => day > firstDay),
+    400,
+    'Informe dias adicionais diferentes e posteriores à primeira data.',
+  );
+  const previousDays = before?.additional_days ?? [];
+  const sameDays = JSON.stringify(previousDays) === JSON.stringify(days);
+  const sameStart = before && new Date(before.starts_at).getTime() === new Date(data.startsAt).getTime();
+  const lastDay = days.at(-1);
+  const endsAt = lastDay
+    ? new Date(new Date(lastDay + 'T00:00:00-03:00').getTime() + 86400000).toISOString()
+    : data.additionalDays !== undefined && (!sameStart || !sameDays)
+      ? null
+      : data.endsAt === undefined ? (before?.ends_at ?? null) : data.endsAt;
+
+  const venueId = data.venueId === undefined ? (before?.venue_id ?? null) : data.venueId;
+  let location = data.location;
+  let venueAddress: string | null = null;
+  if (venueId) {
+    if (venueId === before?.venue_id) {
+      location = before.location;
+      venueAddress = before.venue_address;
+    } else {
+      const venue = (await client.query(
+        "SELECT name, space, address, address_number, address_reference, neighborhood, municipality, state, postal_code FROM event_venues WHERE id=$1 AND status='ativo' FOR SHARE",
+        [venueId],
+      )).rows[0];
+      ensure(venue, 400, 'Escolha um local ativo do catálogo.');
+      location = [venue.name, venue.space === venue.name ? '' : venue.space].filter(Boolean).join(' — ').slice(0, 200).trim();
+      venueAddress = [
+        [venue.address, venue.address_number].filter(Boolean).join(', '),
+        venue.neighborhood, [venue.municipality, venue.state].filter(Boolean).join(' - '),
+        venue.postal_code?.replace(/^(\d{5})(\d{3})$/, '$1-$2'), venue.address_reference,
+      ].filter(Boolean).join(' · ') || null;
+    }
+  }
+  ensure(venueId || location.length >= 3, 400, 'Selecione um local ou informe o local ou modalidade.');
+  const coverImage = data.coverImage === undefined ? (before?.cover_image ?? null) : data.coverImage;
   ensure(
     !endsAt || new Date(endsAt) > new Date(data.startsAt),
     400,
@@ -213,8 +260,8 @@ async function save(
   );
   if (
     before &&
-    (endsAt ? new Date(endsAt).getTime() : null) !==
-      (before.ends_at ? new Date(before.ends_at).getTime() : null)
+    (!sameDays || (endsAt ? new Date(endsAt).getTime() : null) !==
+      (before.ends_at ? new Date(before.ends_at).getTime() : null))
   ) {
     const locked = (
       await client.query(
@@ -269,7 +316,7 @@ async function save(
         data.startsAt,
         data.registrationOpensAt,
         data.registrationClosesAt,
-        data.location,
+        location,
         data.capacity,
         data.status,
         data.audience,
@@ -297,7 +344,7 @@ async function save(
         data.startsAt,
         data.registrationOpensAt,
         data.registrationClosesAt,
-        data.location,
+        location,
         data.capacity,
         data.status,
         data.audience,
@@ -307,7 +354,10 @@ async function save(
       ],
     );
   }
-  await client.query('UPDATE events SET ends_at=$2 WHERE id=$1', [id, endsAt]);
+  await client.query(
+    'UPDATE events SET ends_at=$2,additional_days=$3,venue_id=$4,venue_address=$5,cover_image=$6 WHERE id=$1',
+    [id, endsAt, days, venueId, venueAddress, coverImage],
+  );
   for (const org of organizations)
     await client.query('INSERT INTO event_organizations(event_id,organization_id)VALUES($1,$2)', [
       id,
@@ -327,6 +377,10 @@ async function save(
     await client.query('INSERT INTO event_job_titles(event_id,job_title)VALUES($1,$2)', [id, job]);
   for (const profile of profiles)
     await client.query('INSERT INTO event_profiles(event_id,profile)VALUES($1,$2)', [id, profile]);
+  const auditRecord = (record: Record<string, unknown>) => {
+    const { cover_image, ...snapshot } = record;
+    return { ...snapshot, has_cover: Boolean(cover_image) };
+  };
   await audit(
     client,
     ctx,
@@ -340,7 +394,7 @@ async function save(
     'event',
     id,
     {
-      ...(before ? { reason: why, before, after: await recordFor(client, id) } : {}),
+      ...(before ? { reason: why, before: auditRecord(before), after: auditRecord(await recordFor(client, id)) } : {}),
       audience: data.audience,
       capacity: data.capacity,
       organizationQuotas: data.organizationQuotas,

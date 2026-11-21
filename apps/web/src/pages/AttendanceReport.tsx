@@ -2,7 +2,7 @@ import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useRef, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import AttendanceCharts, { type AttendanceChartsData } from '../components/AttendanceCharts';
-import { api, catalogItems, exportAttendance, printAttendance } from '../api';
+import { api, catalogItems, exportAttendance, printAttendance, downloadFile } from '../api';
 import type { Page, Organization, Sector } from '../types';
 import { ErrorNotice, Success, Empty, formatDate } from '../components/Interface';
 type Row = {
@@ -51,7 +51,6 @@ export default function AttendanceReport() {
     [attendance, setAttendance] = useState(''),
     [search, setSearch] = useState(''),
     [q, setQ] = useState(''),
-    [revision, setRevision] = useState(0),
     [result, setResult] = useState<Result | null>(null),
     [loading, setLoading] = useState(false),
     [busy, setBusy] = useState(false),
@@ -126,7 +125,7 @@ export default function AttendanceReport() {
     return () => {
       request.current++;
     };
-  }, [query, revision]);
+  }, [query]);
   async function more() {
     if (loading || result?.nextOffset == null) return;
     const token = ++request.current;
@@ -178,6 +177,27 @@ export default function AttendanceReport() {
           disabled={busy || loading}
           onClick={async () => {
             setBusy(true);
+            setError('');
+            setSuccess('');
+            try {
+              await downloadFile('/api/presencas/pdf', filters, 'prgd-participacao.pdf');
+              setSuccess('PDF institucional exportado.');
+            } catch (e) {
+              setError((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Download size={16} />
+          Exportar PDF
+        </button>
+
+        <button
+          className="secondary"
+          disabled={busy || loading}
+          onClick={async () => {
+            setBusy(true);
             try {
               await printAttendance(filters);
             } catch (e) {
@@ -188,11 +208,10 @@ export default function AttendanceReport() {
           }}
         >
           <Printer size={16} />
-          Imprimir / Salvar PDF
+          Imprimir no navegador
         </button>
         <small>
-          PDF institucional com indicadores, gráficos, órgãos, setores e participantes dos filtros
-          selecionados.
+          Use Exportar PDF para gerar o documento institucional com os filtros selecionados.
         </small>
       </div>
       {live && (
@@ -316,13 +335,6 @@ export default function AttendanceReport() {
                 placeholder="Nome, e-mail ou cargo"
               />
             </label>
-            <button
-              className="secondary"
-              disabled={loading}
-              onClick={() => setRevision((v) => v + 1)}
-            >
-              Atualizar relatório
-            </button>
           </div>
         </PageFilters>
         {result && (

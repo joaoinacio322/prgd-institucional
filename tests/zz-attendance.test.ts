@@ -1,3 +1,4 @@
+import { pdfText } from './pdf-text.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
@@ -886,6 +887,36 @@ void test('Presença por código, encerramento e relatório com escopo', async (
         assert.ok(!printable.body.includes('<script>'));
         assert.ok(!printable.body.includes('Horizonte'));
         assert.equal((await call(common, '/api/presencas/imprimir', {})).statusCode, 403);
+        assert.match(printable.body, /alt="ATI"|institutional-ati/);
+        assert.match(printable.body, /alt="GRGD"/);
+        const pdf = await call(manager, '/api/presencas/pdf', { eventId: e.id });
+        assert.equal(pdf.statusCode, 200, pdf.body.slice(0, 120));
+        assert.match(String(pdf.headers['content-type']), /^application\/pdf/);
+        const pages = await pdfText(pdf.rawPayload),
+          text = pages.join(' ');
+        assert.ok(text.replace(/\s+/g, '').includes('<script>alert(1)</script>'));
+        assert.ok(!pdf.rawPayload.includes(Buffer.from('/JavaScript')));
+        assert.ok(!text.includes('Horizonte'));
+        assert.ok(text.includes('Relatório de participação'));
+        for (let n = 0; n < pages.length; n++)
+          assert.ok(pages[n].includes(`Página ${n + 1} de ${pages.length}`));
+        assert.equal((await call(common, '/api/presencas/pdf', {})).statusCode, 403);
+        const denied = await app.inject({
+          method: 'POST',
+          url: '/api/presencas/pdf',
+          headers: { origin, cookie: manager.cookie },
+          payload: { eventId: e.id },
+        });
+        assert.equal(denied.statusCode, 403);
+        assert.equal(
+          (
+            await owner.query(
+              "SELECT count(*)::int AS n FROM audit_events WHERE action='attendance.pdf_exported' AND details->'filters'->>'eventId'=$1",
+              [e.id],
+            )
+          ).rows[0].n,
+          1,
+        );
       },
     );
     await t.test('término é validado e eventos legados mantêm data desconhecida', async () => {

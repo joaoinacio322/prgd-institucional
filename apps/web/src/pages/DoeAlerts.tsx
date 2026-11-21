@@ -139,15 +139,6 @@ export default function DoeAlerts({
           <span className="eyebrow">DIÁRIO OFICIAL DO ESTADO</span>
           <h1>Alertas DOE</h1>
         </div>
-        <div className="doe-actions">
-          <button
-            className="secondary"
-            disabled={history.loading}
-            onClick={() => setRevision((v) => v + 1)}
-          >
-            Atualizar histórico
-          </button>
-        </div>
       </div>
       {documentHash && (
         <p className="notice">

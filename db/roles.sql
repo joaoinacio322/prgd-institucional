@@ -38,3 +38,7 @@ GRANT SELECT,INSERT ON doe_monitor_events TO prgd_app;
 REVOKE UPDATE,DELETE,TRUNCATE ON doe_monitor_events FROM prgd_app;
 GRANT SELECT,INSERT,UPDATE ON doe_monitor_runs TO prgd_app;
 REVOKE DELETE,TRUNCATE ON doe_monitor_runs FROM prgd_app;
+
+-- Locais são inativados, preservando o cadastro e sua auditoria.
+GRANT SELECT,INSERT,UPDATE ON event_venues TO prgd_app;
+REVOKE DELETE,TRUNCATE ON event_venues FROM prgd_app;

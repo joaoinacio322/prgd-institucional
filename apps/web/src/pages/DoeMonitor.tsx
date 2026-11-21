@@ -318,8 +318,8 @@ function QueueCard({ event }: { event: Event | null }) {
     </section>
   );
 }
-function Timeline({ id, revision }: { id: string; revision: number }) {
-  const history = usePagedSearch<Event>(`/api/monitoramento-doe/execucoes/${id}/eventos`, revision);
+function Timeline({ id }: { id: string }) {
+  const history = usePagedSearch<Event>(`/api/monitoramento-doe/execucoes/${id}/eventos`);
   return (
     <section aria-label="Sequência dos acontecimentos">
       <h3>Sequência dos acontecimentos</h3>
@@ -409,7 +409,6 @@ function Timeline({ id, revision }: { id: string; revision: number }) {
 export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => void }) {
   const [overview, setOverview] = useState<Overview | null>(null),
     [error, setError] = useState(''),
-    [revision, setRevision] = useState(0),
     [de, setDe] = useState(''),
     [ate, setAte] = useState(''),
     [data, setData] = useState('publicacao'),
@@ -431,7 +430,7 @@ export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => v
     return () => {
       active = false;
     };
-  }, [revision]);
+  }, []);
   useEffect(() => {
     let active = true;
     setDetail(null);
@@ -447,22 +446,17 @@ export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => v
     return () => {
       active = false;
     };
-  }, [selected, revision]);
+  }, [selected]);
   const query = new URLSearchParams({ data, situacao, resultados });
   if (de) query.set('de', de);
   if (ate) query.set('ate', ate);
-  const history = usePagedSearch<Run>('/api/monitoramento-doe/execucoes?' + query, revision);
+  const history = usePagedSearch<Run>('/api/monitoramento-doe/execucoes?' + query);
   return (
     <>
       <div className="section-heading">
         <div>
           <span className="eyebrow">ACOMPANHAMENTO DOE</span>
           <h1>Monitoramento do Diário Oficial</h1>
-        </div>
-        <div className="doe-actions">
-          <button className="secondary" onClick={() => setRevision((v) => v + 1)}>
-            Atualizar acompanhamento
-          </button>
         </div>
       </div>
       <p className="notice">
@@ -651,7 +645,7 @@ export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => v
               ) : (
                 <Empty>A publicação trabalhada ainda não foi informada.</Empty>
               )}
-              <Timeline id={detail.id} revision={revision} />
+              <Timeline id={detail.id} />
               <details>
                 <summary>Informações para o suporte da execução</summary>
                 <p>
