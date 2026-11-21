@@ -418,3 +418,9 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 
 - João autorizou dois telefones opcionais com DDD, nomes opcionais e e-mail no cadastro. A tela aplica a máscara conforme o número de dígitos. A migração 026 acrescenta os pares de telefone e nome e preserva os dados existentes.
 - PDF e XLSX mantêm uma linha por local e incluem a coluna Contatos. Sem dados, a coluna informa NÃO INFORMADO. Testes e CI da revisão ficam no [PR #57](https://github.com/joaoinacio322/prgd-institucional/pull/57). [Roteiro atualizado](locais-eventos.md).
+
+### Agenda — simplificação e vínculo de locais — 21/11/2026
+
+- João autorizou simplificar agenda e formulário. Base main `d1fa2f0`, branch `feat/agenda-eventos-simples`. A entrega anterior de Locais teve as duas pipelines institucionais aprovadas conforme João. Implantação institucional segue etapa própria.
+- Campos de data e hora em Recife, dias extras opcionais, fim automático do último dia, local cadastrado com endereço histórico e imagem opcional no cartão. Mantidas inscrições e permissões do evento. Migração nova 027. [Roteiro de conferência](agenda-eventos-simplificada.md).
+- Estado Em revisão. PR, CI e resultados na revisão do GitHub. Aceite local e entrega institucional desta etapa pendentes.
