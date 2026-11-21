@@ -484,7 +484,7 @@ export default function Events({ ctx }: { ctx: Context }) {
           )}
           {selected.organization_quota_enabled && staff ? (
             <p className="notice">
-              As vagas por órgão são destinadas à indicação de colaboradores pelos gestores de NSI
+              As vagas por órgão são destinadas à indicação de colaboradores pelos gestores de TIC
               ou de setor.
             </p>
           ) : (

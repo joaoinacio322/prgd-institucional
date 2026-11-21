@@ -95,8 +95,8 @@ export default function MyRegistration({
         </p>
       )}
       <p className="notice">
-        As funções de administrador, equipe GRGD e gestor de NSI são concedidas pela administração.
-        Informar órgão, setor ou matrícula não altera suas permissões.
+        As funções de administrador, equipe GRGD e Gestor de TIC são concedidas conforme a
+        autorização institucional. Informar órgão, setor ou matrícula não altera suas permissões.
       </p>
       {ready && (
         <section className="panel registration-panel">

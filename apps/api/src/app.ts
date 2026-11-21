@@ -22,6 +22,7 @@ import { membershipRoutes } from './modules/memberships.js';
 import { sessionRoutes } from './modules/sessions.js';
 import { auditHistoryRoutes } from './modules/audit-history.js';
 import { accountRoutes } from './modules/accounts.js';
+import { stakeholderRoutes } from './modules/stakeholders.js';
 import { accessChangeRoutes } from './modules/access-changes.js';
 import { catalogRoutes } from './modules/catalogs.js';
 import { catalogChangeRoutes } from './modules/catalog-changes.js';
@@ -149,6 +150,7 @@ export async function buildApp(config: Config, db: Pool) {
   await catalogChangeRoutes(app, db);
   await membershipRoutes(app, db);
   await accountRoutes(app, db, config);
+  await stakeholderRoutes(app, db, config);
   await accessChangeRoutes(app, db);
   await sessionRoutes(app, db);
   await auditHistoryRoutes(app, db);

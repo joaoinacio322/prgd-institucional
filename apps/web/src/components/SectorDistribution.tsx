@@ -134,7 +134,7 @@ export default function SectorDistribution({
           <span>Ocupadas: {data.sector.occupied}</span>
           <span>Disponíveis: {data.sector.available}</span>
           <p className="field-help">
-            Somente o gestor de NSI pode alterar esta reserva. As vagas dos demais setores
+            Somente o gestor de TIC pode alterar esta reserva. As vagas dos demais setores
             não ficam disponíveis para inscrição pelo seu vínculo.
           </p>
         </div>

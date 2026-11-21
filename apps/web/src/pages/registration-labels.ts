@@ -1,6 +1,6 @@
 export const kindLabels = {
   participant: 'Participante de eventos',
-  manager: 'Gestor do órgão / NSI',
+  manager: 'Gestor de TIC',
   grgd: 'Equipe GRGD',
 };
 export const requestStatusLabels = {

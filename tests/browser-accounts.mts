@@ -20,7 +20,7 @@ const output = await mkdtemp(resolve(tmpdir(), 'prgd-browser-'));
 const base = 'http://127.0.0.1:3971';
 const pools = await createTestPools();
 await migrate(pools.owner);
-await seedDevelopment(pools.owner);
+await seedDevelopment(pools.owner, { legacySectorFixture: true });
 await pools.owner.query('CREATE ROLE prgd_app NOLOGIN');
 await pools.owner.query(await readFile(root + '/db/roles.sql', 'utf8'));
 const config = readConfig({
@@ -75,7 +75,14 @@ async function navigateAccess(p: any, name: string) {
     return;
   }
   const sidebar = await accessMenu(p);
-  await sidebar.getByRole('button', { name, exact: true }).click();
+  if (name === 'Vínculos e permissões') {
+    await sidebar.getByRole('button', { name: 'Contas de acesso', exact: true }).click();
+    const accounts = p.getByRole('tab', { name: 'Contas', exact: true });
+    if ((await accounts.getAttribute('aria-selected')) === 'false') await accounts.click();
+    await p.getByRole('button', { name, exact: true }).click();
+  } else {
+    await sidebar.getByRole('button', { name, exact: true }).click();
+  }
 }
 async function navigateOrganization(p: any, name: string) {
   const sidebar = p.locator('.workspace-navigation');
@@ -86,7 +93,17 @@ async function navigateOrganization(p: any, name: string) {
     await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
   const toggle = sidebar.getByRole('button', { name: 'Órgãos', exact: true });
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
-  await sidebar.getByRole('button', { name, exact: true }).click();
+  if (name === 'Colaboradores') {
+    const stakeholders = sidebar.getByRole('button', { name: 'Stakeholders', exact: true });
+    if (await stakeholders.count()) {
+      await stakeholders.click();
+      await p.getByRole('button', { name: 'Pessoas cadastradas para eventos', exact: true }).click();
+    } else {
+      await sidebar.getByRole('button', { name: 'Pessoas do órgão', exact: true }).click();
+    }
+  } else {
+    await sidebar.getByRole('button', { name, exact: true }).click();
+  }
 }
 async function navigateEvents(p: any, name = 'Agenda de eventos') {
   const sidebar = p.locator('.workspace-navigation');
@@ -539,7 +556,7 @@ try {
     ),
     1,
   );
-  await page.getByLabel('Vínculos aprovados no prazo').selectOption('false');
+  await page.getByLabel('Tipo de acesso').selectOption('common');
   await rows(3);
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await rows(8);
@@ -560,7 +577,7 @@ try {
   await operatorPage.getByText('Esta sessão', { exact: true }).waitFor();
   await navigateParticipant(operatorPage, 'Eventos públicos');
   await operatorPage.getByRole('button', { name: 'Sair do sistema', exact: true }).click();
-  await page.getByRole('button', { name: 'Gerenciar vínculos e permissões' }).click();
+  await page.getByRole('button', { name: 'Vínculos e permissões' }).click();
   await page.getByRole('heading', { name: 'Vínculos e permissões', exact: true }).waitFor();
   assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
   assert.equal(await page.getByLabel('Localização atual').count(), 0);
@@ -1013,16 +1030,8 @@ try {
           0,
         );
       await staffPage.screenshot({ path: output + '/menu-equipe-grgd.png' });
-      await navigateAccess(staffPage, 'Gestores de NSI');
-      assert.equal(
-        await staffPage
-          .getByRole('button', { name: 'Conceder acesso de NSI', exact: true })
-          .count(),
-        0,
-      );
-      await staffPage
-        .getByRole('button', { name: 'Solicitar alteração de perfil', exact: true })
-        .click();
+      assert.equal(await staffNav.getByRole('button', { name: 'Gestores de NSI', includeHidden: true }).count(), 0);
+      await navigateAccess(staffPage, 'Contas de acesso');
       await staffPage.getByLabel('Buscar conta por nome ou e-mail').fill('google-ui@example.com');
       let target = staffPage.locator('tbody tr').filter({ hasText: 'Pessoa Google do cadastro' });
       assert.equal(await target.getByRole('button', { name: 'Bloquear', exact: true }).count(), 0);
@@ -1144,7 +1153,7 @@ try {
       await staffContext.close();
     }
     await googlePage.reload();
-    await googlePage.getByRole('button', { name: /Órgão Aurora.*Gestor do órgão/ }).click();
+    await googlePage.getByRole('button', { name: /Órgão Aurora.*Gestor de TIC/ }).click();
     await googlePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
     assert.equal(
       await googlePage
@@ -1161,7 +1170,7 @@ try {
       1,
     );
     await googlePage.screenshot({ path: output + '/painel-orgao-mobile.png', fullPage: true });
-    // Filtros do diretório e redução efetiva de NSI para setor e para usuário comum.
+    // Filtros do diretório e retirada do perfil de Gestor de TIC.
     await navigateOrganization(page, 'Colaboradores');
     await page.getByLabel('Buscar cadastros', { exact: true }).fill('google-ui@example.com');
     await page
@@ -1186,45 +1195,16 @@ try {
     await page.getByLabel('Acesso ao sistema', { exact: true }).selectOption('enabled');
     await page.getByLabel('Tipo de acesso', { exact: true }).selectOption('nsi_manager');
     let collaborator = page.locator('tbody tr').filter({ hasText: 'Pessoa Google do cadastro' });
-    await collaborator.getByText('Gestor de NSI', { exact: true }).waitFor();
+    await collaborator.getByText('Gestor de TIC', { exact: true }).waitFor();
     await page.screenshot({ path: output + '/colaboradores-filtros-acesso.png', fullPage: true });
     await collaborator.getByRole('button', { name: 'Alterar perfil', exact: true }).click();
-    let permission = page.getByRole('dialog');
-    await permission.getByLabel('Novo perfil', { exact: true }).selectOption('sector_manager');
-    await permission.getByLabel('Setor autorizado', { exact: true }).selectOption(ids.sectorA2);
-    await permission
-      .getByLabel('Motivo da troca de perfil', { exact: true })
-      .fill('Deixou a gestão de NSI e passa a gerenciar somente Planejamento');
-    await page.screenshot({ path: output + '/troca-nsi-gestor-setor.png', fullPage: true });
-    await permission
-      .getByRole('button', { name: 'Confirmar troca de perfil', exact: true })
-      .click();
-    await permission.waitFor({ state: 'hidden' });
-    await page.getByText('Perfil atualizado.', { exact: false }).waitFor();
-    await navigateOrganization(googlePage, 'Colaboradores');
-    await googlePage
-      .getByRole('heading', { name: 'Acessos institucionais aprovados', exact: true })
-      .waitFor();
-    await googlePage.locator('.membership-option').click();
-    await googlePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+    const permission = page.getByRole('dialog');
+    assert.equal(await permission.getByLabel('Novo perfil').locator('option[value="sector_manager"]').count(), 0);
     await navigateOrganization(googlePage, 'Colaboradores');
     await googlePage.getByText('Bruno Costa', { exact: true }).waitFor();
-    assert.equal(await googlePage.getByText('Ana Martins', { exact: true }).count(), 0);
-    assert.equal(
-      await googlePage.getByRole('button', { name: 'Alterar perfil', exact: true }).count(),
-      0,
-    );
-    assert.ok(
-      await googlePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    );
-    await googlePage.screenshot({
-      path: output + '/colaboradores-gestor-setor-mobile.png',
-      fullPage: true,
-    });
-    await page.getByLabel('Tipo de acesso', { exact: true }).selectOption('sector_manager');
-    collaborator = page.locator('tbody tr').filter({ hasText: 'Pessoa Google do cadastro' });
-    await collaborator.getByRole('button', { name: 'Alterar perfil', exact: true }).click();
-    permission = page.getByRole('dialog');
+    assert.equal(await googlePage.getByText('Ana Martins', { exact: true }).count(), 1);
+    assert.equal(await googlePage.getByRole('button', { name: 'Alterar perfil', exact: true }).count(), 0);
+    assert.ok(await googlePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await permission.getByLabel('Novo perfil', { exact: true }).selectOption('common');
     await permission
       .getByLabel('Motivo da troca de perfil', { exact: true })
@@ -1701,7 +1681,7 @@ try {
     await eventEditor.getByRole('checkbox', { name: /Planejamento.*Órgão Aurora/ }).count(),
     1,
   );
-  await eventEditor.getByRole('checkbox', { name: 'Gestor de NSI', exact: true }).check();
+  await eventEditor.getByRole('checkbox', { name: 'Gestor de TIC', exact: true }).check();
   await eventEditor.screenshot({ path: output + '/evento-orgaos-setores-perfis.png' });
   await eventEditor.getByRole('button', { name: 'Criar evento', exact: true }).click();
   await eventEditor.waitFor({ state: 'hidden' });
@@ -2238,6 +2218,26 @@ try {
     true,
   );
   await page.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await navigateOrganization(page, 'Stakeholders');
+  await page.getByRole('heading', { name: 'Stakeholders', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Cadastrar stakeholder', exact: true }).click();
+  const stakeholderDialog = page.getByRole('dialog', { name: 'Cadastrar stakeholder' });
+  await stakeholderDialog.getByLabel('Cadastro da pessoa', { exact: true }).selectOption('new');
+  await stakeholderDialog.getByLabel('Nome completo').fill('Pessoa DOE fictícia');
+  await stakeholderDialog.getByRole('group', { name: 'Órgão', exact: true }).getByLabel('Buscar por nome').fill('Aurora');
+  await stakeholderDialog.getByLabel('Selecionar órgão').locator('option[value="' + ids.aurora + '"]').waitFor({ state: 'attached' });
+  await stakeholderDialog.getByLabel('Selecionar órgão').selectOption(ids.aurora);
+  await stakeholderDialog.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+  const stakeholder = page.getByRole('row').filter({ hasText: 'Pessoa DOE fictícia' });
+  await stakeholder.getByText('Sem login', { exact: true }).waitFor();
+  await stakeholder.getByRole('button', { name: 'Conceder Gestor de TIC' }).click();
+  await page.getByRole('dialog', { name: 'Conceder Gestor de TIC' }).getByRole('button', { name: 'Confirmar concessão' }).click();
+  await stakeholder.getByText('Gestor de TIC', { exact: true }).waitFor();
+  const downloadDOE = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar nomes para o DOE' }).click();
+  const doeNames = JSON.parse(await readFile((await (await downloadDOE).path())!, 'utf8'));
+  assert.ok(doeNames.pessoas.includes('Pessoa DOE fictícia'));
+  await page.screenshot({ path: output + '/stakeholders.png', fullPage: true });
   assert.equal(jsErrors.length, 0, JSON.stringify(jsErrors));
   console.log('Imagens de QA:', output);
   console.log(

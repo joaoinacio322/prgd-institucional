@@ -361,9 +361,7 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
       ensure(r.status === 'pending', 409, 'Esta solicitação já foi concluída.', 'REQUEST_CLOSED');
       ensure(
         (b.kind === 'participant' && b.scope === 'participant' && !b.validUntil) ||
-          (b.kind === 'manager' &&
-            ['sector', 'organization'].includes(b.scope) &&
-            !!b.validUntil) ||
+          (b.kind === 'manager' && b.scope === 'organization' && !!b.validUntil) ||
           (b.kind === 'grgd' && b.scope === 'global' && !!b.validUntil),
         400,
         'Confira o perfil, abrangência e validade da aprovação.',
@@ -449,7 +447,7 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
         const grant = await approveMembership(client, ctx, {
           personId: r.person_id,
           organizationId: r.organization_id,
-          sectorId: b.scope === 'sector' ? r.sector_id : null,
+          sectorId: null,
           role: b.kind,
           validUntil: b.validUntil,
         });

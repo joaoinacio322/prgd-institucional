@@ -22,7 +22,7 @@ void test('Órgãos reais, retirada da demonstração e público de eventos', as
     embedded?.owner ??
     new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL });
   await migrate(owner);
-  await seedDevelopment(owner);
+  await seedDevelopment(owner, { legacySectorFixture: true });
   await owner.query(
     "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prgd_app')THEN CREATE ROLE prgd_app NOLOGIN; END IF; END $$;",
   );

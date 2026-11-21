@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readdir, readFile, rm, copyFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { Pool } from 'pg';
+import { buildApp } from '../apps/api/src/app.js';
+import { readConfig } from '../apps/api/src/config.js';
+import { migrate } from '../apps/api/src/db/migrate.js';
+import { ids, seedDevelopment } from '../apps/api/src/db/seed.js';
+import { createTestPools } from './pglite-pool.js';
+
+void test('migração retira vínculos setoriais com sessão ativa sem promover nem perder o histórico', async () => {
+  const pools = await createTestPools();
+  const before = await mkdtemp(join(tmpdir(), 'prgd-stakeholder-migrations-'));
+  try {
+    for (const file of await readdir('db/migrations')) {
+      if (file.startsWith('028')) continue;
+      await copyFile(join('db/migrations', file), join(before, file));
+    }
+    await migrate(pools.owner, before);
+    const org = randomUUID(),
+      sector = randomUUID(),
+      actor = randomUUID(),
+      target = randomUUID();
+    const scoped = randomUUID(),
+      whole = randomUUID(),
+      identity = randomUUID();
+    await pools.owner.query(
+      "INSERT INTO organizations(id,code,name) VALUES($1,'FICT','Órgão fictício')",
+      [org],
+    );
+    await pools.owner.query(
+      "INSERT INTO sectors(id,organization_id,name) VALUES($1,$2,'Setor fictício')",
+      [sector, org],
+    );
+    await pools.owner.query(
+      "INSERT INTO people(id,full_name) VALUES($1,'Pessoa responsável'),($2,'Gestão setorial legada')",
+      [actor, target],
+    );
+    await pools.owner.query(
+      "INSERT INTO memberships(id,person_id,organization_id,sector_id,role,status,approved_by) VALUES($1,$2,$3,$4,'manager','active',$5),($6,$5,$3,NULL,'manager','active',$5)",
+      [scoped, target, org, sector, actor, whole],
+    );
+    await pools.owner.query(
+      "INSERT INTO identities(id,person_id,issuer,subject) VALUES($1,$2,'urn:prgd:development','ficticio')",
+      [identity, target],
+    );
+    await pools.owner.query(
+      "INSERT INTO sessions(token_hash,person_id,identity_id,active_membership_id,csrf_token,expires_at) VALUES('sessao-legada',$1,$2,$3,'csrf',now()+interval '5 minutes')",
+      [target, identity, scoped],
+    );
+    await migrate(pools.owner);
+    assert.deepEqual((await pools.owner.query('SELECT person_id FROM stakeholders')).rows, [
+      { person_id: actor },
+    ]);
+    assert.deepEqual(
+      (await pools.owner.query('SELECT status,sector_id FROM memberships WHERE id=$1', [scoped]))
+        .rows,
+      [{ status: 'revoked', sector_id: sector }],
+    );
+    assert.equal(
+      (
+        await pools.owner.query(
+          "SELECT active_membership_id FROM sessions WHERE token_hash='sessao-legada'",
+        )
+      ).rows[0].active_membership_id,
+      null,
+    );
+    await migrate(pools.owner);
+    assert.equal(
+      (await pools.owner.query('SELECT count(*)::int AS n FROM stakeholders')).rows[0].n,
+      1,
+    );
+  } finally {
+    await rm(before, { recursive: true, force: true });
+    await pools.close();
+  }
+});
+
+void test('stakeholders DOE e concessão direta de Gestor de TIC com papel limitado', async () => {
+  const embedded = process.env.PRGD_WASM_TEST === '1' ? await createTestPools() : null;
+  if (!embedded) assert.match(new URL(process.env.DATABASE_URL!).pathname, /_test$/);
+  const owner = embedded?.owner ?? new Pool({ connectionString: process.env.DATABASE_URL });
+  await migrate(owner);
+  await seedDevelopment(owner);
+  await owner.query(
+    "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prgd_app')THEN CREATE ROLE prgd_app NOLOGIN; END IF; END $$;",
+  );
+  await owner.query(await readFile('db/roles.sql', 'utf8'));
+  const db =
+    embedded?.runtime ??
+    new Pool({ connectionString: process.env.DATABASE_URL, options: '-c role=prgd_app' });
+  const origin = 'http://localhost:5173';
+  const app = await buildApp(
+    readConfig({
+      NODE_ENV: 'test',
+      AUTH_MODE: 'development',
+      APP_ORIGIN: origin,
+      DATABASE_URL: 'postgresql://unused@localhost/prgd_test',
+    }),
+    db,
+  );
+  try {
+    async function login(personId: string) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/auth/development',
+        headers: { origin },
+        payload: { personId },
+      });
+      assert.equal(res.statusCode, 200, res.body);
+      const raw = res.headers['set-cookie'];
+      const cookie = (Array.isArray(raw) ? raw[0] : raw)!.split(';')[0];
+      const session = (await app.inject({ url: '/api/session', headers: { cookie } })).json();
+      return { origin, cookie, 'x-csrf-token': session.csrfToken as string };
+    }
+    const [staff, manager, admin] = await Promise.all([
+      login(ids.staff),
+      login(ids.managerA),
+      login(ids.admin),
+    ]);
+    const common = await login(ids.pending);
+    const get = (url: string, headers = staff) => app.inject({ url, headers });
+    const post = (url: string, payload: object, headers = staff) =>
+      app.inject({ method: 'POST', url, headers, payload });
+    assert.equal((await app.inject({ url: '/api/stakeholders' })).statusCode, 401);
+    for (const other of [manager, common]) {
+      assert.equal((await get('/api/stakeholders', other)).statusCode, 403);
+      assert.equal((await post('/api/stakeholders/exportar-doe', {}, other)).statusCode, 403);
+    }
+    const name = 'Stakeholder fictício ' + randomUUID();
+    const input = { personMode: 'new', name, organizationId: ids.aurora };
+    assert.equal(
+      (await post('/api/stakeholders', input, { ...staff, 'x-csrf-token': '' })).statusCode,
+      403,
+    );
+    assert.equal(
+      (await post('/api/stakeholders', input, { ...staff, origin: 'https://other.example' }))
+        .statusCode,
+      403,
+    );
+    const created = await post('/api/stakeholders', input);
+    assert.equal(created.statusCode, 201, created.body);
+    const id = created.json().id;
+    const path = '/api/stakeholders/' + id;
+    const target = (await owner.query('SELECT person_id FROM stakeholders WHERE id=$1', [id]))
+      .rows[0].person_id;
+    assert.equal(
+      (await owner.query('SELECT id FROM identities WHERE person_id=$1', [target])).rows.length,
+      0,
+    );
+    assert.equal(
+      (
+        await post('/api/stakeholders', {
+          personMode: 'existing',
+          personId: target,
+          organizationId: ids.aurora,
+        })
+      ).statusCode,
+      409,
+    );
+    const initial = (await get('/api/stakeholders?q=' + encodeURIComponent(name))).json().items[0];
+    assert.equal(initial.tic_manager, false);
+    assert.equal(initial.login_status, 'unlinked');
+    assert.equal((await post(path + '/gestao', {}, manager)).statusCode, 403);
+    const grants = await Promise.all([
+      post(path + '/gestao', {}, staff),
+      post(path + '/gestao', {}, admin),
+    ]);
+    assert.deepEqual(
+      grants.map((res) => res.statusCode).sort(),
+      [200, 409],
+      grants.map((r) => r.body).join('\n'),
+    );
+    const grant = (
+      await owner.query(
+        'SELECT id,role,organization_id,sector_id FROM memberships WHERE person_id=$1',
+        [target],
+      )
+    ).rows;
+    assert.equal(grant.length, 1);
+    assert.equal(grant[0].role, 'manager');
+    assert.equal(grant[0].organization_id, ids.aurora);
+    assert.equal(grant[0].sector_id, null);
+    const result = (await get('/api/stakeholders?q=' + encodeURIComponent(name))).json().items[0];
+    assert.equal(result.tic_manager, true);
+    assert.equal(result.login_status, 'unlinked');
+    assert.equal(
+      (await post(path + '/identidade', { subject: 'ficticio' }, staff)).statusCode,
+      403,
+    );
+    const exported = await post('/api/stakeholders/exportar-doe', {});
+    assert.equal(exported.statusCode, 200, exported.body);
+    assert.equal(exported.headers['cache-control'], 'no-store');
+    assert.deepEqual(Object.keys(exported.json()), ['pessoas']);
+    assert.ok(exported.json().pessoas.includes(name));
+    assert.ok(!exported.json().pessoas.includes('Bruno Costa'));
+    assert.doesNotMatch(exported.body, /@|person_id|issuer|subject/);
+    assert.equal(
+      (
+        await owner.query(
+          "SELECT 1 FROM audit_events WHERE resource_id=$1 AND action='stakeholder.created'",
+          [id],
+        )
+      ).rows.length,
+      1,
+    );
+    assert.equal(
+      (
+        await owner.query(
+          "SELECT 1 FROM audit_events WHERE resource_id=$1 AND action='membership.approved'",
+          [grant[0].id],
+        )
+      ).rows.length,
+      1,
+    );
+  } finally {
+    await app.close();
+    await db.end();
+    await owner.end();
+    await embedded?.close();
+  }
+});
