@@ -75,14 +75,7 @@ async function navigateAccess(p: any, name: string) {
     return;
   }
   const sidebar = await accessMenu(p);
-  if (name === 'Vínculos e permissões') {
-    await sidebar.getByRole('button', { name: 'Contas de acesso', exact: true }).click();
-    const accounts = p.getByRole('tab', { name: 'Contas', exact: true });
-    if ((await accounts.getAttribute('aria-selected')) === 'false') await accounts.click();
-    await p.getByRole('button', { name, exact: true }).click();
-  } else {
-    await sidebar.getByRole('button', { name, exact: true }).click();
-  }
+  await sidebar.getByRole('button', { name, exact: true }).click();
 }
 async function navigateOrganization(p: any, name: string) {
   const sidebar = p.locator('.workspace-navigation');
@@ -499,6 +492,7 @@ try {
   );
   await audienceDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
   await navigateAccess(page, 'Contas de acesso');
+  await page.getByRole('tab', { name: 'Contas', exact: true }).click();
   await rows(6);
   const own = page.locator('tbody tr').filter({ hasText: 'Administração PRGD' });
   assert.equal(await own.getByRole('button', { name: 'Bloquear', exact: true }).count(), 0);
@@ -577,8 +571,10 @@ try {
   await operatorPage.getByText('Esta sessão', { exact: true }).waitFor();
   await navigateParticipant(operatorPage, 'Eventos públicos');
   await operatorPage.getByRole('button', { name: 'Sair do sistema', exact: true }).click();
-  await page.getByRole('button', { name: 'Vínculos e permissões' }).click();
-  await page.getByRole('heading', { name: 'Vínculos e permissões', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Vínculos e permissões', exact: true }).count(), 0);
+  await page.getByRole('tab', { name: 'Histórico de vínculos', exact: true }).click();
+  await page.getByRole('heading', { name: 'Contas de acesso', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Histórico de vínculos', exact: true }).waitFor();
   assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
   assert.equal(await page.getByLabel('Localização atual').count(), 0);
   await page.getByRole('button', { name: 'Aprovar vínculo', exact: true }).click();
@@ -650,6 +646,7 @@ try {
     0,
   );
   await navigateAccess(page, 'Contas de acesso');
+  await page.getByRole('tab', { name: 'Contas', exact: true }).click();
   await rows(8);
   operator = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
   await operator.getByRole('button', { name: 'Bloquear', exact: true }).click();
@@ -691,7 +688,7 @@ try {
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await rows(8);
   // Renovação cria sucessor e mantém o registro anterior visível.
-  await navigateAccess(page, 'Vínculos e permissões');
+  await page.getByRole('tab', { name: 'Histórico de vínculos', exact: true }).click();
   await rows(6);
   let grants = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
   await grants.getByRole('button', { name: 'Renovar', exact: true }).click();
@@ -739,6 +736,7 @@ try {
   await anotherContext.close();
   // A administração encerra a sessão restante sem bloquear a conta.
   await navigateAccess(page, 'Contas de acesso');
+  await page.getByRole('tab', { name: 'Contas', exact: true }).click();
   await rows(8);
   operator = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
   await operator.getByRole('button', { name: 'Sessões', exact: true }).click();

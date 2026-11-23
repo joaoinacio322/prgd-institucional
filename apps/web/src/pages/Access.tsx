@@ -88,7 +88,7 @@ export default function Access({
         )}
         {!reconfirm && session.authMode === 'google' && (
           <section className="password-access login-option" aria-label="Acesso de homologação">
-            <h3>Acesso de homologação</h3>
+            <h3>Login institucional em homologação</h3>
             {new URLSearchParams(location.search).has('loginError') && (
               <p className="notice">
                 Não foi possível entrar. Use uma conta Google com e-mail verificado. Se persistir,

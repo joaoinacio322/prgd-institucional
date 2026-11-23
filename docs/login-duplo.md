@@ -4,6 +4,12 @@ Com o provedor OIDC da ATI e o envio de e-mail habilitados, a tela oferece **Ent
 
 A página inicial mantém as opções **LDAP da ATI** e **Conta PRGD** visíveis e indica quando a configuração de cada uma está pendente. Na homologação do Render, o acesso com Google aparece em uma seção própria.
 
+## Contas de acesso
+
+Em **Acessos e segurança → Contas de acesso**, use **Tipo de login** para filtrar as contas institucionais e as contas PRGD. Na homologação, Google representa o acesso institucional. O histórico, as revisões e as ações de perfil são acessados dentro de Contas de acesso.
+
+Enquanto as VMs solicitadas aguardam liberação, a conferência de envio usa a homologação Render com Brevo. João informou que as VMs solicitadas incluem SMTP. A configuração institucional será conferida após a liberação.
+
 ## Criar a conta e concluir o primeiro acesso
 
 1. Com Admin ou Equipe GRGD, abra **Acessos e segurança → Contas de acesso → Criar usuário padrão**. Informe o nome e o e-mail e envie o convite.

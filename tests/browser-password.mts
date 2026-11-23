@@ -75,7 +75,9 @@ try {
   await dialog.getByLabel('E-mail').fill(email);
   await dialog.getByRole('button', { name: 'Enviar convite' }).click();
   await staff.getByText('Convite enviado por e-mail.', { exact: true }).waitFor();
+  await staff.getByLabel('Tipo de login', { exact: true }).selectOption('password');
   const row = staff.getByRole('row').filter({ hasText: 'Pessoa convidada fictícia' });
+  await row.getByText('Conta PRGD · ' + email, { exact: true }).waitFor();
   await row.getByRole('button', { name: 'Monitorar como stakeholder' }).click();
   const monitor = staff.getByRole('dialog', { name: 'Monitorar como stakeholder' });
   await monitor.getByLabel('Buscar por nome').fill('Aurora');

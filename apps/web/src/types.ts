@@ -139,6 +139,7 @@ export type AccessAccount = {
   access_profiles: AccessProfile[];
   google_email: string | null;
   password_email?: string | null;
+  login_methods?: ('institutional' | 'google' | 'password' | 'development')[];
   invitation_pending?: boolean;
   google_last_login_at: string | null;
   person_id: string;
