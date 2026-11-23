@@ -104,7 +104,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
       ensure(
         !event.organization_quota_enabled || ctx.role === 'manager',
         403,
-        'Eventos com vagas por órgão recebem inscrições somente de gestores de NSI ou setor.',
+        'Eventos com vagas por órgão recebem inscrições somente de gestores de TIC ou setor.',
         'MANAGER_REGISTRATION_REQUIRED',
       );
       const participant = (
@@ -223,7 +223,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
             )
           ).rows[0].count);
           ensure(reserved && sectorOccupied < reserved.capacity,409,
-            'O setor não possui vagas reservadas disponíveis. Procure o gestor de NSI.',
+            'O setor não possui vagas reservadas disponíveis. Procure o gestor de TIC.',
             'SECTOR_RESERVATION_FULL');
         } else {
           const reserved = release.mode === 'shared' ? 0 : Number((

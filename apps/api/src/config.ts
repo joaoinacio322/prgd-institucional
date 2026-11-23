@@ -17,6 +17,10 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  OIDC_LDAP_AUTO_REGISTER: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   OIDC_CLIENT_ID: z.string().optional(),
   OIDC_CLIENT_SECRET: z.string().optional(),
   TRUST_PROXY: z.enum(['false', 'loopback']).default('false'),
@@ -51,6 +55,8 @@ export function readConfig(input: NodeJS.ProcessEnv = process.env): Config {
     (c.NODE_ENV === 'production' || !loopback(c.HOST) || !loopback(url.hostname))
   )
     throw Error('O piloto de identidade exige execução local fora de produção.');
+  if (c.OIDC_LDAP_AUTO_REGISTER && (c.AUTH_MODE !== 'oidc' || c.OIDC_LOCAL_PILOT))
+    throw Error('O cadastro automático LDAP exige o provedor OIDC institucional.');
   if (c.AUTH_MODE === 'google') {
     if (c.OIDC_LOCAL_PILOT) throw Error('Google não utiliza o piloto HTTP do Keycloak.');
     if (c.OIDC_ISSUER && c.OIDC_ISSUER !== 'https://accounts.google.com')

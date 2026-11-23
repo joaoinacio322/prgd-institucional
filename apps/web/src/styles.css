@@ -2981,3 +2981,40 @@ tr:last-child td {
 .event-extra-day { display: flex; gap: 12px; align-items: end; }
 .event-extra-day label { margin: 6px 0; }
 .event-cover-preview { display: block; width: min(100%, 280px); max-height: 120px; object-fit: contain; object-position: left; margin-top: 8px; }
+
+.stakeholder-table .stakeholder-name {
+  font-weight: 600;
+  color: var(--ink);
+}
+@media (max-width: 700px) {
+  .stakeholder-table {
+    min-width: 0;
+  }
+  .stakeholder-table,
+  .stakeholder-table tbody {
+    display: block;
+  }
+  .stakeholder-table thead {
+    display: none;
+  }
+  .stakeholder-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    padding: 12px 16px;
+  }
+  .stakeholder-table tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .stakeholder-table td {
+    padding: 0;
+    min-width: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .stakeholder-table .stakeholder-name,
+  .stakeholder-table .stakeholder-organization,
+  .stakeholder-table .stakeholder-row-actions {
+    grid-column: 1 / -1;
+  }
+}

@@ -4,29 +4,25 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { adminContext, changeAccess, staffContext } from '../auth/administration.js';
+import { institutionalSubject, lockInstitutionalIdentity } from '../auth/institutional-account.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
 import { page, pagination } from './catalogs.js';
 import { accessProfiles, personAccessCtes } from './person-access.js';
 
-const subject = z
-  .string()
-  .min(1)
-  .max(255)
-  .regex(/^[\x21-\x7e]+$/, 'Informe o identificador estável fornecido pelo provedor.');
 const newAccount = z.discriminatedUnion('personMode', [
   z
     .object({
       personMode: z.literal('new'),
       name: z.string().trim().min(3).max(150),
-      subject: subject.optional(),
+      subject: institutionalSubject.optional(),
     })
     .strict(),
   z
     .object({
       personMode: z.literal('existing'),
       personId: z.string().uuid(),
-      subject: subject.optional(),
+      subject: institutionalSubject.optional(),
     })
     .strict(),
 ]);
@@ -144,6 +140,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       );
       const issuer = development ? 'urn:prgd:development' : config.OIDC_ISSUER!;
       const loginSubject = development ? 'local-' + randomUUID() : body.subject!;
+      await lockInstitutionalIdentity(client, issuer, loginSubject);
       ensure(
         !(
           await client.query('SELECT id FROM identities WHERE issuer=$1 AND subject=$2', [

@@ -93,7 +93,7 @@ export async function eventDistributionRoutes(app: FastifyInstance, db: Pool) {
     const body=allocationBody.parse(req.body);
     return mutate(db,req,async(client,ctx)=>{
       ensure(ctx.role==='manager' && !ctx.sectorId,403,
-        'Somente o gestor de NSI pode distribuir as vagas do órgão.','NSI_REQUIRED');
+        'Somente o gestor de TIC pode distribuir as vagas do órgão.','NSI_REQUIRED');
       const event=await eligibleEvent(client,id,ctx,true);
       ensure(event.status==='open' && event.starts_at>new Date() &&
         event.registration_closes_at>new Date(),409,

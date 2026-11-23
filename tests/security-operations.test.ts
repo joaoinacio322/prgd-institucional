@@ -625,6 +625,7 @@ void test('Renovação, sessões e histórico administrativo', async (t) => {
   } finally {
     for (const p of people) {
       await owner.query('DELETE FROM sessions WHERE person_id=$1', [p]);
+      await owner.query('DELETE FROM stakeholders WHERE person_id=$1', [p]);
       await owner.query('DELETE FROM memberships WHERE person_id=$1', [p]);
       await owner.query('DELETE FROM identities WHERE person_id=$1', [p]);
       await owner.query('DELETE FROM access_accounts WHERE person_id=$1', [p]);

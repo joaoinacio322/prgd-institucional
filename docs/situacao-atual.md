@@ -1,8 +1,12 @@
 # Situação atual do PRGD
 
-Referência da revisão: 19/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
+Referência da revisão: 23/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
 
-## Lote ativo — LOC-1: locais para eventos
+## Lote ativo — Stakeholders e perfis de acesso
+
+Autorizado em 21/11/2026, a partir da main `ff35e15` após o PR #59. [PR #60 em revisão](https://github.com/joaoinacio322/prgd-institucional/pull/60). Cadastro de stakeholders, concessão de Gestor de TIC por órgão, retirada do perfil setorial e simplificação da administração de contas. O cadastro será a fonte do monitor DOE e a consulta automática segue como etapa da integração. O primeiro acesso institucional depende de homologação do provedor OIDC ligado ao LDAP. [Roteiro e dependências](stakeholders-acessos.md). Aceite funcional pendente.
+
+## LOC-1: locais para eventos
 
 O [PR #57](https://github.com/joaoinacio322/prgd-institucional/pull/57), branch `feat/locais-eventos`, está **Em revisão**. Em 20/11, após testar a primeira versão localmente, João pediu um formulário compacto com nome único, quatro tipos, preenchimento pelo CEP e recursos desmarcados. A importação CSV foi removida. Admin/GRGD mantêm o catálogo, os filtros e os comparativos PDF/XLSX. A migração 025 acrescenta campos ao endereço e conserva os cadastros da migração 024. [Roteiro atualizado](locais-eventos.md).
 

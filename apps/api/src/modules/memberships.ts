@@ -136,7 +136,7 @@ export async function membershipRoutes(app: FastifyInstance, db: Pool) {
         'SELF_APPROVAL_DENIED',
       );
       ensure(
-        m.role !== 'admin' && m.valid_until,
+        m.role !== 'admin' && !m.sector_id && m.valid_until,
         409,
         'A renovação é para vínculos com vencimento. Administradores permanecem sem vencimento.',
         'RENEWAL_NOT_ALLOWED',

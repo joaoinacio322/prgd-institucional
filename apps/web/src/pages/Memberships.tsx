@@ -35,7 +35,6 @@ type Role = Membership['role'];
 type Draft = {
   person: Person;
   organization: Organization;
-  sector: Sector | null;
   role: Role;
   validUntil: string | null;
 };
@@ -54,7 +53,9 @@ function GrantDetails({ grant }: { grant: Grant }) {
       <dd>{grant.full_name}</dd>
       <dt>Perfil</dt>
       <dd>
-        {grant.role === 'manager' && grant.sector_id ? 'Gestor do setor' : roleLabel[grant.role]}
+        {grant.role === 'manager' && grant.sector_id
+          ? 'Gestão de setor (histórico)'
+          : roleLabel[grant.role]}
       </dd>
       <dt>Abrangência</dt>
       <dd>{scope(grant.role, grant.organization_name, grant.sector_name)}</dd>
@@ -104,7 +105,6 @@ export default function Memberships({
   const [revoke, setRevoke] = useState<Grant | null>(null);
   const [person, setPerson] = useState<Person | null>(null);
   const [organization, setOrganization] = useState<Organization | null>(null);
-  const [sector, setSector] = useState<Sector | null>(null);
   const [role, setRole] = useState<Role>('manager');
   const [validUntil, setValidUntil] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -128,7 +128,6 @@ export default function Memberships({
     clearNotice();
     setPerson(null);
     setOrganization(null);
-    setSector(null);
     setRole('manager');
     setValidUntil('');
     setDraft(null);
@@ -140,7 +139,6 @@ export default function Memberships({
     setDraft({
       person,
       organization,
-      sector: role === 'manager' ? sector : null,
       role,
       validUntil:
         role !== 'admin' && inputValue(data, 'validUntil')
@@ -156,7 +154,7 @@ export default function Memberships({
       await api('/api/vinculos', {
         personId: draft.person.id,
         organizationId: draft.organization.id,
-        sectorId: draft.sector?.id ?? null,
+        sectorId: null,
         role: draft.role,
         validUntil: draft.validUntil,
       });
@@ -328,7 +326,9 @@ export default function Memberships({
                   {r.person_id === personId && <small>Sua conta</small>}
                 </td>
                 <td>
-                  {r.role === 'manager' && r.sector_id ? 'Gestor do setor' : roleLabel[r.role]}
+                  {r.role === 'manager' && r.sector_id
+                    ? 'Gestão de setor (histórico)'
+                    : roleLabel[r.role]}
                   <small>{scope(r.role, r.organization_name, r.sector_name)}</small>
                   {r.role !== 'manager' && <small>Referência: {r.organization_name}</small>}
                 </td>
@@ -426,13 +426,9 @@ export default function Memberships({
                 <dt>Pessoa</dt>
                 <dd>{draft.person.full_name}</dd>
                 <dt>Perfil</dt>
-                <dd>
-                  {draft.role === 'manager' && draft.sector
-                    ? 'Gestor do setor'
-                    : roleLabel[draft.role]}
-                </dd>
+                <dd>{roleLabel[draft.role]}</dd>
                 <dt>Abrangência</dt>
-                <dd>{scope(draft.role, draft.organization.name, draft.sector?.name)}</dd>
+                <dd>{scope(draft.role, draft.organization.name)}</dd>
                 {draft.role !== 'manager' && (
                   <>
                     <dt>Órgão de referência</dt>
@@ -467,14 +463,8 @@ export default function Memberships({
               />
               <label>
                 Perfil
-                <select
-                  value={role}
-                  onChange={(e) => {
-                    setRole(e.target.value as Role);
-                    setSector(null);
-                  }}
-                >
-                  <option value="manager">Gestor do órgão ou setor</option>
+                <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                  <option value="manager">Gestor de TIC</option>
                   <option value="grgd">Equipe GRGD</option>
                   <option value="admin">Administrador PRGD</option>
                 </select>
@@ -490,23 +480,9 @@ export default function Memberships({
                 endpoint="/api/orgaos"
                 value={organization}
                 getLabel={organizationLabel}
-                onChange={(o) => {
-                  setOrganization(o);
-                  setSector(null);
-                }}
+                onChange={setOrganization}
                 required
               />
-              {role === 'manager' && organization && (
-                <SearchSelect
-                  key={organization.id}
-                  label="Limitar a um setor"
-                  endpoint={'/api/setores?organizationId=' + organization.id}
-                  value={sector}
-                  getLabel={sectorLabel}
-                  emptyLabel="Todos os setores do órgão"
-                  onChange={setSector}
-                />
-              )}
               {role !== 'admin' ? (
                 <label>
                   Válido até (opcional)

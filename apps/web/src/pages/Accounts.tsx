@@ -17,7 +17,7 @@ import Sessions from './Sessions';
 import AccountCreate from './AccountCreate';
 import AccessReviews from './AccessReviews';
 import PermissionChangeModal from '../components/PermissionChangeModal';
-import { AccessBadges, profileLabels } from '../components/AccessProfiles';
+import { AccessBadges, activeProfileLabels } from '../components/AccessProfiles';
 
 function canAccess(account: AccessAccount) {
   return (
@@ -80,7 +80,6 @@ export default function Accounts({
 }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
-  const [hasMembership, setHasMembership] = useState('');
   const [revision, setRevision] = useState(0);
   const [create, setCreate] = useState(false);
   const [sessionsAccount, setSessionsAccount] = useState<AccessAccount | null>(null);
@@ -98,7 +97,6 @@ export default function Accounts({
   const [permissionPerson, setPermissionPerson] = useState('');
   const query = new URLSearchParams({ q });
   if (status) query.set('status', status);
-  if (hasMembership) query.set('hasMembership', hasMembership);
   if (accessProfile) query.set('accessProfile', accessProfile);
   const result = usePagedSearch<AccessAccount>('/api/contas?' + query.toString(), revision);
   function clearNotice() {
@@ -198,17 +196,23 @@ export default function Accounts({
           <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
           <h1>Contas de acesso</h1>
         </div>
-        {ctx.role === 'admin' && authMode !== 'google' && (
-          <button
-            className="primary"
-            onClick={() => {
-              clearNotice();
-              setCreate(true);
-            }}
-          >
-            <Plus size={17} />
-            Nova conta
-          </button>
+        {ctx.role === 'admin' && (
+          <div className="form-actions">
+            <button className="secondary" onClick={onMemberships}>
+              Vínculos e permissões
+            </button>
+            {authMode !== 'google' && (
+              <button
+                className="primary"
+                onClick={() => {
+                  clearNotice();
+                  setCreate(true);
+                }}
+              >
+                <Plus size={17} aria-hidden="true" /> Nova conta
+              </button>
+            )}
+          </div>
         )}
       </div>
       {tabs}
@@ -250,14 +254,6 @@ export default function Accounts({
               </select>
             </label>
             <label>
-              Vínculos aprovados no prazo
-              <select value={hasMembership} onChange={(e) => setHasMembership(e.target.value)}>
-                <option value="">Com ou sem vínculos</option>
-                <option value="true">Com vínculos válidos</option>
-                <option value="false">Sem vínculos válidos</option>
-              </select>
-            </label>
-            <label>
               Tipo de acesso
               <select
                 aria-label="Tipo de acesso"
@@ -265,7 +261,7 @@ export default function Accounts({
                 onChange={(e) => setAccessProfile(e.target.value)}
               >
                 <option value="">Todos os perfis válidos</option>
-                {Object.entries(profileLabels).map(([id, label]) => (
+                {Object.entries(activeProfileLabels).map(([id, label]) => (
                   <option key={id} value={id}>
                     {label}
                   </option>
@@ -279,17 +275,11 @@ export default function Accounts({
               onClick={() => {
                 setQ('');
                 setStatus('');
-                setHasMembership('');
                 setAccessProfile('');
               }}
             >
               Limpar filtros
             </button>
-            {ctx.role === 'admin' && (
-              <button className="text-button" onClick={onMemberships}>
-                Gerenciar vínculos e permissões
-              </button>
-            )}
           </div>
         </section>
       </PageFilters>

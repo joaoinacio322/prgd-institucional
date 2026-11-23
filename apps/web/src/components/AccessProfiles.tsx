@@ -1,11 +1,17 @@
 import type { AccessProfile, AccessStatus, ProfileProposal, ProfileState } from '../types';
 import { formatDate } from './Interface';
 export const profileLabels: Record<AccessProfile, string> = {
-  common: 'Usuário comum',
-  sector_manager: 'Gestor de setor',
-  nsi_manager: 'Gestor de NSI',
+  common: 'Usuário padrão',
+  sector_manager: 'Gestão de setor (histórico)',
+  nsi_manager: 'Gestor de TIC',
   grgd: 'Equipe GRGD',
   admin: 'Administrador PRGD',
+};
+export const activeProfileLabels = {
+  common: profileLabels.common,
+  nsi_manager: profileLabels.nsi_manager,
+  grgd: profileLabels.grgd,
+  admin: profileLabels.admin,
 };
 export const accessStatusLabels: Record<AccessStatus, string> = {
   enabled: 'Com acesso',

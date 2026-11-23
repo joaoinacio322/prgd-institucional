@@ -27,14 +27,16 @@ const proposalSchema = z
     }
     if (p.profile === 'common') {
       if (p.organizationId || p.sectorId || p.validUntil || p.designation)
-        invalid('Usuário comum não recebe vínculo de gestão, órgão, setor ou validade.');
+        invalid('Usuário padrão não recebe vínculo de gestão, órgão, setor ou validade.');
       return;
     }
     if (!p.organizationId) invalid('Selecione o órgão autorizado.');
-    if (p.profile === 'sector_manager' ? !p.sectorId : !!p.sectorId)
-      invalid('Informe setor somente para o perfil Gestor de setor.');
+    if (p.profile === 'sector_manager' || p.sectorId)
+      invalid(
+        'A gestão de setor foi descontinuada. Selecione o perfil Gestor de TIC para um órgão.',
+      );
     if (p.profile === 'nsi_manager' ? !p.designation : !!p.designation)
-      invalid('Informe titular ou substituto somente para Gestor de NSI.');
+      invalid('Informe titular ou substituto somente para Gestor de TIC.');
     if (p.profile === 'admin' && p.validUntil)
       invalid('O perfil administrador não possui vencimento.');
   });

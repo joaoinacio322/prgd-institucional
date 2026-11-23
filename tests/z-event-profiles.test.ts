@@ -23,7 +23,7 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
     embedded?.owner ??
     new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL });
   await migrate(owner);
-  await seedDevelopment(owner);
+  await seedDevelopment(owner, { legacySectorFixture: true });
   await owner.query(
     "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prgd_app')THEN CREATE ROLE prgd_app NOLOGIN; END IF; END $$;",
   );
@@ -128,11 +128,16 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
     const a = await call(admin, '/api/contas', { personMode: 'new', name });
     assert.equal(a.statusCode, 200, a.body);
     const id = a.json().personId as string;
-    if (kind !== 'common') {
+    if (kind === 'sector_manager') {
+      await owner.query(
+        "INSERT INTO memberships(id,person_id,organization_id,sector_id,role,status,approved_by) VALUES($1,$2,$3,$4,'manager','active',$5)",
+        [randomUUID(), id, org, sector, ids.admin],
+      );
+    } else if (kind !== 'common') {
       const g = await call(admin, '/api/vinculos', {
         personId: id,
         organizationId: org,
-        sectorId: kind === 'sector_manager' ? sector : null,
+        sectorId: null,
         role: ['admin', 'grgd'].includes(kind) ? kind : 'manager',
         validUntil: null,
       });
@@ -183,8 +188,10 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
     call(u, '/api/eventos/' + id + '/inscricoes', { participantId: p, requestKey: randomUUID() });
   try {
     await t.test('agenda rejeita dias inválidos, capa externa e local indisponível', async () => {
-      const future = (offset: number) => new Date(Date.now() + offset * day)
-        .toLocaleDateString('sv-SE', { timeZone: 'America/Recife' });
+      const future = (offset: number) =>
+        new Date(Date.now() + offset * day).toLocaleDateString('sv-SE', {
+          timeZone: 'America/Recife',
+        });
       for (const extra of [
         { additionalDays: [future(2)] },
         { additionalDays: [future(5), future(5)] },
@@ -393,6 +400,7 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
         for (const patch of [
           { eligibleProfiles: ['common'] },
           { eligibleProfiles: ['root'] },
+          { eligibleProfiles: ['sector_manager'] },
           { audience: 'all' },
           { organizationIds: [] },
           { sectorIds: [ids.sectorB] },
@@ -409,9 +417,12 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
       const title = 'Público por perfil ' + randomUUID(),
         id = await create({
           title,
-          eligibleProfiles: ['sector_manager'],
+          eligibleProfiles: ['nsi_manager'],
           sectorIds: [ids.sectorA],
         });
+      await owner.query("UPDATE event_profiles SET profile='sector_manager' WHERE event_id=$1", [
+        id,
+      ]);
       assert.equal(
         (await call(manager, '/api/eventos?q=' + encodeURIComponent(title))).json().items.length,
         0,
@@ -595,13 +606,13 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
         const changed = await edit(id, {
           title: 'Evento revisado ' + randomUUID(),
           sectorIds: [ids.sectorA2],
-          eligibleProfiles: ['sector_manager'],
+          eligibleProfiles: ['nsi_manager'],
         });
         assert.equal(changed.statusCode, 200, changed.body);
         const after = await record(id);
         assert.equal(after.version, before.version + 1);
         assert.deepEqual(after.sector_ids, [ids.sectorA2]);
-        assert.deepEqual(after.eligible_profiles, ['sector_manager']);
+        assert.deepEqual(after.eligible_profiles, ['nsi_manager']);
         assert.equal(after.occupied, 1);
         assert.equal(
           (await owner.query('SELECT status FROM registrations WHERE id=$1', [r.json().id])).rows[0]

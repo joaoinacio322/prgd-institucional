@@ -205,6 +205,103 @@ void test('OIDC valida criptografia, fatores, conta e reconfirmação', async (t
         assert.match(r.headers.location!, /^\/\?loginError=/);
         assert.equal(cookieOf(r, 'prgd_session'), undefined);
       });
+    await t.test('primeiro acesso institucional só cria usuário padrão após MFA', async () => {
+      // O emissor assinado simulado usa loopback. A configuração real do cadastro exige HTTPS.
+      config.OIDC_LDAP_AUTO_REGISTER = true;
+      const subject = randomUUID();
+      try {
+        changes = { sub: subject, name: 'Pessoa LDAP fictícia', amr: ['pwd'] };
+        assert.equal((await finish(await begin())).headers.location, '/?loginError=mfa');
+        assert.equal(
+          (
+            await owner.query('SELECT id FROM identities WHERE issuer=$1 AND subject=$2', [
+              issuer,
+              subject,
+            ])
+          ).rows.length,
+          0,
+        );
+        changes = { sub: subject, name: 'Pessoa LDAP fictícia' };
+        const response = await finish(await begin());
+        const cookie = cookieOf(response, 'prgd_session');
+        assert.ok(cookie, response.headers.location);
+        const session = (await app.inject({ url: '/api/session', headers: { cookie } })).json();
+        assert.deepEqual(session.memberships, []);
+        assert.equal(
+          (await app.inject({ url: '/api/area-eventos', headers: { cookie } })).statusCode,
+          200,
+        );
+        assert.equal(
+          (await app.inject({ url: '/api/stakeholders', headers: { cookie } })).statusCode,
+          403,
+        );
+        const secondLogin = await finish(await begin());
+        const secondCookie = cookieOf(secondLogin, 'prgd_session');
+        assert.ok(secondCookie);
+        const second = (
+          await app.inject({ url: '/api/session', headers: { cookie: secondCookie } })
+        ).json();
+        assert.equal(second.person.id, session.person.id);
+        assert.equal(
+          (await owner.query('SELECT id FROM stakeholders WHERE person_id=$1', [session.person.id]))
+            .rows.length,
+          0,
+        );
+
+        const adminCookie = await login();
+        const adminSession = (
+          await app.inject({ url: '/api/session', headers: { cookie: adminCookie } })
+        ).json();
+        const headers = {
+          cookie: adminCookie,
+          origin: config.APP_ORIGIN,
+          'x-csrf-token': adminSession.csrfToken,
+        };
+        const created = await app.inject({
+          method: 'POST',
+          url: '/api/stakeholders',
+          headers,
+          payload: { personMode: 'new', name: 'Pessoa LDAP fictícia', organizationId: ids.aurora },
+        });
+        assert.equal(created.statusCode, 201, created.body);
+        const path = '/api/stakeholders/' + created.json().id;
+        assert.equal(
+          (await app.inject({ method: 'POST', url: path + '/gestao', headers, payload: {} }))
+            .statusCode,
+          200,
+        );
+        const conflict = await app.inject({
+          method: 'POST',
+          url: path + '/identidade',
+          headers,
+          payload: { subject },
+        });
+        assert.equal(conflict.statusCode, 409);
+        const linkedSubject = randomUUID();
+        const linked = await app.inject({
+          method: 'POST',
+          url: path + '/identidade',
+          headers,
+          payload: { subject: linkedSubject },
+        });
+        assert.equal(linked.statusCode, 200, linked.body);
+        changes = { sub: linkedSubject };
+        const approvedLogin = await finish(await begin());
+        const approvedCookie = cookieOf(approvedLogin, 'prgd_session');
+        assert.ok(approvedCookie);
+        const approved = (
+          await app.inject({ url: '/api/session', headers: { cookie: approvedCookie } })
+        ).json();
+        assert.notEqual(approved.person.id, session.person.id);
+        assert.equal(approved.memberships.length, 1);
+        assert.equal(approved.memberships[0].role, 'manager');
+        assert.equal(approved.memberships[0].organization_id, ids.aurora);
+        assert.equal(approved.memberships[0].sector_id, null);
+      } finally {
+        config.OIDC_LDAP_AUTO_REGISTER = false;
+        changes = {};
+      }
+    });
     changes = {};
     badSignature = false;
     await t.test('state errado recusa e consome fluxo', async () => {
