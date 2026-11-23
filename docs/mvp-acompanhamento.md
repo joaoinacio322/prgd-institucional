@@ -437,3 +437,9 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 
 - João informou que o monitor integrado usará o cadastro de stakeholders do PRGD. Retirados o botão de exportar e a rota de download do JSON no [PR #60](https://github.com/joaoinacio322/prgd-institucional/pull/60). A tabela da migração 028 permanece como fonte dos cadastros e a consulta automática será validada na integração com o monitor.
 - O roteiro local passa por cadastro e concessão na tela de Stakeholders. Build e dois testes focados em PostgreSQL via WASM aprovados. A suíte de API confere a retirada da rota de exportação e a suíte de navegador confere a retirada do botão. [Roteiro atualizado](stakeholders-acessos.md) e [checks da revisão](https://github.com/joaoinacio322/prgd-institucional/pull/60/checks).
+
+### Duas formas de entrada e gestão de stakeholders — 23/11/2026
+
+- João autorizou reformular a entrada e completar os fluxos de conta e monitoramento antes do aceite do PR #60. Branch `feat/login-duplo-stakeholders` dependente de `feat/stakeholders-acessos` em `2f54dd7`. Revisão separada para preservar a conferência do PR #60.
+- Migração 029 e papel limitado para convites por e-mail e login por senha. Ativação com código provisório de oito dígitos, senha definitiva e dados complementares. Ações de monitoramento e de alteração de perfil disponíveis independentemente da origem do login. A tela de Stakeholders reúne concessão de Gestor de TIC, solicitação/revisão de perfil e convite de primeiro acesso.
+- Em revisão. SMTP institucional, provedor da ATI e consulta automática pelo monitor aguardam homologação. [Roteiro de teste e configuração](login-duplo.md).

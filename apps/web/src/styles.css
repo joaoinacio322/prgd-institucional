@@ -3018,3 +3018,15 @@ tr:last-child td {
     grid-column: 1 / -1;
   }
 }
+
+.password-access {
+  border-top: 1px solid var(--line);
+  margin-top: 24px;
+  padding-top: 20px;
+}
+.password-access form {
+  margin: 12px 0;
+}
+.password-access form label {
+  margin-bottom: 10px;
+}

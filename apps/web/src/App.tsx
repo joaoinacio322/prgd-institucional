@@ -230,7 +230,8 @@ export default function App() {
             Tentar novamente
           </button>
         </div>
-      ) : !session.authenticated ? (
+      ) : !session.authenticated ||
+        (session.passwordLogin && new URLSearchParams(location.search).has('reconfirmar')) ? (
         <>
           <Access session={session} reload={reload} />
           {new URLSearchParams(location.search).has('loginError') && (
@@ -356,6 +357,7 @@ export default function App() {
                 ctx={ctx}
                 personId={ctx.personId}
                 authMode={session.authMode}
+                passwordLogin={session.passwordLogin}
                 onMemberships={() => navigate('vinculos')}
               />
             ) : view === 'cadastro' ? (
@@ -365,6 +367,7 @@ export default function App() {
                 key={ctx.membershipId}
                 ctx={ctx}
                 authMode={session.authMode}
+                passwordLogin={session.passwordLogin}
                 onPeople={() => navigate('colaboradores')}
               />
             ) : view === 'colaboradores' ? (

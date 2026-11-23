@@ -1,3 +1,5 @@
+import AccountInvitation from '../components/AccountInvitation';
+import MonitorStakeholder from '../components/MonitorStakeholder';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useState } from 'react';
 import { Plus, Users, ShieldCheck } from 'lucide-react';
@@ -72,12 +74,22 @@ export default function Accounts({
   personId,
   authMode,
   onMemberships,
+  passwordLogin,
 }: {
   ctx: Context;
   personId: string;
   authMode: Session['authMode'];
   onMemberships: () => void;
+  passwordLogin?: boolean;
 }) {
+  const [invite, setInvite] = useState<true | { id: string; email: string } | null>(null);
+  const [monitor, setMonitor] = useState<{ id: string; name: string } | null>(null);
+  function complete(message: string) {
+    setInvite(null);
+    setMonitor(null);
+    setSuccess(message);
+    setRevision((v) => v + 1);
+  }
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [revision, setRevision] = useState(0);
@@ -196,12 +208,25 @@ export default function Accounts({
           <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
           <h1>Contas de acesso</h1>
         </div>
-        {ctx.role === 'admin' && (
+        {(ctx.role === 'admin' || passwordLogin) && (
           <div className="form-actions">
-            <button className="secondary" onClick={onMemberships}>
-              Vínculos e permissões
-            </button>
-            {authMode !== 'google' && (
+            {ctx.role === 'admin' && (
+              <button className="secondary" onClick={onMemberships}>
+                Vínculos e permissões
+              </button>
+            )}
+            {passwordLogin && (
+              <button
+                className="primary"
+                onClick={() => {
+                  clearNotice();
+                  setInvite(true);
+                }}
+              >
+                <Plus size={17} aria-hidden="true" /> Criar usuário padrão
+              </button>
+            )}
+            {ctx.role === 'admin' && authMode !== 'google' && (
               <button
                 className="primary"
                 onClick={() => {
@@ -209,7 +234,12 @@ export default function Accounts({
                   setCreate(true);
                 }}
               >
-                <Plus size={17} aria-hidden="true" /> Nova conta
+                <Plus size={17} aria-hidden="true" />{' '}
+                {passwordLogin
+                  ? authMode === 'oidc'
+                    ? 'Vincular conta LDAP'
+                    : 'Nova conta de teste'
+                  : 'Nova conta'}
               </button>
             )}
           </div>
@@ -305,6 +335,8 @@ export default function Accounts({
               <tr key={account.person_id}>
                 <td>
                   {account.full_name}
+                  {account.password_email && <small>{account.password_email}</small>}
+                  {account.invitation_pending && <small>Aguardando primeiro acesso</small>}
                   {account.google_email && <small>Google · {account.google_email}</small>}
                   {account.person_id === personId && (
                     <small>Sua conta · revisão por outro administrador</small>
@@ -312,7 +344,11 @@ export default function Accounts({
                 </td>
                 <td>
                   <span className={'badge ' + (account.status === 'active' ? 'green' : 'gray')}>
-                    {account.status === 'active' ? 'Liberada' : 'Bloqueada'}
+                    {account.status === 'active'
+                      ? account.invitation_pending
+                        ? 'Convite pendente'
+                        : 'Liberada'
+                      : 'Bloqueada'}
                   </span>
                   {!account.person_active && <small>Cadastro da pessoa inativo</small>}
                   {!account.identity_active && <small>Identidade inativa</small>}
@@ -332,6 +368,29 @@ export default function Accounts({
                 <td>{account.valid_memberships}</td>
                 <td>
                   <div className="membership-actions">
+                    <button
+                      className="text-button"
+                      onClick={() => {
+                        clearNotice();
+                        setMonitor({ id: account.person_id, name: account.full_name });
+                      }}
+                    >
+                      Monitorar como stakeholder
+                    </button>
+                    {passwordLogin &&
+                      account.invitation_pending &&
+                      account.password_email &&
+                      account.status === 'active' && (
+                        <button
+                          className="text-button"
+                          onClick={() => {
+                            clearNotice();
+                            setInvite({ id: account.person_id, email: account.password_email! });
+                          }}
+                        >
+                          Reenviar convite
+                        </button>
+                      )}
                     {account.person_id !== personId && (
                       <button
                         className="text-button"
@@ -399,6 +458,22 @@ export default function Accounts({
           </button>
         )}
       </div>
+      {invite && (
+        <AccountInvitation
+          authMode={authMode}
+          resend={invite === true ? undefined : invite}
+          onClose={() => setInvite(null)}
+          onSaved={() => complete('Convite enviado por e-mail.')}
+        />
+      )}
+      {monitor && (
+        <MonitorStakeholder
+          authMode={authMode}
+          person={monitor}
+          onClose={() => setMonitor(null)}
+          onSaved={() => complete('Pessoa incluída em Stakeholders.')}
+        />
+      )}
       {permissionPerson && (
         <PermissionChangeModal
           personId={permissionPerson}

@@ -29,6 +29,7 @@ const newAccount = z.discriminatedUnion('personMode', [
 const accountsQuery = `WITH ${personAccessCtes}, accounts AS (
   SELECT a.*,p.full_name,p.active AS person_active,pa.access_status,pa.access_profiles,
     changer.full_name AS changed_by_name,
+    w.email AS password_email, (w.invitation_expires_at IS NOT NULL) AS invitation_pending,
     (SELECT g.verified_email FROM google_profiles g JOIN identities i ON i.id=g.identity_id
       WHERE i.person_id=p.id ORDER BY g.last_login_at DESC LIMIT 1) AS google_email,
     (SELECT max(g.last_login_at) FROM google_profiles g JOIN identities i ON i.id=g.identity_id
@@ -41,6 +42,7 @@ const accountsQuery = `WITH ${personAccessCtes}, accounts AS (
       AND o.active AND(s.id IS NULL OR s.active)) AS valid_memberships,
     (SELECT count(*)::integer FROM sessions se WHERE se.person_id=p.id AND se.expires_at>now()) AS active_sessions
   FROM access_accounts a JOIN people p ON p.id=a.person_id JOIN person_access pa ON pa.person_id=p.id
+  LEFT JOIN password_accounts w ON w.person_id=p.id
   LEFT JOIN people changer ON changer.id=a.status_changed_by
 )`;
 
@@ -63,7 +65,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       .parse(req.query);
     const rows = (
       await db.query(
-        `${accountsQuery} SELECT * FROM accounts WHERE (full_name ILIKE $1 OR google_email ILIKE $1)
+        `${accountsQuery} SELECT * FROM accounts WHERE (full_name ILIKE $1 OR google_email ILIKE $1 OR password_email ILIKE $1)
        AND($2::text IS NULL OR status=$2)
        AND($3::boolean IS NULL OR (valid_memberships>0)=$3)
        AND($6::text IS NULL OR $6=ANY(access_profiles))

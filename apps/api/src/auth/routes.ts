@@ -58,6 +58,7 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
         ? Math.max(0, Math.ceil((new Date(viewer.expiresAt).getTime() - Date.now()) / 1000))
         : null,
       authMode: config.AUTH_MODE,
+      passwordLogin: config.PASSWORD_LOGIN,
       person: viewer ? { id: viewer.personId, name: viewer.name } : null,
       csrfToken: viewer?.csrfToken,
       memberships,
@@ -110,13 +111,14 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
     return { ok: true };
   });
   app.get('/auth/login', async (req, reply) => {
+    const reauth = (req.query as { reauth?: string }).reauth === '1';
+    const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
+    if (reauth && viewer?.assurance === 'local_password') return reply.redirect('/?reconfirmar=1');
     ensure(
       ['oidc', 'google'].includes(config.AUTH_MODE),
       503,
       'O login ainda não foi configurado.',
     );
-    const reauth = (req.query as { reauth?: string }).reauth === '1';
-    const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
     if (reauth) ensure(viewer, 401, 'Entre antes de confirmar novamente a identidade.');
     let p: oidc.Configuration;
     try {
