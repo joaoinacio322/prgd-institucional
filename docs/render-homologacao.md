@@ -126,3 +126,9 @@ Após a conferência no VS Code, João aprovou os fluxos de contas e as abas LDA
 A branch Render recebe a main integrada com seu inicializador e documentação exclusivos. Google continua sendo o acesso de teste em LDAP. A conferência de envio de convite por Brevo aguarda as credenciais no ambiente de homologação.
 
 O deploy `dep-dc27rn6i0phs73c0jo00`, revisão `9ace5d6362e365c44fc7a64a230f09b104b861da`, entrou no ar às 14:55 de 23/11/2026 em Recife. O build da árvore de deploy passou. Os logs da nova instância confirmaram a inicialização, as permissões do banco e HTTP 200 em `/api/health`. [CI da main](https://github.com/joaoinacio322/prgd-institucional/actions/runs/45232565759).
+
+### Mensagem de primeiro acesso e Brevo — 23/11/2026
+
+João autorizou preparar o envio transacional no Render e padronizar o convite com a assinatura da GRGD/ATI-PE. A revisão base `f77ad69` do [PR #62](https://github.com/joaoinacio322/prgd-institucional/pull/62) foi conferida com build e teste da composição do convite no PostgreSQL nativo e via WASM, usando o transporte simulado. O texto segue pelo SMTP do próprio PRGD.
+
+Servidor, porta 2525, login SMTP e remetente ativo foram configurados no serviço em homologação. O Brevo informou relay transacional desativado. A ativação no Brevo e o cadastro seguro da chave SMTP no Render são condições para o teste de entrega real.

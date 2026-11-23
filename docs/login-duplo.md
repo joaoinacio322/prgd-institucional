@@ -27,4 +27,6 @@ Aplique a migração 029 e as permissões de `db/roles.sql` como proprietário q
 
 No VS Code, em banco local de desenvolvimento, execute `npm.cmd ci`, `npm.cmd run db:migrate` e `npm.cmd run dev`. Use uma caixa de teste SMTP para receber o código. Cadastre uma pessoa fictícia, faça o primeiro acesso em outra janela, confirme os eventos públicos e saia. Entre de novo com a senha definitiva. Use a ação de monitoramento na conta e confirme o cadastro e a concessão na tela de Stakeholders.
 
+Na homologação do Render, use o relay transacional do Brevo em `smtp-relay.brevo.com:2525` com remetente verificado e chave SMTP cadastrada diretamente no painel do serviço. O convite contém o link do PRGD, o código provisório e a assinatura da Gerência de Relacionamento do Governo Digital / ATI - PE.
+
 As verificações automatizadas usam remetente simulado. A entrega real depende da configuração SMTP e a entrada institucional depende da homologação OIDC/LDAP.
