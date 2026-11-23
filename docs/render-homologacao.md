@@ -132,3 +132,5 @@ O deploy `dep-dc27rn6i0phs73c0jo00`, revisão `9ace5d6362e365c44fc7a64a230f09b10
 João autorizou preparar o envio transacional no Render e padronizar o convite com a assinatura da GRGD/ATI-PE. A revisão base `f77ad69` do [PR #62](https://github.com/joaoinacio322/prgd-institucional/pull/62) foi conferida com build e teste da composição do convite no PostgreSQL nativo e via WASM, usando o transporte simulado. O texto segue pelo SMTP do próprio PRGD.
 
 Servidor, porta 2525, login SMTP e remetente ativo foram configurados no serviço em homologação. O Brevo informou relay transacional desativado. A ativação no Brevo e o cadastro seguro da chave SMTP no Render são condições para o teste de entrega real.
+
+O deploy `dep-dc281ad6e07s73b1csa0`, revisão `1eccdd5f33ffe593de84d06795e4f670813f22e9`, entrou no ar às 15:07 de 23/11/2026 em Recife. Os logs da nova instância confirmaram a inicialização e HTTP 200 em `/api/health`. A entrega real do convite permanece pendente.
