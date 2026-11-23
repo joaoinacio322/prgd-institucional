@@ -43,13 +43,8 @@ export default function PasswordAccess({
       className="password-access"
       aria-label={reconfirm ? 'Confirmar identidade' : 'Conta PRGD'}
     >
-      <h3>
-        {reconfirm
-          ? 'Confirme seu acesso'
-          : first
-            ? 'Primeiro acesso'
-            : 'Entrar com e-mail e senha'}
-      </h3>
+      <h3>{reconfirm ? 'Confirme seu acesso' : first ? 'Primeiro acesso' : 'Conta PRGD'}</h3>
+      {!first && !reconfirm && <p className="field-help">Entre com seu e-mail e senha.</p>}
       {first && (
         <p>Informe o código de 8 dígitos recebido por e-mail e escolha sua senha definitiva.</p>
       )}
