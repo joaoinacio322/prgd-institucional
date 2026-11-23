@@ -80,7 +80,14 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
           v.identityId,
         ])
       ).rows[0]?.verified_email ?? null;
-    return { name: v.name, googleEmail: email, profile };
+    const firstAccess =
+      (
+        await db.query(
+          'SELECT email,phone,registration_number,affiliation FROM password_accounts WHERE person_id=$1 AND invitation_expires_at IS NULL',
+          [v.personId],
+        )
+      ).rows[0] ?? null;
+    return { name: v.name, googleEmail: email, profile, firstAccess };
   });
   app.get('/api/meu-cadastro/orgaos', async (req) => {
     await personal(db, req.cookies[SESSION_COOKIE]);

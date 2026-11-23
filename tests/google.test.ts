@@ -349,11 +349,15 @@ void test('Google: cadastro, protocolo e permissões com provedor assinado simul
         const cookie = cookieOf(r, 'prgd_session');
         const list = (
           await dev.inject({
-            url: '/api/contas?q=' + encodeURIComponent(email),
+            url: '/api/contas?loginMethod=institutional&q=' + encodeURIComponent(email),
             headers: { cookie },
           })
         ).json();
-        assert.ok(list.items.some((a: any) => a.google_email === email));
+        assert.ok(
+          list.items.some(
+            (a: any) => a.google_email === email && a.login_methods.includes('google'),
+          ),
+        );
         const options = (
           await dev.inject({
             url: '/api/pessoas-acesso?q=' + encodeURIComponent(email),

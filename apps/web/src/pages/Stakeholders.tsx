@@ -1,3 +1,5 @@
+import AccountInvitation from '../components/AccountInvitation';
+import PermissionChangeModal from '../components/PermissionChangeModal';
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { api, ApiError } from '../api';
@@ -10,6 +12,7 @@ import type { Context, Organization, Session } from '../types';
 
 type Stakeholder = {
   id: string;
+  person_id: string;
   full_name: string;
   organization_name: string;
   tic_manager: boolean;
@@ -27,11 +30,21 @@ export default function Stakeholders({
   ctx,
   authMode,
   onPeople,
+  passwordLogin,
 }: {
   ctx: Context;
   authMode: Session['authMode'];
   onPeople: () => void;
+  passwordLogin?: boolean;
 }) {
+  const [invite, setInvite] = useState<Stakeholder | null>(null);
+  const [profilePerson, setProfilePerson] = useState<string | null>(null);
+  function complete(message: string) {
+    setInvite(null);
+    setProfilePerson(null);
+    setRevision((v) => v + 1);
+    setSuccess(message);
+  }
   const [q, setQ] = useState('');
   const [revision, setRevision] = useState(0);
   const [create, setCreate] = useState(false);
@@ -157,6 +170,31 @@ export default function Stakeholders({
                           Conceder Gestor de TIC
                         </button>
                       )}
+                      {passwordLogin && item.login_status === 'unlinked' && (
+                        <button
+                          className="text-button"
+                          onClick={() => {
+                            clearNotice();
+                            setInvite(item);
+                          }}
+                        >
+                          Convidar para o PRGD
+                        </button>
+                      )}
+                      {item.person_id !== ctx.personId &&
+                        ['institutional', 'other'].includes(item.login_status) && (
+                          <button
+                            className="text-button"
+                            onClick={() => {
+                              clearNotice();
+                              setProfilePerson(item.person_id);
+                            }}
+                          >
+                            {ctx.role === 'admin'
+                              ? 'Alterar perfil de acesso'
+                              : 'Solicitar alteração de perfil'}
+                          </button>
+                        )}
                       {ctx.role === 'admin' &&
                         authMode === 'oidc' &&
                         ['unlinked', 'other'].includes(item.login_status) && (
@@ -187,6 +225,23 @@ export default function Stakeholders({
         <button className="secondary" disabled={result.loading} onClick={result.loadMore}>
           Carregar mais
         </button>
+      )}
+      {invite && (
+        <AccountInvitation
+          authMode={authMode}
+          stakeholder={{ id: invite.id, name: invite.full_name }}
+          onClose={() => setInvite(null)}
+          onSaved={() => complete('Convite enviado por e-mail.')}
+        />
+      )}
+      {profilePerson && (
+        <PermissionChangeModal
+          authMode={authMode}
+          ctx={ctx}
+          personId={profilePerson}
+          onClose={() => setProfilePerson(null)}
+          onSaved={complete}
+        />
       )}
       {create && (
         <Modal

@@ -21,7 +21,7 @@ import CatalogRevisions from './pages/CatalogRevisions';
 import Events from './pages/Events';
 import Registrations from './pages/Registrations';
 import AttendanceReport from './pages/AttendanceReport';
-import Governance from './pages/Governance';
+import AuditHistory from './pages/AuditHistory';
 import Accounts from './pages/Accounts';
 import Collaborators from './pages/Collaborators';
 import Sessions from './pages/Sessions';
@@ -230,7 +230,8 @@ export default function App() {
             Tentar novamente
           </button>
         </div>
-      ) : !session.authenticated ? (
+      ) : !session.authenticated ||
+        (session.passwordLogin && new URLSearchParams(location.search).has('reconfirmar')) ? (
         <>
           <Access session={session} reload={reload} />
           {new URLSearchParams(location.search).has('loginError') && (
@@ -356,7 +357,7 @@ export default function App() {
                 ctx={ctx}
                 personId={ctx.personId}
                 authMode={session.authMode}
-                onMemberships={() => navigate('vinculos')}
+                passwordLogin={session.passwordLogin}
               />
             ) : view === 'cadastro' ? (
               <MyRegistration key={ctx.personId} onRefreshAccess={reload} />
@@ -365,6 +366,7 @@ export default function App() {
                 key={ctx.membershipId}
                 ctx={ctx}
                 authMode={session.authMode}
+                passwordLogin={session.passwordLogin}
                 onPeople={() => navigate('colaboradores')}
               />
             ) : view === 'colaboradores' ? (
@@ -382,13 +384,8 @@ export default function App() {
                 authMode={session.authMode}
                 onCurrentEnded={reload}
               />
-            ) : view === 'vinculos' || view === 'auditoria' ? (
-              <Governance
-                key={view + ctx.membershipId}
-                kind={view}
-                personId={ctx.personId}
-                authMode={session.authMode}
-              />
+            ) : view === 'auditoria' ? (
+              <AuditHistory key={ctx.membershipId} />
             ) : (
               <Catalogs
                 key={view + ctx.membershipId}

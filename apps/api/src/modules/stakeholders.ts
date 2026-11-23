@@ -48,7 +48,7 @@ export async function stakeholderRoutes(app: FastifyInstance, db: Pool, config: 
     const p = pagination.extend({ organizationId: uuid.optional() }).parse(req.query);
     const rows = (
       await db.query(
-        `SELECT s.id,p.full_name,o.name AS organization_name,${manager} AS tic_manager,
+        `SELECT s.id,s.person_id,p.full_name,o.name AS organization_name,${manager} AS tic_manager,
         CASE WHEN a.status='blocked' THEN 'blocked'
           WHEN EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.issuer=$4
             AND i.active) THEN 'institutional'

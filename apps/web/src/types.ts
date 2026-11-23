@@ -13,6 +13,7 @@ export type Session = {
   expiresInSeconds: number | null;
   mfaVerified: boolean;
   identityPilot: boolean;
+  passwordLogin?: boolean;
   authMode: 'disabled' | 'development' | 'oidc' | 'google';
   person: { id: string; name: string } | null;
   csrfToken?: string;
@@ -137,6 +138,9 @@ export type AccessAccount = {
   access_status: AccessStatus;
   access_profiles: AccessProfile[];
   google_email: string | null;
+  password_email?: string | null;
+  login_methods?: ('institutional' | 'google' | 'password' | 'development')[];
+  invitation_pending?: boolean;
   google_last_login_at: string | null;
   person_id: string;
   full_name: string;

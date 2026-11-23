@@ -1,6 +1,6 @@
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useState } from 'react';
-import { Plus, ShieldCheck } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { api, ApiError } from '../api';
 import type { Grant, EffectiveStatus, Organization, Sector, Membership, Session } from '../types';
 import {
@@ -205,20 +205,12 @@ export default function Memberships({
     <>
       <div className="section-heading">
         <div>
-          <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
-          <h1>Vínculos e permissões</h1>
+          <h2>Histórico de vínculos</h2>
         </div>
         <button className="primary" onClick={open}>
           <Plus size={17} />
           Aprovar vínculo
         </button>
-      </div>
-      <div className="notice">
-        <ShieldCheck size={18} />
-        <span>
-          Uma conta permite entrar. O vínculo aprovado libera as ações. Administrador PRGD e Equipe
-          GRGD têm abrangência global.
-        </span>
       </div>
       <Success message={success} />
       {!(modal || revoke) && notice}
