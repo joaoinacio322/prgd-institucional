@@ -443,3 +443,6 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - João autorizou reformular a entrada e completar os fluxos de conta e monitoramento antes do aceite do PR #60. Branch `feat/login-duplo-stakeholders` dependente de `feat/stakeholders-acessos` em `2f54dd7`. Revisão separada para preservar a conferência do PR #60.
 - Migração 029 e papel limitado para convites por e-mail e login por senha. Ativação com código provisório de oito dígitos, senha definitiva e dados complementares. Ações de monitoramento e de alteração de perfil disponíveis independentemente da origem do login. A tela de Stakeholders reúne concessão de Gestor de TIC, solicitação/revisão de perfil e convite de primeiro acesso.
 - Em revisão. SMTP institucional, provedor da ATI e consulta automática pelo monitor aguardam homologação. [Roteiro de teste e configuração](login-duplo.md).
+
+
+- Após conferir o ambiente publicado, João identificou que a tela escondia as opções ainda pendentes de configuração. O PR #61 passou a mostrar LDAP da ATI e Conta PRGD na página inicial, com a situação de disponibilidade. O acesso Google aparece em uma seção de homologação. O roteiro Chromium confere o estado com Google habilitado e convites desativados, além do primeiro acesso por senha.

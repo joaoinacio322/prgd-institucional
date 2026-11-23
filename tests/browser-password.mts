@@ -42,6 +42,24 @@ const browser = await chromium.launch({
     : {}),
 });
 try {
+  const preview = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await preview.route('**/api/session', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), authMode: 'google', passwordLogin: false },
+    });
+  });
+  await preview.goto(base);
+  await preview.getByRole('heading', { name: 'LDAP da ATI', exact: true }).waitFor();
+  await preview.getByRole('heading', { name: 'Conta PRGD', exact: true }).waitFor();
+  await preview.getByRole('link', { name: 'Entrar com Google', exact: true }).waitFor();
+  assert.equal(await preview.getByRole('textbox', { name: 'E-mail', exact: true }).count(), 0);
+  assert.ok(
+    await preview.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  );
+  await preview.close();
+
   const staff = await browser.newPage();
   await staff.goto(base);
   await staff

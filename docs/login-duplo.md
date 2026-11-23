@@ -2,6 +2,8 @@
 
 Com o provedor OIDC da ATI e o envio de e-mail habilitados, a tela oferece **Entrar com LDAP da ATI** e **Entrar com e-mail e senha**. O e-mail é o usuário da conta PRGD. Cada identidade tem seu próprio registro, sem associação automática por nome ou e-mail.
 
+A página inicial mantém as opções **LDAP da ATI** e **Conta PRGD** visíveis e indica quando a configuração de cada uma está pendente. Na homologação do Render, o acesso com Google aparece em uma seção própria.
+
 ## Criar a conta e concluir o primeiro acesso
 
 1. Com Admin ou Equipe GRGD, abra **Acessos e segurança → Contas de acesso → Criar usuário padrão**. Informe o nome e o e-mail e envie o convite.

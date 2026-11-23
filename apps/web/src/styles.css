@@ -3030,3 +3030,8 @@ tr:last-child td {
 .password-access form label {
   margin-bottom: 10px;
 }
+
+
+.login-option > .wide {
+  margin-top: 12px;
+}
