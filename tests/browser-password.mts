@@ -51,10 +51,25 @@ try {
     });
   });
   await preview.goto(base);
-  await preview.getByRole('heading', { name: 'LDAP da ATI', exact: true }).waitFor();
-  await preview.getByRole('heading', { name: 'Conta PRGD', exact: true }).waitFor();
+  const ldap = preview.getByRole('tab', { name: 'LDAP', exact: true });
+  const standard = preview.getByRole('tab', { name: 'Padrão', exact: true });
+  await ldap.waitFor();
+  assert.equal(await preview.getByRole('tab').count(), 2);
+  const [ldapBox, standardBox] = await Promise.all([ldap.boundingBox(), standard.boundingBox()]);
+  assert.ok(ldapBox && standardBox && ldapBox.y === standardBox.y && ldapBox.x < standardBox.x);
+  assert.equal(await ldap.getAttribute('aria-selected'), 'true');
   await preview.getByRole('link', { name: 'Entrar com Google', exact: true }).waitFor();
-  assert.equal(await preview.getByRole('textbox', { name: 'E-mail', exact: true }).count(), 0);
+  await ldap.focus();
+  await ldap.press('ArrowRight');
+  assert.equal(await standard.getAttribute('aria-selected'), 'true');
+  assert.equal(
+    await preview.getByRole('link', { name: 'Entrar com Google', exact: true }).count(),
+    0,
+  );
+  assert.ok(await preview.getByRole('textbox', { name: 'E-mail', exact: true }).isDisabled());
+  assert.ok(await preview.getByRole('button', { name: 'Entrar', exact: true }).isDisabled());
+  await ldap.click();
+  await preview.getByRole('link', { name: 'Entrar com Google', exact: true }).waitFor();
   assert.ok(
     await preview.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   );
@@ -92,6 +107,7 @@ try {
 
   const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await guest.goto(base);
+  await guest.getByRole('tab', { name: 'Padrão', exact: true }).click();
   await guest.getByRole('button', { name: 'Primeiro acesso com código provisório' }).click();
   const form = guest.getByRole('region', { name: 'Conta PRGD' });
   await form.getByLabel('E-mail', { exact: true }).fill(email);

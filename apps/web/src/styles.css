@@ -3019,19 +3019,38 @@ tr:last-child td {
   }
 }
 
-.password-access {
-  border-top: 1px solid var(--line);
-  margin-top: 24px;
-  padding-top: 20px;
+.login-methods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin: 20px 0;
+  border-radius: 10px;
+  background: var(--line);
+}
+.login-methods button {
+  padding: 12px 8px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.login-methods button[aria-selected='true'] {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #30426524;
+}
+.login-panel > .wide {
+  margin-top: 12px;
+}
+.login-credentials {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
 }
 .password-access form {
   margin: 12px 0;
 }
 .password-access form label {
   margin-bottom: 10px;
-}
-
-
-.login-option > .wide {
-  margin-top: 12px;
 }
