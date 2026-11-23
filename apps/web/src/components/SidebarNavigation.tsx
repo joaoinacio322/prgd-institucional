@@ -58,7 +58,7 @@ export function navigationLocation(view: string) {
     ...personal,
   ].find((item) => item.id === view);
   return {
-    name: view === 'vinculos' ? 'Vínculos e permissões' : (item?.name ?? ''),
+    name: item?.name ?? '',
     group: events.some((item) => item.id === view)
       ? 'Eventos'
       : organizations.some((item) => item.id === view)
@@ -67,9 +67,7 @@ export function navigationLocation(view: string) {
           ? 'Monitoramento DOE'
           : [...administration, ...personal].some((item) => item.id === view)
             ? 'Acessos e segurança'
-            : view === 'vinculos'
-              ? 'Acessos e segurança'
-              : null,
+            : null,
   };
 }
 

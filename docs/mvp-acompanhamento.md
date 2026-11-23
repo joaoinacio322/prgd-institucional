@@ -446,3 +446,6 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 
 
 - Após conferir o ambiente publicado, João identificou que a tela escondia as opções ainda pendentes de configuração. O PR #61 passou a mostrar LDAP da ATI e Conta PRGD na página inicial, com a situação de disponibilidade. O acesso Google aparece em uma seção de homologação. O roteiro Chromium confere o estado com Google habilitado e convites desativados, além do primeiro acesso por senha.
+
+
+- Na conferência de Contas de acesso, João pediu remover a navegação para a página de Vínculos e permissões. O histórico, concessões, renovações e revogações ficam numa aba da própria tela para Admin, junto da lista de contas e das revisões. O filtro Tipo de login distingue Conta PRGD de Institucional e inclui Google no grupo institucional na homologação. O teste segue no Render com Brevo enquanto as VMs solicitadas com SMTP aguardam liberação.

@@ -21,7 +21,7 @@ import CatalogRevisions from './pages/CatalogRevisions';
 import Events from './pages/Events';
 import Registrations from './pages/Registrations';
 import AttendanceReport from './pages/AttendanceReport';
-import Governance from './pages/Governance';
+import AuditHistory from './pages/AuditHistory';
 import Accounts from './pages/Accounts';
 import Collaborators from './pages/Collaborators';
 import Sessions from './pages/Sessions';
@@ -358,7 +358,6 @@ export default function App() {
                 personId={ctx.personId}
                 authMode={session.authMode}
                 passwordLogin={session.passwordLogin}
-                onMemberships={() => navigate('vinculos')}
               />
             ) : view === 'cadastro' ? (
               <MyRegistration key={ctx.personId} onRefreshAccess={reload} />
@@ -385,13 +384,8 @@ export default function App() {
                 authMode={session.authMode}
                 onCurrentEnded={reload}
               />
-            ) : view === 'vinculos' || view === 'auditoria' ? (
-              <Governance
-                key={view + ctx.membershipId}
-                kind={view}
-                personId={ctx.personId}
-                authMode={session.authMode}
-              />
+            ) : view === 'auditoria' ? (
+              <AuditHistory key={ctx.membershipId} />
             ) : (
               <Catalogs
                 key={view + ctx.membershipId}

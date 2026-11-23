@@ -35,6 +35,12 @@ const accountsQuery = `WITH ${personAccessCtes}, accounts AS (
     (SELECT max(g.last_login_at) FROM google_profiles g JOIN identities i ON i.id=g.identity_id
       WHERE i.person_id=p.id) AS google_last_login_at,
     EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active) AS identity_active,
+    ARRAY(SELECT DISTINCT CASE
+        WHEN i.issuer='https://accounts.google.com' THEN 'google'
+        WHEN i.issuer='urn:prgd:password' THEN 'password'
+        WHEN i.issuer='urn:prgd:development' THEN 'development'
+        ELSE 'institutional' END
+      FROM identities i WHERE i.person_id=p.id AND i.active ORDER BY 1) AS login_methods,
     (SELECT count(*)::integer FROM memberships m JOIN organizations o ON o.id=m.organization_id
       LEFT JOIN sectors s ON s.id=m.sector_id
       WHERE m.person_id=p.id AND m.status='active' AND m.approved_by IS NOT NULL
@@ -61,6 +67,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
         status: z.enum(['active', 'blocked']).optional(),
         hasMembership: z.enum(['true', 'false']).optional(),
         accessProfile: z.enum(accessProfiles).optional(),
+        loginMethod: z.enum(['institutional', 'password']).optional(),
       })
       .parse(req.query);
     const rows = (
@@ -69,6 +76,8 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
        AND($2::text IS NULL OR status=$2)
        AND($3::boolean IS NULL OR (valid_memberships>0)=$3)
        AND($6::text IS NULL OR $6=ANY(access_profiles))
+       AND($7::text IS NULL OR $7=ANY(login_methods)
+          OR ($7='institutional' AND 'google'=ANY(login_methods)))
        ORDER BY created_at DESC,person_id DESC LIMIT $4 OFFSET $5`,
         [
           '%' + f.q.trim() + '%',
@@ -77,6 +86,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
           f.limit + 1,
           f.offset,
           f.accessProfile ?? null,
+          f.loginMethod ?? null,
         ],
       )
     ).rows;

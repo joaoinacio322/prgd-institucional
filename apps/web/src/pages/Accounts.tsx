@@ -1,3 +1,4 @@
+import Memberships from './Memberships';
 import AccountInvitation from '../components/AccountInvitation';
 import MonitorStakeholder from '../components/MonitorStakeholder';
 import { PageFilters } from '../components/WorkspaceLayout';
@@ -73,13 +74,11 @@ export default function Accounts({
   ctx,
   personId,
   authMode,
-  onMemberships,
   passwordLogin,
 }: {
   ctx: Context;
   personId: string;
   authMode: Session['authMode'];
-  onMemberships: () => void;
   passwordLogin?: boolean;
 }) {
   const [invite, setInvite] = useState<true | { id: string; email: string } | null>(null);
@@ -90,6 +89,7 @@ export default function Accounts({
     setSuccess(message);
     setRevision((v) => v + 1);
   }
+  const [loginMethod, setLoginMethod] = useState('');
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [revision, setRevision] = useState(0);
@@ -108,6 +108,7 @@ export default function Accounts({
   const [accessProfile, setAccessProfile] = useState('');
   const [permissionPerson, setPermissionPerson] = useState('');
   const query = new URLSearchParams({ q });
+  if (loginMethod) query.set('loginMethod', loginMethod);
   if (status) query.set('status', status);
   if (accessProfile) query.set('accessProfile', accessProfile);
   const result = usePagedSearch<AccessAccount>('/api/contas?' + query.toString(), revision);
@@ -186,19 +187,30 @@ export default function Accounts({
       >
         Revisões de acesso
       </button>
+      {ctx.role === 'admin' && (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'history'}
+          onClick={() => setTab('history')}
+        >
+          Histórico de vínculos
+        </button>
+      )}
     </div>
   );
-  if (tab === 'reviews')
+  if (tab !== 'accounts')
     return (
       <>
         <div className="section-heading">
-          <div>
-            <span className="eyebrow">ACESSOS E SEGURANÇA</span>
-            <h1>Contas de acesso</h1>
-          </div>
+          <h1>Contas de acesso</h1>
         </div>
         {tabs}
-        <AccessReviews ctx={ctx} authMode={authMode} />
+        {tab === 'history' && ctx.role === 'admin' ? (
+          <Memberships personId={personId} authMode={authMode} />
+        ) : (
+          <AccessReviews ctx={ctx} authMode={authMode} />
+        )}
       </>
     );
   return (
@@ -208,43 +220,41 @@ export default function Accounts({
           <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
           <h1>Contas de acesso</h1>
         </div>
-        {(ctx.role === 'admin' || passwordLogin) && (
-          <div className="form-actions">
-            {ctx.role === 'admin' && (
-              <button className="secondary" onClick={onMemberships}>
-                Vínculos e permissões
-              </button>
-            )}
-            {passwordLogin && (
-              <button
-                className="primary"
-                onClick={() => {
-                  clearNotice();
-                  setInvite(true);
-                }}
-              >
-                <Plus size={17} aria-hidden="true" /> Criar usuário padrão
-              </button>
-            )}
-            {ctx.role === 'admin' && authMode !== 'google' && (
-              <button
-                className="primary"
-                onClick={() => {
-                  clearNotice();
-                  setCreate(true);
-                }}
-              >
-                <Plus size={17} aria-hidden="true" />{' '}
-                {passwordLogin
-                  ? authMode === 'oidc'
-                    ? 'Vincular conta LDAP'
-                    : 'Nova conta de teste'
-                  : 'Nova conta'}
-              </button>
-            )}
-          </div>
-        )}
+        <div className="form-actions">
+          <button
+            className="primary"
+            disabled={!passwordLogin}
+            aria-describedby={passwordLogin ? undefined : 'invite-not-ready'}
+            onClick={() => {
+              clearNotice();
+              setInvite(true);
+            }}
+          >
+            <Plus size={17} aria-hidden="true" /> Criar usuário padrão
+          </button>
+          {ctx.role === 'admin' && authMode !== 'google' && (
+            <button
+              className="primary"
+              onClick={() => {
+                clearNotice();
+                setCreate(true);
+              }}
+            >
+              <Plus size={17} aria-hidden="true" />{' '}
+              {passwordLogin
+                ? authMode === 'oidc'
+                  ? 'Vincular conta LDAP'
+                  : 'Nova conta de teste'
+                : 'Nova conta'}
+            </button>
+          )}
+        </div>
       </div>
+      {!passwordLogin && (
+        <p className="field-help" id="invite-not-ready">
+          A criação de contas PRGD será liberada após configurar o envio de convites.
+        </p>
+      )}
       {tabs}
       <div className="notice">
         <ShieldCheck size={18} />
@@ -284,6 +294,20 @@ export default function Accounts({
               </select>
             </label>
             <label>
+              Tipo de login
+              <select
+                aria-label="Tipo de login"
+                value={loginMethod}
+                onChange={(e) => setLoginMethod(e.target.value)}
+              >
+                <option value="">Todos</option>
+                <option value="institutional">
+                  Institucional{authMode === 'google' ? ' (Google na homologação)' : ''}
+                </option>
+                <option value="password">Conta PRGD</option>
+              </select>
+            </label>
+            <label>
               Tipo de acesso
               <select
                 aria-label="Tipo de acesso"
@@ -305,6 +329,7 @@ export default function Accounts({
               onClick={() => {
                 setQ('');
                 setStatus('');
+                setLoginMethod('');
                 setAccessProfile('');
               }}
             >
@@ -335,9 +360,17 @@ export default function Accounts({
               <tr key={account.person_id}>
                 <td>
                   {account.full_name}
-                  {account.password_email && <small>{account.password_email}</small>}
+                  {account.login_methods?.includes('institutional') && (
+                    <small>Institucional · LDAP</small>
+                  )}
+                  {account.password_email && <small>Conta PRGD · {account.password_email}</small>}
+                  {account.login_methods?.includes('google') && (
+                    <small>
+                      Institucional (homologação) · Google
+                      {account.google_email && ' · ' + account.google_email}
+                    </small>
+                  )}
                   {account.invitation_pending && <small>Aguardando primeiro acesso</small>}
-                  {account.google_email && <small>Google · {account.google_email}</small>}
                   {account.person_id === personId && (
                     <small>Sua conta · revisão por outro administrador</small>
                   )}
