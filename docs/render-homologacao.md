@@ -118,3 +118,9 @@ Ajuste de visibilidade autorizado após a conferência da tela inicial. A revis�
 Contas de acesso centralizadas após a conferência de João. Revisão de origem `e7a36da` no PR #61. A lista permite filtrar por tipo de login, com Google no grupo institucional em homologação. As revisões e o histórico de vínculos ficam na mesma tela. Build, API em PostgreSQL (349 testes) e roteiro focal de navegador aprovados. O Render continua sendo o ambiente de teste do envio por Brevo enquanto a liberação das VMs e a validação do SMTP institucional estão pendentes.
 
 A centralização entrou no ar às 14:18 de 23/11/2026, horário de Recife, no deploy `dep-dc27agcipgvc73eenkag`, revisão `8bf88eb6e920808b2a1d812edd206123e48e4709`. Os logs confirmaram a inicialização e o HTTP 200 em `/api/health`. O roteiro Chromium de contas passou, incluindo convite simulado, filtros, revisão e renovação de vínculos. [CI do PR #61](https://github.com/joaoinacio322/prgd-institucional/actions/runs/45225874982).
+
+### Integração dos PRs #60 e #61 — 23/11/2026
+
+Após a conferência no VS Code, João aprovou os fluxos de contas e as abas LDAP e Padrão e autorizou a integração e a publicação. O [PR #60](https://github.com/joaoinacio322/prgd-institucional/pull/60) foi integrado em `a3312d5`. O [PR #61](https://github.com/joaoinacio322/prgd-institucional/pull/61) foi redirecionado à main e integrado em `31267287d2186514c600ed384f7a2c5cae3a6851`. Os três checks do [PR #60](https://github.com/joaoinacio322/prgd-institucional/actions/runs/45187643659) e do [PR #61](https://github.com/joaoinacio322/prgd-institucional/actions/runs/45229395151) passaram. A árvore da main corresponde à versão conferida `1c0883b`.
+
+A branch Render recebe a main integrada com seu inicializador e documentação exclusivos. Google continua sendo o acesso de teste em LDAP. A conferência de envio de convite por Brevo aguarda as credenciais no ambiente de homologação.

@@ -449,3 +449,5 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 
 
 - Na conferência de Contas de acesso, João pediu remover a navegação para a página de Vínculos e permissões. O histórico, concessões, renovações e revogações ficam numa aba da própria tela para Admin, junto da lista de contas e das revisões. O filtro Tipo de login distingue Conta PRGD de Institucional e inclui Google no grupo institucional na homologação. O teste segue no Render com Brevo enquanto as VMs solicitadas com SMTP aguardam liberação.
+
+- João pediu que a entrada concentre duas abas lado a lado, LDAP e Padrão. O PR #61 mantém o Google dentro da aba LDAP na homologação e o e-mail com senha na aba Padrão. A conferência visual pode ser feita antes da ativação do Brevo. Teste Chromium cobre seleção por mouse e teclado, posição lado a lado em tela móvel e primeiro acesso com convite simulado.
