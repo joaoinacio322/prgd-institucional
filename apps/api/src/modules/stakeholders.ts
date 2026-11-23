@@ -214,18 +214,4 @@ export async function stakeholderRoutes(app: FastifyInstance, db: Pool, config: 
       return { id };
     });
   });
-
-  app.post('/api/stakeholders/exportar-doe', async (req, reply) => {
-    await staffContext(db, req);
-    const rows = (
-      await db.query(
-        `SELECT DISTINCT p.full_name ${catalog}
-       WHERE p.active AND o.active ORDER BY p.full_name`,
-      )
-    ).rows;
-    return reply
-      .header('Cache-Control', 'no-store')
-      .header('Content-Disposition', 'attachment; filename="prgd-stakeholders-doe.json"')
-      .send({ pessoas: rows.map((row) => row.full_name) });
-  });
 }

@@ -128,7 +128,6 @@ void test('stakeholders DOE e concessão direta de Gestor de TIC com papel limit
     assert.equal((await app.inject({ url: '/api/stakeholders' })).statusCode, 401);
     for (const other of [manager, common]) {
       assert.equal((await get('/api/stakeholders', other)).statusCode, 403);
-      assert.equal((await post('/api/stakeholders/exportar-doe', {}, other)).statusCode, 403);
     }
     const name = 'Stakeholder fictício ' + randomUUID();
     const input = { personMode: 'new', name, organizationId: ids.aurora };
@@ -191,13 +190,7 @@ void test('stakeholders DOE e concessão direta de Gestor de TIC com papel limit
       (await post(path + '/identidade', { subject: 'ficticio' }, staff)).statusCode,
       403,
     );
-    const exported = await post('/api/stakeholders/exportar-doe', {});
-    assert.equal(exported.statusCode, 200, exported.body);
-    assert.equal(exported.headers['cache-control'], 'no-store');
-    assert.deepEqual(Object.keys(exported.json()), ['pessoas']);
-    assert.ok(exported.json().pessoas.includes(name));
-    assert.ok(!exported.json().pessoas.includes('Bruno Costa'));
-    assert.doesNotMatch(exported.body, /@|person_id|issuer|subject/);
+    assert.equal((await post('/api/stakeholders/exportar-doe', {})).statusCode, 404);
     assert.equal(
       (
         await owner.query(

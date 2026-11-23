@@ -2982,11 +2982,6 @@ tr:last-child td {
 .event-extra-day label { margin: 6px 0; }
 .event-cover-preview { display: block; width: min(100%, 280px); max-height: 120px; object-fit: contain; object-position: left; margin-top: 8px; }
 
-.stakeholder-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
 .stakeholder-table .stakeholder-name {
   font-weight: 600;
   color: var(--ink);

@@ -2227,10 +2227,10 @@ try {
     await stakeholderPage.evaluate(() => window.scrollTo(0, 0));
     await stakeholderPage.screenshot({ path: output + '/stakeholders-mobile.png', fullPage: true });
     await stakeholderPage.setViewportSize({ width: 1440, height: 1000 });
-    const download = stakeholderPage.waitForEvent('download');
-    await stakeholderPage.getByRole('button', { name: 'Exportar nomes para o DOE' }).click();
-    const names = JSON.parse(await readFile((await (await download).path())!, 'utf8'));
-    assert.ok(names.pessoas.includes('Pessoa DOE fictícia'));
+    assert.equal(
+      await stakeholderPage.getByRole('button', { name: /exportar/i }).count(),
+      0,
+    );
     await stakeholderPage.screenshot({ path: output + '/stakeholders.png', fullPage: true });
   } finally {
     await stakeholderPage.close();

@@ -16,9 +16,8 @@ A migração 028 mantém os registros dos antigos gestores de setor, retira o ac
 1. Abra **Órgãos → Stakeholders → Cadastrar stakeholder** com Admin ou Equipe GRGD.
 2. Escolha uma pessoa já cadastrada ou informe o nome completo de uma nova pessoa. Selecione o órgão.
 3. Use **Conceder Gestor de TIC** quando houver autorização. O vínculo vale para o órgão selecionado e é registrado no histórico. Entrar no PRGD exige login ativo.
-4. Use **Exportar nomes para o DOE** para baixar um JSON com o campo `pessoas`. No ambiente autorizado do monitor, atualize somente esse campo de `parametros.local.json`. Use o modo `pessoas` para limitar aos nomes ou mantenha `ambos` se também houver cargos autorizados. Confira homônimos pelo órgão e pela evidência original.
 
-O monitor carrega os critérios do próprio arquivo. Neste lote, atualizar a lista é uma etapa manual. O arquivo exportado contém somente nomes e deve permanecer no ambiente autorizado. Contratos de recebimento e histórico de ocorrências permanecem em uso. [Formato dos parâmetros do monitor](https://github.com/joaoinacio322/monitor-doe-pe-ia-local/blob/main/docs/parametros.md)
+O cadastro de stakeholders no PRGD será a fonte de pessoas acompanhadas no Diário Oficial. A consulta automática pelo monitor será conferida na integração entre os sistemas. Confira homônimos pelo órgão e pela evidência original.
 
 ## Login institucional
 
@@ -39,6 +38,6 @@ npm.cmd run dev
 Se a aplicação local conecta com o papel limitado `prgd_app`, o proprietário do banco também deve aplicar `db/roles.sql` via cliente PostgreSQL após a migração. Use o banco de desenvolvimento existente e os cadastros fictícios que já estiverem nele.
 
 1. Em **http://localhost:5173**, entre com Administração PRGD ou Equipe GRGD. Cadastre uma pessoa fictícia para um órgão e confira **Sem login**.
-2. Conceda Gestor de TIC e confirme que o órgão escolhido aparece na linha. Baixe os nomes e localize a pessoa fictícia no campo `pessoas`.
+2. Conceda Gestor de TIC e confirme que o órgão escolhido aparece na linha. Recarregue a página e confirme que o cadastro e o perfil continuam salvos.
 3. Confira **Acessos e segurança → Contas de acesso** para contas, revisões e vínculos. O gestor deve ter **Órgãos → Pessoas do órgão** e conseguir inscrever colaboradores apenas no seu escopo. A pessoa sem vínculo continua vendo os eventos públicos.
 4. Em ambiente OIDC aprovado, vincule o identificador estável do cadastro fictício e confira a entrada em nova sessão. Para o teste local sem OIDC, use a conta de demonstração já autorizada para Gestão de TIC e confira a navegação.

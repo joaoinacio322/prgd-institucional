@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Download, Plus } from 'lucide-react';
-import { api, ApiError, downloadFile } from '../api';
+import { Plus } from 'lucide-react';
+import { api, ApiError } from '../api';
 import { Empty, ErrorNotice, Form, Modal, Success } from '../components/Interface';
 import Reauthentication from '../components/Reauthentication';
 import SearchSelect from '../components/SearchSelect';
@@ -71,18 +71,6 @@ export default function Stakeholders({
       setBusy(false);
     }
   }
-  async function exportNames() {
-    clearNotice();
-    setBusy(true);
-    try {
-      await downloadFile('/api/stakeholders/exportar-doe', {}, 'prgd-stakeholders-doe.json');
-      setSuccess('Lista baixada. Atualize o campo pessoas na configuração do monitor.');
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
   const grant = action?.kind === 'gestao';
   return (
     <>
@@ -91,23 +79,18 @@ export default function Stakeholders({
           <h1>Stakeholders</h1>
           <p>Lista de pessoas para acompanhamento no Diário Oficial.</p>
         </div>
-        <div className="stakeholder-toolbar">
-          <button className="secondary" disabled={busy} onClick={() => void exportNames()}>
-            <Download size={16} aria-hidden="true" /> Exportar nomes para o DOE
-          </button>
-          <button
-            className="primary"
-            onClick={() => {
-              clearNotice();
-              setOrganization(null);
-              setMode('existing');
-              setPerson(null);
-              setCreate(true);
-            }}
-          >
-            <Plus size={17} aria-hidden="true" /> Cadastrar stakeholder
-          </button>
-        </div>
+        <button
+          className="primary"
+          onClick={() => {
+            clearNotice();
+            setOrganization(null);
+            setMode('existing');
+            setPerson(null);
+            setCreate(true);
+          }}
+        >
+          <Plus size={17} aria-hidden="true" /> Cadastrar stakeholder
+        </button>
       </div>
       <PageFilters>
         <section className="panel">
