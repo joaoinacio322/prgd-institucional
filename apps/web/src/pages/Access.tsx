@@ -1,3 +1,4 @@
+import PasswordAccess from '../components/PasswordAccess';
 import BrandLogo from '../components/BrandLogo';
 import { useState } from 'react';
 import { ArrowRight, ShieldCheck, Info } from 'lucide-react';
@@ -26,6 +27,8 @@ export default function Access({
       setBusy(false);
     }
   }
+  const reconfirm =
+    session.authenticated && new URLSearchParams(location.search).has('reconfirmar');
   return (
     <main className="access-page">
       <div className="access-identity">
@@ -42,7 +45,7 @@ export default function Access({
         <span className="eyebrow">RELACIONAMENTO INSTITUCIONAL</span>
         <h2>Acesse sua plataforma</h2>
         <p>Um espaço para conectar órgãos, equipes e oportunidades de participação.</p>
-        {session.authMode === 'development' ? (
+        {reconfirm ? null : session.authMode === 'development' ? (
           <>
             <label>
               Conta de desenvolvimento
@@ -100,7 +103,7 @@ export default function Access({
             <a className="primary wide" href="/auth/login">
               {session.identityPilot
                 ? 'Entrar no piloto com Authenticator'
-                : 'Entrar com identidade institucional'}
+                : 'Entrar com LDAP da ATI'}
               <ArrowRight size={17} />
             </a>
             <div className="privacy">
@@ -120,6 +123,7 @@ export default function Access({
             </span>
           </div>
         )}
+        {session.passwordLogin && <PasswordAccess reload={reload} reconfirm={reconfirm} />}
         <ErrorNotice message={error} />
       </section>
       <p className="access-footer">

@@ -17,8 +17,25 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  OIDC_LDAP_AUTO_REGISTER: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   OIDC_CLIENT_ID: z.string().optional(),
   OIDC_CLIENT_SECRET: z.string().optional(),
+  PASSWORD_LOGIN: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  PASSWORD_PEPPER: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i)
+    .optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_FROM: z.email().optional(),
   TRUST_PROXY: z.enum(['false', 'loopback']).default('false'),
 });
 export type Config = z.infer<typeof schema>;
@@ -51,6 +68,17 @@ export function readConfig(input: NodeJS.ProcessEnv = process.env): Config {
     (c.NODE_ENV === 'production' || !loopback(c.HOST) || !loopback(url.hostname))
   )
     throw Error('O piloto de identidade exige execução local fora de produção.');
+  if (c.OIDC_LDAP_AUTO_REGISTER && (c.AUTH_MODE !== 'oidc' || c.OIDC_LOCAL_PILOT))
+    throw Error('O cadastro automático LDAP exige o provedor OIDC institucional.');
+  if (
+    c.PASSWORD_LOGIN &&
+    (c.AUTH_MODE === 'disabled' ||
+      !c.PASSWORD_PEPPER ||
+      !c.SMTP_HOST ||
+      !c.SMTP_FROM ||
+      Boolean(c.SMTP_USER) !== Boolean(c.SMTP_PASSWORD))
+  )
+    throw Error('Configure a autenticação e o envio SMTP para habilitar o acesso por senha.');
   if (c.AUTH_MODE === 'google') {
     if (c.OIDC_LOCAL_PILOT) throw Error('Google não utiliza o piloto HTTP do Keycloak.');
     if (c.OIDC_ISSUER && c.OIDC_ISSUER !== 'https://accounts.google.com')

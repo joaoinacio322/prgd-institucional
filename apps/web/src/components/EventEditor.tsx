@@ -101,6 +101,8 @@ export default function EventEditor({
   const [additionalDays, setAdditionalDays] = useState<string[]>([]);
   const [cover, setCover] = useState<string | null>(null);
   const [preparingCover, setPreparingCover] = useState(false);
+  const audienceProfiles: AccessProfile[] = ['nsi_manager', 'grgd', 'admin'];
+  if (record?.eligible_profiles?.includes('sector_manager')) audienceProfiles.push('sector_manager');
   const chosenVenue = venues.find((venue) => venue.id === venueId);
   const displayedAddress =
     chosenVenue && venueId !== record?.venue_id
@@ -593,7 +595,7 @@ export default function EventEditor({
                     <legend>Vagas destinadas aos órgãos</legend>
                     <p className="field-help">
                       Informe uma cota para cada órgão selecionado. A soma não pode exceder a
-                      capacidade total quando ela estiver preenchida. O gestor de NSI decide como
+                      capacidade total quando ela estiver preenchida. O gestor de TIC decide como
                       liberar a cota do órgão aos setores e conclui a distribuição antes de o evento
                       aparecer para eles.
                     </p>
@@ -680,7 +682,7 @@ export default function EventEditor({
                     poderão participar. Usuários comuns continuam na área de eventos públicos.
                   </p>
                   <div className="audience-options">
-                    {(['nsi_manager', 'sector_manager', 'grgd', 'admin'] as AccessProfile[]).map(
+                    {audienceProfiles.map(
                       (p) => (
                         <label key={p}>
                           <input

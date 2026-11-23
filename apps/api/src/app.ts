@@ -1,3 +1,4 @@
+import { passwordRoutes, type SendInvitation } from './auth/password-routes.js';
 import { venueRoutes } from './modules/venues.js';
 import { doeMonitorPath } from './modules/doe-monitor-contract.js';
 import { doeMonitorRoutes } from './modules/doe-monitor.js';
@@ -22,6 +23,7 @@ import { membershipRoutes } from './modules/memberships.js';
 import { sessionRoutes } from './modules/sessions.js';
 import { auditHistoryRoutes } from './modules/audit-history.js';
 import { accountRoutes } from './modules/accounts.js';
+import { stakeholderRoutes } from './modules/stakeholders.js';
 import { accessChangeRoutes } from './modules/access-changes.js';
 import { catalogRoutes } from './modules/catalogs.js';
 import { catalogChangeRoutes } from './modules/catalog-changes.js';
@@ -32,7 +34,7 @@ import { eventDistributionRoutes } from './modules/event-distribution.js';
 import { registrationRequestRoutes } from './modules/registration-requests.js';
 import { selfEventRoutes } from './modules/self-events.js';
 import { nsiManagerRoutes } from './modules/nsi-managers.js';
-export async function buildApp(config: Config, db: Pool) {
+export async function buildApp(config: Config, db: Pool, sendInvitation?: SendInvitation) {
   if (config.NODE_ENV === 'production') {
     const demo = await db.query(
       "SELECT 1 FROM identities WHERE issuer='urn:prgd:development' LIMIT 1",
@@ -106,14 +108,17 @@ export async function buildApp(config: Config, db: Pool) {
       const session = await viewerFor(db, req.cookies[SESSION_COOKIE]);
       const compatible =
         session &&
-        (config.AUTH_MODE === 'development'
-          ? session.issuer === 'urn:prgd:development'
-          : (config.AUTH_MODE === 'oidc' &&
-              session.issuer === config.OIDC_ISSUER &&
-              session.assurance === 'pwd_otp') ||
-            (config.AUTH_MODE === 'google' &&
-              session.issuer === 'https://accounts.google.com' &&
-              session.assurance === 'google'));
+        ((config.PASSWORD_LOGIN &&
+          session.issuer === 'urn:prgd:password' &&
+          session.assurance === 'local_password') ||
+          (config.AUTH_MODE === 'development'
+            ? session.issuer === 'urn:prgd:development'
+            : (config.AUTH_MODE === 'oidc' &&
+                session.issuer === config.OIDC_ISSUER &&
+                session.assurance === 'pwd_otp') ||
+              (config.AUTH_MODE === 'google' &&
+                session.issuer === 'https://accounts.google.com' &&
+                session.assurance === 'google')));
       if (!compatible) {
         delete req.cookies[SESSION_COOKIE];
         reply.clearCookie(SESSION_COOKIE, { path: '/' });
@@ -126,7 +131,11 @@ export async function buildApp(config: Config, db: Pool) {
         'Origem da requisição não autorizada.',
         'ORIGIN_DENIED',
       );
-      if (req.url !== '/auth/development') {
+      if (
+        !['/auth/development', '/auth/senha', '/auth/primeiro-acesso'].includes(
+          req.routeOptions.url ?? '',
+        )
+      ) {
         const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
         ensure(viewer, 401, 'Sua sessão expirou. Entre novamente.', 'AUTH_REQUIRED');
         ensure(
@@ -145,10 +154,12 @@ export async function buildApp(config: Config, db: Pool) {
   await doeAlertRoutes(app, db);
   await doeMonitorRoutes(app, db);
   await authRoutes(app, db, config);
+  await passwordRoutes(app, db, config, sendInvitation);
   await catalogRoutes(app, db);
   await catalogChangeRoutes(app, db);
   await membershipRoutes(app, db);
   await accountRoutes(app, db, config);
+  await stakeholderRoutes(app, db, config);
   await accessChangeRoutes(app, db);
   await sessionRoutes(app, db);
   await auditHistoryRoutes(app, db);

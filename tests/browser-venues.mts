@@ -312,7 +312,6 @@ try {
   await staffContext.close();
   for (const label of [
     'Rafael — gestor Aurora',
-    'Gestor do setor TI Aurora',
     'Pessoa sem vínculo aprovado',
   ]) {
     const c = await browser.newContext(),

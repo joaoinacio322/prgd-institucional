@@ -1,3 +1,5 @@
+import AccountInvitation from '../components/AccountInvitation';
+import MonitorStakeholder from '../components/MonitorStakeholder';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useState } from 'react';
 import { Plus, Users, ShieldCheck } from 'lucide-react';
@@ -17,7 +19,7 @@ import Sessions from './Sessions';
 import AccountCreate from './AccountCreate';
 import AccessReviews from './AccessReviews';
 import PermissionChangeModal from '../components/PermissionChangeModal';
-import { AccessBadges, profileLabels } from '../components/AccessProfiles';
+import { AccessBadges, activeProfileLabels } from '../components/AccessProfiles';
 
 function canAccess(account: AccessAccount) {
   return (
@@ -72,15 +74,24 @@ export default function Accounts({
   personId,
   authMode,
   onMemberships,
+  passwordLogin,
 }: {
   ctx: Context;
   personId: string;
   authMode: Session['authMode'];
   onMemberships: () => void;
+  passwordLogin?: boolean;
 }) {
+  const [invite, setInvite] = useState<true | { id: string; email: string } | null>(null);
+  const [monitor, setMonitor] = useState<{ id: string; name: string } | null>(null);
+  function complete(message: string) {
+    setInvite(null);
+    setMonitor(null);
+    setSuccess(message);
+    setRevision((v) => v + 1);
+  }
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
-  const [hasMembership, setHasMembership] = useState('');
   const [revision, setRevision] = useState(0);
   const [create, setCreate] = useState(false);
   const [sessionsAccount, setSessionsAccount] = useState<AccessAccount | null>(null);
@@ -98,7 +109,6 @@ export default function Accounts({
   const [permissionPerson, setPermissionPerson] = useState('');
   const query = new URLSearchParams({ q });
   if (status) query.set('status', status);
-  if (hasMembership) query.set('hasMembership', hasMembership);
   if (accessProfile) query.set('accessProfile', accessProfile);
   const result = usePagedSearch<AccessAccount>('/api/contas?' + query.toString(), revision);
   function clearNotice() {
@@ -198,17 +208,41 @@ export default function Accounts({
           <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
           <h1>Contas de acesso</h1>
         </div>
-        {ctx.role === 'admin' && authMode !== 'google' && (
-          <button
-            className="primary"
-            onClick={() => {
-              clearNotice();
-              setCreate(true);
-            }}
-          >
-            <Plus size={17} />
-            Nova conta
-          </button>
+        {(ctx.role === 'admin' || passwordLogin) && (
+          <div className="form-actions">
+            {ctx.role === 'admin' && (
+              <button className="secondary" onClick={onMemberships}>
+                Vínculos e permissões
+              </button>
+            )}
+            {passwordLogin && (
+              <button
+                className="primary"
+                onClick={() => {
+                  clearNotice();
+                  setInvite(true);
+                }}
+              >
+                <Plus size={17} aria-hidden="true" /> Criar usuário padrão
+              </button>
+            )}
+            {ctx.role === 'admin' && authMode !== 'google' && (
+              <button
+                className="primary"
+                onClick={() => {
+                  clearNotice();
+                  setCreate(true);
+                }}
+              >
+                <Plus size={17} aria-hidden="true" />{' '}
+                {passwordLogin
+                  ? authMode === 'oidc'
+                    ? 'Vincular conta LDAP'
+                    : 'Nova conta de teste'
+                  : 'Nova conta'}
+              </button>
+            )}
+          </div>
         )}
       </div>
       {tabs}
@@ -250,14 +284,6 @@ export default function Accounts({
               </select>
             </label>
             <label>
-              Vínculos aprovados no prazo
-              <select value={hasMembership} onChange={(e) => setHasMembership(e.target.value)}>
-                <option value="">Com ou sem vínculos</option>
-                <option value="true">Com vínculos válidos</option>
-                <option value="false">Sem vínculos válidos</option>
-              </select>
-            </label>
-            <label>
               Tipo de acesso
               <select
                 aria-label="Tipo de acesso"
@@ -265,7 +291,7 @@ export default function Accounts({
                 onChange={(e) => setAccessProfile(e.target.value)}
               >
                 <option value="">Todos os perfis válidos</option>
-                {Object.entries(profileLabels).map(([id, label]) => (
+                {Object.entries(activeProfileLabels).map(([id, label]) => (
                   <option key={id} value={id}>
                     {label}
                   </option>
@@ -279,17 +305,11 @@ export default function Accounts({
               onClick={() => {
                 setQ('');
                 setStatus('');
-                setHasMembership('');
                 setAccessProfile('');
               }}
             >
               Limpar filtros
             </button>
-            {ctx.role === 'admin' && (
-              <button className="text-button" onClick={onMemberships}>
-                Gerenciar vínculos e permissões
-              </button>
-            )}
           </div>
         </section>
       </PageFilters>
@@ -315,6 +335,8 @@ export default function Accounts({
               <tr key={account.person_id}>
                 <td>
                   {account.full_name}
+                  {account.password_email && <small>{account.password_email}</small>}
+                  {account.invitation_pending && <small>Aguardando primeiro acesso</small>}
                   {account.google_email && <small>Google · {account.google_email}</small>}
                   {account.person_id === personId && (
                     <small>Sua conta · revisão por outro administrador</small>
@@ -322,7 +344,11 @@ export default function Accounts({
                 </td>
                 <td>
                   <span className={'badge ' + (account.status === 'active' ? 'green' : 'gray')}>
-                    {account.status === 'active' ? 'Liberada' : 'Bloqueada'}
+                    {account.status === 'active'
+                      ? account.invitation_pending
+                        ? 'Convite pendente'
+                        : 'Liberada'
+                      : 'Bloqueada'}
                   </span>
                   {!account.person_active && <small>Cadastro da pessoa inativo</small>}
                   {!account.identity_active && <small>Identidade inativa</small>}
@@ -342,6 +368,29 @@ export default function Accounts({
                 <td>{account.valid_memberships}</td>
                 <td>
                   <div className="membership-actions">
+                    <button
+                      className="text-button"
+                      onClick={() => {
+                        clearNotice();
+                        setMonitor({ id: account.person_id, name: account.full_name });
+                      }}
+                    >
+                      Monitorar como stakeholder
+                    </button>
+                    {passwordLogin &&
+                      account.invitation_pending &&
+                      account.password_email &&
+                      account.status === 'active' && (
+                        <button
+                          className="text-button"
+                          onClick={() => {
+                            clearNotice();
+                            setInvite({ id: account.person_id, email: account.password_email! });
+                          }}
+                        >
+                          Reenviar convite
+                        </button>
+                      )}
                     {account.person_id !== personId && (
                       <button
                         className="text-button"
@@ -409,6 +458,22 @@ export default function Accounts({
           </button>
         )}
       </div>
+      {invite && (
+        <AccountInvitation
+          authMode={authMode}
+          resend={invite === true ? undefined : invite}
+          onClose={() => setInvite(null)}
+          onSaved={() => complete('Convite enviado por e-mail.')}
+        />
+      )}
+      {monitor && (
+        <MonitorStakeholder
+          authMode={authMode}
+          person={monitor}
+          onClose={() => setMonitor(null)}
+          onSaved={() => complete('Pessoa incluída em Stakeholders.')}
+        />
+      )}
       {permissionPerson && (
         <PermissionChangeModal
           personId={permissionPerson}

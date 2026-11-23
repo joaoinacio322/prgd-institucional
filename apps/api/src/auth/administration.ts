@@ -35,7 +35,7 @@ export async function staffContext(db: Pool | PoolClient, req: FastifyRequest, l
   return ctx;
 }
 
-/** A GRGD prepara solicitações; somente o administrador aplica mudanças de perfil. */
+/** Serializa mudanças administrativas e reconfirma a sessão da equipe autorizada. */
 export async function changeProfileAccess<T>(
   db: Pool,
   req: FastifyRequest,

@@ -12,7 +12,12 @@ export type GrantInput = {
   managerDesignation?: 'titular' | 'substituto';
 };
 /** Reutilizado pelas concessões diretas e pela aprovação de cadastro, na mesma transação. */
-export async function approveMembership(client: PoolClient, ctx: AccessContext, body: GrantInput) {
+export async function approveMembership(
+  client: PoolClient,
+  ctx: AccessContext,
+  body: GrantInput,
+  allowPendingLogin = false,
+) {
   ensure(
     body.personId !== ctx.personId,
     409,
@@ -20,9 +25,9 @@ export async function approveMembership(client: PoolClient, ctx: AccessContext, 
     'SELF_APPROVAL_DENIED',
   );
   ensure(
-    body.role === 'manager' || !body.sectorId,
+    !body.sectorId,
     400,
-    'Vínculos GRGD e administrativos não podem ser limitados a um setor.',
+    'O perfil Gestor de TIC é vinculado ao órgão. A gestão de setor foi descontinuada.',
   );
   ensure(
     !body.validUntil || new Date(body.validUntil) > new Date(),
@@ -38,8 +43,8 @@ export async function approveMembership(client: PoolClient, ctx: AccessContext, 
   ensure(
     (
       await client.query(
-        "SELECT p.id FROM people p JOIN access_accounts a ON a.person_id=p.id WHERE p.id=$1 AND p.active AND a.status='active' AND EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active)",
-        [body.personId],
+        "SELECT p.id FROM people p JOIN access_accounts a ON a.person_id=p.id WHERE p.id=$1 AND p.active AND a.status='active' AND ($2::boolean OR EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active))",
+        [body.personId, allowPendingLogin && body.role === 'manager'],
       )
     ).rows[0],
     400,
@@ -54,17 +59,6 @@ export async function approveMembership(client: PoolClient, ctx: AccessContext, 
     400,
     'Órgão inexistente ou inativo.',
   );
-  if (body.sectorId)
-    ensure(
-      (
-        await client.query('SELECT id FROM sectors WHERE id=$1 AND organization_id=$2 AND active', [
-          body.sectorId,
-          body.organizationId,
-        ])
-      ).rows[0],
-      400,
-      'Setor inválido para o órgão.',
-    );
   const duplicate = await client.query(
     `SELECT id FROM memberships WHERE person_id=$1 AND role=$2
          AND($2<>'manager' OR(organization_id=$3 AND sector_id IS NOT DISTINCT FROM $4::uuid))
@@ -93,6 +87,12 @@ export async function approveMembership(client: PoolClient, ctx: AccessContext, 
       body.managerDesignation ?? null,
     ],
   );
+  if (body.role === 'manager') {
+    await client.query(
+      'INSERT INTO stakeholders(id,person_id,organization_id) VALUES($1,$2,$3) ON CONFLICT(person_id,organization_id) DO NOTHING',
+      [randomUUID(), body.personId, body.organizationId],
+    );
+  }
   await audit(client, ctx, 'membership.approved', 'membership', id, {
     personId: body.personId,
     role: body.role,

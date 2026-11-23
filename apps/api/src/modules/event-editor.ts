@@ -139,6 +139,12 @@ async function save(
     400,
     'O responsável precisa de um vínculo GRGD ativo.',
   );
+  ensure(
+    !data.eligibleProfiles.includes('sector_manager') ||
+      before?.eligible_profiles.includes('sector_manager'),
+    400,
+    'Escolha um perfil ativo para o público do evento.',
+  );
   const sectors = [...new Set(data.sectorIds)],
     jobs = [
       ...new Map(data.jobTitles.map((title) => [title.toLocaleLowerCase('pt-BR'), title])).values(),

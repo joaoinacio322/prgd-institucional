@@ -12,7 +12,7 @@ import {
   ProtectedModal,
   Success,
 } from '../components/Interface';
-import { AccessBadges, profileLabels } from '../components/AccessProfiles';
+import { AccessBadges, activeProfileLabels } from '../components/AccessProfiles';
 import PermissionChangeModal from '../components/PermissionChangeModal';
 import { usePagedSearch } from '../components/usePagedSearch';
 export default function Collaborators({
@@ -76,7 +76,9 @@ export default function Collaborators({
       <div className="section-heading">
         <div>
           <span className="eyebrow">CADASTROS INSTITUCIONAIS</span>
-          <h1>Colaboradores</h1>
+          <h1>
+            {ctx.role === 'manager' ? 'Pessoas do órgão' : 'Pessoas cadastradas para eventos'}
+          </h1>
         </div>
         <button
           className="primary"
@@ -177,7 +179,7 @@ export default function Collaborators({
                 onChange={(e) => setProfile(e.target.value)}
               >
                 <option value="">Todos os perfis válidos</option>
-                {Object.entries(profileLabels).map(([id, label]) => (
+                {Object.entries(activeProfileLabels).map(([id, label]) => (
                   <option key={id} value={id}>
                     {label}
                   </option>

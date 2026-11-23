@@ -681,6 +681,7 @@ void test('Contas de acesso e preservação dos dados institucionais', async (t)
     for (const id of [...createdPeople, ...associatedPeople, legacyPerson]) {
       await owner.query('DELETE FROM sessions WHERE person_id=$1', [id]);
       await owner.query('DELETE FROM login_flows WHERE target_person_id=$1', [id]);
+      await owner.query('DELETE FROM stakeholders WHERE person_id=$1', [id]);
       await owner.query('DELETE FROM memberships WHERE person_id=$1', [id]);
       await owner.query('DELETE FROM identities WHERE person_id=$1', [id]);
       await owner.query('DELETE FROM access_accounts WHERE person_id=$1', [id]);

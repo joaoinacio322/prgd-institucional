@@ -620,7 +620,7 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
         const body = {
           personId: u.id,
           organizationId: ids.aurora,
-          sectorId: ids.sectorA,
+          sectorId: null,
           validUntil: new Date(Date.now() + 86400000).toISOString(),
           designation: 'substituto',
           reason: 'Indicação formal de substituto',
@@ -630,7 +630,7 @@ void test('Acesso comum imediato, eventos públicos e delegação de NSI', async
         const m = (await owner.query('SELECT * FROM memberships WHERE person_id=$1', [u.id]))
           .rows[0];
         assert.equal(m.role, 'manager');
-        assert.equal(m.sector_id, ids.sectorA);
+        assert.equal(m.sector_id, null);
         assert.equal(m.approved_by, ids.admin);
         assert.equal(m.manager_designation, 'substituto');
         assert.equal(

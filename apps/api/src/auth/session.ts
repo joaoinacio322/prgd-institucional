@@ -15,17 +15,21 @@ export async function createSession(
   authTime: Date | null,
   previousToken?: string,
   loginStartedAt = new Date(),
-  assurance: 'development' | 'pwd_otp' | 'google' = 'development',
+  assurance: 'development' | 'pwd_otp' | 'google' | 'local_password' = 'development',
   reauthentication = false,
 ) {
   ensure(
-    config.AUTH_MODE !== 'oidc' || assurance === 'pwd_otp',
+    (config.PASSWORD_LOGIN && assurance === 'local_password') ||
+      config.AUTH_MODE !== 'oidc' ||
+      assurance === 'pwd_otp',
     403,
     'A sessão institucional exige os dois fatores.',
     'MFA_REQUIRED',
   );
   ensure(
-    config.AUTH_MODE !== 'google' || assurance === 'google',
+    (config.PASSWORD_LOGIN && assurance === 'local_password') ||
+      config.AUTH_MODE !== 'google' ||
+      assurance === 'google',
     403,
     'A sessão exige uma identidade confirmada pelo Google.',
   );

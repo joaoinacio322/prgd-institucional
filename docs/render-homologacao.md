@@ -104,3 +104,9 @@ As referências atuais de deploys/health-checks do Render ficaram indisponíveis
 - João autorizou atualizar a homologação após o aceite local e a integração do PR #59. Origem `ff35e15809d9f636a3aef2239160e523b3ad24b1`; versão Render `df9f313c9283dad852f714fcac1ad0dbf3d27dbc`, incluindo Locais e as migrações 024–027.
 - Deploy `dep-dc0tbl2vcj2c73bmu770` entrou em serviço às 14:34 em Recife. Os logs da nova instância confirmaram migrações e permissões limitadas, inicialização da API e HTTP 200 para a página inicial.
 - A rede desta sessão bloqueou o acesso HTTP externo direto. O fluxo funcional autenticado na homologação permanece sem conferência nesta sessão. Deploy automático continua desligado.
+
+### Stakeholders e entrada por convite — 23/11/2026
+
+João autorizou publicar na homologação o código testado do PR #61, `64243f24c77204c3bc2e31e4b15007aecd091d7f`, incluindo a base do PR #60. [CI da origem](https://github.com/joaoinacio322/prgd-institucional/actions/runs/45191060637) passou nos três jobs. A atualização usa o serviço existente `prgd-homologacao` e o inicializador Render já configurado para aplicar as migrações 028 e 029 e as permissões do papel da aplicação.
+
+O acesso por senha e por convite depende de configurar o Brevo SMTP na porta 2525 no painel do serviço. As credenciais são informadas diretamente no Render e a entrega precisa de um convite de teste. O provedor de entrada da homologação continua Google; LDAP institucional é uma dependência separada. [Roteiro da versão](login-duplo.md).
