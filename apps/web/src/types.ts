@@ -157,6 +157,13 @@ export type AccessAccount = {
 };
 export type AccountDetails = AccessAccount & {
   duplicate_login_email?: boolean;
+  consolidation?: {
+    sourceId: string;
+    sourceName: string;
+    targetId: string;
+    targetName: string;
+    email: string;
+  } | null;
   identities?: { id: string; issuer: string; subject: string; active: boolean }[];
 };
 

@@ -128,6 +128,27 @@ export default function Accounts({
       setBusy(false);
     }
   }
+  async function unifyAccounts(data: FormData) {
+    const pair = detail?.consolidation;
+    if (!pair || busy) return;
+    setBusy(true);
+    clearNotice();
+    try {
+      await api('/api/contas/' + pair.sourceId + '/unificar', {
+        targetId: pair.targetId,
+        reason: inputValue(data, 'reason'),
+        confirmed: data.has('confirmed'),
+      });
+      setDetail(null);
+      setSuccess('Contas unificadas. As duas formas de entrada estão na conta institucional.');
+      setRevision((r) => r + 1);
+    } catch (e) {
+      setError((e as Error).message);
+      setReauth(e instanceof ApiError && e.code === 'REAUTHENTICATION_REQUIRED');
+    } finally {
+      setBusy(false);
+    }
+  }
   async function changeStatus(data: FormData) {
     if (!action || busy) return;
     setBusy(true);
@@ -552,7 +573,8 @@ export default function Accounts({
         </Modal>
       )}
       {detail && (
-        <Modal title="Detalhes da conta de acesso" onClose={() => setDetail(null)}>
+        <Modal title="Detalhes da conta de acesso" onClose={() => !busy && setDetail(null)}>
+          {notice}
           <Summary account={detail} />
           <h3>Formas de acesso</h3>
           <dl className="permission-summary">
@@ -596,6 +618,35 @@ export default function Accounts({
               Este e-mail aparece em duas contas. A GRGD precisa conferir vínculos e histórico antes
               de regularizar os cadastros.
             </p>
+          )}
+          {detail.consolidation && (
+            <details className="account-technical">
+              <summary>Unificar contas com o mesmo e-mail</summary>
+              <p>
+                <strong>{detail.consolidation.email}</strong>
+              </p>
+              <dl className="permission-summary">
+                <dt>Conta que receberá as duas formas de entrada</dt>
+                <dd>{detail.consolidation.targetName} · login institucional</dd>
+                <dt>Conta duplicada que sairá da lista</dt>
+                <dd>{detail.consolidation.sourceName} · e-mail e senha</dd>
+              </dl>
+              <p className="field-help">
+                Confirme com a pessoa que os dois acessos são dela. As sessões dessas contas serão
+                encerradas. Se houver vínculos ou cadastros que exigem revisão, o PRGD impedirá a
+                unificação.
+              </p>
+              <Form busy={busy} onSubmit={unifyAccounts} submitLabel="Confirmar unificação">
+                <label>
+                  <input type="checkbox" name="confirmed" required /> Confirmei que as contas são da
+                  mesma pessoa
+                </label>
+                <label>
+                  Motivo da unificação
+                  <textarea name="reason" required minLength={5} maxLength={300} rows={2} />
+                </label>
+              </Form>
+            </details>
           )}
           {detail.identities && (
             <details className="account-technical">

@@ -289,14 +289,21 @@ void test('convite por senha, primeiro acesso e coexistência com a identidade e
       },
     );
     await t.test(
-      'duplicata anterior fica sinalizada sem mover a identidade de ninguém',
+      'admin pode unificar uma duplicata legada após conferência explícita',
       async () => {
         const address = gmail();
         const claims = googleClaims(address);
         const institutional = await googleAccount(db, claims);
-        const other = await post(path, { ...invite, email: gmail() }, staff);
+        const legacyAddress = gmail();
+        const other = await post(path, { ...invite, email: legacyAddress }, staff);
         assert.equal(other.statusCode, 201, other.body);
         const id = other.json().personId;
+        const activated = await post('/auth/primeiro-acesso', {
+          ...activation,
+          email: legacyAddress,
+          code: sent.get(legacyAddress),
+        });
+        assert.equal(activated.statusCode, 200, activated.body);
         await owner.query('UPDATE password_accounts SET email=$1 WHERE person_id=$2', [
           address,
           id,
@@ -306,7 +313,72 @@ void test('convite por senha, primeiro acesso e coexistência com a identidade e
         for (const person of [id, institutional.person_id]) {
           const detail = (await get('/api/contas/' + person, staff)).json();
           assert.equal(detail.duplicate_login_email, true);
+          assert.equal(detail.consolidation, undefined);
         }
+        const admin = await existing(ids.admin);
+        const detail = (await get('/api/contas/' + id, admin)).json();
+        assert.equal(detail.consolidation.targetId, institutional.person_id);
+        const operation = '/api/contas/' + id + '/unificar';
+        const payload = {
+          targetId: institutional.person_id,
+          reason: 'Titularidade conferida em homologação',
+          confirmed: true,
+        };
+        assert.equal((await post(operation, payload, staff)).statusCode, 403);
+        assert.equal((await post(operation, payload, { cookie: admin.cookie })).statusCode, 403);
+        assert.equal(
+          (await post(operation, { ...payload, confirmed: false }, admin)).statusCode,
+          400,
+        );
+        const another = await googleAccount(db, googleClaims(gmail()));
+        assert.equal(
+          (await post(operation, { ...payload, targetId: another.person_id }, admin)).statusCode,
+          409,
+        );
+        const participant = randomUUID();
+        await owner.query(
+          'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email) VALUES($1,$2,$3,$4,$5)',
+          [participant, id, ids.aurora, ids.sectorA, address],
+        );
+        assert.equal((await post(operation, payload, admin)).statusCode, 409);
+        await owner.query('DELETE FROM participants WHERE id=$1', [participant]);
+        const responses = await Promise.all([
+          post(operation, payload, admin),
+          post(operation, payload, admin),
+        ]);
+        assert.deepEqual(
+          responses.map((r) => r.statusCode).sort(),
+          [200, 409],
+          responses.map((r) => r.body).join('\n'),
+        );
+        const updated = (await get('/api/contas/' + institutional.person_id, staff)).json();
+        assert.deepEqual(updated.login_methods, ['google', 'password']);
+        assert.equal(updated.duplicate_login_email, false);
+        const listed = (await get('/api/contas?q=' + encodeURIComponent(address), staff)).json();
+        assert.deepEqual(
+          listed.items.map((a: { person_id: string }) => a.person_id),
+          [institutional.person_id],
+        );
+        assert.equal((await session(cookie(activated))).authenticated, false);
+        const login = await post('/auth/senha', { email: address, password: activation.password });
+        assert.equal(login.statusCode, 200, login.body);
+        assert.equal((await session(cookie(login))).person.id, institutional.person_id);
+        const archive = (
+          await owner.query(
+            'SELECT consolidated_into,status FROM access_accounts WHERE person_id=$1',
+            [id],
+          )
+        ).rows[0];
+        assert.deepEqual(archive, {
+          consolidated_into: institutional.person_id,
+          status: 'blocked',
+        });
+        const audit = await owner.query(
+          "SELECT details FROM audit_events WHERE action='account.consolidated' AND resource_id=$1",
+          [institutional.person_id],
+        );
+        assert.equal(audit.rows.length, 1);
+        assert.equal(audit.rows[0].details.sourceId, id);
       },
     );
     const pendingEmail = randomUUID() + '@example.test';
