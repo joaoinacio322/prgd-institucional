@@ -321,6 +321,7 @@ void test('convite por senha, primeiro acesso e coexistência com a identidade e
         const operation = '/api/contas/' + id + '/unificar';
         const payload = {
           targetId: institutional.person_id,
+          keepId: institutional.person_id,
           reason: 'Titularidade conferida em homologação',
           confirmed: true,
         };
@@ -381,6 +382,61 @@ void test('convite por senha, primeiro acesso e coexistência com a identidade e
         assert.equal(audit.rows[0].details.sourceId, id);
       },
     );
+    await t.test('unificação preserva a conta por senha quando ela já tem dados', async () => {
+      const address = gmail();
+      const claims = googleClaims(address);
+      const institutional = await googleAccount(db, claims);
+      const legacyAddress = gmail();
+      const other = await post(path, { ...invite, email: legacyAddress }, staff);
+      assert.equal(other.statusCode, 201, other.body);
+      const id = other.json().personId;
+      await owner.query('UPDATE password_accounts SET email=$1 WHERE person_id=$2', [address, id]);
+      const registrationData = randomUUID();
+      await owner.query(
+        'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email) VALUES($1,$2,$3,$4,$5)',
+        [registrationData, id, ids.aurora, ids.sectorA, address],
+      );
+      const admin = await existing(ids.admin);
+      const operation = '/api/contas/' + id + '/unificar';
+      const payload = {
+        targetId: institutional.person_id,
+        keepId: id,
+        reason: 'Cadastro do participante preservado',
+        confirmed: true,
+      };
+      const details = (await get('/api/contas/' + institutional.person_id, admin)).json();
+      assert.equal(details.consolidation.keepId, id);
+      assert.deepEqual(details.consolidation.sourceData, ['cadastro de participante']);
+      const mismatch = await post(
+        operation,
+        { ...payload, keepId: institutional.person_id },
+        admin,
+      );
+      assert.equal(mismatch.statusCode, 409, mismatch.body);
+      assert.match(mismatch.body, /conta a preservar mudou/);
+      const secondParticipant = randomUUID();
+      await owner.query(
+        'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email) VALUES($1,$2,$3,$4,$5)',
+        [secondParticipant, institutional.person_id, ids.aurora, ids.sectorA, gmail()],
+      );
+      const refused = await post(operation, payload, admin);
+      assert.equal(refused.statusCode, 409, refused.body);
+      assert.match(refused.body, /As duas contas têm dados próprios/);
+      await owner.query('DELETE FROM participants WHERE id=$1', [secondParticipant]);
+      const merged = await post(operation, payload, admin);
+      assert.equal(merged.statusCode, 200, merged.body);
+      assert.equal(merged.json().personId, id);
+      assert.equal((await googleAccount(db, claims)).person_id, id);
+      assert.deepEqual((await get('/api/contas/' + id, admin)).json().login_methods, [
+        'google',
+        'password',
+      ]);
+      assert.equal(
+        (await owner.query('SELECT person_id FROM participants WHERE id=$1', [registrationData]))
+          .rows[0].person_id,
+        id,
+      );
+    });
     const pendingEmail = randomUUID() + '@example.test';
     const pending = await post(path, { ...invite, email: pendingEmail }, staff);
     assert.equal(pending.statusCode, 201, pending.body);

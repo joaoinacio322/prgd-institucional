@@ -106,7 +106,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
     ).rows[0];
     ensure(account, 404, 'Conta não encontrada.');
     const [duplicate, identities] = await Promise.all([
-      accountConsolidation(db, id),
+      accountConsolidation(db, id, ctx.role === 'admin'),
       ctx.role === 'admin'
         ? db.query(
             'SELECT id,issuer,subject,active FROM identities WHERE person_id=$1 ORDER BY issuer,subject',
@@ -126,13 +126,14 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
     const body = z
       .object({
         targetId: z.uuid(),
+        keepId: z.uuid(),
         reason: z.string().trim().min(5).max(300),
         confirmed: z.literal(true),
       })
       .strict()
       .parse(req.body);
     return changeAccess(db, req, (client, ctx) =>
-      consolidateAccount(client, ctx, id, body.targetId, body.reason),
+      consolidateAccount(client, ctx, id, body.targetId, body.keepId, body.reason),
     );
   });
   app.get('/api/pessoas-sem-conta', async (req) => {

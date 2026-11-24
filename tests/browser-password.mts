@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -137,9 +138,7 @@ try {
   await stakeholder.getByText('Gestor de TIC', { exact: true }).waitFor();
   const admin = await browser.newPage();
   await admin.goto(base);
-  await admin
-    .getByLabel('Conta de desenvolvimento')
-    .selectOption({ label: 'Administração PRGD' });
+  await admin.getByLabel('Conta de desenvolvimento').selectOption({ label: 'Administração PRGD' });
   await admin.getByRole('button', { name: 'Entrar no ambiente de testes' }).click();
   await admin.getByRole('button', { name: 'Acessos e segurança', exact: true }).click();
   await admin.getByRole('button', { name: 'Contas de acesso', exact: true }).click();
@@ -162,18 +161,26 @@ try {
     sameEmail,
     original,
   ]);
+  await pools.owner.query(
+    `INSERT INTO participants(id,person_id,organization_id,sector_id,work_email)
+      SELECT $1,person_id,$2,$3,email FROM password_accounts WHERE email=$4`,
+    [randomUUID(), ids.aurora, ids.sectorA, sameEmail],
+  );
   await admin.getByLabel('Buscar conta por nome ou e-mail').fill(sameEmail);
-  const duplicate = admin.getByRole('row').filter({ hasText: 'Conta por senha duplicada' });
+  const kept = admin.getByRole('row').filter({ hasText: 'Conta por senha duplicada' });
+  const duplicate = admin.getByRole('row').filter({ hasText: 'Conta institucional preservada' });
   await duplicate.getByRole('button', { name: 'Detalhes', exact: true }).click();
   const review = admin.getByRole('dialog', { name: 'Detalhes da conta de acesso' });
   await review.getByText('Unificar contas com o mesmo e-mail', { exact: true }).click();
+  await review.getByText('cadastro de participante', { exact: true }).waitFor();
   await review.getByLabel('Confirmei que as contas são da mesma pessoa').check();
   await review.getByLabel('Motivo da unificação').fill('Titularidade fictícia conferida');
   await review.getByRole('button', { name: 'Confirmar unificação' }).click();
   await admin.getByText('Contas unificadas.', { exact: false }).waitFor();
   await duplicate.waitFor({ state: 'detached' });
-  const kept = admin.getByRole('row').filter({ hasText: 'Conta institucional preservada' });
-  await kept.getByText('Conta PRGD · ' + sameEmail, { exact: true }).waitFor();
+  await kept
+    .getByText('Institucional (homologação) · Google · ' + sameEmail, { exact: true })
+    .waitFor();
   console.log('PASSOU: convite, primeiro acesso, stakeholder e unificação de contas no navegador.');
 } finally {
   await browser.close();
