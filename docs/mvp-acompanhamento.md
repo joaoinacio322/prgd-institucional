@@ -462,3 +462,9 @@ Após João confirmar o recebimento do primeiro convite no Render, autorizada a 
 Na homologação, João identificou uma duplicidade criada antes do PR #63. Adicionada ao mesmo PR a regularização administrativa de um par com e-mail igual, mediante confirmação de titularidade e justificativa, com migração 031. Preserva o cadastro institucional e o histórico, encerra as sessões e arquiva a conta por senha após transferir o login. Casos com vínculos de gestão, dados associados à conta duplicada ou e-mails diferentes ficam para revisão própria. Teste funcional com os cadastros reais ainda pendente.
 
 Após a recusa na conferência de João, a revisão do par passa a informar os dados encontrados em cada conta. A migração 032 permite preservar o cadastro que já tem dados, inclusive quando foi criado por senha. Dados nas duas contas, gestão em vigor ou revisão pendente continuam sujeitos a conferência específica.
+
+## DOE — cobertura parcial e conferência manual (24/11/2026)
+
+João autorizou o lote de acompanhamento independentemente da revisão de contas no PR #63. Base main `3126728`, branch `feat/doe-cobertura-revisao`. Migração 033 e receptor complementar de casos, filtro de cobertura parcial, evidência por segmentos e conclusão com auditoria. Preserva contratos de alertas e eventos, decisões administrativas e cadastros. [Contrato proposto e exemplo fictício para o monitor Python](doe-monitoramento-revisoes.md). Ensaio integrado com o monitor Python e aceite GRGD pendentes.
+
+Verificações locais aprovadas: build, 350 testes em PostgreSQL nativo e roteiro Chromium do acompanhamento. O teste confirma alertas entregues com revisão pendente, dois segmentos em páginas diferentes, um único registro de conclusão e leitura interrompida.

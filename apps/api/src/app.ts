@@ -1,6 +1,8 @@
 import { passwordRoutes, type SendInvitation } from './auth/password-routes.js';
 import { venueRoutes } from './modules/venues.js';
 import { doeMonitorPath } from './modules/doe-monitor-contract.js';
+import { doeMonitorReviewPath } from './modules/doe-monitor-review-contract.js';
+import { doeMonitorReviewRoutes } from './modules/doe-monitor-reviews.js';
 import { doeMonitorRoutes } from './modules/doe-monitor.js';
 import { authenticateDoeService } from './auth/doe-service.js';
 import { doeReceivePath } from './modules/doe-contract.js';
@@ -86,7 +88,7 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
     // Exceção exclusiva da rota de máquina já resolvida pelo roteador.
     if (
       req.method === 'POST' &&
-      [doeReceivePath, doeMonitorPath].includes(req.routeOptions.url ?? '')
+      [doeReceivePath, doeMonitorPath, doeMonitorReviewPath].includes(req.routeOptions.url ?? '')
     ) {
       authenticateDoeService(req, config);
       return;
@@ -153,6 +155,7 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
   });
   await doeAlertRoutes(app, db);
   await doeMonitorRoutes(app, db);
+  await doeMonitorReviewRoutes(app, db);
   await authRoutes(app, db, config);
   await passwordRoutes(app, db, config, sendInvitation);
   await catalogRoutes(app, db);
