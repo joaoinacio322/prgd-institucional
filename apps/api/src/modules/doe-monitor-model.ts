@@ -13,6 +13,7 @@ export type MonitorPublication = {
   dataPublicacao: string | null;
   documento: MonitorEvent['documento'];
   status: MonitorStatus;
+  cobertura?: 'parcial';
   ocorrencias: number | null;
   revisoes: number | null;
   codigo: MonitorEvent['codigo'];
@@ -100,6 +101,8 @@ export function summarizeMonitor(input: MonitorData[]): MonitorSummary {
           : e.tipo === 'analise_pausada'
             ? 'interrompida'
             : 'concluida';
+      if (e.cobertura === 'parcial') p.cobertura = e.cobertura;
+      else delete p.cobertura;
       p.ocorrencias = e.contagens.ocorrencias;
       p.revisoes = e.contagens.revisoes;
       p.codigo = e.codigo;
@@ -150,7 +153,10 @@ export function summarizeMonitor(input: MonitorData[]): MonitorSummary {
   const hasResults = pubs.some((p) => (p.ocorrencias ?? 0) > 0 || (p.revisoes ?? 0) > 0)
     ? true
     : pubs.length > 0 &&
-        pubs.every((p) => p.status === 'concluida' && p.ocorrencias === 0 && p.revisoes === 0) &&
+        pubs.every(
+          (p) =>
+            p.status === 'concluida' && !p.cobertura && p.ocorrencias === 0 && p.revisoes === 0,
+        ) &&
         !conflictingSequence &&
         !inconsistentContext
       ? false
@@ -181,7 +187,12 @@ export function summarizeMonitor(input: MonitorData[]): MonitorSummary {
       ['interrompida', 'nao_localizada', 'atencao'].includes(status) ||
       (stageFinished && status !== 'concluida') ||
       pubs.some(
-        (p) => p.status === 'concluida' && (p.ocorrencias === null || p.revisoes === null),
+        (p) =>
+          p.status === 'concluida' &&
+          (p.cobertura === 'parcial' ||
+            p.ocorrencias === null ||
+            p.revisoes === null ||
+            p.revisoes > 0),
       ) ||
       Boolean(queue?.codigo) ||
       (queue?.contagens.pendentesNaFila ?? 0) > 0 ||

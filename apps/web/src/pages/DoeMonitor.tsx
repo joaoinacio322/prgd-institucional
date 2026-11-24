@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Empty, ErrorNotice, Modal, formatDate } from '../components/Interface';
 import { PageFilters } from '../components/WorkspaceLayout';
+import DoeMonitorReviews from './DoeMonitorReviews';
 import { usePagedSearch } from '../components/usePagedSearch';
 type Status =
   | 'iniciada'
@@ -24,6 +25,7 @@ type Publication = {
   dataPublicacao: string | null;
   documento: Document;
   status: Status;
+  cobertura?: 'parcial';
   ocorrencias: number | null;
   revisoes: number | null;
   codigo: string | null;
@@ -61,6 +63,7 @@ type Event = {
   dataAlvo: string;
   dataPublicacao: string | null;
   tipo: string;
+  cobertura?: 'parcial';
   codigo: string | null;
   versaoAnalise: string;
   parametrosSha256: string;
@@ -155,7 +158,14 @@ function Source({ url }: { url: string | null }) {
     <span>Fonte ainda não informada.</span>
   );
 }
+const partialLabel = 'Análise concluída com cobertura parcial';
+const isPartial = (p: Publication) =>
+  p.status === 'concluida' && (p.cobertura === 'parcial' || (p.revisoes ?? 0) > 0);
+const publicationLabel = (p: Publication) => (isPartial(p) ? partialLabel : labels[p.status]);
+
 function resultText(p: Publication) {
+  if (isPartial(p))
+    return 'O processamento terminou. Alertas da publicação podem já ter sido recebidos e há material que precisa de conferência manual.';
   if (p.status === 'concluida' && p.ocorrencias === 0 && p.revisoes === 0)
     return 'Nenhuma correspondência encontrada nesta leitura.';
   if (p.status === 'concluida')
@@ -170,8 +180,10 @@ function PublicationCard({
   item,
   index,
   onAlerts,
+  runId,
 }: {
   item: Publication;
+  runId: string;
   index: number;
   onAlerts: (hash: string) => void;
 }) {
@@ -181,7 +193,7 @@ function PublicationCard({
         Publicação {index + 1} · {date(item.dataPublicacao)}
       </h3>
       <p>
-        <strong>{labels[item.status]}</strong>
+        <strong>{publicationLabel(item)}</strong>
       </p>
       <p>{resultText(item)}</p>
       {item.codigo && <p className="notice">{problems[item.codigo]}</p>}
@@ -213,6 +225,9 @@ function PublicationCard({
             </button>
           )}
       </div>
+      {item.documento.sha256 && (
+        <DoeMonitorReviews runId={runId} hash={item.documento.sha256} reported={item.revisoes} />
+      )}
       <details>
         <summary>Informações para o suporte da publicação</summary>
         <p>
@@ -232,7 +247,11 @@ function RunHeading({ run }: { run: Run }) {
     <>
       <Demo show={run.demonstracao} />
       <p>
-        <strong>{labels[run.status]}</strong>
+        <strong>
+          {run.status === 'concluida' && run.publications.some(isPartial)
+            ? partialLabel
+            : labels[run.status]}
+        </strong>
         {run.attention && run.status !== 'atencao' ? ' · Precisa de atenção' : ''}
       </p>
       <dl>
@@ -328,7 +347,7 @@ function Timeline({ id }: { id: string }) {
       <ol className="doe-monitor-timeline">
         {history.items.map((e) => (
           <li key={e.id}>
-            <strong>{eventLabels[e.tipo]}</strong>
+            <strong>{e.cobertura === 'parcial' ? partialLabel : eventLabels[e.tipo]}</strong>
             <p>
               Monitor: {formatDate(e.registradoEm)} · PRGD: {formatDate(e.receivedAt)}
             </p>
@@ -550,6 +569,7 @@ export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => v
             onChange={(e) => setSituacao(e.target.value)}
           >
             <option value="todas">Todas</option>
+            <option value="concluida_parcial">{partialLabel}</option>
             {Object.entries(labels).map(([key, label]) => (
               <option key={key} value={key}>
                 {label}
@@ -599,7 +619,7 @@ export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => v
             <ul>
               {run.publications.map((p, i) => (
                 <li key={p.key}>
-                  Publicação {i + 1}: {date(p.dataPublicacao)} · {labels[p.status]}
+                  Publicação {i + 1}: {date(p.dataPublicacao)} · {publicationLabel(p)}
                 </li>
               ))}
             </ul>
@@ -635,6 +655,7 @@ export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => v
                   <PublicationCard
                     key={p.key}
                     item={p}
+                    runId={detail.id}
                     index={i}
                     onAlerts={(hash) => {
                       setSelected(null);

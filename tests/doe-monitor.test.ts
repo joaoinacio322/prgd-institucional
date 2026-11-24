@@ -14,6 +14,8 @@ import {
   monitorEventId,
   type MonitorEvent,
 } from '../apps/api/src/modules/doe-monitor-contract.js';
+import { manualReview } from './doe-monitor-review-fixture.js';
+import { doeMonitorReviewPath } from '../apps/api/src/modules/doe-monitor-review-contract.js';
 import { doeDelivery } from './doe-fixture.js';
 import { doeReceivePath } from '../apps/api/src/modules/doe-contract.js';
 void test('DOE-3: recebimento, projeção e acompanhamento restrito sem falsa conclusão', async (t) => {
@@ -667,6 +669,124 @@ void test('DOE-3: recebimento, projeção e acompanhamento restrito sem falsa co
         } finally {
           await restart.close();
         }
+      },
+    );
+    await t.test(
+      'cobertura parcial com alertas entregues e casos de revisão independentes',
+      async () => {
+        const execucaoId = 'doe-exec-' + randomUUID();
+        const hash = createHash('sha256').update(execucaoId).digest('hex');
+        const review = manualReview(execucaoId, hash);
+        const reviewRequest = (payload = review, headers: Record<string, string> = {}) =>
+          app.inject({
+            method: 'POST',
+            url: doeMonitorReviewPath,
+            headers: { authorization: 'Bearer ' + token, 'idempotency-key': review.id, ...headers },
+            payload,
+          });
+        assert.equal((await reviewRequest(review, { authorization: '' })).statusCode, 401);
+        assert.equal((await reviewRequest(review, { 'idempotency-key': 'outro' })).statusCode, 400);
+        assert.equal(
+          (await reviewRequest({ ...review, segmentos: [{ pagina: 0, trechoLiteral: 'teste' }] }))
+            .statusCode,
+          400,
+        );
+        assert.equal(
+          (
+            await reviewRequest({
+              ...review,
+              segmentos: Array.from({ length: 8 }, () => ({
+                pagina: 1,
+                trechoLiteral: '漢'.repeat(2000),
+              })),
+            })
+          ).statusCode,
+          413,
+        );
+        const first = await Promise.all([reviewRequest(), reviewRequest()]);
+        assert.deepEqual(first.map((r) => r.statusCode).sort(), [200, 201]);
+        assert.deepEqual(first[0].json(), { recebido: true, id: review.id });
+        assert.equal(
+          (await reviewRequest({ ...review, motivo: 'Mudança não autorizada' })).statusCode,
+          409,
+        );
+
+        const { documento } = review;
+        const event = (tipo: MonitorEvent['tipo'], sequencia: number) =>
+          monitorEvent(
+            {
+              execucaoId,
+              tipo,
+              sequencia,
+              dataPublicacao: '2026-11-20',
+              ...(tipo === 'analise_concluida' ? { cobertura: 'parcial' } : {}),
+            },
+            documento,
+            { ocorrencias: 2, revisoes: 2 },
+          );
+        assert.equal((await send(event('documento_localizado', 1))).statusCode, 201);
+        assert.equal((await send(event('analise_concluida', 2))).statusCode, 201);
+        for (const [i, tipo] of (['designação', 'exoneração'] as const).entries()) {
+          const occurrence = doeDelivery(
+            { pessoa: 'Pessoa fictícia ' + i, tipo },
+            { sha256: hash },
+          );
+          const receipt = await app.inject({
+            method: 'POST',
+            url: doeReceivePath,
+            headers: {
+              authorization: 'Bearer ' + token,
+              'idempotency-key': occurrence.ocorrencia.id,
+            },
+            payload: occurrence,
+          });
+          assert.equal(receipt.statusCode, 201, receipt.body);
+        }
+        const data = await detail(execucaoId);
+        assert.equal(data.status, 'concluida');
+        assert.equal(data.publications[0].cobertura, 'parcial');
+        assert.equal(data.publications[0].receivedOccurrences, 2);
+        assert.equal(data.publications[0].revisoes, 2);
+        const list = `/api/monitoramento-doe/execucoes/${data.id}/publicacoes/${hash}/revisoes`;
+        assert.equal((await get(list, manager)).statusCode, 403);
+        const pending = (await get(list, staff)).json();
+        assert.equal(pending.total, 1);
+        assert.equal(pending.concluidas, 0);
+        assert.deepEqual(pending.items[0].payload, review);
+        const action = '/api/monitoramento-doe/revisoes/' + pending.items[0].id + '/concluir';
+        const conclude = (actor: typeof staff, csrf = actor.csrf) =>
+          app.inject({
+            method: 'POST',
+            url: action,
+            headers: { cookie: actor.cookie, origin, 'x-csrf-token': csrf },
+            payload: { observacao: 'Evidência conferida com o diário.' },
+          });
+        assert.equal((await conclude(manager)).statusCode, 403);
+        assert.equal((await conclude(staff, 'errado')).statusCode, 403);
+        const beforeDecision = await snapshot();
+        const decisions = await Promise.all([conclude(staff), conclude(admin)]);
+        assert.deepEqual(decisions.map((r) => r.statusCode).sort(), [200, 409]);
+        assert.equal((await reviewRequest()).statusCode, 200);
+        const completed = (await get(list)).json();
+        assert.equal(completed.concluidas, 1);
+        assert.deepEqual(completed.items[0].payload, review);
+        assert.equal(completed.items[0].conclusao.observacao, 'Evidência conferida com o diário.');
+        assert.ok(completed.items[0].conclusao.autor);
+        assert.deepEqual(await snapshot(), beforeDecision);
+        const audits = await owner.query(
+          'SELECT action FROM audit_events WHERE resource_id=$1 ORDER BY action',
+          [pending.items[0].id],
+        );
+        assert.deepEqual(
+          audits.rows.map((r) => r.action),
+          ['doe.monitor_case_completed', 'doe.monitor_case_received'],
+        );
+        assert.equal((await send(event('analise_pausada', 3))).statusCode, 201);
+        const paused = await detail(execucaoId);
+        assert.equal(paused.status, 'interrompida');
+        assert.equal(paused.publications[0].cobertura, undefined);
+        assert.equal(paused.publications[0].receivedOccurrences, 2);
+        assert.equal((await get(list)).json().concluidas, 1);
       },
     );
   } finally {

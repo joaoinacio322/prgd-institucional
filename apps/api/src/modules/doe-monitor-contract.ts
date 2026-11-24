@@ -155,7 +155,7 @@ export type MonitorData = Pick<
   | 'parametrosSha256'
   | 'documento'
   | 'contagens'
-> & { demonstracao: boolean };
+> & { demonstracao: boolean; cobertura?: 'parcial' };
 export function monitorData(e: MonitorEvent): MonitorData {
   return {
     id: e.id,
@@ -188,5 +188,8 @@ export function monitorData(e: MonitorEvent): MonitorData {
       ].map((k) => [k, e.contagens[k as keyof MonitorCounts]]),
     ) as MonitorCounts,
     demonstracao: e.demonstracao === true,
+    ...(e.tipo === 'analise_concluida' && e.cobertura === 'parcial'
+      ? { cobertura: 'parcial' as const }
+      : {}),
   };
 }
