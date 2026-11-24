@@ -106,7 +106,7 @@ try {
   await details.getByText('Institucional · Google em homologação', { exact: true }).waitFor();
   await details.getByText('Padrão · E-mail e senha', { exact: true }).waitFor();
   assert.equal(await row.count(), 1);
-  await staff.keyboard.press('Escape');
+  await details.getByRole('button', { name: 'Fechar', exact: true }).click();
   await row.getByRole('button', { name: 'Monitorar como stakeholder' }).click();
   const monitor = staff.getByRole('dialog', { name: 'Monitorar como stakeholder' });
   await monitor.getByLabel('Buscar por nome').fill('Aurora');
