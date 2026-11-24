@@ -76,8 +76,21 @@ function smtpSender(config: Config): SendInvitation {
     const result = await smtp.sendMail({
       from: config.SMTP_FROM,
       to,
-      subject: 'Primeiro acesso ao PRGD',
-      text: `Use o código provisório ${code} em Primeiro acesso no PRGD. O código vence em 24 horas.\n\n${config.APP_ORIGIN}`,
+      subject: 'Convite para o primeiro acesso ao PRGD',
+      text: [
+        'Olá!',
+        '',
+        'Sua conta no PRGD foi criada. Para ativá-la, acesse:',
+        config.APP_ORIGIN,
+        '',
+        'Na aba Padrão, escolha Primeiro acesso com código provisório.',
+        `Seu código provisório: ${code}`,
+        '',
+        'O código vale por 24 horas e pode ser usado uma vez. Durante a ativação, você vai definir sua senha.',
+        'Se não esperava este convite, ignore esta mensagem.',
+        '',
+        'GERÊNCIA DE RELACIONAMENTO DO GOVERNO DIGITAL / ATI - PE',
+      ].join('\n'),
     });
     ensure(result.accepted.length === 1, 502, 'O servidor de e-mail não aceitou o envio.');
   };

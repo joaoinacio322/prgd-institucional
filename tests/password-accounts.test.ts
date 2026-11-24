@@ -3,13 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { Pool } from 'pg';
+import nodemailer, { type SendMailOptions } from 'nodemailer';
 import { buildApp } from '../apps/api/src/app.js';
 import { readConfig } from '../apps/api/src/config.js';
 import { migrate } from '../apps/api/src/db/migrate.js';
 import { ids, seedDevelopment } from '../apps/api/src/db/seed.js';
 import { createTestPools } from './pglite-pool.js';
 
-void test('convite por senha, primeiro acesso e coexistência com a identidade existente', async () => {
+void test('convite por senha, primeiro acesso e coexistência com a identidade existente', async (t) => {
   const embedded = process.env.PRGD_WASM_TEST === '1' ? await createTestPools() : null;
   const url = process.env.DATABASE_URL ?? 'postgresql://unused@localhost/prgd_test';
   if (!embedded) assert.match(new URL(url).pathname, /_test$/);
@@ -23,6 +24,18 @@ void test('convite por senha, primeiro acesso e coexistência com a identidade e
   const db = embedded?.runtime ?? new Pool({ connectionString: url, options: '-c role=prgd_app' });
   const origin = 'http://localhost:5173';
   const sent = new Map<string, string>();
+  const messages = new Map<string, SendMailOptions>();
+  t.mock.method(nodemailer, 'createTransport', () => ({
+    async sendMail(message: SendMailOptions) {
+      const to = String(message.to);
+      if (to.startsWith('falha')) throw Error('Transporte simulado indisponível');
+      const code = String(message.text).match(/^Seu código provisório: (\d{8})$/m)?.[1];
+      assert.ok(code);
+      sent.set(to, code);
+      messages.set(to, message);
+      return { accepted: [to] };
+    },
+  }));
   const app = await buildApp(
     readConfig({
       NODE_ENV: 'test',
@@ -35,10 +48,6 @@ void test('convite por senha, primeiro acesso e coexistência com a identidade e
       SMTP_FROM: 'prgd@example.test',
     }),
     db,
-    async (address, code) => {
-      if (address.startsWith('falha')) throw Error('Transporte simulado indisponível');
-      sent.set(address, code);
-    },
   );
   function cookie(r: { headers: { 'set-cookie'?: string | string[] } }) {
     const value = r.headers['set-cookie'];
@@ -70,6 +79,16 @@ void test('convite por senha, primeiro acesso e coexistência com a identidade e
     assert.deepEqual(Object.keys(delivery.json()), ['personId']);
     const code = sent.get(email)!;
     assert.match(code, /^\d{8}$/);
+    const message = messages.get(email)!;
+    assert.equal(message.subject, 'Convite para o primeiro acesso ao PRGD');
+    assert.equal(message.from, 'prgd@example.test');
+    assert.match(String(message.text), /Na aba Padrão, escolha Primeiro acesso/);
+    assert.ok(String(message.text).split('\n').includes(origin));
+    assert.match(
+      String(message.text),
+      /GERÊNCIA DE RELACIONAMENTO DO GOVERNO DIGITAL \/ ATI - PE$/,
+    );
+
     assert.equal(
       (await post(path, { ...invite, email: email.toUpperCase() }, staff)).statusCode,
       409,
