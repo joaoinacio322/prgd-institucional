@@ -576,13 +576,16 @@ void test('Filtros de colaboradores e troca de perfil com revisão administrativ
         for (const unauthorized of [manager, common]) {
           for (const path of [
             '/api/contas',
+            '/api/contas/' + u,
             '/api/contas/' + u + '/permissoes',
             '/api/revisoes-acesso',
           ])
             assert.equal((await call(unauthorized, path)).statusCode, 403);
           assert.equal((await change(u, proposal(), unauthorized)).statusCode, 403);
         }
-        assert.equal((await call(staff, '/api/contas/' + u)).statusCode, 403);
+        const details = await call(staff, '/api/contas/' + u);
+        assert.equal(details.statusCode, 200);
+        assert.equal(details.json().identities, undefined);
       },
     );
     await t.test(
