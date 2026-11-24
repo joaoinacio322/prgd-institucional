@@ -451,3 +451,9 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - Na conferência de Contas de acesso, João pediu remover a navegação para a página de Vínculos e permissões. O histórico, concessões, renovações e revogações ficam numa aba da própria tela para Admin, junto da lista de contas e das revisões. O filtro Tipo de login distingue Conta PRGD de Institucional e inclui Google no grupo institucional na homologação. O teste segue no Render com Brevo enquanto as VMs solicitadas com SMTP aguardam liberação.
 
 - João pediu que a entrada concentre duas abas lado a lado, LDAP e Padrão. O PR #61 mantém o Google dentro da aba LDAP na homologação e o e-mail com senha na aba Padrão. A conferência visual pode ser feita antes da ativação do Brevo. Teste Chromium cobre seleção por mouse e teclado, posição lado a lado em tela móvel e primeiro acesso com convite simulado.
+
+## DOE — cobertura parcial e conferência manual (24/11/2026)
+
+João autorizou o lote de acompanhamento independentemente da revisão de contas no PR #63. Base main `3126728`, branch `feat/doe-cobertura-revisao`. Migração 033 e receptor complementar de casos, filtro de cobertura parcial, evidência por segmentos e conclusão com auditoria. Preserva contratos de alertas e eventos, decisões administrativas e cadastros. [Contrato proposto e exemplo fictício para o monitor Python](doe-monitoramento-revisoes.md). Ensaio integrado com o monitor Python e aceite GRGD pendentes.
+
+Verificações locais aprovadas: build, 350 testes em PostgreSQL nativo e roteiro Chromium do acompanhamento. O teste confirma alertas entregues com revisão pendente, dois segmentos em páginas diferentes, um único registro de conclusão e leitura interrompida.

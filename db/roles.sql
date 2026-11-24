@@ -48,3 +48,5 @@ GRANT SELECT,INSERT ON stakeholders TO prgd_app;
 
 GRANT SELECT, INSERT ON password_accounts TO prgd_app;
 GRANT UPDATE(credential_hash,invitation_expires_at,failed_attempts,locked_until,phone,registration_number,affiliation) ON password_accounts TO prgd_app;
+
+GRANT SELECT,INSERT ON doe_monitor_cases,doe_monitor_case_completions TO prgd_app;

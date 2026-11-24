@@ -10,6 +10,7 @@ import { migrate } from '../apps/api/src/db/migrate.ts';
 import { seedDevelopment } from '../apps/api/src/db/seed.ts';
 import { createTestPools } from './pglite-pool.ts';
 import { monitorExamples, monitorEvent } from './doe-monitor-fixture.ts';
+import { manualReview } from './doe-monitor-review-fixture.ts';
 import { doeDelivery } from './doe-fixture.ts';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PRGD_BROWSER_PACKAGE || 'playwright');
@@ -276,6 +277,46 @@ try {
       await p.screenshot({ path: output + '/monitor-' + width + '.png', fullPage: true });
       await p.keyboard.press('Escape');
     }
+    const execucaoId = 'doe-exec-00000000-0000-4000-8000-000000000131';
+    const hash = 'c'.repeat(64);
+    const sample = manualReview(execucaoId, hash);
+    await send(sample, '/api/integracao/doe/monitoramento/revisoes');
+    const draft = {
+      execucaoId,
+      dataPublicacao: '2026-11-23',
+      registradoEm: '2026-11-24T14:00:00Z',
+    };
+    await send(monitorEvent(draft));
+    await send(
+      monitorEvent(
+        { ...draft, tipo: 'analise_concluida', sequencia: 2, cobertura: 'parcial' },
+        sample.documento,
+        { ocorrencias: 1, revisoes: 1 },
+      ),
+    );
+    await send(
+      doeDelivery({ tipo: 'designação' }, { sha256: hash }),
+      '/api/integracao/doe/ocorrencias',
+    );
+    await p.reload();
+    await open(p);
+    await p.getByLabel('Situação do acompanhamento').selectOption('concluida_parcial');
+    await list
+      .getByText(/Análise concluída com cobertura parcial/)
+      .first()
+      .waitFor();
+    await list.getByRole('button', { name: 'Ver execução', exact: true }).click();
+    await modal.getByText('1 recebidos · 1 pendentes · 0 concluídos').waitFor();
+    const pdf = modal.getByRole('link', { name: 'Abrir PDF oficial na página 5', exact: true });
+    assert.equal(await pdf.getAttribute('href'), sample.documento.fonte + '#page=5');
+    await modal.getByText(sample.segmentos[1].trechoLiteral, { exact: true }).waitFor();
+    await modal.getByRole('button', { name: 'Registrar conclusão', exact: true }).click();
+    await modal.getByLabel('Observação (opcional)').fill('Conferência fictícia registrada.');
+    await modal.getByRole('button', { name: 'Confirmar conclusão', exact: true }).click();
+    await modal.getByText('1 recebidos · 0 pendentes · 1 concluídos').waitFor();
+    await modal.getByText('Conferência fictícia registrada.', { exact: true }).waitFor();
+    await modal.getByText(sample.segmentos[1].trechoLiteral, { exact: true }).waitFor();
+    await p.keyboard.press('Escape');
     assert.ok(!(await p.locator('body').innerText()).includes(token));
     assert.ok(!(await (await p.request.get(base + '/api/session')).text()).includes(token));
   } catch (e) {

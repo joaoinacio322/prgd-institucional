@@ -31,6 +31,7 @@ const filters = pagination
         'andamento',
         'interrompida',
         'concluida',
+        'concluida_parcial',
         'nao_localizada',
         'atencao',
         'nao_informada',
@@ -196,7 +197,10 @@ export async function doeMonitorRoutes(app: FastifyInstance, db: Pool) {
           ` WHERE
    ($1::text IS NULL OR $3='alvo' AND r.target_date >= $1 OR $3='publicacao' AND EXISTS(SELECT 1 FROM unnest(r.worked_dates) d WHERE d >= $1 AND ($2::text IS NULL OR d <= $2)))
    AND ($2::text IS NULL OR $3='alvo' AND r.target_date <= $2 OR $3='publicacao' AND EXISTS(SELECT 1 FROM unnest(r.worked_dates) d WHERE d <= $2 AND ($1::text IS NULL OR d >= $1)))
-   AND ($4='todas' OR $4='atencao' AND r.attention OR $4<>'atencao' AND r.status=$4)
+   AND ($4='todas' OR $4='atencao' AND r.attention OR $4<>'atencao' AND r.status=$4
+        OR $4='concluida_parcial' AND r.status='concluida' AND EXISTS (
+          SELECT 1 FROM jsonb_array_elements(r.summary->'publications') p
+          WHERE p->>'cobertura'='parcial' OR (p->>'revisoes')::bigint>0))
    AND ($5='todos' OR $5='com' AND r.has_results=true OR $5='sem' AND r.has_results=false OR $5='desconhecidos' AND r.has_results IS NULL)
    ORDER BY r.start_known DESC,r.sort_epoch DESC,r.id DESC LIMIT $6 OFFSET $7`,
         [f.de ?? null, f.ate ?? null, f.data, f.situacao, f.resultados, f.limit + 1, f.offset],
