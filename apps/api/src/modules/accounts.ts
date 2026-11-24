@@ -7,6 +7,7 @@ import { adminContext, changeAccess, staffContext } from '../auth/administration
 import { institutionalSubject, lockInstitutionalIdentity } from '../auth/institutional-account.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
+import { accountConsolidation, consolidateAccount } from './account-consolidation.js';
 import { page, pagination } from './catalogs.js';
 import { accessProfiles, personAccessCtes } from './person-access.js';
 
@@ -74,7 +75,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       .parse(req.query);
     const rows = (
       await db.query(
-        `${accountsQuery} SELECT * FROM accounts WHERE (full_name ILIKE $1 OR google_email ILIKE $1 OR institutional_email ILIKE $1 OR password_email ILIKE $1)
+        `${accountsQuery} SELECT * FROM accounts WHERE consolidated_into IS NULL AND (full_name ILIKE $1 OR google_email ILIKE $1 OR institutional_email ILIKE $1 OR password_email ILIKE $1)
        AND($2::text IS NULL OR status=$2)
        AND($3::boolean IS NULL OR (valid_memberships>0)=$3)
        AND($6::text IS NULL OR $6=ANY(access_profiles))
@@ -105,18 +106,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
     ).rows[0];
     ensure(account, 404, 'Conta não encontrada.');
     const [duplicate, identities] = await Promise.all([
-      db.query(
-        `WITH institutional_logins AS (
-           SELECT i.person_id,lower(g.verified_email) AS email
-           FROM google_profiles g JOIN identities i ON i.id=g.identity_id
-           UNION ALL SELECT person_id,institutional_email FROM identities WHERE institutional_email IS NOT NULL
-         )
-         SELECT EXISTS (
-           SELECT 1 FROM institutional_logins i JOIN password_accounts w ON w.email=i.email
-           WHERE i.person_id<>w.person_id AND ($1=i.person_id OR $1=w.person_id)
-         ) AS "match"`,
-        [id],
-      ),
+      accountConsolidation(db, id),
       ctx.role === 'admin'
         ? db.query(
             'SELECT id,issuer,subject,active FROM identities WHERE person_id=$1 ORDER BY issuer,subject',
@@ -126,9 +116,24 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
     ]);
     return {
       ...account,
-      duplicate_login_email: duplicate.rows[0].match,
+      duplicate_login_email: duplicate.duplicate,
+      consolidation: ctx.role === 'admin' ? duplicate.pair : undefined,
       identities: identities?.rows,
     };
+  });
+  app.post('/api/contas/:id/unificar', async (req) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const body = z
+      .object({
+        targetId: z.uuid(),
+        reason: z.string().trim().min(5).max(300),
+        confirmed: z.literal(true),
+      })
+      .strict()
+      .parse(req.body);
+    return changeAccess(db, req, (client, ctx) =>
+      consolidateAccount(client, ctx, id, body.targetId, body.reason),
+    );
   });
   app.get('/api/pessoas-sem-conta', async (req) => {
     await adminContext(db, req);
