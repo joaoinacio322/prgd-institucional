@@ -454,3 +454,11 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 
 
 - João solicitou preparar o Brevo na homologação e assinar o convite com a GRGD. A conta Relacionamento ATI tem remetente ativo, mas o relay transacional foi informado como desativado. O texto do convite traz as instruções da aba Padrão e a assinatura da GRGD/ATI-PE. O envio real aguarda ativação no Brevo e cadastro da chave SMTP no Render.
+
+## Acessos — perfil único por forma de entrada (24/11/2026)
+
+Após João confirmar o recebimento do primeiro convite no Render, autorizada a correção da duplicidade entre conta padrão e login institucional. Base GitHub `3126728` com a assinatura do convite do PR #62 (`f77ad69`), já usada na homologação. [PR #63](https://github.com/joaoinacio322/prgd-institucional/pull/63) em revisão, branch `fix/perfil-unico-acesso`, com migração 030, bloqueio de novo convite duplicado, vínculo no primeiro acesso institucional mediante e-mail verificado pelo provedor e formas de acesso nos detalhes. Contas anteriores em conflito são sinalizadas para a GRGD. [Regras e roteiro de aceite](login-duplo.md#uma-conta-duas-formas-de-acesso). Build e conferência no Chromium do convite, da ativação e das duas formas de acesso aprovados localmente. Aceite da correção e publicação na homologação pendentes.
+
+Na homologação, João identificou uma duplicidade criada antes do PR #63. Adicionada ao mesmo PR a regularização administrativa de um par com e-mail igual, mediante confirmação de titularidade e justificativa, com migração 031. Preserva o cadastro institucional e o histórico, encerra as sessões e arquiva a conta por senha após transferir o login. Casos com vínculos de gestão, dados associados à conta duplicada ou e-mails diferentes ficam para revisão própria. Teste funcional com os cadastros reais ainda pendente.
+
+Após a recusa na conferência de João, a revisão do par passa a informar os dados encontrados em cada conta. A migração 032 permite preservar o cadastro que já tem dados, inclusive quando foi criado por senha. Dados nas duas contas, gestão em vigor ou revisão pendente continuam sujeitos a conferência específica.

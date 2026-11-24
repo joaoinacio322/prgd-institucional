@@ -17,6 +17,7 @@ import { audit } from '../shared/audit.js';
 import { ensure } from '../shared/errors.js';
 import { changeProfileAccess } from './administration.js';
 import { viewerFor } from './access.js';
+import { institutionalEmailExists, lockLoginEmail, loginEmail as email } from './login-email.js';
 import { createSession, SESSION_COOKIE } from './session.js';
 
 const issuer = 'urn:prgd:password';
@@ -25,12 +26,6 @@ async function hash(secret: string, pepper: string, salt = randomBytes(16).toStr
   const input = createHmac('sha256', pepper).update(secret).digest();
   return salt + ':' + ((await derive(input, salt, 64)) as Buffer).toString('hex');
 }
-const email = z
-  .string()
-  .trim()
-  .max(254)
-  .email()
-  .transform((v) => v.toLowerCase());
 const credentials = z
   .object({ email, password: z.string().min(1).max(128), reauth: z.boolean().optional() })
   .strict();
@@ -126,6 +121,13 @@ export async function passwordRoutes(
         address = row.email;
       } else {
         address = body.email;
+        await lockLoginEmail(client, address);
+        ensure(
+          !(await institutionalEmailExists(client, address)),
+          409,
+          'Já existe uma conta com login institucional para este e-mail. Use o acesso existente.',
+          'INSTITUTIONAL_EMAIL_IN_USE',
+        );
         target = randomUUID();
         if (body.mode === 'new') {
           await client.query('INSERT INTO people(id,full_name) VALUES($1,$2)', [target, body.name]);

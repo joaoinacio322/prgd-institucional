@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { buildApp } from '../apps/api/src/app.ts';
+import { GOOGLE_ISSUER, googleAccount } from '../apps/api/src/auth/google.ts';
 import { readConfig } from '../apps/api/src/config.ts';
 import { migrate } from '../apps/api/src/db/migrate.ts';
 import { seedDevelopment, ids } from '../apps/api/src/db/seed.ts';
@@ -85,7 +87,7 @@ try {
   await staff.getByRole('button', { name: 'Contas de acesso', exact: true }).click();
   await staff.getByRole('button', { name: 'Criar usuário padrão', exact: true }).click();
   const dialog = staff.getByRole('dialog', { name: 'Criar usuário padrão' });
-  const email = 'convite@example.test';
+  const email = 'prgd.convite.ficticio@gmail.com';
   await dialog.getByLabel('Nome completo').fill('Pessoa convidada fictícia');
   await dialog.getByLabel('E-mail').fill(email);
   await dialog.getByRole('button', { name: 'Enviar convite' }).click();
@@ -93,6 +95,19 @@ try {
   await staff.getByLabel('Tipo de login', { exact: true }).selectOption('password');
   const row = staff.getByRole('row').filter({ hasText: 'Pessoa convidada fictícia' });
   await row.getByText('Conta PRGD · ' + email, { exact: true }).waitFor();
+  await googleAccount(pools.runtime, {
+    iss: GOOGLE_ISSUER,
+    sub: 'google-ficticio-teste-de-vinculo',
+    email,
+    email_verified: true,
+  });
+  await row.getByRole('button', { name: 'Detalhes', exact: true }).click();
+  const details = staff.getByRole('dialog', { name: 'Detalhes da conta de acesso' });
+  await details.getByRole('heading', { name: 'Formas de acesso' }).waitFor();
+  await details.getByText('Institucional · Google em homologação', { exact: true }).waitFor();
+  await details.getByText('Padrão · E-mail e senha', { exact: true }).waitFor();
+  assert.equal(await row.count(), 1);
+  await details.getByRole('button', { name: 'Fechar', exact: true }).click();
   await row.getByRole('button', { name: 'Monitorar como stakeholder' }).click();
   const monitor = staff.getByRole('dialog', { name: 'Monitorar como stakeholder' });
   await monitor.getByLabel('Buscar por nome').fill('Aurora');
@@ -121,7 +136,52 @@ try {
   await stakeholder.getByRole('button', { name: 'Conceder Gestor de TIC' }).click();
   await staff.getByRole('button', { name: 'Confirmar concessão', exact: true }).click();
   await stakeholder.getByText('Gestor de TIC', { exact: true }).waitFor();
-  console.log('PASSOU: convite, primeiro acesso e monitoramento de stakeholder no navegador.');
+  const admin = await browser.newPage();
+  await admin.goto(base);
+  await admin.getByLabel('Conta de desenvolvimento').selectOption({ label: 'Administração PRGD' });
+  await admin.getByRole('button', { name: 'Entrar no ambiente de testes' }).click();
+  await admin.getByRole('button', { name: 'Acessos e segurança', exact: true }).click();
+  await admin.getByRole('button', { name: 'Contas de acesso', exact: true }).click();
+  const original = 'duplicata-original@example.test';
+  const sameEmail = 'prgd.duplicata.ficticia@gmail.com';
+  await admin.getByRole('button', { name: 'Criar usuário padrão', exact: true }).click();
+  const createDuplicate = admin.getByRole('dialog', { name: 'Criar usuário padrão' });
+  await createDuplicate.getByLabel('Nome completo').fill('Conta por senha duplicada');
+  await createDuplicate.getByLabel('E-mail').fill(original);
+  await createDuplicate.getByRole('button', { name: 'Enviar convite' }).click();
+  await admin.getByText('Convite enviado por e-mail.', { exact: true }).waitFor();
+  await googleAccount(pools.runtime, {
+    iss: GOOGLE_ISSUER,
+    sub: 'google-ficticio-duplicidade-anterior',
+    email: sameEmail,
+    email_verified: true,
+    name: 'Conta institucional preservada',
+  });
+  await pools.owner.query('UPDATE password_accounts SET email=$1 WHERE email=$2', [
+    sameEmail,
+    original,
+  ]);
+  await pools.owner.query(
+    `INSERT INTO participants(id,person_id,organization_id,sector_id,work_email)
+      SELECT $1,person_id,$2,$3,email FROM password_accounts WHERE email=$4`,
+    [randomUUID(), ids.aurora, ids.sectorA, sameEmail],
+  );
+  await admin.getByLabel('Buscar conta por nome ou e-mail').fill(sameEmail);
+  const kept = admin.getByRole('row').filter({ hasText: 'Conta por senha duplicada' });
+  const duplicate = admin.getByRole('row').filter({ hasText: 'Conta institucional preservada' });
+  await duplicate.getByRole('button', { name: 'Detalhes', exact: true }).click();
+  const review = admin.getByRole('dialog', { name: 'Detalhes da conta de acesso' });
+  await review.getByText('Unificar contas com o mesmo e-mail', { exact: true }).click();
+  await review.getByText('cadastro de participante', { exact: true }).waitFor();
+  await review.getByLabel('Confirmei que as contas são da mesma pessoa').check();
+  await review.getByLabel('Motivo da unificação').fill('Titularidade fictícia conferida');
+  await review.getByRole('button', { name: 'Confirmar unificação' }).click();
+  await admin.getByText('Contas unificadas.', { exact: false }).waitFor();
+  await duplicate.waitFor({ state: 'detached' });
+  await kept
+    .getByText('Institucional (homologação) · Google · ' + sameEmail, { exact: true })
+    .waitFor();
+  console.log('PASSOU: convite, primeiro acesso, stakeholder e unificação de contas no navegador.');
 } finally {
   await browser.close();
   await app.close();

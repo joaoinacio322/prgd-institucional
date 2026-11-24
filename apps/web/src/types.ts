@@ -139,6 +139,7 @@ export type AccessAccount = {
   access_profiles: AccessProfile[];
   google_email: string | null;
   password_email?: string | null;
+  institutional_email?: string | null;
   login_methods?: ('institutional' | 'google' | 'password' | 'development')[];
   invitation_pending?: boolean;
   google_last_login_at: string | null;
@@ -155,7 +156,19 @@ export type AccessAccount = {
   change_reason: string;
 };
 export type AccountDetails = AccessAccount & {
-  identities: { id: string; issuer: string; subject: string; active: boolean }[];
+  duplicate_login_email?: boolean;
+  consolidation?: {
+    sourceId: string;
+    sourceName: string;
+    targetId: string;
+    targetName: string;
+    email: string;
+    keepId: string | null;
+    sourceData: string[];
+    targetData: string[];
+    blocked: string | null;
+  } | null;
+  identities?: { id: string; issuer: string; subject: string; active: boolean }[];
 };
 
 export type AccessProfile = 'common' | 'sector_manager' | 'nsi_manager' | 'grgd' | 'admin';
