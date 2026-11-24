@@ -17,6 +17,7 @@ import { audit } from '../shared/audit.js';
 import { ensure } from '../shared/errors.js';
 import { changeProfileAccess } from './administration.js';
 import { viewerFor } from './access.js';
+import { institutionalEmailExists, lockLoginEmail, loginEmail as email } from './login-email.js';
 import { createSession, SESSION_COOKIE } from './session.js';
 
 const issuer = 'urn:prgd:password';
@@ -25,12 +26,6 @@ async function hash(secret: string, pepper: string, salt = randomBytes(16).toStr
   const input = createHmac('sha256', pepper).update(secret).digest();
   return salt + ':' + ((await derive(input, salt, 64)) as Buffer).toString('hex');
 }
-const email = z
-  .string()
-  .trim()
-  .max(254)
-  .email()
-  .transform((v) => v.toLowerCase());
 const credentials = z
   .object({ email, password: z.string().min(1).max(128), reauth: z.boolean().optional() })
   .strict();
@@ -76,8 +71,21 @@ function smtpSender(config: Config): SendInvitation {
     const result = await smtp.sendMail({
       from: config.SMTP_FROM,
       to,
-      subject: 'Primeiro acesso ao PRGD',
-      text: `Use o código provisório ${code} em Primeiro acesso no PRGD. O código vence em 24 horas.\n\n${config.APP_ORIGIN}`,
+      subject: 'Convite para o primeiro acesso ao PRGD',
+      text: [
+        'Olá!',
+        '',
+        'Sua conta no PRGD foi criada. Para ativá-la, acesse:',
+        config.APP_ORIGIN,
+        '',
+        'Na aba Padrão, escolha Primeiro acesso com código provisório.',
+        `Seu código provisório: ${code}`,
+        '',
+        'O código vale por 24 horas e pode ser usado uma vez. Durante a ativação, você vai definir sua senha.',
+        'Se não esperava este convite, ignore esta mensagem.',
+        '',
+        'GERÊNCIA DE RELACIONAMENTO DO GOVERNO DIGITAL / ATI - PE',
+      ].join('\n'),
     });
     ensure(result.accepted.length === 1, 502, 'O servidor de e-mail não aceitou o envio.');
   };
@@ -113,6 +121,13 @@ export async function passwordRoutes(
         address = row.email;
       } else {
         address = body.email;
+        await lockLoginEmail(client, address);
+        ensure(
+          !(await institutionalEmailExists(client, address)),
+          409,
+          'Já existe uma conta com login institucional para este e-mail. Use o acesso existente.',
+          'INSTITUTIONAL_EMAIL_IN_USE',
+        );
         target = randomUUID();
         if (body.mode === 'new') {
           await client.query('INSERT INTO people(id,full_name) VALUES($1,$2)', [target, body.name]);

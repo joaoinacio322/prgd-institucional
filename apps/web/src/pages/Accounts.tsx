@@ -128,6 +128,28 @@ export default function Accounts({
       setBusy(false);
     }
   }
+  async function unifyAccounts(data: FormData) {
+    const pair = detail?.consolidation;
+    if (!pair?.keepId || busy) return;
+    setBusy(true);
+    clearNotice();
+    try {
+      await api('/api/contas/' + pair.sourceId + '/unificar', {
+        targetId: pair.targetId,
+        keepId: pair.keepId,
+        reason: inputValue(data, 'reason'),
+        confirmed: data.has('confirmed'),
+      });
+      setDetail(null);
+      setSuccess('Contas unificadas. As duas formas de entrada estão na conta preservada.');
+      setRevision((r) => r + 1);
+    } catch (e) {
+      setError((e as Error).message);
+      setReauth(e instanceof ApiError && e.code === 'REAUTHENTICATION_REQUIRED');
+    } finally {
+      setBusy(false);
+    }
+  }
   async function changeStatus(data: FormData) {
     if (!action || busy) return;
     setBusy(true);
@@ -433,15 +455,15 @@ export default function Accounts({
                         {ctx.role === 'admin' ? 'Alterar perfil' : 'Solicitar alteração de perfil'}
                       </button>
                     )}
+                    <button
+                      className="text-button"
+                      disabled={busy}
+                      onClick={() => showDetails(account)}
+                    >
+                      Detalhes
+                    </button>
                     {ctx.role === 'admin' && (
                       <>
-                        <button
-                          className="text-button"
-                          disabled={busy}
-                          onClick={() => showDetails(account)}
-                        >
-                          Detalhes
-                        </button>
                         <button
                           className="text-button"
                           disabled={busy}
@@ -552,37 +574,110 @@ export default function Accounts({
         </Modal>
       )}
       {detail && (
-        <Modal title="Detalhes da conta de acesso" onClose={() => setDetail(null)}>
+        <Modal title="Detalhes da conta de acesso" onClose={() => !busy && setDetail(null)}>
+          {notice}
           <Summary account={detail} />
-          {detail.google_email && (
-            <dl className="permission-summary">
-              <dt>E-mail confirmado pelo Google</dt>
-              <dd>{detail.google_email}</dd>
-              <dt>Última entrada com Google</dt>
-              <dd>
-                {detail.google_last_login_at
-                  ? new Date(detail.google_last_login_at).toLocaleString('pt-BR')
-                  : '—'}
-              </dd>
-            </dl>
-          )}
-          <details className="account-technical">
-            <summary>Identificação técnica do login</summary>
-            <p className="field-help">
-              Esta identificação permite conferir a associação com o serviço de identidade. Não é
-              senha nem código do Authenticator.
+          <h3>Formas de acesso</h3>
+          <dl className="permission-summary">
+            {detail.login_methods?.includes('google') && (
+              <>
+                <dt>Institucional · Google em homologação</dt>
+                <dd>{detail.google_email || 'Identidade ativa'}</dd>
+              </>
+            )}
+            {detail.login_methods?.includes('institutional') && (
+              <>
+                <dt>Institucional · LDAP</dt>
+                <dd>{detail.institutional_email || 'Identidade ativa'}</dd>
+              </>
+            )}
+            {detail.login_methods?.includes('password') && (
+              <>
+                <dt>Padrão · E-mail e senha</dt>
+                <dd>
+                  {detail.password_email}
+                  {detail.invitation_pending && ' · Aguardando primeiro acesso'}
+                </dd>
+              </>
+            )}
+            {detail.login_methods?.includes('development') && (
+              <>
+                <dt>Login de desenvolvimento</dt>
+                <dd>Identidade ativa</dd>
+              </>
+            )}
+            {!detail.login_methods?.length && <dd>Sem forma de acesso ativa.</dd>}
+            {detail.google_last_login_at && (
+              <>
+                <dt>Última entrada com Google</dt>
+                <dd>{formatDate(detail.google_last_login_at)}</dd>
+              </>
+            )}
+          </dl>
+          {detail.duplicate_login_email && (
+            <p className="notice">
+              Este e-mail aparece em duas contas. A GRGD precisa conferir vínculos e histórico antes
+              de regularizar os cadastros.
             </p>
-            {detail.identities.map((identity) => (
-              <dl className="permission-summary" key={identity.id}>
-                <dt>Serviço de identidade</dt>
-                <dd>{identity.issuer}</dd>
-                <dt>Identificador estável</dt>
-                <dd>{identity.subject}</dd>
-                <dt>Identidade</dt>
-                <dd>{identity.active ? 'Ativa' : 'Inativa'}</dd>
+          )}
+          {detail.consolidation && (
+            <details className="account-technical">
+              <summary>Unificar contas com o mesmo e-mail</summary>
+              <p>
+                <strong>{detail.consolidation.email}</strong>
+              </p>
+              <dl className="permission-summary">
+                <dt>{detail.consolidation.sourceName} · e-mail e senha</dt>
+                <dd>{detail.consolidation.sourceData.join(', ') || 'Sem dados adicionais'}</dd>
+                <dt>{detail.consolidation.targetName} · login institucional</dt>
+                <dd>{detail.consolidation.targetData.join(', ') || 'Sem dados adicionais'}</dd>
               </dl>
-            ))}
-          </details>
+              {detail.consolidation.blocked && (
+                <p className="notice">{detail.consolidation.blocked}</p>
+              )}
+              {detail.consolidation.keepId && (
+                <>
+                  <p className="field-help">
+                    As duas formas de entrada ficarão no cadastro{' '}
+                    {detail.consolidation.keepId === detail.consolidation.sourceId
+                      ? 'por senha'
+                      : 'institucional'}
+                    . Confirme com a pessoa que os dois acessos são dela. As sessões serão
+                    encerradas.
+                  </p>
+                  <Form busy={busy} onSubmit={unifyAccounts} submitLabel="Confirmar unificação">
+                    <label>
+                      <input type="checkbox" name="confirmed" required /> Confirmei que as contas
+                      são da mesma pessoa
+                    </label>
+                    <label>
+                      Motivo da unificação
+                      <textarea name="reason" required minLength={5} maxLength={300} rows={2} />
+                    </label>
+                  </Form>
+                </>
+              )}
+            </details>
+          )}
+          {detail.identities && (
+            <details className="account-technical">
+              <summary>Identificação técnica do login</summary>
+              <p className="field-help">
+                Esta identificação permite conferir a associação com o serviço de identidade. Não é
+                senha nem código do Authenticator.
+              </p>
+              {detail.identities.map((identity) => (
+                <dl className="permission-summary" key={identity.id}>
+                  <dt>Serviço de identidade</dt>
+                  <dd>{identity.issuer}</dd>
+                  <dt>Identificador estável</dt>
+                  <dd>{identity.subject}</dd>
+                  <dt>Identidade</dt>
+                  <dd>{identity.active ? 'Ativa' : 'Inativa'}</dd>
+                </dl>
+              ))}
+            </details>
+          )}
         </Modal>
       )}
       {action && (

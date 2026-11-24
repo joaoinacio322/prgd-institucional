@@ -7,6 +7,7 @@ import { adminContext, changeAccess, staffContext } from '../auth/administration
 import { institutionalSubject, lockInstitutionalIdentity } from '../auth/institutional-account.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
+import { accountConsolidation, consolidateAccount } from './account-consolidation.js';
 import { page, pagination } from './catalogs.js';
 import { accessProfiles, personAccessCtes } from './person-access.js';
 
@@ -30,6 +31,8 @@ const accountsQuery = `WITH ${personAccessCtes}, accounts AS (
   SELECT a.*,p.full_name,p.active AS person_active,pa.access_status,pa.access_profiles,
     changer.full_name AS changed_by_name,
     w.email AS password_email, (w.invitation_expires_at IS NOT NULL) AS invitation_pending,
+    (SELECT min(i.institutional_email) FROM identities i
+      WHERE i.person_id=p.id AND i.active) AS institutional_email,
     (SELECT g.verified_email FROM google_profiles g JOIN identities i ON i.id=g.identity_id
       WHERE i.person_id=p.id ORDER BY g.last_login_at DESC LIMIT 1) AS google_email,
     (SELECT max(g.last_login_at) FROM google_profiles g JOIN identities i ON i.id=g.identity_id
@@ -72,7 +75,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       .parse(req.query);
     const rows = (
       await db.query(
-        `${accountsQuery} SELECT * FROM accounts WHERE (full_name ILIKE $1 OR google_email ILIKE $1 OR password_email ILIKE $1)
+        `${accountsQuery} SELECT * FROM accounts WHERE consolidated_into IS NULL AND (full_name ILIKE $1 OR google_email ILIKE $1 OR institutional_email ILIKE $1 OR password_email ILIKE $1)
        AND($2::text IS NULL OR status=$2)
        AND($3::boolean IS NULL OR (valid_memberships>0)=$3)
        AND($6::text IS NULL OR $6=ANY(access_profiles))
@@ -93,7 +96,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
     return page(rows, f.limit, f.offset);
   });
   app.get('/api/contas/:id', async (req) => {
-    await adminContext(db, req);
+    const ctx = await staffContext(db, req);
     const id = z
       .string()
       .uuid()
@@ -102,13 +105,36 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       await db.query(`${accountsQuery} SELECT * FROM accounts WHERE person_id=$1`, [id])
     ).rows[0];
     ensure(account, 404, 'Conta não encontrada.');
-    const identities = (
-      await db.query(
-        'SELECT id,issuer,subject,active FROM identities WHERE person_id=$1 ORDER BY issuer,subject',
-        [id],
-      )
-    ).rows;
-    return { ...account, identities };
+    const [duplicate, identities] = await Promise.all([
+      accountConsolidation(db, id, ctx.role === 'admin'),
+      ctx.role === 'admin'
+        ? db.query(
+            'SELECT id,issuer,subject,active FROM identities WHERE person_id=$1 ORDER BY issuer,subject',
+            [id],
+          )
+        : undefined,
+    ]);
+    return {
+      ...account,
+      duplicate_login_email: duplicate.duplicate,
+      consolidation: ctx.role === 'admin' ? duplicate.pair : undefined,
+      identities: identities?.rows,
+    };
+  });
+  app.post('/api/contas/:id/unificar', async (req) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const body = z
+      .object({
+        targetId: z.uuid(),
+        keepId: z.uuid(),
+        reason: z.string().trim().min(5).max(300),
+        confirmed: z.literal(true),
+      })
+      .strict()
+      .parse(req.body);
+    return changeAccess(db, req, (client, ctx) =>
+      consolidateAccount(client, ctx, id, body.targetId, body.keepId, body.reason),
+    );
   });
   app.get('/api/pessoas-sem-conta', async (req) => {
     await adminContext(db, req);
