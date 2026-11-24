@@ -3,7 +3,7 @@ import { X, AlertCircle, CheckCircle2, Sun, Moon, Plus, Minus } from 'lucide-rea
 export const roleLabel = {
   admin: 'Administrador PRGD',
   grgd: 'Equipe GRGD',
-  manager: 'Gestor do órgão',
+  manager: 'Gestor de TIC',
 };
 export function GovernmentBar() {
   const [dark, setDark] = useState(() => localStorage.getItem('prgd-theme') === 'dark');

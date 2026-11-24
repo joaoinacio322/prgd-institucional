@@ -4,40 +4,46 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { adminContext, changeAccess, staffContext } from '../auth/administration.js';
+import { institutionalSubject, lockInstitutionalIdentity } from '../auth/institutional-account.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
+import { accountConsolidation, consolidateAccount } from './account-consolidation.js';
 import { page, pagination } from './catalogs.js';
 import { accessProfiles, personAccessCtes } from './person-access.js';
 
-const subject = z
-  .string()
-  .min(1)
-  .max(255)
-  .regex(/^[\x21-\x7e]+$/, 'Informe o identificador estável fornecido pelo provedor.');
 const newAccount = z.discriminatedUnion('personMode', [
   z
     .object({
       personMode: z.literal('new'),
       name: z.string().trim().min(3).max(150),
-      subject: subject.optional(),
+      subject: institutionalSubject.optional(),
     })
     .strict(),
   z
     .object({
       personMode: z.literal('existing'),
       personId: z.string().uuid(),
-      subject: subject.optional(),
+      subject: institutionalSubject.optional(),
     })
     .strict(),
 ]);
 const accountsQuery = `WITH ${personAccessCtes}, accounts AS (
   SELECT a.*,p.full_name,p.active AS person_active,pa.access_status,pa.access_profiles,
     changer.full_name AS changed_by_name,
+    w.email AS password_email, (w.invitation_expires_at IS NOT NULL) AS invitation_pending,
+    (SELECT min(i.institutional_email) FROM identities i
+      WHERE i.person_id=p.id AND i.active) AS institutional_email,
     (SELECT g.verified_email FROM google_profiles g JOIN identities i ON i.id=g.identity_id
       WHERE i.person_id=p.id ORDER BY g.last_login_at DESC LIMIT 1) AS google_email,
     (SELECT max(g.last_login_at) FROM google_profiles g JOIN identities i ON i.id=g.identity_id
       WHERE i.person_id=p.id) AS google_last_login_at,
     EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active) AS identity_active,
+    ARRAY(SELECT DISTINCT CASE
+        WHEN i.issuer='https://accounts.google.com' THEN 'google'
+        WHEN i.issuer='urn:prgd:password' THEN 'password'
+        WHEN i.issuer='urn:prgd:development' THEN 'development'
+        ELSE 'institutional' END
+      FROM identities i WHERE i.person_id=p.id AND i.active ORDER BY 1) AS login_methods,
     (SELECT count(*)::integer FROM memberships m JOIN organizations o ON o.id=m.organization_id
       LEFT JOIN sectors s ON s.id=m.sector_id
       WHERE m.person_id=p.id AND m.status='active' AND m.approved_by IS NOT NULL
@@ -45,6 +51,7 @@ const accountsQuery = `WITH ${personAccessCtes}, accounts AS (
       AND o.active AND(s.id IS NULL OR s.active)) AS valid_memberships,
     (SELECT count(*)::integer FROM sessions se WHERE se.person_id=p.id AND se.expires_at>now()) AS active_sessions
   FROM access_accounts a JOIN people p ON p.id=a.person_id JOIN person_access pa ON pa.person_id=p.id
+  LEFT JOIN password_accounts w ON w.person_id=p.id
   LEFT JOIN people changer ON changer.id=a.status_changed_by
 )`;
 
@@ -63,14 +70,17 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
         status: z.enum(['active', 'blocked']).optional(),
         hasMembership: z.enum(['true', 'false']).optional(),
         accessProfile: z.enum(accessProfiles).optional(),
+        loginMethod: z.enum(['institutional', 'password']).optional(),
       })
       .parse(req.query);
     const rows = (
       await db.query(
-        `${accountsQuery} SELECT * FROM accounts WHERE (full_name ILIKE $1 OR google_email ILIKE $1)
+        `${accountsQuery} SELECT * FROM accounts WHERE consolidated_into IS NULL AND (full_name ILIKE $1 OR google_email ILIKE $1 OR institutional_email ILIKE $1 OR password_email ILIKE $1)
        AND($2::text IS NULL OR status=$2)
        AND($3::boolean IS NULL OR (valid_memberships>0)=$3)
        AND($6::text IS NULL OR $6=ANY(access_profiles))
+       AND($7::text IS NULL OR $7=ANY(login_methods)
+          OR ($7='institutional' AND 'google'=ANY(login_methods)))
        ORDER BY created_at DESC,person_id DESC LIMIT $4 OFFSET $5`,
         [
           '%' + f.q.trim() + '%',
@@ -79,13 +89,14 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
           f.limit + 1,
           f.offset,
           f.accessProfile ?? null,
+          f.loginMethod ?? null,
         ],
       )
     ).rows;
     return page(rows, f.limit, f.offset);
   });
   app.get('/api/contas/:id', async (req) => {
-    await adminContext(db, req);
+    const ctx = await staffContext(db, req);
     const id = z
       .string()
       .uuid()
@@ -94,13 +105,36 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       await db.query(`${accountsQuery} SELECT * FROM accounts WHERE person_id=$1`, [id])
     ).rows[0];
     ensure(account, 404, 'Conta não encontrada.');
-    const identities = (
-      await db.query(
-        'SELECT id,issuer,subject,active FROM identities WHERE person_id=$1 ORDER BY issuer,subject',
-        [id],
-      )
-    ).rows;
-    return { ...account, identities };
+    const [duplicate, identities] = await Promise.all([
+      accountConsolidation(db, id, ctx.role === 'admin'),
+      ctx.role === 'admin'
+        ? db.query(
+            'SELECT id,issuer,subject,active FROM identities WHERE person_id=$1 ORDER BY issuer,subject',
+            [id],
+          )
+        : undefined,
+    ]);
+    return {
+      ...account,
+      duplicate_login_email: duplicate.duplicate,
+      consolidation: ctx.role === 'admin' ? duplicate.pair : undefined,
+      identities: identities?.rows,
+    };
+  });
+  app.post('/api/contas/:id/unificar', async (req) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const body = z
+      .object({
+        targetId: z.uuid(),
+        keepId: z.uuid(),
+        reason: z.string().trim().min(5).max(300),
+        confirmed: z.literal(true),
+      })
+      .strict()
+      .parse(req.body);
+    return changeAccess(db, req, (client, ctx) =>
+      consolidateAccount(client, ctx, id, body.targetId, body.keepId, body.reason),
+    );
   });
   app.get('/api/pessoas-sem-conta', async (req) => {
     await adminContext(db, req);
@@ -144,6 +178,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       );
       const issuer = development ? 'urn:prgd:development' : config.OIDC_ISSUER!;
       const loginSubject = development ? 'local-' + randomUUID() : body.subject!;
+      await lockInstitutionalIdentity(client, issuer, loginSubject);
       ensure(
         !(
           await client.query('SELECT id FROM identities WHERE issuer=$1 AND subject=$2', [

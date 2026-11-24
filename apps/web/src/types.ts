@@ -13,6 +13,7 @@ export type Session = {
   expiresInSeconds: number | null;
   mfaVerified: boolean;
   identityPilot: boolean;
+  passwordLogin?: boolean;
   authMode: 'disabled' | 'development' | 'oidc' | 'google';
   person: { id: string; name: string } | null;
   csrfToken?: string;
@@ -51,6 +52,10 @@ export type Participant = {
   sector_name: string;
 };
 export type Event = {
+  additional_days?: string[];
+  venue_id?: string | null;
+  venue_address?: string | null;
+  cover_image?: string | null;
   effective_ends_at?: string;
   registration_id?: string | null;
   registration_status?: string | null;
@@ -133,6 +138,10 @@ export type AccessAccount = {
   access_status: AccessStatus;
   access_profiles: AccessProfile[];
   google_email: string | null;
+  password_email?: string | null;
+  institutional_email?: string | null;
+  login_methods?: ('institutional' | 'google' | 'password' | 'development')[];
+  invitation_pending?: boolean;
   google_last_login_at: string | null;
   person_id: string;
   full_name: string;
@@ -147,7 +156,19 @@ export type AccessAccount = {
   change_reason: string;
 };
 export type AccountDetails = AccessAccount & {
-  identities: { id: string; issuer: string; subject: string; active: boolean }[];
+  duplicate_login_email?: boolean;
+  consolidation?: {
+    sourceId: string;
+    sourceName: string;
+    targetId: string;
+    targetName: string;
+    email: string;
+    keepId: string | null;
+    sourceData: string[];
+    targetData: string[];
+    blocked: string | null;
+  } | null;
+  identities?: { id: string; issuer: string; subject: string; active: boolean }[];
 };
 
 export type AccessProfile = 'common' | 'sector_manager' | 'nsi_manager' | 'grgd' | 'admin';

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { catalogItems } from '../api';
-import type { AccessProfile, Organization, ProfileProposal, Sector } from '../types';
+import type { AccessProfile, Organization, ProfileProposal } from '../types';
 import { ErrorNotice } from './Interface';
-import { commonProfile, profileLabels } from './AccessProfiles';
+import { activeProfileLabels, commonProfile, profileLabels } from './AccessProfiles';
 function localDate(value: string | null) {
   if (!value) return '';
   const date = new Date(value);
@@ -18,7 +18,6 @@ export default function AccessProfileEditor({
   label?: string;
 }) {
   const [orgs, setOrgs] = useState<Organization[]>([]),
-    [sectors, setSectors] = useState<Sector[]>([]),
     [error, setError] = useState('');
   useEffect(() => {
     let active = true;
@@ -29,18 +28,6 @@ export default function AccessProfileEditor({
       active = false;
     };
   }, []);
-  useEffect(() => {
-    let active = true;
-    setSectors([]);
-    if (value.profile === 'sector_manager' && value.organizationId) {
-      catalogItems<Sector>('/api/setores?organizationId=' + value.organizationId)
-        .then((rows) => active && setSectors(rows))
-        .catch((e) => active && setError(e.message));
-    }
-    return () => {
-      active = false;
-    };
-  }, [value.profile, value.organizationId]);
   return (
     <>
       <ErrorNotice message={error} />
@@ -64,7 +51,12 @@ export default function AccessProfileEditor({
             );
           }}
         >
-          {Object.entries(profileLabels).map(([id, name]) => (
+          {value.profile === 'sector_manager' && (
+            <option value="sector_manager" disabled>
+              {profileLabels.sector_manager}
+            </option>
+          )}
+          {Object.entries(activeProfileLabels).map(([id, name]) => (
             <option key={id} value={id}>
               {name}
             </option>
@@ -96,24 +88,6 @@ export default function AccessProfileEditor({
               ))}
             </select>
           </label>
-          {value.profile === 'sector_manager' && (
-            <label>
-              Setor autorizado
-              <select
-                aria-label="Setor autorizado"
-                required
-                value={value.sectorId || ''}
-                onChange={(e) => onChange({ ...value, sectorId: e.target.value || null })}
-              >
-                <option value="">Selecione o setor</option>
-                {sectors.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           {value.profile === 'nsi_manager' && (
             <label>
               Indicação

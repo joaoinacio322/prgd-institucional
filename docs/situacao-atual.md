@@ -1,10 +1,14 @@
 # Situação atual do PRGD
 
-Referência da revisão: 19/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
+Referência da revisão: 23/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
 
-## Entrega ativa — E-LOC para Web e API
+## Lote ativo — Stakeholders e perfis de acesso
 
-João autorizou o envio em 20/11/2026. PR #57 aceito e integrado à main d1fa2f0, código e4b801d com CI 44801599492 aprovado. Web 6819365 e API a084bff reconferidos no Windows, limpos e iguais a origin/main após fetch. Preparação na branch entrega/locais-web-api-20261120, com manifesto próprio e dependências de documentos da API. [Roteiro da entrega](entregas/locais-web-api.md). Estado Em revisão, com aplicação e pipelines institucionais pendentes.
+Autorizado em 21/11/2026, a partir da main `ff35e15` após o PR #59. [PR #60 em revisão](https://github.com/joaoinacio322/prgd-institucional/pull/60). Cadastro de stakeholders, concessão de Gestor de TIC por órgão, retirada do perfil setorial e simplificação da administração de contas. O cadastro será a fonte do monitor DOE e a consulta automática segue como etapa da integração. O primeiro acesso institucional depende de homologação do provedor OIDC ligado ao LDAP. [Roteiro e dependências](stakeholders-acessos.md). Aceite funcional pendente.
+
+## Entrega de Locais para Web e API
+
+Em 20/11/2026, João confirmou os envios ao GitLab e a aprovação das pipelines da API (`241bdc3`) e da Web (`fc4030d`). O aplicador e o roteiro históricos estão no [PR #58](https://github.com/joaoinacio322/prgd-institucional/pull/58). A implantação e as migrações no banco institucional permanecem etapas próprias. [Roteiro da entrega](entregas/locais-web-api.md)
 
 ## LOC-1: locais para eventos
 

@@ -3,6 +3,7 @@ import { api, catalogItems } from '../api';
 import type { Context, Organization, Sector, Event, AccessProfile } from '../types';
 import { ProtectedModal, Form, inputValue, ErrorNotice } from './Interface';
 import { profileLabels } from './AccessProfiles';
+import { prepareEventCover } from './event-cover';
 import { sectorOptions } from './event-sector-options';
 type Record = Event & {
   version: number;
@@ -13,10 +14,23 @@ type Record = Event & {
   job_titles: string[];
   eligible_profiles: AccessProfile[];
 };
-function dateInput(s?: string) {
-  if (!s) return '';
-  const d = new Date(s);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+type VenueOption = {
+  id: string;
+  name: string;
+  space: string;
+  address: string | null;
+  address_number: string | null;
+  address_reference: string | null;
+  postal_code: string | null;
+  neighborhood: string | null;
+  municipality: string | null;
+  state: string | null;
+  capacity: number | null;
+};
+function eventDateTime(value?: string) {
+  return value
+    ? new Date(value).toLocaleString('sv-SE', { timeZone: 'America/Recife' }).replace(' ', 'T')
+    : '';
 }
 function SectorCheckbox({
   name,
@@ -82,6 +96,28 @@ export default function EventEditor({
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
+  const [venues, setVenues] = useState<VenueOption[]>([]);
+  const [venueId, setVenueId] = useState('');
+  const [additionalDays, setAdditionalDays] = useState<string[]>([]);
+  const [cover, setCover] = useState<string | null>(null);
+  const [preparingCover, setPreparingCover] = useState(false);
+  const audienceProfiles: AccessProfile[] = ['nsi_manager', 'grgd', 'admin'];
+  if (record?.eligible_profiles?.includes('sector_manager')) audienceProfiles.push('sector_manager');
+  const chosenVenue = venues.find((venue) => venue.id === venueId);
+  const displayedAddress =
+    chosenVenue && venueId !== record?.venue_id
+      ? [
+          [chosenVenue.address, chosenVenue.address_number].filter(Boolean).join(', '),
+          chosenVenue.neighborhood,
+          [chosenVenue.municipality, chosenVenue.state].filter(Boolean).join(' - '),
+          chosenVenue.postal_code?.replace(/^(\d{5})(\d{3})$/, '$1-$2'),
+          chosenVenue.address_reference,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : venueId
+        ? record?.venue_address
+        : null;
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -89,16 +125,21 @@ export default function EventEditor({
     Promise.all([
       catalogItems<Organization>('/api/orgaos'),
       catalogItems<Sector>('/api/setores'),
+      catalogItems<VenueOption>('/api/locais'),
       api<{ items: { id: string; full_name: string }[] }>('/api/responsaveis'),
       id ? api<Record>('/api/eventos/' + id + '/edicao') : Promise.resolve(null),
     ])
-      .then(([o, s, r, e]) => {
+      .then(([o, s, v, r, e]) => {
         if (!active) return;
         setOrganizations(o);
         setSectors(s);
         setResponsibles(r.items);
         const savedEvent = id ? (e as Record | null) : null;
         setRecord(savedEvent);
+        setVenues(v);
+        setVenueId(savedEvent?.venue_id ?? '');
+        setAdditionalDays(savedEvent?.additional_days ?? []);
+        setCover(savedEvent?.cover_image ?? null);
         setAudience(savedEvent?.audience || 'all');
         setOrgIds(savedEvent?.organization_ids || []);
         setQuotaEnabled(savedEvent?.organization_quota_enabled ?? false);
@@ -130,7 +171,7 @@ export default function EventEditor({
     );
   }
   async function save(form: FormData, publish = false) {
-    if (busy || loading) return;
+    if (busy || loading || preparingCover) return;
     if (!inputValue(form, 'title') || !inputValue(form, 'description')) {
       setError('Informe título e descrição para criar ou publicar o evento.');
       return;
@@ -152,15 +193,37 @@ export default function EventEditor({
     setBusy(true);
     setError('');
     try {
+      const eventStart = inputValue(form, 'eventDate') + 'T' + inputValue(form, 'eventTime');
+      const startsAt =
+        eventDateTime(record?.starts_at).slice(0, 16) === eventStart && record
+          ? record.starts_at
+          : new Date(eventStart + ':00-03:00').toISOString();
+      if (
+        additionalDays.some((day) => !day || day <= inputValue(form, 'eventDate')) ||
+        new Set(additionalDays).size !== additionalDays.length
+      ) {
+        setError('Escolha dias adicionais diferentes e posteriores à primeira data.');
+        return;
+      }
+      const dateSetting = (name: string, fallback: string, previous?: string) => {
+        const input = inputValue(form, name);
+        if (!input) return fallback;
+        if (previous && input === eventDateTime(previous).slice(0, 16)) return previous;
+        return new Date(input + ':00-03:00').toISOString();
+      };
       const data = {
         title: inputValue(form, 'title'),
         description: inputValue(form, 'description'),
-        startsAt: new Date(inputValue(form, 'startsAt')).toISOString(),
-        endsAt: inputValue(form, 'endsAt')
-          ? new Date(inputValue(form, 'endsAt')).toISOString()
-          : null,
-        registrationOpensAt: new Date(inputValue(form, 'opensAt')).toISOString(),
-        registrationClosesAt: new Date(inputValue(form, 'closesAt')).toISOString(),
+        startsAt,
+        additionalDays,
+        coverImage: cover,
+        venueId: venueId || null,
+        registrationOpensAt: dateSetting(
+          'opensAt',
+          new Date().toISOString(),
+          record?.registration_opens_at,
+        ),
+        registrationClosesAt: dateSetting('closesAt', startsAt, record?.registration_closes_at),
         location: inputValue(form, 'location'),
         capacity: inputValue(form, 'capacity') === '' ? null : Number(inputValue(form, 'capacity')),
         organizationQuotaEnabled: quotaEnabled,
@@ -235,7 +298,7 @@ export default function EventEditor({
         (!id || record) && (
           <Form
             key={record?.version || 'new'}
-            busy={busy}
+            busy={busy || preparingCover}
             onSubmit={save}
             submitLabel={id ? 'Salvar alterações' : 'Criar evento'}
             hideSubmit={!id || record?.status === 'draft'}
@@ -247,95 +310,186 @@ export default function EventEditor({
             <label>
               Descrição
               <textarea
+                rows={2}
                 name="description"
                 maxLength={3000}
                 required
                 defaultValue={record?.description || ''}
               />
             </label>
-            <label>
-              Início do evento
-              <input
-                type="datetime-local"
-                name="startsAt"
-                required
-                defaultValue={dateInput(record?.starts_at)}
-              />
-            </label>
-            <label>
-              Término do evento
-              <input
-                type="datetime-local"
-                name="endsAt"
-                aria-label="Término do evento"
-                required={!id}
-                defaultValue={dateInput(record?.ends_at ?? undefined)}
-              />
-              <small>
-                Após o término, o evento sai da agenda dos participantes e fica no histórico dos
-                inscritos. Sem horário informado, será considerado o fim do dia em Pernambuco.
-              </small>
-            </label>
             <div className="two-columns">
               <label>
-                Abertura das inscrições
+                Data do evento
                 <input
-                  type="datetime-local"
-                  name="opensAt"
+                  name="eventDate"
+                  type="date"
                   required
-                  defaultValue={dateInput(record?.registration_opens_at)}
+                  defaultValue={eventDateTime(record?.starts_at).slice(0, 10)}
                 />
               </label>
               <label>
-                Encerramento das inscrições
+                Hora do evento
                 <input
-                  type="datetime-local"
-                  name="closesAt"
+                  name="eventTime"
+                  type="time"
                   required
-                  defaultValue={dateInput(record?.registration_closes_at)}
+                  defaultValue={eventDateTime(record?.starts_at).slice(11, 16)}
                 />
               </label>
             </div>
-            <p className="field-help">Os horários seguem o fuso do seu dispositivo.</p>
-            <label>
-              Local ou modalidade
-              <input
-                name="location"
-                minLength={3}
-                maxLength={200}
-                required
-                defaultValue={record?.location || ''}
-              />
-            </label>
-            <div className="two-columns">
-              <label>
-                Capacidade
-                <input
-                  type="number"
-                  name="capacity"
-                  min={Math.max(1, record?.occupied || 0)}
-                  max={10000}
-                  value={capacity}
-                  onChange={(e) => setCapacity(e.target.value)}
-                />
-                <small>Deixe em branco para permitir inscrições sem limite global.</small>
-              </label>
-              <label>
-                Responsável GRGD
-                <select
-                  aria-label="Responsável GRGD"
-                  name="responsibleId"
-                  required
-                  defaultValue={record?.responsible_id || ctx.personId}
+            <p className="field-help">Horário de Recife, também usado nos dias adicionais.</p>
+            {additionalDays.map((day, index) => (
+              <div className="event-extra-day" key={index}>
+                <label>
+                  Dia adicional {index + 1}
+                  <input
+                    type="date"
+                    required
+                    value={day}
+                    onChange={(e) => {
+                      const date = e.target.value;
+                      setAdditionalDays((old) =>
+                        old.map((value, i) => (i === index ? date : value)),
+                      );
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="text-button"
+                  aria-label={`Remover dia adicional ${index + 1}`}
+                  onClick={() => setAdditionalDays((old) => old.filter((_, i) => i !== index))}
                 >
-                  {responsibles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.full_name}
-                    </option>
-                  ))}
-                </select>
+                  Remover
+                </button>
+              </div>
+            ))}
+            {additionalDays.length < 30 && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => setAdditionalDays((old) => [...old, ''])}
+              >
+                Adicionar dia
+              </button>
+            )}
+            <label>
+              Local cadastrado
+              <select aria-label="Local cadastrado" value={venueId} onChange={(e) => setVenueId(e.target.value)}>
+                <option value="">Outro local ou evento online</option>
+                {record?.venue_id && !venues.some((v) => v.id === record.venue_id) && (
+                  <option value={record.venue_id}>{record.location} (local do evento)</option>
+                )}
+                {venues.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name === v.space ? v.name : `${v.name} — ${v.space}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {venueId ? (
+              <p className="field-help">
+                {displayedAddress || 'Endereço não informado.'}
+                {chosenVenue?.capacity != null && ` · Capacidade do local: ${chosenVenue.capacity}`}
+              </p>
+            ) : (
+              <label>
+                Local ou modalidade
+                <input
+                  name="location"
+                  minLength={3}
+                  maxLength={200}
+                  required
+                  defaultValue={record?.venue_id ? '' : record?.location || ''}
+                />
               </label>
-            </div>
+            )}
+            <details className="event-editor-options">
+              <summary>Imagem do cartão (opcional)</summary>
+              {cover && <img className="event-cover-preview" src={cover} alt="Prévia do cartão" />}
+              <label>
+                Arquivo de imagem
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={preparingCover}
+                  onChange={async (e) => {
+                    const file = e.currentTarget.files?.[0];
+                    e.currentTarget.value = '';
+                    if (!file) return;
+                    setPreparingCover(true);
+                    setError('');
+                    try {
+                      setCover(await prepareEventCover(file));
+                    } catch (error) {
+                      setError((error as Error).message || 'Não foi possível abrir a imagem.');
+                    } finally {
+                      setPreparingCover(false);
+                    }
+                  }}
+                />
+              </label>
+              {cover && (
+                <button type="button" className="text-button" onClick={() => setCover(null)}>
+                  Remover imagem
+                </button>
+              )}
+            </details>
+            <details className="event-editor-options">
+              <summary>Inscrições e responsável</summary>
+              <p className="field-help">
+                Por padrão, abre agora e encerra no início do evento. Ao editar, as datas já
+                definidas são mantidas.
+              </p>
+              <div className="two-columns">
+                <label>
+                  Abertura das inscrições
+                  <input
+                    type="datetime-local"
+                    name="opensAt"
+                    defaultValue={eventDateTime(record?.registration_opens_at).slice(0, 16)}
+                  />
+                </label>
+                <label>
+                  Encerramento das inscrições
+                  <input
+                    type="datetime-local"
+                    name="closesAt"
+                    defaultValue={eventDateTime(record?.registration_closes_at).slice(0, 16)}
+                  />
+                </label>
+              </div>
+              <p className="field-help">Horário de Recife.</p>
+              <div className="two-columns">
+                <label>
+                  Capacidade
+                  <input
+                    type="number"
+                    name="capacity"
+                    min={Math.max(1, record?.occupied || 0)}
+                    max={10000}
+                    value={capacity}
+                    onChange={(e) => setCapacity(e.target.value)}
+                  />
+                  <small>Deixe em branco para permitir inscrições sem limite global.</small>
+                </label>
+                <label>
+                  Responsável GRGD
+                  <select
+                    aria-label="Responsável GRGD"
+                    name="responsibleId"
+                    required
+                    defaultValue={record?.responsible_id || ctx.personId}
+                  >
+                    {responsibles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </details>
             {id && record?.status !== 'draft' && (
               <label>
                 Situação do evento
@@ -441,7 +595,7 @@ export default function EventEditor({
                     <legend>Vagas destinadas aos órgãos</legend>
                     <p className="field-help">
                       Informe uma cota para cada órgão selecionado. A soma não pode exceder a
-                      capacidade total quando ela estiver preenchida. O gestor de NSI decide como
+                      capacidade total quando ela estiver preenchida. O gestor de TIC decide como
                       liberar a cota do órgão aos setores e conclui a distribuição antes de o evento
                       aparecer para eles.
                     </p>
@@ -528,7 +682,7 @@ export default function EventEditor({
                     poderão participar. Usuários comuns continuam na área de eventos públicos.
                   </p>
                   <div className="audience-options">
-                    {(['nsi_manager', 'sector_manager', 'grgd', 'admin'] as AccessProfile[]).map(
+                    {audienceProfiles.map(
                       (p) => (
                         <label key={p}>
                           <input
@@ -564,10 +718,6 @@ export default function EventEditor({
             )}
             {id && record?.status !== 'draft' && (
               <>
-                <p className="notice">
-                  A edição altera as próximas inscrições. Não cancela inscrições existentes. A
-                  capacidade deve comportar as confirmações já registradas.
-                </p>
                 <label>
                   Motivo da edição
                   <textarea name="reason" required minLength={3} maxLength={300} rows={3} />
@@ -576,13 +726,13 @@ export default function EventEditor({
             )}
             {(!id || record?.status === 'draft') && (
               <div className="form-actions">
-                <button className="secondary" type="submit" disabled={busy}>
+                <button className="secondary" type="submit" disabled={busy || preparingCover}>
                   {id ? 'Salvar alterações' : 'Criar evento'}
                 </button>
                 <button
                   className="primary"
                   type="button"
-                  disabled={busy}
+                  disabled={busy || preparingCover}
                   onClick={(e) => {
                     const form = e.currentTarget.form;
                     if (!form) return;

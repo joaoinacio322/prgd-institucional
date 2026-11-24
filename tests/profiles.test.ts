@@ -24,7 +24,7 @@ void test('Filtros de colaboradores e troca de perfil com revisão administrativ
     embedded?.owner ??
     new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL });
   await migrate(owner);
-  await seedDevelopment(owner);
+  await seedDevelopment(owner, { legacySectorFixture: true });
   await owner.query(
     "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prgd_app')THEN CREATE ROLE prgd_app NOLOGIN; END IF; END $$;",
   );
@@ -171,7 +171,10 @@ void test('Filtros de colaboradores e troca de perfil com revisão administrativ
       await owner.query('UPDATE identities SET active=false WHERE person_id=$1', [unavailable]);
       const sector = await account('Gestor de setor');
       await participant(sector);
-      await grant(sector, ids.aurora, ids.sectorA);
+      await owner.query(
+        "INSERT INTO memberships(id,person_id,organization_id,sector_id,role,status,approved_by) VALUES($1,$2,$3,$4,'manager','active',$5)",
+        [randomUUID(), sector, ids.aurora, ids.sectorA, ids.admin],
+      );
       const params = new URLSearchParams({
         q: 'Acesso-' + nonce,
         organizationId: ids.aurora,
@@ -315,7 +318,7 @@ void test('Filtros de colaboradores e troca de perfil com revisão administrativ
           p = await participant(u),
           session = await login(u),
           registration = randomUUID();
-        await grant(u, ids.aurora, ids.sectorA2);
+        await grant(u, ids.horizonte);
         await owner.query(
           "INSERT INTO memberships(id,person_id,organization_id,role,status)VALUES($1,$2,$3,'grgd','pending')",
           [randomUUID(), u, ids.ati],
@@ -362,22 +365,25 @@ void test('Filtros de colaboradores e troca de perfil com revisão administrativ
       },
     );
     await t.test(
-      'troca NSI para gestor de setor remove escopo amplo e exige seleção do novo vínculo',
+      'troca de órgão retira o escopo anterior e exige selecionar o novo vínculo',
       async () => {
-        const u = await account('Escopo reduzido');
+        const u = await account('Troca de órgão');
         await grant(u);
         const session = await login(u);
-        const r = await change(u, proposal('sector_manager'));
+        const invalid = await change(u, proposal('sector_manager'));
+        assert.equal(invalid.statusCode, 400, invalid.body);
+        const r = await change(u, proposal('nsi_manager', { organizationId: ids.horizonte }));
         assert.equal(r.statusCode, 200, r.body);
         const s = (await call(session, '/api/session')).json();
         assert.equal(s.memberships.length, 1);
-        assert.equal(s.memberships[0].sector_id, ids.sectorA);
+        assert.equal(s.memberships[0].organization_id, ids.horizonte);
+        assert.equal(s.memberships[0].sector_id, null);
         assert.equal(s.activeMembershipId, null);
         assert.equal(
           (await call(session, '/api/context', { membershipId: s.memberships[0].id })).statusCode,
           200,
         );
-        const rows = (await call(session, '/api/colaboradores?sectorId=' + ids.sectorA2)).json()
+        const rows = (await call(session, '/api/colaboradores?organizationId=' + ids.aurora)).json()
           .items;
         assert.deepEqual(rows, []);
       },
@@ -389,13 +395,13 @@ void test('Filtros de colaboradores e troca de perfil com revisão administrativ
           id = await submitted(u, proposal('admin', { organizationId: ids.ati }));
         assert.deepEqual((await state(u)).account.access_profiles, ['common']);
         assert.equal((await decide(id, 'approve', {}, staff)).statusCode, 403);
-        const r = await decide(id, 'approve', { proposal: proposal('sector_manager') });
+        const r = await decide(id, 'approve', { proposal: proposal() });
         assert.equal(r.statusCode, 200, r.body);
-        assert.deepEqual((await state(u)).account.access_profiles, ['sector_manager']);
+        assert.deepEqual((await state(u)).account.access_profiles, ['nsi_manager']);
         const saved = (await owner.query('SELECT * FROM access_change_requests WHERE id=$1', [id]))
           .rows[0];
         assert.equal(saved.proposed_data.profile, 'admin');
-        assert.equal(saved.applied_data.profile, 'sector_manager');
+        assert.equal(saved.applied_data.profile, 'nsi_manager');
         assert.equal(saved.reviewed_by, ids.admin);
         const audit = (
           await owner.query(
@@ -480,7 +486,7 @@ void test('Filtros de colaboradores e troca de perfil com revisão administrativ
       await grant(u);
       const before = await state(u);
       const results = await Promise.all(
-        [commonProposal, proposal('sector_manager')].map((p) =>
+        [commonProposal, proposal('grgd', { organizationId: ids.ati })].map((p) =>
           call(admin, '/api/contas/' + u + '/perfil', {
             expectedVersion: before.version,
             proposal: p,
@@ -530,7 +536,10 @@ void test('Filtros de colaboradores e troca de perfil com revisão administrativ
     await t.test('uma pendência por pessoa; GRGD cancela somente a própria proposta', async () => {
       const u = await account('Cancelamento'),
         id = await submitted(u);
-      assert.equal((await change(u, proposal('sector_manager'), staff)).statusCode, 409);
+      assert.equal(
+        (await change(u, proposal('grgd', { organizationId: ids.ati }), staff)).statusCode,
+        409,
+      );
       assert.equal(
         (await call(admin, '/api/revisoes-acesso/' + id + '/cancelar', {})).statusCode,
         403,
@@ -567,13 +576,16 @@ void test('Filtros de colaboradores e troca de perfil com revisão administrativ
         for (const unauthorized of [manager, common]) {
           for (const path of [
             '/api/contas',
+            '/api/contas/' + u,
             '/api/contas/' + u + '/permissoes',
             '/api/revisoes-acesso',
           ])
             assert.equal((await call(unauthorized, path)).statusCode, 403);
           assert.equal((await change(u, proposal(), unauthorized)).statusCode, 403);
         }
-        assert.equal((await call(staff, '/api/contas/' + u)).statusCode, 403);
+        const details = await call(staff, '/api/contas/' + u);
+        assert.equal(details.statusCode, 200);
+        assert.equal(details.json().identities, undefined);
       },
     );
     await t.test(
@@ -652,7 +664,7 @@ void test('Filtros de colaboradores e troca de perfil com revisão administrativ
         const u = await account('Rollback'),
           m = await grant(u),
           session = await login(u),
-          id = await submitted(u, proposal('sector_manager'));
+          id = await submitted(u, proposal('nsi_manager', { organizationId: ids.horizonte }));
         await owner.query(
           "CREATE FUNCTION fail_profile_audit_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='access_change.approved' THEN RAISE EXCEPTION 'test rollback'; END IF; RETURN NEW; END $$; CREATE TRIGGER fail_profile_audit_test BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION fail_profile_audit_test();",
         );

@@ -195,7 +195,7 @@ export default function Events({ ctx }: { ctx: Context }) {
     <>
       <div className="section-heading">
         <div>
-          <span className="eyebrow">ENCONTROS E CAPACITAÇÕES</span>
+
           <h1>Eventos</h1>
         </div>
         {staff && (
@@ -248,14 +248,7 @@ export default function Events({ ctx }: { ctx: Context }) {
         {events.map((e, index) => (
           <article className="event-card" key={e.id}>
             <div className={'event-cover cover-' + (index % 3)}>
-              <CalendarDays size={64} strokeWidth={1} />
-              <span className="event-date">
-                {new Date(e.starts_at).toLocaleDateString('pt-BR', {
-                  day: '2-digit',
-                  month: 'short',
-                  timeZone: 'America/Recife',
-                })}
-              </span>
+              {e.cover_image ? <img src={e.cover_image} alt="" loading="lazy" /> : <CalendarDays size={42} strokeWidth={1} aria-hidden="true" />}
             </div>
             <div className="event-content">
               {staff && (
@@ -299,6 +292,7 @@ export default function Events({ ctx }: { ctx: Context }) {
                 <span>
                   <Clock size={15} />
                   {formatDate(e.starts_at)}
+                  {!!e.additional_days?.length && ` · +${e.additional_days.length} ${e.additional_days.length === 1 ? 'dia' : 'dias'}`}
                 </span>
                 <span>
                   <MapPin size={15} />
@@ -402,9 +396,10 @@ export default function Events({ ctx }: { ctx: Context }) {
           <div className="detail-box">
             <span>{formatDate(selected.starts_at)} · Horário de Brasília</span>
             <span>{selected.location}</span>
-            <span>
-              Término: {selected.ends_at ? formatDate(selected.ends_at) : 'Não informado'}
-            </span>
+            {selected.venue_address && <span>{selected.venue_address}</span>}
+            {!!selected.additional_days?.length && (
+              <span>Dias adicionais: {selected.additional_days.map((day) => day.split('-').reverse().join('/')).join(', ')} · mesma hora de início</span>
+            )}
             {staff && (
               <span>
                 {selected.audience === 'all'
@@ -489,7 +484,7 @@ export default function Events({ ctx }: { ctx: Context }) {
           )}
           {selected.organization_quota_enabled && staff ? (
             <p className="notice">
-              As vagas por órgão são destinadas à indicação de colaboradores pelos gestores de NSI
+              As vagas por órgão são destinadas à indicação de colaboradores pelos gestores de TIC
               ou de setor.
             </p>
           ) : (

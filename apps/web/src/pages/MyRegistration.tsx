@@ -27,21 +27,34 @@ export default function MyRegistration({
   const [org, setOrg] = useState<Organization | null>(null),
     [sector, setSector] = useState<Sector | null>(null);
   const [ready, setReady] = useState(false),
+    [affiliation, setAffiliation] = useState<string | null>(null),
     [email, setEmail] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [success, setSuccess] = useState('');
   useEffect(() => {
     let active = true;
-    api<{ name: string; googleEmail: string | null; profile: Profile | null }>('/api/meu-cadastro')
+    api<{
+      name: string;
+      googleEmail: string | null;
+      profile: Profile | null;
+      firstAccess: {
+        email: string;
+        phone: string;
+        registration_number: string | null;
+        affiliation: string;
+      } | null;
+    }>('/api/meu-cadastro')
       .then((r) => {
         if (!active) return;
         setEmail(r.googleEmail);
+        setAffiliation(r.firstAccess?.affiliation ?? null);
         setFields({
           name: r.profile?.full_name || r.name,
-          phone: r.profile?.phone || '',
-          workEmail: r.profile?.work_email || r.googleEmail || '',
-          registrationNumber: r.profile?.registration_number || '',
+          phone: r.profile?.phone || r.firstAccess?.phone || '',
+          workEmail: r.profile?.work_email || r.firstAccess?.email || r.googleEmail || '',
+          registrationNumber:
+            r.profile?.registration_number || r.firstAccess?.registration_number || '',
         });
         if (r.profile) {
           setOrg({ id: r.profile.organization_id, name: r.profile.organization_name, code: '' });
@@ -89,14 +102,17 @@ export default function MyRegistration({
       </div>
       <ErrorNotice message={error} />
       <Success message={success} />
+      {affiliation && (
+        <p className="notice">Organização informada no primeiro acesso: {affiliation}</p>
+      )}
       {email && (
         <p className="notice">
           Conta Google: {email}. O e-mail profissional abaixo é informado por você.
         </p>
       )}
       <p className="notice">
-        As funções de administrador, equipe GRGD e gestor de NSI são concedidas pela administração.
-        Informar órgão, setor ou matrícula não altera suas permissões.
+        As funções de administrador, equipe GRGD e Gestor de TIC são concedidas conforme a
+        autorização institucional. Informar órgão, setor ou matrícula não altera suas permissões.
       </p>
       {ready && (
         <section className="panel registration-panel">

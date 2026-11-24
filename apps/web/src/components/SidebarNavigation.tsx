@@ -36,13 +36,12 @@ const events: NavigationItem[] = [
 const organizations: NavigationItem[] = [
   { id: 'orgaos', name: 'Cadastro de órgãos', icon: Building2 },
   { id: 'setores', name: 'Setores', icon: GitBranch },
-  { id: 'colaboradores', name: 'Colaboradores', icon: Users },
+  { id: 'stakeholders', name: 'Stakeholders', icon: Users, roles: ['admin', 'grgd'] },
+  { id: 'colaboradores', name: 'Pessoas do órgão', icon: Users, roles: ['manager'] },
   { id: 'revisoes', name: 'Revisões cadastrais', icon: History, roles: ['admin', 'grgd'] },
 ];
 const administration: NavigationItem[] = [
   { id: 'contas', name: 'Contas de acesso', icon: Users, roles: ['admin', 'grgd'] },
-  { id: 'vinculos', name: 'Vínculos e permissões', icon: ShieldCheck, roles: ['admin'] },
-  { id: 'gestores-nsi', name: 'Gestores de NSI', icon: Users, roles: ['admin', 'grgd'] },
   { id: 'auditoria', name: 'Histórico de ações', icon: History, roles: ['admin'] },
 ];
 const personal: NavigationItem[] = [

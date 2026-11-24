@@ -431,3 +431,47 @@ Não copie credenciais, `.env`, imagens com dados pessoais ou arquivos do Render
 - João aplicou o pacote de preparação `5e366c4` nas cópias institucionais. Os builds Web/API e os 340 testes WASM da API passaram no Windows. O log confirmou o avanço da main da API `a084bff..241bdc3` e da Web `6819365..fc4030d`.
 - João confirmou que as pipelines de ambos os commits passaram no GitLab. A evidência é a conferência do operador. IDs das pipelines e digests das imagens ainda não foram informados. [Registro da entrega no PR #58](https://github.com/joaoinacio322/prgd-institucional/pull/58).
 - Estado: código enviado e pipelines aprovadas conforme conferência de João. Implantação, execução das migrações 024–026 e permissões no banco institucional aguardam etapa própria. Marca oficial ATI segue pendente.
+
+### Agenda — simplificação e vínculo de locais — 21/11/2026
+
+- João autorizou simplificar agenda e formulário. Base main `d1fa2f0`, branch `feat/agenda-eventos-simples`. A entrega anterior de Locais teve as duas pipelines institucionais aprovadas conforme João. Implantação institucional segue etapa própria.
+- Campos de data e hora em Recife, dias extras opcionais, fim automático do último dia, local cadastrado com endereço histórico e imagem opcional no cartão. Mantidas inscrições e permissões do evento. Migração nova 027. [Roteiro de conferência](agenda-eventos-simplificada.md).
+- Estado Em revisão. PR, CI e resultados na revisão do GitHub. Aceite local e entrega institucional desta etapa pendentes.
+
+### Stakeholders e simplificação de acessos — 21/11/2026
+
+- João autorizou reorganizar Órgãos e Acessos e segurança, adotar quatro perfis e preparar stakeholders para acompanhamento no DOE. Base `ff35e15809d9f636a3aef2239160e523b3ad24b1` (PR #59 integrado). Branch `feat/stakeholders-acessos`. A agenda já recebeu aceite local e atualização Render autorizada no lote anterior. Entrega institucional da agenda segue fluxo separado.
+- Implementados cadastro sem login, concessão de Gestor de TIC limitada ao órgão por Admin/GRGD, vínculo posterior de identidade por Admin, exportação dos nomes para o monitor e migração **028** que encerra vínculos de gestor de setor com preservação do histórico. A aba de pessoas usadas em eventos continua disponível. Contas concentra revisões e administração de vínculos.
+- O cadastro automático para usuários LDAP fica disponível por configuração, após homologar o provedor OIDC institucional. O provisionamento foi exercitado com emissor de teste assinado e MFA. Na primeira revisão, foi previsto o preenchimento manual do campo `pessoas` a partir do arquivo exportado. [Roteiro local e dependências](stakeholders-acessos.md).
+- **Em revisão.** Build/tipos e **348 testes PostgreSQL nativos** aprovados em banco descartável, sem falhas ou ignorados. A suíte cobre migração legada, autorização, CSRF, concessão concorrente, exportação, primeiro login padrão e vínculo posterior. Aceite funcional do lote e homologação do provedor institucional pendentes.
+- [PR #60](https://github.com/joaoinacio322/prgd-institucional/pull/60), em rascunho. No commit inicial `4da1a6d574865e58009acf53d3365d9d187a14af`, [CI 44934889088](https://github.com/joaoinacio322/prgd-institucional/actions/runs/44934889088) aprovou build/PostgreSQL e o piloto de identidade. O navegador falhou porque o roteiro tentou selecionar o órgão fictício depois da etapa que o desativa. O cenário foi movido para antes dessa etapa e passou no Chromium local com cadastro e concessão em celular e exportação em desktop. Os cenários de DOE e Locais passaram a usar os perfis ativos. Os [checks do HEAD atualizado](https://github.com/joaoinacio322/prgd-institucional/pull/60/checks) identificam a revisão vigente.
+
+#### Revisão de Stakeholders após teste local — 23/11/2026
+
+- João informou que o monitor integrado usará o cadastro de stakeholders do PRGD. Retirados o botão de exportar e a rota de download do JSON no [PR #60](https://github.com/joaoinacio322/prgd-institucional/pull/60). A tabela da migração 028 permanece como fonte dos cadastros e a consulta automática será validada na integração com o monitor.
+- O roteiro local passa por cadastro e concessão na tela de Stakeholders. Build e dois testes focados em PostgreSQL via WASM aprovados. A suíte de API confere a retirada da rota de exportação e a suíte de navegador confere a retirada do botão. [Roteiro atualizado](stakeholders-acessos.md) e [checks da revisão](https://github.com/joaoinacio322/prgd-institucional/pull/60/checks).
+
+### Duas formas de entrada e gestão de stakeholders — 23/11/2026
+
+- João autorizou reformular a entrada e completar os fluxos de conta e monitoramento antes do aceite do PR #60. Branch `feat/login-duplo-stakeholders` dependente de `feat/stakeholders-acessos` em `2f54dd7`. Revisão separada para preservar a conferência do PR #60.
+- Migração 029 e papel limitado para convites por e-mail e login por senha. Ativação com código provisório de oito dígitos, senha definitiva e dados complementares. Ações de monitoramento e de alteração de perfil disponíveis independentemente da origem do login. A tela de Stakeholders reúne concessão de Gestor de TIC, solicitação/revisão de perfil e convite de primeiro acesso.
+- Em revisão. SMTP institucional, provedor da ATI e consulta automática pelo monitor aguardam homologação. [Roteiro de teste e configuração](login-duplo.md).
+
+
+- Após conferir o ambiente publicado, João identificou que a tela escondia as opções ainda pendentes de configuração. O PR #61 passou a mostrar LDAP da ATI e Conta PRGD na página inicial, com a situação de disponibilidade. O acesso Google aparece em uma seção de homologação. O roteiro Chromium confere o estado com Google habilitado e convites desativados, além do primeiro acesso por senha.
+
+
+- Na conferência de Contas de acesso, João pediu remover a navegação para a página de Vínculos e permissões. O histórico, concessões, renovações e revogações ficam numa aba da própria tela para Admin, junto da lista de contas e das revisões. O filtro Tipo de login distingue Conta PRGD de Institucional e inclui Google no grupo institucional na homologação. O teste segue no Render com Brevo enquanto as VMs solicitadas com SMTP aguardam liberação.
+
+- João pediu que a entrada concentre duas abas lado a lado, LDAP e Padrão. O PR #61 mantém o Google dentro da aba LDAP na homologação e o e-mail com senha na aba Padrão. A conferência visual pode ser feita antes da ativação do Brevo. Teste Chromium cobre seleção por mouse e teclado, posição lado a lado em tela móvel e primeiro acesso com convite simulado.
+
+
+- João solicitou preparar o Brevo na homologação e assinar o convite com a GRGD. A conta Relacionamento ATI tem remetente ativo, mas o relay transacional foi informado como desativado. O texto do convite traz as instruções da aba Padrão e a assinatura da GRGD/ATI-PE. O envio real aguarda ativação no Brevo e cadastro da chave SMTP no Render.
+
+## Acessos — perfil único por forma de entrada (24/11/2026)
+
+Após João confirmar o recebimento do primeiro convite no Render, autorizada a correção da duplicidade entre conta padrão e login institucional. Base GitHub `3126728` com a assinatura do convite do PR #62 (`f77ad69`), já usada na homologação. [PR #63](https://github.com/joaoinacio322/prgd-institucional/pull/63) em revisão, branch `fix/perfil-unico-acesso`, com migração 030, bloqueio de novo convite duplicado, vínculo no primeiro acesso institucional mediante e-mail verificado pelo provedor e formas de acesso nos detalhes. Contas anteriores em conflito são sinalizadas para a GRGD. [Regras e roteiro de aceite](login-duplo.md#uma-conta-duas-formas-de-acesso). Build e conferência no Chromium do convite, da ativação e das duas formas de acesso aprovados localmente. Aceite da correção e publicação na homologação pendentes.
+
+Na homologação, João identificou uma duplicidade criada antes do PR #63. Adicionada ao mesmo PR a regularização administrativa de um par com e-mail igual, mediante confirmação de titularidade e justificativa, com migração 031. Preserva o cadastro institucional e o histórico, encerra as sessões e arquiva a conta por senha após transferir o login. Casos com vínculos de gestão, dados associados à conta duplicada ou e-mails diferentes ficam para revisão própria. Teste funcional com os cadastros reais ainda pendente.
+
+Após a recusa na conferência de João, a revisão do par passa a informar os dados encontrados em cada conta. A migração 032 permite preservar o cadastro que já tem dados, inclusive quando foi criado por senha. Dados nas duas contas, gestão em vigor ou revisão pendente continuam sujeitos a conferência específica.

@@ -243,7 +243,7 @@ export default function EventArea({
               return (
                 <article className="event-card" key={event.id}>
                   <div className="event-cover cover-0">
-                    <CalendarDays size={56} />
+                    {event.cover_image ? <img src={event.cover_image} alt="" loading="lazy" /> : <CalendarDays size={42} aria-hidden="true" />}
                   </div>
                   <div className="event-content">
                     <span
@@ -260,6 +260,7 @@ export default function EventArea({
                       <span>
                         <Clock size={15} />
                         {formatDate(event.starts_at)}
+                        {!!event.additional_days?.length && ` · +${event.additional_days.length} ${event.additional_days.length === 1 ? 'dia' : 'dias'}`}
                       </span>
                       <span>
                         <MapPin size={15} />
@@ -365,13 +366,13 @@ export default function EventArea({
                   <dt>Início</dt>
                   <dd>{formatDate(e.starts_at)}</dd>
                 </div>
-                <div>
-                  <dt>Término</dt>
-                  <dd>{e.ends_at ? formatDate(e.ends_at) : 'Horário não informado'}</dd>
-                </div>
+                {!!e.additional_days?.length && <div>
+                  <dt>Dias adicionais</dt>
+                  <dd>{e.additional_days.map((day) => day.split('-').reverse().join('/')).join(', ')} · mesma hora de início</dd>
+                </div>}
                 <div>
                   <dt>Local</dt>
-                  <dd>{e.location}</dd>
+                  <dd>{e.location}{e.venue_address && <><br />{e.venue_address}</>}</dd>
                 </div>
                 <div>
                   <dt>Período de inscrições</dt>

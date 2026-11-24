@@ -22,7 +22,7 @@ export const ids = {
   restrictedEvent: '80000000-0000-4000-8000-000000000002',
 };
 /** Dados fictícios opt-in. Esta função nunca é chamada pelo servidor. */
-export async function seedDevelopment(db: Pool) {
+export async function seedDevelopment(db: Pool, { legacySectorFixture = false } = {}) {
   await transaction(db, async (c) => {
     for (const [id, code, name] of [
       [ids.ati, 'ATI-DEMO', 'GRGD · ambiente de demonstração'],
@@ -48,7 +48,7 @@ export async function seedDevelopment(db: Pool) {
       [ids.managerA, 'Rafael — gestor Aurora'],
       [ids.managerB, 'Carolina — gestora Horizonte'],
       [ids.pending, 'Pessoa sem vínculo aprovado'],
-      [ids.sectorManager, 'Gestor do setor TI Aurora'],
+      ...(legacySectorFixture ? [[ids.sectorManager, 'Gestor do setor TI Aurora']] : []),
     ];
     for (const [index, [id, name]] of users.entries()) {
       await c.query('INSERT INTO people(id,full_name)VALUES($1,$2)ON CONFLICT(id)DO NOTHING', [
@@ -74,7 +74,7 @@ export async function seedDevelopment(db: Pool) {
       [ids.staff, ids.ati, null, 'grgd'],
       [ids.managerA, ids.aurora, null, 'manager'],
       [ids.managerB, ids.horizonte, null, 'manager'],
-      [ids.sectorManager, ids.aurora, ids.sectorA, 'manager'],
+      ...(legacySectorFixture ? [[ids.sectorManager, ids.aurora, ids.sectorA, 'manager']] : []),
     ];
     for (const [index, [person, org, sector, role]] of grants.entries())
       await c.query(
@@ -88,7 +88,14 @@ export async function seedDevelopment(db: Pool) {
           ids.admin,
         ],
       );
-    // O gestor de setor recebe ID de vínculo 005; a pessoa sem vínculo não recebe concessão.
+    for (const [membership, person, org] of [
+      [ids.membershipA, ids.managerA, ids.aurora],
+      [ids.membershipB, ids.managerB, ids.horizonte],
+    ])
+      await c.query(
+        'INSERT INTO stakeholders(id,person_id,organization_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+        [membership, person, org],
+      );
     const participants = [
       ['Ana Martins', ids.participantA, ids.aurora, ids.sectorA, 'ana@aurora.example'],
       ['Bruno Costa', ids.participantA2, ids.aurora, ids.sectorA2, 'bruno@aurora.example'],

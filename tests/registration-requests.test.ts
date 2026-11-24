@@ -313,23 +313,27 @@ void test('Cadastro profissional: solicitação, revisão e associação sem her
         assert.equal((await getRequest(id)).approved_scope, 'participant');
       },
     );
-    await t.test('gestor por setor recebe somente o escopo e a validade revisados', async () => {
+    await t.test('gestor de TIC recebe somente o órgão e a validade revisados', async () => {
       const u = await user(),
         id = await submit(u, data({ requestedKind: 'manager' }));
       const until = new Date(Date.now() + 86400000).toISOString();
-      const r = await decide(id, approval({ kind: 'manager', scope: 'sector', validUntil: until }));
+      const oldScope = await decide(
+        id,
+        approval({ kind: 'manager', scope: 'sector', validUntil: until }),
+      );
+      assert.equal(oldScope.statusCode, 400, oldScope.body);
+      const r = await decide(
+        id,
+        approval({ kind: 'manager', scope: 'organization', validUntil: until }),
+      );
       assert.equal(r.statusCode, 200, r.body);
       const loginAgain = await login(u.personId);
       const session = (await call(loginAgain, '/api/session')).json();
       assert.equal(session.memberships.length, 1);
-      assert.equal(session.memberships[0].sector_id, ids.sectorA);
+      assert.equal(session.memberships[0].sector_id, null);
       assert.equal(session.memberships[0].role, 'manager');
       const cols = (await call(loginAgain, '/api/colaboradores')).json();
-      assert.ok(
-        cols.items.every(
-          (p: any) => p.organization_id === ids.aurora && p.sector_id === ids.sectorA,
-        ),
-      );
+      assert.ok(cols.items.every((p: any) => p.organization_id === ids.aurora));
       const out = await call(loginAgain, '/api/colaboradores', {
         name: 'Fora do escopo',
         email: randomUUID() + '@teste.example',
@@ -555,7 +559,7 @@ void test('Cadastro profissional: solicitação, revisão e associação sem her
           id,
           approval({
             kind: 'manager',
-            scope: 'sector',
+            scope: 'organization',
             validUntil: new Date(Date.now() + 86400000).toISOString(),
             participantMode: 'existing',
             participantId: l.id,

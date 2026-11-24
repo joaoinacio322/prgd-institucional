@@ -50,13 +50,8 @@ function Review({
 }) {
   const [action, setAction] = useState<'approve' | 'reject'>('approve'),
     [kind, setKind] = useState<RegistrationKind>(r.requested_kind);
-  const [scope, setScope] = useState<RegistrationScope>(
-    r.requested_kind === 'participant'
-      ? 'participant'
-      : r.requested_kind === 'grgd'
-        ? 'global'
-        : 'sector',
-  );
+  const scope: RegistrationScope =
+    kind === 'participant' ? 'participant' : kind === 'grgd' ? 'global' : 'organization';
   const [mode, setMode] = useState<'new' | 'existing'>('new'),
     [candidate, setCandidate] = useState<Candidate | null>(null);
   const [decision, setDecision] = useState<{
@@ -186,13 +181,7 @@ function Review({
                   Perfil aprovado
                   <select
                     value={kind}
-                    onChange={(e) => {
-                      const k = e.target.value as RegistrationKind;
-                      setKind(k);
-                      setScope(
-                        k === 'participant' ? 'participant' : k === 'grgd' ? 'global' : 'sector',
-                      );
-                    }}
+                    onChange={(e) => setKind(e.target.value as RegistrationKind)}
                   >
                     {Object.entries(kindLabels).map(([v, label]) => (
                       <option value={v} key={v}>
@@ -201,18 +190,6 @@ function Review({
                     ))}
                   </select>
                 </label>
-                {kind === 'manager' && (
-                  <label>
-                    Abrangência aprovada
-                    <select
-                      value={scope}
-                      onChange={(e) => setScope(e.target.value as RegistrationScope)}
-                    >
-                      <option value="sector">Somente o setor informado</option>
-                      <option value="organization">Todo o órgão informado</option>
-                    </select>
-                  </label>
-                )}
                 {kind === 'grgd' && (
                   <p className="notice">
                     Equipe GRGD poderá operar em todos os órgãos. Confirme a designação interna

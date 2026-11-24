@@ -128,14 +128,16 @@ void test('Contas de acesso e preservação dos dados institucionais', async (t)
       async () => {
         const manager = await login(ids.managerA),
           staff = await login(ids.staff);
-        for (const path of [
-          '/api/contas/configuracao',
-          '/api/contas/' + ids.admin,
-          '/api/pessoas-sem-conta',
-        ]) {
+        for (const path of ['/api/contas/configuracao', '/api/pessoas-sem-conta']) {
           assert.equal((await call(manager, path)).statusCode, 403);
           assert.equal((await call(staff, path)).statusCode, 403);
         }
+        const detailPath = '/api/contas/' + ids.admin;
+        const staffDetails = await call(staff, detailPath);
+        assert.equal(staffDetails.statusCode, 200);
+        assert.ok(staffDetails.json().login_methods.includes('development'));
+        assert.equal(staffDetails.json().identities, undefined);
+        assert.equal((await call(manager, detailPath)).statusCode, 403);
         assert.equal((await call(manager, '/api/contas')).statusCode, 403);
         assert.equal((await call(staff, '/api/contas')).statusCode, 200);
         assert.equal(
@@ -681,6 +683,7 @@ void test('Contas de acesso e preservação dos dados institucionais', async (t)
     for (const id of [...createdPeople, ...associatedPeople, legacyPerson]) {
       await owner.query('DELETE FROM sessions WHERE person_id=$1', [id]);
       await owner.query('DELETE FROM login_flows WHERE target_person_id=$1', [id]);
+      await owner.query('DELETE FROM stakeholders WHERE person_id=$1', [id]);
       await owner.query('DELETE FROM memberships WHERE person_id=$1', [id]);
       await owner.query('DELETE FROM identities WHERE person_id=$1', [id]);
       await owner.query('DELETE FROM access_accounts WHERE person_id=$1', [id]);

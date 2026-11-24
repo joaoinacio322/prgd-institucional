@@ -21,7 +21,7 @@ import CatalogRevisions from './pages/CatalogRevisions';
 import Events from './pages/Events';
 import Registrations from './pages/Registrations';
 import AttendanceReport from './pages/AttendanceReport';
-import Governance from './pages/Governance';
+import AuditHistory from './pages/AuditHistory';
 import Accounts from './pages/Accounts';
 import Collaborators from './pages/Collaborators';
 import Sessions from './pages/Sessions';
@@ -34,7 +34,7 @@ import {
   attendanceDestination,
   clearAttendanceDestination,
 } from './components/attendance-destination';
-import NsiManagers from './pages/NsiManagers';
+import Stakeholders from './pages/Stakeholders';
 import WorkspaceLayout from './components/WorkspaceLayout';
 import ManagerEventCards from './components/ManagerEventCards';
 import SidebarNavigation from './components/SidebarNavigation';
@@ -230,7 +230,8 @@ export default function App() {
             Tentar novamente
           </button>
         </div>
-      ) : !session.authenticated ? (
+      ) : !session.authenticated ||
+        (session.passwordLogin && new URLSearchParams(location.search).has('reconfirmar')) ? (
         <>
           <Access session={session} reload={reload} />
           {new URLSearchParams(location.search).has('loginError') && (
@@ -356,32 +357,35 @@ export default function App() {
                 ctx={ctx}
                 personId={ctx.personId}
                 authMode={session.authMode}
-                onMemberships={() => navigate('vinculos')}
+                passwordLogin={session.passwordLogin}
               />
             ) : view === 'cadastro' ? (
               <MyRegistration key={ctx.personId} onRefreshAccess={reload} />
-            ) : view === 'gestores-nsi' ? (
-              <NsiManagers
+            ) : view === 'stakeholders' && ctx.role !== 'manager' ? (
+              <Stakeholders
                 key={ctx.membershipId}
+                ctx={ctx}
                 authMode={session.authMode}
-                role={ctx.role}
-                onManage={() => navigate('contas')}
+                passwordLogin={session.passwordLogin}
+                onPeople={() => navigate('colaboradores')}
               />
             ) : view === 'colaboradores' ? (
-              <Collaborators key={ctx.membershipId} ctx={ctx} authMode={session.authMode} />
+              <>
+                {ctx.role !== 'manager' && (
+                  <button className="text-button" onClick={() => navigate('stakeholders')}>
+                    Voltar para Stakeholders
+                  </button>
+                )}
+                <Collaborators key={ctx.membershipId} ctx={ctx} authMode={session.authMode} />
+              </>
             ) : view === 'sessoes' ? (
               <Sessions
                 key={ctx.membershipId}
                 authMode={session.authMode}
                 onCurrentEnded={reload}
               />
-            ) : view === 'vinculos' || view === 'auditoria' ? (
-              <Governance
-                key={view + ctx.membershipId}
-                kind={view}
-                personId={ctx.personId}
-                authMode={session.authMode}
-              />
+            ) : view === 'auditoria' ? (
+              <AuditHistory key={ctx.membershipId} />
             ) : (
               <Catalogs
                 key={view + ctx.membershipId}

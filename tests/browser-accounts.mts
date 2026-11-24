@@ -20,7 +20,7 @@ const output = await mkdtemp(resolve(tmpdir(), 'prgd-browser-'));
 const base = 'http://127.0.0.1:3971';
 const pools = await createTestPools();
 await migrate(pools.owner);
-await seedDevelopment(pools.owner);
+await seedDevelopment(pools.owner, { legacySectorFixture: true });
 await pools.owner.query('CREATE ROLE prgd_app NOLOGIN');
 await pools.owner.query(await readFile(root + '/db/roles.sql', 'utf8'));
 const config = readConfig({
@@ -86,7 +86,17 @@ async function navigateOrganization(p: any, name: string) {
     await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
   const toggle = sidebar.getByRole('button', { name: 'Órgãos', exact: true });
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
-  await sidebar.getByRole('button', { name, exact: true }).click();
+  if (name === 'Colaboradores') {
+    const stakeholders = sidebar.getByRole('button', { name: 'Stakeholders', exact: true });
+    if (await stakeholders.count()) {
+      await stakeholders.click();
+      await p.getByRole('button', { name: 'Pessoas cadastradas para eventos', exact: true }).click();
+    } else {
+      await sidebar.getByRole('button', { name: 'Pessoas do órgão', exact: true }).click();
+    }
+  } else {
+    await sidebar.getByRole('button', { name, exact: true }).click();
+  }
 }
 async function navigateEvents(p: any, name = 'Agenda de eventos') {
   const sidebar = p.locator('.workspace-navigation');
@@ -310,6 +320,12 @@ try {
   let draftRequests = 0;
   page.on('request', (request: any) => { if (request.url().includes('/api/eventos/rascunhos')) draftRequests++; });
   assert.equal(await page.getByRole('region', {name:'Rascunhos de eventos'}).count(),0);
+  const qaVenueId = '50000000-0000-4000-8000-000000000071';
+  await pools.owner.query(
+    `INSERT INTO event_venues(id,name,space,address,address_number,municipality,state,capacity,nature,status,identity_key,resources,created_by,updated_by)
+     SELECT $1,'Local fictício QA','Local fictício QA','Rua Fictícia','42','Recife','PE',90,'outro','ativo',repeat('b',64),'{}'::jsonb,id,id FROM people WHERE full_name='Administração PRGD' LIMIT 1`,
+    [qaVenueId],
+  );
   await page.getByRole('button', {name:'Criar evento',exact:true}).click();
   let eventDialog = page.getByRole('dialog');
   assert.equal(await eventDialog.getByRole('button', {name:'Salvar rascunho'}).count(),0);
@@ -322,17 +338,51 @@ try {
   async function fillEvent(dialog: any, title: string) {
     await dialog.getByLabel('Título',{exact:true}).fill(title);
     await dialog.getByLabel('Descrição',{exact:true}).fill('TESTE L02');
-    await dialog.getByLabel('Início do evento',{exact:true}).fill(eventDate(10));
-    await dialog.getByLabel('Término do evento',{exact:true}).fill(eventDate(11));
+    await dialog.getByLabel('Data do evento', { exact: true }).fill(eventDate(10).slice(0, 10));
+    await dialog.getByLabel('Hora do evento', { exact: true }).fill(eventDate(10).slice(11, 16));
+    await dialog.getByText('Inscrições e responsável', { exact: true }).click();
     await dialog.getByLabel('Abertura das inscrições',{exact:true}).fill(eventDate(-1));
     await dialog.getByLabel('Encerramento das inscrições',{exact:true}).fill(eventDate(9));
     await dialog.getByLabel('Local ou modalidade',{exact:true}).fill('Auditório fictício');
   }
-  await fillEvent(eventDialog,'L02');
+  await eventDialog.getByLabel('Título', { exact: true }).fill('L02');
+  await eventDialog.getByLabel('Descrição', { exact: true }).fill('TESTE L02');
+  await eventDialog.getByLabel('Data do evento', { exact: true }).fill(eventDate(10).slice(0, 10));
+  await eventDialog.getByLabel('Hora do evento', { exact: true }).fill('09:15');
+  await eventDialog.getByRole('button', { name: 'Adicionar dia', exact: true }).click();
+  await eventDialog.getByLabel('Dia adicional 1', { exact: true }).fill(eventDate(12).slice(0, 10));
+  await eventDialog.getByLabel('Local cadastrado', { exact: true }).selectOption(qaVenueId);
+  await eventDialog.getByText(/Rua Fictícia, 42.*Capacidade do local: 90/).waitFor();
+  await eventDialog.getByText('Imagem do cartão (opcional)', { exact: true }).click();
+  const cover = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64; canvas.height = 32;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#275d78';
+    context.fillRect(0, 0, 64, 32);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await eventDialog.getByLabel('Arquivo de imagem', { exact: true }).setInputFiles({
+    name: 'capa.png', mimeType: 'image/png', buffer: Buffer.from(cover, 'base64'),
+  });
+  await eventDialog.getByAltText('Prévia do cartão').waitFor();
+  await eventDialog.getByText('Inscrições e responsável', { exact: true }).click();
   await eventDialog.getByRole('spinbutton',{name:/Capacidade/}).fill('');
   await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
   await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
   const shortEvent = page.locator('.event-card').filter({hasText:'L02'});
+  await shortEvent.locator('.event-cover img').waitFor();
+  assert.equal(await shortEvent.locator('.event-cover img').evaluate(async (img: HTMLImageElement) => { await img.decode(); return img.naturalWidth > 0; }), true);
+  const storedSchedule = (await pools.owner.query(
+    'SELECT starts_at,ends_at,additional_days,venue_id,venue_address FROM events WHERE title=$1',
+    ['L02'],
+  )).rows[0];
+  assert.equal(storedSchedule.starts_at.toISOString().slice(11, 16), '12:15');
+  assert.deepEqual(storedSchedule.additional_days, [eventDate(12).slice(0, 10)]);
+  const nextMidnight = new Date(new Date(eventDate(12).slice(0, 10) + 'T00:00:00-03:00').getTime() + 86400000);
+  assert.equal(storedSchedule.ends_at.toISOString(), nextMidnight.toISOString());
+  assert.equal(storedSchedule.venue_id, qaVenueId);
+  assert.match(storedSchedule.venue_address, /Rua Fictícia, 42/);
   await shortEvent.getByText('Não publicado',{exact:true}).waitFor();
   await page.reload();
   await page.locator('.workspace-navigation').waitFor();
@@ -341,6 +391,7 @@ try {
   await shortEvent.getByRole('button',{name:'Editar evento',exact:true}).click();
   eventDialog = page.getByRole('dialog');
   assert.equal(await eventDialog.locator('textarea[name="description"]').inputValue(),'TESTE L02');
+  await eventDialog.getByText('Inscrições e responsável', { exact: true }).click();
   assert.equal(await eventDialog.getByRole('spinbutton',{name:/Capacidade/}).inputValue(),'');
   await eventDialog.getByRole('button',{name:'Salvar alterações',exact:true}).click();
   await page.getByText('Evento atualizado, ainda não publicado.',{exact:true}).waitFor();
@@ -399,8 +450,9 @@ try {
     const d = new Date(Date.now() + days * 86400000);
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   }
-  await audienceDialog.getByLabel('Início do evento', { exact: true }).fill(localDate(10));
-  await audienceDialog.getByLabel('Término do evento', { exact: true }).fill(localDate(11));
+  await audienceDialog.getByLabel('Data do evento', { exact: true }).fill(localDate(10).slice(0, 10));
+  await audienceDialog.getByLabel('Hora do evento', { exact: true }).fill(localDate(10).slice(11, 16));
+  await audienceDialog.getByText('Inscrições e responsável', { exact: true }).click();
   await audienceDialog.getByLabel('Abertura das inscrições', { exact: true }).fill(localDate(-1));
   await audienceDialog
     .getByLabel('Encerramento das inscrições', { exact: true })
@@ -440,6 +492,7 @@ try {
   );
   await audienceDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
   await navigateAccess(page, 'Contas de acesso');
+  await page.getByRole('tab', { name: 'Contas', exact: true }).click();
   await rows(6);
   const own = page.locator('tbody tr').filter({ hasText: 'Administração PRGD' });
   assert.equal(await own.getByRole('button', { name: 'Bloquear', exact: true }).count(), 0);
@@ -497,7 +550,7 @@ try {
     ),
     1,
   );
-  await page.getByLabel('Vínculos aprovados no prazo').selectOption('false');
+  await page.getByLabel('Tipo de acesso').selectOption('common');
   await rows(3);
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await rows(8);
@@ -518,8 +571,10 @@ try {
   await operatorPage.getByText('Esta sessão', { exact: true }).waitFor();
   await navigateParticipant(operatorPage, 'Eventos públicos');
   await operatorPage.getByRole('button', { name: 'Sair do sistema', exact: true }).click();
-  await page.getByRole('button', { name: 'Gerenciar vínculos e permissões' }).click();
-  await page.getByRole('heading', { name: 'Vínculos e permissões', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Vínculos e permissões', exact: true }).count(), 0);
+  await page.getByRole('tab', { name: 'Histórico de vínculos', exact: true }).click();
+  await page.getByRole('heading', { name: 'Contas de acesso', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Histórico de vínculos', exact: true }).waitFor();
   assert.equal(await accessToggle.getAttribute('aria-expanded'), 'false');
   assert.equal(await page.getByLabel('Localização atual').count(), 0);
   await page.getByRole('button', { name: 'Aprovar vínculo', exact: true }).click();
@@ -591,6 +646,7 @@ try {
     0,
   );
   await navigateAccess(page, 'Contas de acesso');
+  await page.getByRole('tab', { name: 'Contas', exact: true }).click();
   await rows(8);
   operator = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
   await operator.getByRole('button', { name: 'Bloquear', exact: true }).click();
@@ -632,7 +688,7 @@ try {
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await rows(8);
   // Renovação cria sucessor e mantém o registro anterior visível.
-  await navigateAccess(page, 'Vínculos e permissões');
+  await page.getByRole('tab', { name: 'Histórico de vínculos', exact: true }).click();
   await rows(6);
   let grants = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
   await grants.getByRole('button', { name: 'Renovar', exact: true }).click();
@@ -680,6 +736,7 @@ try {
   await anotherContext.close();
   // A administração encerra a sessão restante sem bloquear a conta.
   await navigateAccess(page, 'Contas de acesso');
+  await page.getByRole('tab', { name: 'Contas', exact: true }).click();
   await rows(8);
   operator = page.locator('tbody tr').filter({ hasText: 'Operador piloto fictício' });
   await operator.getByRole('button', { name: 'Sessões', exact: true }).click();
@@ -971,16 +1028,8 @@ try {
           0,
         );
       await staffPage.screenshot({ path: output + '/menu-equipe-grgd.png' });
-      await navigateAccess(staffPage, 'Gestores de NSI');
-      assert.equal(
-        await staffPage
-          .getByRole('button', { name: 'Conceder acesso de NSI', exact: true })
-          .count(),
-        0,
-      );
-      await staffPage
-        .getByRole('button', { name: 'Solicitar alteração de perfil', exact: true })
-        .click();
+      assert.equal(await staffNav.getByRole('button', { name: 'Gestores de NSI', includeHidden: true }).count(), 0);
+      await navigateAccess(staffPage, 'Contas de acesso');
       await staffPage.getByLabel('Buscar conta por nome ou e-mail').fill('google-ui@example.com');
       let target = staffPage.locator('tbody tr').filter({ hasText: 'Pessoa Google do cadastro' });
       assert.equal(await target.getByRole('button', { name: 'Bloquear', exact: true }).count(), 0);
@@ -1102,7 +1151,7 @@ try {
       await staffContext.close();
     }
     await googlePage.reload();
-    await googlePage.getByRole('button', { name: /Órgão Aurora.*Gestor do órgão/ }).click();
+    await googlePage.getByRole('button', { name: /Órgão Aurora.*Gestor de TIC/ }).click();
     await googlePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
     assert.equal(
       await googlePage
@@ -1119,7 +1168,7 @@ try {
       1,
     );
     await googlePage.screenshot({ path: output + '/painel-orgao-mobile.png', fullPage: true });
-    // Filtros do diretório e redução efetiva de NSI para setor e para usuário comum.
+    // Filtros do diretório e retirada do perfil de Gestor de TIC.
     await navigateOrganization(page, 'Colaboradores');
     await page.getByLabel('Buscar cadastros', { exact: true }).fill('google-ui@example.com');
     await page
@@ -1144,45 +1193,16 @@ try {
     await page.getByLabel('Acesso ao sistema', { exact: true }).selectOption('enabled');
     await page.getByLabel('Tipo de acesso', { exact: true }).selectOption('nsi_manager');
     let collaborator = page.locator('tbody tr').filter({ hasText: 'Pessoa Google do cadastro' });
-    await collaborator.getByText('Gestor de NSI', { exact: true }).waitFor();
+    await collaborator.getByText('Gestor de TIC', { exact: true }).waitFor();
     await page.screenshot({ path: output + '/colaboradores-filtros-acesso.png', fullPage: true });
     await collaborator.getByRole('button', { name: 'Alterar perfil', exact: true }).click();
-    let permission = page.getByRole('dialog');
-    await permission.getByLabel('Novo perfil', { exact: true }).selectOption('sector_manager');
-    await permission.getByLabel('Setor autorizado', { exact: true }).selectOption(ids.sectorA2);
-    await permission
-      .getByLabel('Motivo da troca de perfil', { exact: true })
-      .fill('Deixou a gestão de NSI e passa a gerenciar somente Planejamento');
-    await page.screenshot({ path: output + '/troca-nsi-gestor-setor.png', fullPage: true });
-    await permission
-      .getByRole('button', { name: 'Confirmar troca de perfil', exact: true })
-      .click();
-    await permission.waitFor({ state: 'hidden' });
-    await page.getByText('Perfil atualizado.', { exact: false }).waitFor();
-    await navigateOrganization(googlePage, 'Colaboradores');
-    await googlePage
-      .getByRole('heading', { name: 'Acessos institucionais aprovados', exact: true })
-      .waitFor();
-    await googlePage.locator('.membership-option').click();
-    await googlePage.getByRole('heading', { name: 'Bem-vindo à PRGD', exact: true }).waitFor();
+    const permission = page.getByRole('dialog');
+    assert.equal(await permission.getByLabel('Novo perfil').locator('option[value="sector_manager"]').count(), 0);
     await navigateOrganization(googlePage, 'Colaboradores');
     await googlePage.getByText('Bruno Costa', { exact: true }).waitFor();
-    assert.equal(await googlePage.getByText('Ana Martins', { exact: true }).count(), 0);
-    assert.equal(
-      await googlePage.getByRole('button', { name: 'Alterar perfil', exact: true }).count(),
-      0,
-    );
-    assert.ok(
-      await googlePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    );
-    await googlePage.screenshot({
-      path: output + '/colaboradores-gestor-setor-mobile.png',
-      fullPage: true,
-    });
-    await page.getByLabel('Tipo de acesso', { exact: true }).selectOption('sector_manager');
-    collaborator = page.locator('tbody tr').filter({ hasText: 'Pessoa Google do cadastro' });
-    await collaborator.getByRole('button', { name: 'Alterar perfil', exact: true }).click();
-    permission = page.getByRole('dialog');
+    assert.equal(await googlePage.getByText('Ana Martins', { exact: true }).count(), 1);
+    assert.equal(await googlePage.getByRole('button', { name: 'Alterar perfil', exact: true }).count(), 0);
+    assert.ok(await googlePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await permission.getByLabel('Novo perfil', { exact: true }).selectOption('common');
     await permission
       .getByLabel('Motivo da troca de perfil', { exact: true })
@@ -1628,8 +1648,9 @@ try {
   await eventEditor
     .getByLabel('Descrição', { exact: true })
     .fill('Encontro de QA com perfis de acesso aprovados.');
-  await eventEditor.getByLabel('Início do evento', { exact: true }).fill(localDate(10));
-  await eventEditor.getByLabel('Término do evento', { exact: true }).fill(localDate(11));
+  await eventEditor.getByLabel('Data do evento', { exact: true }).fill(localDate(10).slice(0, 10));
+  await eventEditor.getByLabel('Hora do evento', { exact: true }).fill(localDate(10).slice(11, 16));
+  await eventEditor.getByText('Inscrições e responsável', { exact: true }).click();
   await eventEditor.getByLabel('Abertura das inscrições', { exact: true }).fill(localDate(-1));
   await eventEditor.getByLabel('Encerramento das inscrições', { exact: true }).fill(localDate(9));
   await eventEditor.getByLabel('Local ou modalidade', { exact: true }).fill('Auditório para QA');
@@ -1658,7 +1679,7 @@ try {
     await eventEditor.getByRole('checkbox', { name: /Planejamento.*Órgão Aurora/ }).count(),
     1,
   );
-  await eventEditor.getByRole('checkbox', { name: 'Gestor de NSI', exact: true }).check();
+  await eventEditor.getByRole('checkbox', { name: 'Gestor de TIC', exact: true }).check();
   await eventEditor.screenshot({ path: output + '/evento-orgaos-setores-perfis.png' });
   await eventEditor.getByRole('button', { name: 'Criar evento', exact: true }).click();
   await eventEditor.waitFor({ state: 'hidden' });
@@ -2167,6 +2188,51 @@ try {
   await page.getByLabel('Ordenar por', { exact: true }).selectOption('title');
   await page.locator('.event-card').first().waitFor();
   await page.screenshot({ path: output + '/agenda-filtros-admin.png', fullPage: true });
+  const stakeholderPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  stakeholderPage.on('pageerror', (e: Error) => jsErrors.push(e.message));
+  try {
+    await enter(stakeholderPage, 'Administração PRGD');
+    await navigateOrganization(stakeholderPage, 'Stakeholders');
+    await stakeholderPage.getByRole('heading', { name: 'Stakeholders', exact: true }).waitFor();
+    await stakeholderPage.getByRole('button', { name: 'Cadastrar stakeholder', exact: true }).click();
+    const form = stakeholderPage.getByRole('dialog', { name: 'Cadastrar stakeholder' });
+    await form.getByLabel('Cadastro da pessoa', { exact: true }).selectOption('new');
+    await form.getByLabel('Nome completo', { exact: true }).fill('Pessoa DOE fictícia');
+    await form
+      .getByRole('group', { name: 'Órgão', exact: true })
+      .getByLabel('Buscar por nome')
+      .fill('Aurora');
+    await form.getByLabel('Selecionar órgão', { exact: true }).selectOption(ids.aurora);
+    await form.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+    const stakeholder = stakeholderPage.getByRole('row').filter({ hasText: 'Pessoa DOE fictícia' });
+    await stakeholder.getByText('Sem login', { exact: true }).waitFor();
+    await stakeholder.getByRole('button', { name: 'Conceder Gestor de TIC' }).click();
+    await stakeholderPage
+      .getByRole('dialog', { name: 'Conceder Gestor de TIC' })
+      .getByRole('button', { name: 'Confirmar concessão' })
+      .click();
+    await stakeholder.getByText('Gestor de TIC', { exact: true }).waitFor();
+    assert.ok(
+      await stakeholderPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    );
+    const stakeholderList = stakeholderPage.getByRole('table', { name: 'Stakeholders' });
+    assert.ok(
+      await stakeholderList.evaluate((table: HTMLTableElement) => {
+        const frame = table.parentElement!;
+        return frame.scrollWidth <= frame.clientWidth + 1;
+      }),
+    );
+    await stakeholderPage.evaluate(() => window.scrollTo(0, 0));
+    await stakeholderPage.screenshot({ path: output + '/stakeholders-mobile.png', fullPage: true });
+    await stakeholderPage.setViewportSize({ width: 1440, height: 1000 });
+    assert.equal(
+      await stakeholderPage.getByRole('button', { name: /exportar/i }).count(),
+      0,
+    );
+    await stakeholderPage.screenshot({ path: output + '/stakeholders.png', fullPage: true });
+  } finally {
+    await stakeholderPage.close();
+  }
   await pools.owner.query(
     await readFile(root + '/db/migrations/010_remove_demo_organizations.sql', 'utf8'),
   );

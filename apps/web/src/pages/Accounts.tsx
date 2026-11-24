@@ -1,3 +1,6 @@
+import Memberships from './Memberships';
+import AccountInvitation from '../components/AccountInvitation';
+import MonitorStakeholder from '../components/MonitorStakeholder';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useState } from 'react';
 import { Plus, Users, ShieldCheck } from 'lucide-react';
@@ -17,7 +20,7 @@ import Sessions from './Sessions';
 import AccountCreate from './AccountCreate';
 import AccessReviews from './AccessReviews';
 import PermissionChangeModal from '../components/PermissionChangeModal';
-import { AccessBadges, profileLabels } from '../components/AccessProfiles';
+import { AccessBadges, activeProfileLabels } from '../components/AccessProfiles';
 
 function canAccess(account: AccessAccount) {
   return (
@@ -71,16 +74,24 @@ export default function Accounts({
   ctx,
   personId,
   authMode,
-  onMemberships,
+  passwordLogin,
 }: {
   ctx: Context;
   personId: string;
   authMode: Session['authMode'];
-  onMemberships: () => void;
+  passwordLogin?: boolean;
 }) {
+  const [invite, setInvite] = useState<true | { id: string; email: string } | null>(null);
+  const [monitor, setMonitor] = useState<{ id: string; name: string } | null>(null);
+  function complete(message: string) {
+    setInvite(null);
+    setMonitor(null);
+    setSuccess(message);
+    setRevision((v) => v + 1);
+  }
+  const [loginMethod, setLoginMethod] = useState('');
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
-  const [hasMembership, setHasMembership] = useState('');
   const [revision, setRevision] = useState(0);
   const [create, setCreate] = useState(false);
   const [sessionsAccount, setSessionsAccount] = useState<AccessAccount | null>(null);
@@ -97,8 +108,8 @@ export default function Accounts({
   const [accessProfile, setAccessProfile] = useState('');
   const [permissionPerson, setPermissionPerson] = useState('');
   const query = new URLSearchParams({ q });
+  if (loginMethod) query.set('loginMethod', loginMethod);
   if (status) query.set('status', status);
-  if (hasMembership) query.set('hasMembership', hasMembership);
   if (accessProfile) query.set('accessProfile', accessProfile);
   const result = usePagedSearch<AccessAccount>('/api/contas?' + query.toString(), revision);
   function clearNotice() {
@@ -113,6 +124,28 @@ export default function Accounts({
       setDetail(await api<AccountDetails>('/api/contas/' + account.person_id));
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function unifyAccounts(data: FormData) {
+    const pair = detail?.consolidation;
+    if (!pair?.keepId || busy) return;
+    setBusy(true);
+    clearNotice();
+    try {
+      await api('/api/contas/' + pair.sourceId + '/unificar', {
+        targetId: pair.targetId,
+        keepId: pair.keepId,
+        reason: inputValue(data, 'reason'),
+        confirmed: data.has('confirmed'),
+      });
+      setDetail(null);
+      setSuccess('Contas unificadas. As duas formas de entrada estão na conta preservada.');
+      setRevision((r) => r + 1);
+    } catch (e) {
+      setError((e as Error).message);
+      setReauth(e instanceof ApiError && e.code === 'REAUTHENTICATION_REQUIRED');
     } finally {
       setBusy(false);
     }
@@ -176,19 +209,30 @@ export default function Accounts({
       >
         Revisões de acesso
       </button>
+      {ctx.role === 'admin' && (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'history'}
+          onClick={() => setTab('history')}
+        >
+          Histórico de vínculos
+        </button>
+      )}
     </div>
   );
-  if (tab === 'reviews')
+  if (tab !== 'accounts')
     return (
       <>
         <div className="section-heading">
-          <div>
-            <span className="eyebrow">ACESSOS E SEGURANÇA</span>
-            <h1>Contas de acesso</h1>
-          </div>
+          <h1>Contas de acesso</h1>
         </div>
         {tabs}
-        <AccessReviews ctx={ctx} authMode={authMode} />
+        {tab === 'history' && ctx.role === 'admin' ? (
+          <Memberships personId={personId} authMode={authMode} />
+        ) : (
+          <AccessReviews ctx={ctx} authMode={authMode} />
+        )}
       </>
     );
   return (
@@ -198,19 +242,41 @@ export default function Accounts({
           <span className="eyebrow">ADMINISTRAÇÃO DA PRGD</span>
           <h1>Contas de acesso</h1>
         </div>
-        {ctx.role === 'admin' && authMode !== 'google' && (
+        <div className="form-actions">
           <button
             className="primary"
+            disabled={!passwordLogin}
+            aria-describedby={passwordLogin ? undefined : 'invite-not-ready'}
             onClick={() => {
               clearNotice();
-              setCreate(true);
+              setInvite(true);
             }}
           >
-            <Plus size={17} />
-            Nova conta
+            <Plus size={17} aria-hidden="true" /> Criar usuário padrão
           </button>
-        )}
+          {ctx.role === 'admin' && authMode !== 'google' && (
+            <button
+              className="primary"
+              onClick={() => {
+                clearNotice();
+                setCreate(true);
+              }}
+            >
+              <Plus size={17} aria-hidden="true" />{' '}
+              {passwordLogin
+                ? authMode === 'oidc'
+                  ? 'Vincular conta LDAP'
+                  : 'Nova conta de teste'
+                : 'Nova conta'}
+            </button>
+          )}
+        </div>
       </div>
+      {!passwordLogin && (
+        <p className="field-help" id="invite-not-ready">
+          A criação de contas PRGD será liberada após configurar o envio de convites.
+        </p>
+      )}
       {tabs}
       <div className="notice">
         <ShieldCheck size={18} />
@@ -250,11 +316,17 @@ export default function Accounts({
               </select>
             </label>
             <label>
-              Vínculos aprovados no prazo
-              <select value={hasMembership} onChange={(e) => setHasMembership(e.target.value)}>
-                <option value="">Com ou sem vínculos</option>
-                <option value="true">Com vínculos válidos</option>
-                <option value="false">Sem vínculos válidos</option>
+              Tipo de login
+              <select
+                aria-label="Tipo de login"
+                value={loginMethod}
+                onChange={(e) => setLoginMethod(e.target.value)}
+              >
+                <option value="">Todos</option>
+                <option value="institutional">
+                  Institucional{authMode === 'google' ? ' (Google na homologação)' : ''}
+                </option>
+                <option value="password">Conta PRGD</option>
               </select>
             </label>
             <label>
@@ -265,7 +337,7 @@ export default function Accounts({
                 onChange={(e) => setAccessProfile(e.target.value)}
               >
                 <option value="">Todos os perfis válidos</option>
-                {Object.entries(profileLabels).map(([id, label]) => (
+                {Object.entries(activeProfileLabels).map(([id, label]) => (
                   <option key={id} value={id}>
                     {label}
                   </option>
@@ -279,17 +351,12 @@ export default function Accounts({
               onClick={() => {
                 setQ('');
                 setStatus('');
-                setHasMembership('');
+                setLoginMethod('');
                 setAccessProfile('');
               }}
             >
               Limpar filtros
             </button>
-            {ctx.role === 'admin' && (
-              <button className="text-button" onClick={onMemberships}>
-                Gerenciar vínculos e permissões
-              </button>
-            )}
           </div>
         </section>
       </PageFilters>
@@ -315,14 +382,28 @@ export default function Accounts({
               <tr key={account.person_id}>
                 <td>
                   {account.full_name}
-                  {account.google_email && <small>Google · {account.google_email}</small>}
+                  {account.login_methods?.includes('institutional') && (
+                    <small>Institucional · LDAP</small>
+                  )}
+                  {account.password_email && <small>Conta PRGD · {account.password_email}</small>}
+                  {account.login_methods?.includes('google') && (
+                    <small>
+                      Institucional (homologação) · Google
+                      {account.google_email && ' · ' + account.google_email}
+                    </small>
+                  )}
+                  {account.invitation_pending && <small>Aguardando primeiro acesso</small>}
                   {account.person_id === personId && (
                     <small>Sua conta · revisão por outro administrador</small>
                   )}
                 </td>
                 <td>
                   <span className={'badge ' + (account.status === 'active' ? 'green' : 'gray')}>
-                    {account.status === 'active' ? 'Liberada' : 'Bloqueada'}
+                    {account.status === 'active'
+                      ? account.invitation_pending
+                        ? 'Convite pendente'
+                        : 'Liberada'
+                      : 'Bloqueada'}
                   </span>
                   {!account.person_active && <small>Cadastro da pessoa inativo</small>}
                   {!account.identity_active && <small>Identidade inativa</small>}
@@ -342,6 +423,29 @@ export default function Accounts({
                 <td>{account.valid_memberships}</td>
                 <td>
                   <div className="membership-actions">
+                    <button
+                      className="text-button"
+                      onClick={() => {
+                        clearNotice();
+                        setMonitor({ id: account.person_id, name: account.full_name });
+                      }}
+                    >
+                      Monitorar como stakeholder
+                    </button>
+                    {passwordLogin &&
+                      account.invitation_pending &&
+                      account.password_email &&
+                      account.status === 'active' && (
+                        <button
+                          className="text-button"
+                          onClick={() => {
+                            clearNotice();
+                            setInvite({ id: account.person_id, email: account.password_email! });
+                          }}
+                        >
+                          Reenviar convite
+                        </button>
+                      )}
                     {account.person_id !== personId && (
                       <button
                         className="text-button"
@@ -351,15 +455,15 @@ export default function Accounts({
                         {ctx.role === 'admin' ? 'Alterar perfil' : 'Solicitar alteração de perfil'}
                       </button>
                     )}
+                    <button
+                      className="text-button"
+                      disabled={busy}
+                      onClick={() => showDetails(account)}
+                    >
+                      Detalhes
+                    </button>
                     {ctx.role === 'admin' && (
                       <>
-                        <button
-                          className="text-button"
-                          disabled={busy}
-                          onClick={() => showDetails(account)}
-                        >
-                          Detalhes
-                        </button>
                         <button
                           className="text-button"
                           disabled={busy}
@@ -409,6 +513,22 @@ export default function Accounts({
           </button>
         )}
       </div>
+      {invite && (
+        <AccountInvitation
+          authMode={authMode}
+          resend={invite === true ? undefined : invite}
+          onClose={() => setInvite(null)}
+          onSaved={() => complete('Convite enviado por e-mail.')}
+        />
+      )}
+      {monitor && (
+        <MonitorStakeholder
+          authMode={authMode}
+          person={monitor}
+          onClose={() => setMonitor(null)}
+          onSaved={() => complete('Pessoa incluída em Stakeholders.')}
+        />
+      )}
       {permissionPerson && (
         <PermissionChangeModal
           personId={permissionPerson}
@@ -454,37 +574,110 @@ export default function Accounts({
         </Modal>
       )}
       {detail && (
-        <Modal title="Detalhes da conta de acesso" onClose={() => setDetail(null)}>
+        <Modal title="Detalhes da conta de acesso" onClose={() => !busy && setDetail(null)}>
+          {notice}
           <Summary account={detail} />
-          {detail.google_email && (
-            <dl className="permission-summary">
-              <dt>E-mail confirmado pelo Google</dt>
-              <dd>{detail.google_email}</dd>
-              <dt>Última entrada com Google</dt>
-              <dd>
-                {detail.google_last_login_at
-                  ? new Date(detail.google_last_login_at).toLocaleString('pt-BR')
-                  : '—'}
-              </dd>
-            </dl>
-          )}
-          <details className="account-technical">
-            <summary>Identificação técnica do login</summary>
-            <p className="field-help">
-              Esta identificação permite conferir a associação com o serviço de identidade. Não é
-              senha nem código do Authenticator.
+          <h3>Formas de acesso</h3>
+          <dl className="permission-summary">
+            {detail.login_methods?.includes('google') && (
+              <>
+                <dt>Institucional · Google em homologação</dt>
+                <dd>{detail.google_email || 'Identidade ativa'}</dd>
+              </>
+            )}
+            {detail.login_methods?.includes('institutional') && (
+              <>
+                <dt>Institucional · LDAP</dt>
+                <dd>{detail.institutional_email || 'Identidade ativa'}</dd>
+              </>
+            )}
+            {detail.login_methods?.includes('password') && (
+              <>
+                <dt>Padrão · E-mail e senha</dt>
+                <dd>
+                  {detail.password_email}
+                  {detail.invitation_pending && ' · Aguardando primeiro acesso'}
+                </dd>
+              </>
+            )}
+            {detail.login_methods?.includes('development') && (
+              <>
+                <dt>Login de desenvolvimento</dt>
+                <dd>Identidade ativa</dd>
+              </>
+            )}
+            {!detail.login_methods?.length && <dd>Sem forma de acesso ativa.</dd>}
+            {detail.google_last_login_at && (
+              <>
+                <dt>Última entrada com Google</dt>
+                <dd>{formatDate(detail.google_last_login_at)}</dd>
+              </>
+            )}
+          </dl>
+          {detail.duplicate_login_email && (
+            <p className="notice">
+              Este e-mail aparece em duas contas. A GRGD precisa conferir vínculos e histórico antes
+              de regularizar os cadastros.
             </p>
-            {detail.identities.map((identity) => (
-              <dl className="permission-summary" key={identity.id}>
-                <dt>Serviço de identidade</dt>
-                <dd>{identity.issuer}</dd>
-                <dt>Identificador estável</dt>
-                <dd>{identity.subject}</dd>
-                <dt>Identidade</dt>
-                <dd>{identity.active ? 'Ativa' : 'Inativa'}</dd>
+          )}
+          {detail.consolidation && (
+            <details className="account-technical">
+              <summary>Unificar contas com o mesmo e-mail</summary>
+              <p>
+                <strong>{detail.consolidation.email}</strong>
+              </p>
+              <dl className="permission-summary">
+                <dt>{detail.consolidation.sourceName} · e-mail e senha</dt>
+                <dd>{detail.consolidation.sourceData.join(', ') || 'Sem dados adicionais'}</dd>
+                <dt>{detail.consolidation.targetName} · login institucional</dt>
+                <dd>{detail.consolidation.targetData.join(', ') || 'Sem dados adicionais'}</dd>
               </dl>
-            ))}
-          </details>
+              {detail.consolidation.blocked && (
+                <p className="notice">{detail.consolidation.blocked}</p>
+              )}
+              {detail.consolidation.keepId && (
+                <>
+                  <p className="field-help">
+                    As duas formas de entrada ficarão no cadastro{' '}
+                    {detail.consolidation.keepId === detail.consolidation.sourceId
+                      ? 'por senha'
+                      : 'institucional'}
+                    . Confirme com a pessoa que os dois acessos são dela. As sessões serão
+                    encerradas.
+                  </p>
+                  <Form busy={busy} onSubmit={unifyAccounts} submitLabel="Confirmar unificação">
+                    <label>
+                      <input type="checkbox" name="confirmed" required /> Confirmei que as contas
+                      são da mesma pessoa
+                    </label>
+                    <label>
+                      Motivo da unificação
+                      <textarea name="reason" required minLength={5} maxLength={300} rows={2} />
+                    </label>
+                  </Form>
+                </>
+              )}
+            </details>
+          )}
+          {detail.identities && (
+            <details className="account-technical">
+              <summary>Identificação técnica do login</summary>
+              <p className="field-help">
+                Esta identificação permite conferir a associação com o serviço de identidade. Não é
+                senha nem código do Authenticator.
+              </p>
+              {detail.identities.map((identity) => (
+                <dl className="permission-summary" key={identity.id}>
+                  <dt>Serviço de identidade</dt>
+                  <dd>{identity.issuer}</dd>
+                  <dt>Identificador estável</dt>
+                  <dd>{identity.subject}</dd>
+                  <dt>Identidade</dt>
+                  <dd>{identity.active ? 'Ativa' : 'Inativa'}</dd>
+                </dl>
+              ))}
+            </details>
+          )}
         </Modal>
       )}
       {action && (
