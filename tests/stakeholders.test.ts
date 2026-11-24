@@ -129,6 +129,57 @@ void test('stakeholders DOE e concessão direta de Gestor de TIC com papel limit
     for (const other of [manager, common]) {
       assert.equal((await get('/api/stakeholders', other)).statusCode, 403);
     }
+    const retained = randomUUID(),
+      archived = randomUUID(),
+      homonym = randomUUID();
+    const sameName = 'Homônimo fictício ' + randomUUID();
+    const retainedEmail = 'teste-' + retained + '@example.test';
+    await owner.query('INSERT INTO people(id,full_name) VALUES($1,$4),($2,$4),($3,$4)', [
+      retained,
+      archived,
+      homonym,
+      sameName,
+    ]);
+    await owner.query('INSERT INTO access_accounts(person_id) VALUES($1)', [retained]);
+    await owner.query(
+      "INSERT INTO access_accounts(person_id,status,status_changed_by,consolidated_into) VALUES($1,'blocked',$2,$3)",
+      [archived, ids.admin, retained],
+    );
+    await owner.query(
+      "INSERT INTO identities(id,person_id,issuer,subject,institutional_email) VALUES($1,$2,'https://ldap.example.test',$1::uuid::text,$3)",
+      [randomUUID(), retained, retainedEmail],
+    );
+    const retainedGoogle = randomUUID();
+    await owner.query(
+      "INSERT INTO identities(id,person_id,issuer,subject) VALUES($1,$2,'https://accounts.google.com',$1::uuid::text)",
+      [retainedGoogle, retained],
+    );
+    await owner.query('INSERT INTO google_profiles(identity_id,verified_email) VALUES($1,$2)', [
+      retainedGoogle,
+      retainedEmail,
+    ]);
+    const lookup = '/api/stakeholders/pessoas?q=';
+    assert.equal((await get(lookup + sameName, manager)).statusCode, 403);
+    const matches = (await get(lookup + encodeURIComponent(sameName))).json().items;
+    assert.deepEqual(
+      matches.map((item: { id: string }) => item.id).sort(),
+      [retained, homonym].sort(),
+    );
+    const byEmail = (await get(lookup + encodeURIComponent(retainedEmail))).json().items;
+    assert.deepEqual(
+      byEmail.map((item: { id: string; login_email: string }) => [item.id, item.login_email]),
+      [[retained, retainedEmail]],
+    );
+    assert.equal(
+      (
+        await post('/api/stakeholders', {
+          personMode: 'existing',
+          personId: archived,
+          organizationId: ids.aurora,
+        })
+      ).statusCode,
+      400,
+    );
     const name = 'Stakeholder fictício ' + randomUUID();
     const input = { personMode: 'new', name, organizationId: ids.aurora };
     assert.equal(

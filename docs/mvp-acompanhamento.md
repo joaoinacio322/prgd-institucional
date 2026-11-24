@@ -481,3 +481,7 @@ Após a recusa na conferência de João, a revisão do par passa a informar os d
 João autorizou o lote de acompanhamento independentemente da revisão de contas no PR #63. Base main `3126728`, branch `feat/doe-cobertura-revisao`. Migração 033 e receptor complementar de casos, filtro de cobertura parcial, evidência por segmentos e conclusão com auditoria. Preserva contratos de alertas e eventos, decisões administrativas e cadastros. [Contrato proposto e exemplo fictício para o monitor Python](doe-monitoramento-revisoes.md). Ensaio integrado com o monitor Python e aceite GRGD pendentes.
 
 Verificações locais aprovadas: build, 350 testes em PostgreSQL nativo e roteiro Chromium do acompanhamento. O teste confirma alertas entregues com revisão pendente, dois segmentos em páginas diferentes, um único registro de conclusão e leitura interrompida.
+
+## Stakeholders — cadastro em dois caminhos (24/11/2026)
+
+João pediu simplificar o formulário antes da próxima entrega ao GitLab. Base main `4f1d7cc`, branch `fix/cadastro-stakeholder`. A escolha inicial separa pessoa existente de nova pessoa. A busca por nome ou e-mail mostra somente cadastros elegíveis, omite os perfis arquivados pela unificação e preserva homônimos sem vínculo entre si. A confirmação em homologação e a entrega institucional são etapas próprias.
