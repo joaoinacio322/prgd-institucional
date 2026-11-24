@@ -130,17 +130,18 @@ export default function Accounts({
   }
   async function unifyAccounts(data: FormData) {
     const pair = detail?.consolidation;
-    if (!pair || busy) return;
+    if (!pair?.keepId || busy) return;
     setBusy(true);
     clearNotice();
     try {
       await api('/api/contas/' + pair.sourceId + '/unificar', {
         targetId: pair.targetId,
+        keepId: pair.keepId,
         reason: inputValue(data, 'reason'),
         confirmed: data.has('confirmed'),
       });
       setDetail(null);
-      setSuccess('Contas unificadas. As duas formas de entrada estão na conta institucional.');
+      setSuccess('Contas unificadas. As duas formas de entrada estão na conta preservada.');
       setRevision((r) => r + 1);
     } catch (e) {
       setError((e as Error).message);
@@ -626,26 +627,36 @@ export default function Accounts({
                 <strong>{detail.consolidation.email}</strong>
               </p>
               <dl className="permission-summary">
-                <dt>Conta que receberá as duas formas de entrada</dt>
-                <dd>{detail.consolidation.targetName} · login institucional</dd>
-                <dt>Conta duplicada que sairá da lista</dt>
-                <dd>{detail.consolidation.sourceName} · e-mail e senha</dd>
+                <dt>{detail.consolidation.sourceName} · e-mail e senha</dt>
+                <dd>{detail.consolidation.sourceData.join(', ') || 'Sem dados adicionais'}</dd>
+                <dt>{detail.consolidation.targetName} · login institucional</dt>
+                <dd>{detail.consolidation.targetData.join(', ') || 'Sem dados adicionais'}</dd>
               </dl>
-              <p className="field-help">
-                Confirme com a pessoa que os dois acessos são dela. As sessões dessas contas serão
-                encerradas. Se houver vínculos ou cadastros que exigem revisão, o PRGD impedirá a
-                unificação.
-              </p>
-              <Form busy={busy} onSubmit={unifyAccounts} submitLabel="Confirmar unificação">
-                <label>
-                  <input type="checkbox" name="confirmed" required /> Confirmei que as contas são da
-                  mesma pessoa
-                </label>
-                <label>
-                  Motivo da unificação
-                  <textarea name="reason" required minLength={5} maxLength={300} rows={2} />
-                </label>
-              </Form>
+              {detail.consolidation.blocked && (
+                <p className="notice">{detail.consolidation.blocked}</p>
+              )}
+              {detail.consolidation.keepId && (
+                <>
+                  <p className="field-help">
+                    As duas formas de entrada ficarão no cadastro{' '}
+                    {detail.consolidation.keepId === detail.consolidation.sourceId
+                      ? 'por senha'
+                      : 'institucional'}
+                    . Confirme com a pessoa que os dois acessos são dela. As sessões serão
+                    encerradas.
+                  </p>
+                  <Form busy={busy} onSubmit={unifyAccounts} submitLabel="Confirmar unificação">
+                    <label>
+                      <input type="checkbox" name="confirmed" required /> Confirmei que as contas
+                      são da mesma pessoa
+                    </label>
+                    <label>
+                      Motivo da unificação
+                      <textarea name="reason" required minLength={5} maxLength={300} rows={2} />
+                    </label>
+                  </Form>
+                </>
+              )}
             </details>
           )}
           {detail.identities && (

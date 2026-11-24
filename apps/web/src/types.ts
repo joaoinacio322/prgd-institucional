@@ -163,6 +163,10 @@ export type AccountDetails = AccessAccount & {
     targetId: string;
     targetName: string;
     email: string;
+    keepId: string | null;
+    sourceData: string[];
+    targetData: string[];
+    blocked: string | null;
   } | null;
   identities?: { id: string; issuer: string; subject: string; active: boolean }[];
 };

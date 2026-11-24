@@ -18,7 +18,7 @@ GRANT SELECT,INSERT ON access_change_requests TO prgd_app;
 GRANT UPDATE(status,reviewed_by,review_reason,reviewed_at,applied_data) ON access_change_requests TO prgd_app;
 GRANT SELECT,INSERT ON identities TO prgd_app;
 GRANT UPDATE(institutional_email) ON identities TO prgd_app;
-GRANT EXECUTE ON FUNCTION prgd_move_password_login(uuid,uuid) TO prgd_app;
+GRANT EXECUTE ON FUNCTION prgd_move_password_login(uuid,uuid),prgd_move_institutional_login(uuid,uuid) TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON access_accounts TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON google_profiles TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON professional_profiles,registration_requests TO prgd_app;

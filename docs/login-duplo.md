@@ -36,8 +36,8 @@ As verificações automatizadas usam remetente simulado. A entrega real depende 
 - Se o endereço já consta em um login Google ou LDAP, **Criar usuário padrão** avisa que existe uma conta institucional e não envia outro convite.
 - Se a conta padrão foi criada primeiro, o primeiro login institucional com o mesmo e-mail pode ser vinculado à pessoa existente. O Google precisa confirmar um endereço Gmail ou administrado pelo domínio Workspace informado no token. No LDAP, o provedor OIDC precisa enviar `email_verified: true` no token validado e o cadastro automático institucional deve estar habilitado.
 - A identificação dos próximos logins usa o emissor e o identificador estável do provedor. Alterações de perfil são feitas na mesma conta e valem para as duas formas de entrada.
-- Em **Acessos e segurança → Contas de acesso → Detalhes**, Admin e GRGD podem conferir as formas de acesso. Para um par legado com o mesmo e-mail, o Admin pode abrir **Unificar contas com o mesmo e-mail**, conferir a titularidade e registrar a justificativa. A conta institucional recebe o login por senha e a anterior sai da lista, com auditoria preservada. As sessões de ambas são encerradas. Casos ambíguos, bloqueados ou com vínculos, solicitações ou dados associados ao cadastro duplicado são recusados para revisão específica. Contas com endereços diferentes são avaliadas separadamente.
-- Aplicar as migrações 030 e 031. Contas LDAP já provisionadas passam a ter o e-mail verificável para comparação quando o provedor o informar em um login bem-sucedido.
+- Em **Acessos e segurança → Contas de acesso → Detalhes**, Admin e GRGD podem conferir as formas de acesso. Para um par legado com o mesmo e-mail, o Admin pode abrir **Unificar contas com o mesmo e-mail**, conferir a titularidade e registrar a justificativa. Se só uma conta tiver dados associados, ela é preservada e recebe a outra forma de entrada. Quando ambas estiverem sem dados associados, a conta institucional é preservada. O cadastro arquivado sai da lista e permanece no histórico. As sessões de ambas são encerradas. A tela informa os dados encontrados em cada conta. Casos ambíguos, bloqueados, com gestão atual, revisão de acesso pendente ou dados próprios em ambas as contas exigem conferência específica. Contas com endereços diferentes são avaliadas separadamente.
+- Aplicar as migrações 030, 031 e 032. Contas LDAP já provisionadas passam a ter o e-mail verificável para comparação quando o provedor o informar em um login bem-sucedido.
 
 ### Roteiro de homologação
 
@@ -46,3 +46,5 @@ As verificações automatizadas usam remetente simulado. A entrega real depende 
 3. Bloqueie a conta fictícia e confirme que os dois logins são recusados. Confira, em uma base de teste com duplicidade anterior, se os detalhes indicam que as contas precisam de revisão.
 
 4. No cenário legado com duas contas padrão liberadas e sem vínculos de gestão, confira os nomes e a titularidade em Detalhes, confirme a unificação como Admin e verifique uma única linha. Entre novamente com o provedor institucional e com a senha que já estava em uso.
+
+5. Repita com um cadastro fictício de participante vinculado somente à conta por senha. Confirme que essa conta é preservada, que o login institucional passa a abrir o mesmo cadastro e que a presença de dados nas duas contas impede a confirmação.
