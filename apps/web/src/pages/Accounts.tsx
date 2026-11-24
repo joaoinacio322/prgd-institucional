@@ -433,15 +433,15 @@ export default function Accounts({
                         {ctx.role === 'admin' ? 'Alterar perfil' : 'Solicitar alteração de perfil'}
                       </button>
                     )}
+                    <button
+                      className="text-button"
+                      disabled={busy}
+                      onClick={() => showDetails(account)}
+                    >
+                      Detalhes
+                    </button>
                     {ctx.role === 'admin' && (
                       <>
-                        <button
-                          className="text-button"
-                          disabled={busy}
-                          onClick={() => showDetails(account)}
-                        >
-                          Detalhes
-                        </button>
                         <button
                           className="text-button"
                           disabled={busy}
@@ -554,35 +554,68 @@ export default function Accounts({
       {detail && (
         <Modal title="Detalhes da conta de acesso" onClose={() => setDetail(null)}>
           <Summary account={detail} />
-          {detail.google_email && (
-            <dl className="permission-summary">
-              <dt>E-mail confirmado pelo Google</dt>
-              <dd>{detail.google_email}</dd>
-              <dt>Última entrada com Google</dt>
-              <dd>
-                {detail.google_last_login_at
-                  ? new Date(detail.google_last_login_at).toLocaleString('pt-BR')
-                  : '—'}
-              </dd>
-            </dl>
-          )}
-          <details className="account-technical">
-            <summary>Identificação técnica do login</summary>
-            <p className="field-help">
-              Esta identificação permite conferir a associação com o serviço de identidade. Não é
-              senha nem código do Authenticator.
+          <h3>Formas de acesso</h3>
+          <dl className="permission-summary">
+            {detail.login_methods?.includes('google') && (
+              <>
+                <dt>Institucional · Google em homologação</dt>
+                <dd>{detail.google_email || 'Identidade ativa'}</dd>
+              </>
+            )}
+            {detail.login_methods?.includes('institutional') && (
+              <>
+                <dt>Institucional · LDAP</dt>
+                <dd>{detail.institutional_email || 'Identidade ativa'}</dd>
+              </>
+            )}
+            {detail.login_methods?.includes('password') && (
+              <>
+                <dt>Padrão · E-mail e senha</dt>
+                <dd>
+                  {detail.password_email}
+                  {detail.invitation_pending && ' · Aguardando primeiro acesso'}
+                </dd>
+              </>
+            )}
+            {detail.login_methods?.includes('development') && (
+              <>
+                <dt>Login de desenvolvimento</dt>
+                <dd>Identidade ativa</dd>
+              </>
+            )}
+            {!detail.login_methods?.length && <dd>Sem forma de acesso ativa.</dd>}
+            {detail.google_last_login_at && (
+              <>
+                <dt>Última entrada com Google</dt>
+                <dd>{formatDate(detail.google_last_login_at)}</dd>
+              </>
+            )}
+          </dl>
+          {detail.duplicate_login_email && (
+            <p className="notice">
+              Este e-mail aparece em duas contas. A GRGD precisa conferir vínculos e histórico antes
+              de regularizar os cadastros.
             </p>
-            {detail.identities.map((identity) => (
-              <dl className="permission-summary" key={identity.id}>
-                <dt>Serviço de identidade</dt>
-                <dd>{identity.issuer}</dd>
-                <dt>Identificador estável</dt>
-                <dd>{identity.subject}</dd>
-                <dt>Identidade</dt>
-                <dd>{identity.active ? 'Ativa' : 'Inativa'}</dd>
-              </dl>
-            ))}
-          </details>
+          )}
+          {detail.identities && (
+            <details className="account-technical">
+              <summary>Identificação técnica do login</summary>
+              <p className="field-help">
+                Esta identificação permite conferir a associação com o serviço de identidade. Não é
+                senha nem código do Authenticator.
+              </p>
+              {detail.identities.map((identity) => (
+                <dl className="permission-summary" key={identity.id}>
+                  <dt>Serviço de identidade</dt>
+                  <dd>{identity.issuer}</dd>
+                  <dt>Identificador estável</dt>
+                  <dd>{identity.subject}</dd>
+                  <dt>Identidade</dt>
+                  <dd>{identity.active ? 'Ativa' : 'Inativa'}</dd>
+                </dl>
+              ))}
+            </details>
+          )}
         </Modal>
       )}
       {action && (

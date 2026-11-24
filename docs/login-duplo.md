@@ -30,3 +30,17 @@ No VS Code, em banco local de desenvolvimento, execute `npm.cmd ci`, `npm.cmd ru
 Na homologação do Render, use o relay transacional do Brevo em `smtp-relay.brevo.com:2525` com remetente verificado e chave SMTP cadastrada diretamente no painel do serviço. O convite contém o link do PRGD, o código provisório e a assinatura da Gerência de Relacionamento do Governo Digital / ATI - PE.
 
 As verificações automatizadas usam remetente simulado. A entrega real depende da configuração SMTP e a entrada institucional depende da homologação OIDC/LDAP.
+
+## Uma conta, duas formas de acesso
+
+- Se o endereço já consta em um login Google ou LDAP, **Criar usuário padrão** avisa que existe uma conta institucional e não envia outro convite.
+- Se a conta padrão foi criada primeiro, o primeiro login institucional com o mesmo e-mail pode ser vinculado à pessoa existente. O Google precisa confirmar um endereço Gmail ou administrado pelo domínio Workspace informado no token. No LDAP, o provedor OIDC precisa enviar `email_verified: true` no token validado e o cadastro automático institucional deve estar habilitado.
+- A identificação dos próximos logins usa o emissor e o identificador estável do provedor. Alterações de perfil são feitas na mesma conta e valem para as duas formas de entrada.
+- Em **Acessos e segurança → Contas de acesso → Detalhes**, Admin e GRGD podem conferir as formas de acesso. Se o mesmo e-mail já estava em duas contas antes da correção, os detalhes sinalizam a duplicidade para revisão. Conferir os vínculos, inscrições e histórico de cada cadastro antes de bloquear o excedente. A implantação não combina registros anteriores por e-mail.
+- Aplicar a migração 030. Contas LDAP já provisionadas passam a ter o e-mail verificável para comparação quando o provedor o informar em um login bem-sucedido.
+
+### Roteiro de homologação
+
+1. Entre com Google em uma conta de teste com endereço verificado. Como Admin ou GRGD, tente criar um usuário padrão para o mesmo e-mail, variando maiúsculas e minúsculas. Confira que aparece um aviso e a busca retorna uma só conta.
+2. Com outro endereço Gmail de teste, crie a conta padrão primeiro e depois entre com Google. Confira que há uma só linha e que os detalhes mostram Google e e-mail/senha. Ative o convite e teste o acesso por senha. Como Admin, conceda Gestor de TIC ou Equipe GRGD e confira que o perfil aparece pelos dois meios de login.
+3. Bloqueie a conta fictícia e confirme que os dois logins são recusados. Confira, em uma base de teste com duplicidade anterior, se os detalhes indicam que as contas precisam de revisão.
