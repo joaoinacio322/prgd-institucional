@@ -1,0 +1,324 @@
+{
+  "lote": "LOCAIS-WEB-API-20261120",
+  "fonte": "d1fa2f0c62fcd8f4a3c5325dc87e0850f09fb6e0",
+  "baseIntegrada": "a190f598d661449e172102c6909df343c93a377e",
+  "ciCodigo": "https://github.com/joaoinacio322/prgd-institucional/actions/runs/44801599492",
+  "apiPackageBase": {
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "engines": {
+      "node": ">=24 <25"
+    },
+    "name": "prgd-api",
+    "scripts": {
+      "dev": "node --env-file-if-exists=.env --import tsx --watch apps/api/src/server.ts",
+      "build": "npm run typecheck && tsc -p apps/api/tsconfig.build.json",
+      "typecheck": "tsc --noEmit",
+      "start": "node --env-file-if-exists=.env dist/api/server.js",
+      "db:migrate": "node --env-file-if-exists=.env --import tsx scripts/migrate.ts",
+      "db:seed": "node --env-file-if-exists=.env --import tsx scripts/seed.ts",
+      "test": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/*.test.ts",
+      "test:wasm": "PRGD_WASM_TEST=1 node --import tsx --test --test-concurrency=1 tests/*.test.ts",
+      "user:provision": "node --env-file-if-exists=.env --import tsx scripts/provision-user.ts"
+    },
+    "dependencies": {
+      "@fastify/cookie": "11.1.3",
+      "@fastify/helmet": "13.2.0",
+      "@fastify/rate-limit": "11.2.1",
+      "@fastify/static": "10.1.10",
+      "fastify": "5.12.7",
+      "openid-client": "6.8.8",
+      "pg": "8.23.1",
+      "zod": "4.6.7",
+      "tsx": "^4.20.0"
+    },
+    "devDependencies": {
+      "@electric-sql/pglite": "0.5.11",
+      "@types/node": "^24.0.0",
+      "@types/pg": "^8.15.0",
+      "prettier": "3.6.2",
+      "typescript": "5.9.3"
+    }
+  },
+  "componentes": {
+    "web": {
+      "origin": "https://gitlab.pe.gov.br/ati/grgd-dpg/prgd/prgd-web.git",
+      "baseInstitucional": "6819365",
+      "arquivos": [
+        {
+          "origem": "apps/web/src/App.tsx",
+          "destino": "apps/web/src/App.tsx",
+          "base": "6f002015f30553a72282e0f5cff338584895671a1b88f4c4c16b249031c30840",
+          "fonte": "968aa6e824a9656e0d34dfe2e7278197880f8f3ed827225b5b614c0236ff41de"
+        },
+        {
+          "origem": "apps/web/src/api.ts",
+          "destino": "apps/web/src/api.ts",
+          "base": "395198b3351c3e532987a9b114adfbd771ba943fd5e6a45efb1e1c132f59b078",
+          "fonte": "038e67a98d3066d47859f7c59203799c4ba297571a4699df6ac26ce99d92216d"
+        },
+        {
+          "origem": "apps/web/src/components/AttendanceConfirmation.tsx",
+          "destino": "apps/web/src/components/AttendanceConfirmation.tsx",
+          "base": "61fc253ee96c1c03fa242d386b9f7bfddf49040f68ff005c4cd8e2cbb7e75614",
+          "fonte": "e9d333311214adf84718d17e53a050430ef6f39aef08dce64ba264e603993f9e"
+        },
+        {
+          "origem": "apps/web/src/components/EventEditor.tsx",
+          "destino": "apps/web/src/components/EventEditor.tsx",
+          "base": "1bf807319fd17afb157e257eeb6e601d246b5cc5d7f3422ddce0c9a877e592a8",
+          "fonte": "2ff43836c3885517fccdf1c3c0d4be4019042ae08672d461c666b0bb8cc1ba11"
+        },
+        {
+          "origem": "apps/web/src/components/InstitutionRecordModal.tsx",
+          "destino": "apps/web/src/components/InstitutionRecordModal.tsx",
+          "base": "09913fe923290891236e56d340ef76b3264320ed1e2e7985e2e741b301531109",
+          "fonte": "6666a1aee01fdd1b0ad10b077129f91df6d6109581dfdcb70372fc5bf15037eb"
+        },
+        {
+          "origem": "apps/web/src/components/Interface.tsx",
+          "destino": "apps/web/src/components/Interface.tsx",
+          "base": "ef0f4b85ab1591a29e95ce017290216cbe92d6812e8e07532fb378e5c5f1cad0",
+          "fonte": "c2a243375d897a0c1ca532d28ec361046b7a8cb70cb236d4a3e17586cf96074f"
+        },
+        {
+          "origem": "apps/web/src/components/PermissionChangeModal.tsx",
+          "destino": "apps/web/src/components/PermissionChangeModal.tsx",
+          "base": "35540e289bc184bcda829f158a00c792de3de98012221007e13a47be03334a5c",
+          "fonte": "8a39d3fc60ff4002032cec75f7aa284dc71159a6d04366075e46a0d6d3193daf"
+        },
+        {
+          "origem": "apps/web/src/components/SectorDistribution.tsx",
+          "destino": "apps/web/src/components/SectorDistribution.tsx",
+          "base": "f3e3f88f62312cfeebb325dc23325fb641e6fcaccd4ee31b73d5c6f4ea3c800e",
+          "fonte": "da9b15ad3b68e57b05c4d4055b00a0c4f8dd7bd4bf5f4c7160baba8b0107dd7e"
+        },
+        {
+          "origem": "apps/web/src/components/SidebarNavigation.tsx",
+          "destino": "apps/web/src/components/SidebarNavigation.tsx",
+          "base": "a6885e2dfc2da26e950ee94a4b4129ab37a0ce1c2e11c905f429117d03742a36",
+          "fonte": "920f310872d653b86afe0ee36c6dac74eaa5af7dd5a4211f2616c44e5ae2b719"
+        },
+        {
+          "origem": "apps/web/src/pages/AccessReviews.tsx",
+          "destino": "apps/web/src/pages/AccessReviews.tsx",
+          "base": "f065dc2ee15636d6f98ccf9051fc07fc5ddde213961c70cdf84bed662ca6689e",
+          "fonte": "215366b2e0b68e761c0c499231f7c264d6f6de49469dda0cc456f4f1fc7e36d1"
+        },
+        {
+          "origem": "apps/web/src/pages/AttendanceReport.tsx",
+          "destino": "apps/web/src/pages/AttendanceReport.tsx",
+          "base": "9f1570a46ccf689c5997c4c7a7bf9d96da31b544a656f3813f2dd4e8a0e7d06f",
+          "fonte": "fc4d1f35da0e9fb4ba7a63213e32d8c9cd340f1995d6534950b90168503fdd11"
+        },
+        {
+          "origem": "apps/web/src/pages/AuditHistory.tsx",
+          "destino": "apps/web/src/pages/AuditHistory.tsx",
+          "base": "be01d8a28deda56289deff0b8967c333fa0e09208f67b3a0dae5e24787174702",
+          "fonte": "5a19a0bb726cea3ae3f68479f5404f13ab3836213a441b867c942470b18bbdb9"
+        },
+        {
+          "origem": "apps/web/src/pages/CatalogRevisions.tsx",
+          "destino": "apps/web/src/pages/CatalogRevisions.tsx",
+          "base": "7dfa33577afaab574d191f6de67e0f4347f66aac6bcfd77036c9050b3adeb422",
+          "fonte": "57db2262f5fc985177d737608a2c139f6a60e1f2f62d7dbdaa15f542e1b3a79d"
+        },
+        {
+          "origem": "apps/web/src/pages/Collaborators.tsx",
+          "destino": "apps/web/src/pages/Collaborators.tsx",
+          "base": "c7d9f6ea01e1f6c7defc26ff4ae5c6d6751adeda8e45b61ce838c9c430c83f8f",
+          "fonte": "0657c01c1c4d9c982baf0235f2eef88461ca048c7f031be784dcab719d8e2ec2"
+        },
+        {
+          "origem": "apps/web/src/pages/DoeAlerts.tsx",
+          "destino": "apps/web/src/pages/DoeAlerts.tsx",
+          "base": "57b5e421d504a9be1169a4a3abf9d2c3c71316be399ba85938e46f1b877e491e",
+          "fonte": "ca21af2ce5896d78b096e07f2ff94f09ef1e3456dbb2e2945b58b2aaba500e27"
+        },
+        {
+          "origem": "apps/web/src/pages/DoeMonitor.tsx",
+          "destino": "apps/web/src/pages/DoeMonitor.tsx",
+          "base": "8b408544b014a92d293128ef107948fd46ad8af73a699432911ac7c735fe8141",
+          "fonte": "635eccc58b09a798fe3bb401efd33799519db4aae9105fa9093970f49237ca6c"
+        },
+        {
+          "origem": "apps/web/src/pages/DoeReviewControls.tsx",
+          "destino": "apps/web/src/pages/DoeReviewControls.tsx",
+          "base": "3d429ebcae11b0b274b302a912a833ccfae4d988ebeab65ba67cfb0724fbc876",
+          "fonte": "9b7148981c8f928f30ad7727b2f54e761c56b967b810801bd45a8d293c155efa"
+        },
+        {
+          "origem": "apps/web/src/pages/RegistrationRequests.tsx",
+          "destino": "apps/web/src/pages/RegistrationRequests.tsx",
+          "base": "14524c42a911e683e22eb3925cf0201eb9f76e832426fdde268502c659b3e0a9",
+          "fonte": "5fbbd84fbd9e6045025c419f25555d279df37e933e1c2f136299d123d65c3385"
+        },
+        {
+          "origem": "apps/web/src/pages/Venues.tsx",
+          "destino": "apps/web/src/pages/Venues.tsx",
+          "base": null,
+          "fonte": "09103ba3dd124559d6aff57df866706aeb957ae3ec434e9ebe52c608354111e8"
+        },
+        {
+          "origem": "apps/web/src/styles.css",
+          "destino": "apps/web/src/styles.css",
+          "base": "6dcefbbbffa9f2df307784455d5bc8b8bfb9d8c8aca6c48c7d31006eb9e601ce",
+          "fonte": "29d2971f1a38235257ef0a660b69f48cd702040a2d98ad73dd0bbd674d9ec6f7"
+        }
+      ],
+      "readmeAcrescimo": "docs/gitlab/locais-web-atualizacao.md",
+      "sha256Readme": "ae7c4a48f3535edd1d37dfdd56af2e3110b29897221a151eed177771e3524ff0"
+    },
+    "api": {
+      "origin": "https://gitlab.pe.gov.br/ati/grgd-dpg/prgd/prgd-api.git",
+      "baseInstitucional": "a084bff",
+      "arquivos": [
+        {
+          "origem": "apps/api/src/app.ts",
+          "destino": "apps/api/src/app.ts",
+          "base": "a9bd9dafd35168f1f9c7eb09ee48a9f4881bba6f8e35a5f9e1e29847a4441cef",
+          "fonte": "4c79a28c3816919d79c0a2d208988750d5c0def74e2ce6e3caa1ea3d3790d34f"
+        },
+        {
+          "origem": "apps/api/src/modules/attendance-pdf.ts",
+          "destino": "apps/api/src/modules/attendance-pdf.ts",
+          "base": null,
+          "fonte": "8b86726b308d173383aa9c31e0a66b638102cb31a59d9bd1fef9437eb2303413"
+        },
+        {
+          "origem": "apps/api/src/modules/attendance-report.ts",
+          "destino": "apps/api/src/modules/attendance-report.ts",
+          "base": "fa1aeee232a8c60753ed42fbe796ac93db5b816d9012fcd361360def7cf491b9",
+          "fonte": "c0bd3d8c28b1c43aad7a3891621d96e6cc3d50d6606c2a22feaecabbcd258608"
+        },
+        {
+          "origem": "apps/api/src/modules/attendance.ts",
+          "destino": "apps/api/src/modules/attendance.ts",
+          "base": "02e2d4743c8dfed68118a8b51dbc1ac10407e8eaa4ccd8c3d1a2ad5acab687d2",
+          "fonte": "6b416d43261342f0b693ff4b53884bfff525e2b746f416df4fe1115dde5c3f6d"
+        },
+        {
+          "origem": "apps/api/src/modules/doe-conference.ts",
+          "destino": "apps/api/src/modules/doe-conference.ts",
+          "base": "4d97898e1cd76265c9dab94098180a2ec355639f0fd8873181966e504b5b73d6",
+          "fonte": "fd6878de64ae4b3807fd62477d966b8b4ccbcad5d0e517bc261edf2d6b5cc451"
+        },
+        {
+          "origem": "apps/api/src/modules/venue-contract.ts",
+          "destino": "apps/api/src/modules/venue-contract.ts",
+          "base": null,
+          "fonte": "79195f31f8f2454d1afe797a8314896e1a0ed20a25f3296a48b2d8c4ee6e5418"
+        },
+        {
+          "origem": "apps/api/src/modules/venue-exports.ts",
+          "destino": "apps/api/src/modules/venue-exports.ts",
+          "base": null,
+          "fonte": "40baa13172d1e866f5d05c39ea1e27397f6ddbb54e6d76ea4aecfa61852db175"
+        },
+        {
+          "origem": "apps/api/src/modules/venues.ts",
+          "destino": "apps/api/src/modules/venues.ts",
+          "base": null,
+          "fonte": "395e2a90b797a8339e312f863414bdff9239c0dd5463231f3908cd12533df014"
+        },
+        {
+          "origem": "apps/api/src/shared/institutional-document.ts",
+          "destino": "apps/api/src/shared/institutional-document.ts",
+          "base": null,
+          "fonte": "09b613c7954b924461774210336d3b45f34bac494996ef832da961e15342956c"
+        },
+        {
+          "origem": "db/migrations/024_event_venues.sql",
+          "destino": "db/migrations/024_event_venues.sql",
+          "base": null,
+          "fonte": "4bfee4446cf25dc80d10eedc6b13c198f9cc191f652d1e80e47475b6cdb0f85c"
+        },
+        {
+          "origem": "db/migrations/025_event_venue_address.sql",
+          "destino": "db/migrations/025_event_venue_address.sql",
+          "base": null,
+          "fonte": "7e431a4cf13b2a249f40b197895ae28ef275ba5ac322f332c2f96a189215f79e"
+        },
+        {
+          "origem": "db/migrations/026_event_venue_contacts.sql",
+          "destino": "db/migrations/026_event_venue_contacts.sql",
+          "base": null,
+          "fonte": "edece63e1a8ad2fe0bd96ed40654398c78686999f6a33a9ca0a015c12e3e7fa5"
+        },
+        {
+          "origem": "db/roles.sql",
+          "destino": "db/roles.sql",
+          "base": "659171b3c401bca46d38c78375d5d5d9875d16ede8a4eb31c83ed6708fb18b23",
+          "fonte": "06f7170b29b6de8d3d6cd912658e4993fb6c5db8d9712a3006ed21f3887b249e",
+          "estrategia": "acrescentar-locais-preservando-release"
+        },
+        {
+          "origem": "package.json",
+          "destino": "package.json",
+          "base": "6a078eaf11694836d18b59e796167d3063b8689305d235c78a9e8ffe9528dabc",
+          "fonte": "7167eea19551a541c6603ec412f60b0ec4828868dff545170d259f75ceb8fd61"
+        },
+        {
+          "origem": "scripts/assets/documentos/DejaVuSans-Bold.ttf",
+          "destino": "scripts/assets/documentos/DejaVuSans-Bold.ttf",
+          "base": null,
+          "fonte": "a4c5bc453ca281d90ea079e596da7ae0dfeb5777497c29ec254e76d97ff6f890",
+          "binario": true
+        },
+        {
+          "origem": "scripts/assets/documentos/DejaVuSans.ttf",
+          "destino": "scripts/assets/documentos/DejaVuSans.ttf",
+          "base": null,
+          "fonte": "57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e",
+          "binario": true
+        },
+        {
+          "origem": "scripts/assets/documentos/FONT-LICENSE.txt",
+          "destino": "scripts/assets/documentos/FONT-LICENSE.txt",
+          "base": null,
+          "fonte": "e81d9dced49fea2a7d576cbea283873de58563c5d488f954deb282843c3ea79c"
+        },
+        {
+          "origem": "scripts/assets/documentos/README.md",
+          "destino": "scripts/assets/documentos/README.md",
+          "base": null,
+          "fonte": "d1fb0adb439dbd5200bbdc9581b6711d57d9afd32e4cb7797223350ccf7342f3"
+        },
+        {
+          "origem": "scripts/assets/documentos/grgd-logo.png",
+          "destino": "scripts/assets/documentos/grgd-logo.png",
+          "base": null,
+          "fonte": "d1be4b481bd53d422f16e4923b77b56c078d816f93c7bdd0700ecdd09da2d9e3",
+          "binario": true
+        },
+        {
+          "origem": "tests/doe-conference.test.ts",
+          "destino": "tests/doe-conference.test.ts",
+          "base": "5e604f59610bb1c2de054916c4f2e40a75dfec0cad24de0382fbc006dc8d8d94",
+          "fonte": "a0c85a2335a9a854f057012cef148b5e21e9bb02feaa22bc244f59720ead66e2"
+        },
+        {
+          "origem": "tests/pdf-text.ts",
+          "destino": "tests/pdf-text.ts",
+          "base": null,
+          "fonte": "5b5762b47a64e843966a4bc61ee9f746846b3d8189e117a842eaafd25ec230b6"
+        },
+        {
+          "origem": "tests/venues.test.ts",
+          "destino": "tests/venues.test.ts",
+          "base": null,
+          "fonte": "efca9ad17b9b73a0839fdbfe4e852211c826f606a9bbdaab5f967d6bd5df2562"
+        },
+        {
+          "origem": "tests/zz-attendance.test.ts",
+          "destino": "tests/zz-attendance.test.ts",
+          "base": "97224d77c9a8e59a06df86882c476c3f317f14568bde22fdce9f2647f3071f71",
+          "fonte": "1017204a0be551b81c3d33e5ae1c963254eb0bec5d6ace57bc0a43b5c455cf28"
+        }
+      ],
+      "readmeAcrescimo": "docs/gitlab/locais-api-atualizacao.md",
+      "sha256Readme": "886c18df250e77fa7e10f0729877ace7306db7c62ffc29c87045ccb9878c5b8d"
+    }
+  }
+}
