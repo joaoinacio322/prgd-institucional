@@ -30,6 +30,8 @@ const accountsQuery = `WITH ${personAccessCtes}, accounts AS (
   SELECT a.*,p.full_name,p.active AS person_active,pa.access_status,pa.access_profiles,
     changer.full_name AS changed_by_name,
     w.email AS password_email, (w.invitation_expires_at IS NOT NULL) AS invitation_pending,
+    (SELECT min(i.institutional_email) FROM identities i
+      WHERE i.person_id=p.id AND i.active) AS institutional_email,
     (SELECT g.verified_email FROM google_profiles g JOIN identities i ON i.id=g.identity_id
       WHERE i.person_id=p.id ORDER BY g.last_login_at DESC LIMIT 1) AS google_email,
     (SELECT max(g.last_login_at) FROM google_profiles g JOIN identities i ON i.id=g.identity_id
@@ -72,7 +74,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       .parse(req.query);
     const rows = (
       await db.query(
-        `${accountsQuery} SELECT * FROM accounts WHERE (full_name ILIKE $1 OR google_email ILIKE $1 OR password_email ILIKE $1)
+        `${accountsQuery} SELECT * FROM accounts WHERE (full_name ILIKE $1 OR google_email ILIKE $1 OR institutional_email ILIKE $1 OR password_email ILIKE $1)
        AND($2::text IS NULL OR status=$2)
        AND($3::boolean IS NULL OR (valid_memberships>0)=$3)
        AND($6::text IS NULL OR $6=ANY(access_profiles))
@@ -93,7 +95,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
     return page(rows, f.limit, f.offset);
   });
   app.get('/api/contas/:id', async (req) => {
-    await adminContext(db, req);
+    const ctx = await staffContext(db, req);
     const id = z
       .string()
       .uuid()
@@ -102,13 +104,31 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       await db.query(`${accountsQuery} SELECT * FROM accounts WHERE person_id=$1`, [id])
     ).rows[0];
     ensure(account, 404, 'Conta não encontrada.');
-    const identities = (
-      await db.query(
-        'SELECT id,issuer,subject,active FROM identities WHERE person_id=$1 ORDER BY issuer,subject',
+    const [duplicate, identities] = await Promise.all([
+      db.query(
+        `WITH institutional_logins AS (
+           SELECT i.person_id,lower(g.verified_email) AS email
+           FROM google_profiles g JOIN identities i ON i.id=g.identity_id
+           UNION ALL SELECT person_id,institutional_email FROM identities WHERE institutional_email IS NOT NULL
+         )
+         SELECT EXISTS (
+           SELECT 1 FROM institutional_logins i JOIN password_accounts w ON w.email=i.email
+           WHERE i.person_id<>w.person_id AND ($1=i.person_id OR $1=w.person_id)
+         ) AS "match"`,
         [id],
-      )
-    ).rows;
-    return { ...account, identities };
+      ),
+      ctx.role === 'admin'
+        ? db.query(
+            'SELECT id,issuer,subject,active FROM identities WHERE person_id=$1 ORDER BY issuer,subject',
+            [id],
+          )
+        : undefined,
+    ]);
+    return {
+      ...account,
+      duplicate_login_email: duplicate.rows[0].match,
+      identities: identities?.rows,
+    };
   });
   app.get('/api/pessoas-sem-conta', async (req) => {
     await adminContext(db, req);

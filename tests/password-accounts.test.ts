@@ -5,6 +5,8 @@ import test from 'node:test';
 import { Pool } from 'pg';
 import nodemailer, { type SendMailOptions } from 'nodemailer';
 import { buildApp } from '../apps/api/src/app.js';
+import { GOOGLE_ISSUER, googleAccount } from '../apps/api/src/auth/google.js';
+import { institutionalAccount } from '../apps/api/src/auth/institutional-account.js';
 import { readConfig } from '../apps/api/src/config.js';
 import { migrate } from '../apps/api/src/db/migrate.js';
 import { ids, seedDevelopment } from '../apps/api/src/db/seed.js';
@@ -152,6 +154,160 @@ void test('convite por senha, primeiro acesso e coexistência com a identidade e
         )
       ).statusCode,
       200,
+    );
+    const ldapIssuer = 'https://ldap.example.test';
+    const get = (url: string, headers = {}) => app.inject({ url, headers });
+    const gmail = () => randomUUID() + '@gmail.com';
+    const googleClaims = (address: string) => ({
+      iss: GOOGLE_ISSUER,
+      sub: randomUUID(),
+      email: address,
+      email_verified: true,
+    });
+    const ldapClaims = (address: string) => ({
+      iss: ldapIssuer,
+      sub: randomUUID(),
+      email: address,
+      email_verified: true,
+    });
+    await t.test('primeiro login institucional bloqueia convite duplicado', async () => {
+      for (const [address, provision] of [
+        [gmail(), (address: string) => googleAccount(db, googleClaims(address))],
+        [
+          randomUUID() + '@example.test',
+          (address: string) => institutionalAccount(db, ldapIssuer, ldapClaims(address), true),
+        ],
+      ] as const) {
+        const institutional = await provision(address);
+        const response = await post(path, { ...invite, email: address.toUpperCase() }, staff);
+        assert.equal(response.statusCode, 409, response.body);
+        assert.match(response.body, /Já existe uma conta com login institucional/);
+        assert.equal(sent.has(address), false);
+        const search = (await get('/api/contas?q=' + encodeURIComponent(address), staff)).json();
+        assert.deepEqual(
+          search.items.map((a: { person_id: string }) => a.person_id),
+          [institutional.person_id],
+        );
+      }
+    });
+    await t.test(
+      'conta padrão recebe a identidade Google sem mudar de pessoa ou de perfil',
+      async () => {
+        const address = gmail();
+        const provisioned = await post(path, { ...invite, email: address }, staff);
+        assert.equal(provisioned.statusCode, 201, provisioned.body);
+        const id = provisioned.json().personId;
+        const claims = googleClaims(address.toUpperCase());
+        const logins = await Promise.all([googleAccount(db, claims), googleAccount(db, claims)]);
+        assert.ok(logins.every((identity) => identity.person_id === id));
+        assert.equal(logins[0].id, logins[1].id);
+        const admin = await existing(ids.admin);
+        const profile = '/api/contas/' + id;
+        const current = (await get(profile + '/permissoes', admin)).json();
+        const updated = await post(
+          profile + '/perfil',
+          {
+            expectedVersion: current.version,
+            reason: 'Autorização fictícia',
+            proposal: { profile: 'grgd', organizationId: ids.aurora },
+          },
+          admin,
+        );
+        assert.equal(updated.statusCode, 200, updated.body);
+        assert.equal((await googleAccount(db, claims)).person_id, id);
+        const detail = (await get(profile, staff)).json();
+        assert.equal(detail.person_id, id);
+        assert.deepEqual(detail.login_methods, ['google', 'password']);
+        assert.deepEqual(detail.access_profiles, ['grgd']);
+        assert.equal(detail.google_email, address);
+        assert.equal(detail.password_email, address);
+        assert.equal(detail.duplicate_login_email, false);
+        assert.equal(detail.identities, undefined);
+        assert.equal((await get(profile, manager)).statusCode, 403);
+        assert.equal(
+          (
+            await owner.query(
+              "SELECT 1 FROM audit_events WHERE action='account.google_linked' AND resource_id=$1",
+              [id],
+            )
+          ).rows.length,
+          1,
+        );
+        await assert.rejects(googleAccount(db, googleClaims(address)), {
+          code: 'ACCOUNT_LINK_REVIEW',
+        });
+      },
+    );
+    await t.test('LDAP exige e-mail verificado e preserva bloqueio da conta padrão', async () => {
+      const address = randomUUID() + '@example.test';
+      const provisioned = await post(path, { ...invite, email: address }, staff);
+      assert.equal(provisioned.statusCode, 201, provisioned.body);
+      const id = provisioned.json().personId;
+      const claims = ldapClaims(address);
+      await assert.rejects(
+        institutionalAccount(db, ldapIssuer, { ...claims, email_verified: false }, true),
+        { code: 'ACCOUNT_LINK_REVIEW' },
+      );
+      await assert.rejects(googleAccount(db, googleClaims(address)), {
+        code: 'ACCOUNT_LINK_REVIEW',
+      });
+      const admin = await existing(ids.admin);
+      const account = '/api/contas/' + id;
+      assert.equal(
+        (await post(account + '/bloquear', { reason: 'Bloqueio fictício' }, admin)).statusCode,
+        200,
+      );
+      await assert.rejects(institutionalAccount(db, ldapIssuer, claims, true), {
+        code: 'ACCOUNT_BLOCKED',
+      });
+      assert.equal(
+        (await post(account + '/reativar', { reason: 'Retorno fictício' }, admin)).statusCode,
+        200,
+      );
+      assert.equal((await institutionalAccount(db, ldapIssuer, claims, true)).person_id, id);
+      const detail = (await get('/api/contas/' + id, staff)).json();
+      assert.deepEqual(detail.login_methods, ['institutional', 'password']);
+      assert.equal(detail.institutional_email, address);
+    });
+    await t.test(
+      'corrida entre primeiro login Google e convite deixa apenas uma pessoa',
+      async () => {
+        const address = gmail();
+        const [institutional, provisioned] = await Promise.all([
+          googleAccount(db, googleClaims(address)),
+          post(path, { ...invite, email: address }, staff),
+        ]);
+        assert.ok([201, 409].includes(provisioned.statusCode), provisioned.body);
+        if (provisioned.statusCode === 201) {
+          assert.equal(provisioned.json().personId, institutional.person_id);
+        }
+        const result = (await get('/api/contas?q=' + encodeURIComponent(address), staff)).json();
+        assert.deepEqual(
+          result.items.map((a: { person_id: string }) => a.person_id),
+          [institutional.person_id],
+        );
+      },
+    );
+    await t.test(
+      'duplicata anterior fica sinalizada sem mover a identidade de ninguém',
+      async () => {
+        const address = gmail();
+        const claims = googleClaims(address);
+        const institutional = await googleAccount(db, claims);
+        const other = await post(path, { ...invite, email: gmail() }, staff);
+        assert.equal(other.statusCode, 201, other.body);
+        const id = other.json().personId;
+        await owner.query('UPDATE password_accounts SET email=$1 WHERE person_id=$2', [
+          address,
+          id,
+        ]);
+        assert.notEqual(id, institutional.person_id);
+        assert.equal((await googleAccount(db, claims)).person_id, institutional.person_id);
+        for (const person of [id, institutional.person_id]) {
+          const detail = (await get('/api/contas/' + person, staff)).json();
+          assert.equal(detail.duplicate_login_email, true);
+        }
+      },
     );
     const pendingEmail = randomUUID() + '@example.test';
     const pending = await post(path, { ...invite, email: pendingEmail }, staff);
