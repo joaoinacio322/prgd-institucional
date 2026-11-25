@@ -2,9 +2,11 @@
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
 import { readConfig } from '../apps/api/src/config.js';
 import { migrate } from '../apps/api/src/db/migrate.js';
+import { doeStakeholdersPath } from '../apps/api/src/modules/doe-stakeholders.js';
 
 if (process.env.RENDER !== 'true') throw Error('Inicialização exclusiva do Render.');
 const ownerUrl = process.env.MIGRATION_DATABASE_URL;
@@ -78,3 +80,29 @@ child.once('error', () => {
 child.once('exit', (code, signal) => {
   process.exitCode = code ?? (signal ? 1 : 0);
 });
+
+if (config.DOE_STAKEHOLDERS_TOKEN)
+  void checkDoeStakeholders(config.PORT, config.DOE_STAKEHOLDERS_TOKEN);
+
+async function checkDoeStakeholders(port: number, token: string) {
+  const url = `http://127.0.0.1:${port}${doeStakeholdersPath}`;
+  const status = async (headers?: Record<string, string>) => {
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(5000) });
+    await response.body?.cancel();
+    return response.status;
+  };
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    const anonymous = await status().catch(() => null);
+    if (anonymous === null) {
+      await delay(500, undefined, { ref: false });
+      continue;
+    }
+    const authorized = await status({ Authorization: `Bearer ${token}` }).catch(() => null);
+    const message = `DOE stakeholders, verificação HTTP local: sem credencial ${anonymous}, com credencial ${authorized ?? 'sem resposta'}.`;
+    if (anonymous === 401 && authorized === 200) console.log(message);
+    else console.error(message);
+    return;
+  }
+  console.error('DOE stakeholders: a API não respondeu à verificação HTTP local.');
+}

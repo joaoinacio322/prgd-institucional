@@ -134,3 +134,7 @@ João autorizou preparar o envio transacional no Render e padronizar o convite c
 Servidor, porta 2525, login SMTP e remetente ativo foram configurados no serviço em homologação. O Brevo informou relay transacional desativado. A ativação no Brevo e o cadastro seguro da chave SMTP no Render são condições para o teste de entrega real.
 
 O deploy `dep-dc281ad6e07s73b1csa0`, revisão `1eccdd5f33ffe593de84d06795e4f670813f22e9`, entrou no ar às 15:07 de 23/11/2026 em Recife. Os logs da nova instância confirmaram a inicialização e HTTP 200 em `/api/health`. A entrega real do convite permanece pendente.
+
+### Consulta de stakeholders para o monitor DOE — 25/11/2026
+
+João autorizou a publicação da rota de leitura na homologação. A branch recebe o código testado em `2fc15d8`, a partir da versão em serviço `5fdb013`. Configure `DOE_STAKEHOLDERS_TOKEN` como segredo próprio no Render. Quando configurado, o inicializador confere a rota por HTTP na própria instância e registra somente os códigos esperados, 401 sem credencial e 200 com credencial. [Contrato da consulta](doe-stakeholders-integracao.md).
