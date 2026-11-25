@@ -1,11 +1,11 @@
 import AccountInvitation from '../components/AccountInvitation';
 import PermissionChangeModal from '../components/PermissionChangeModal';
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { ArrowLeft, Plus, UserRound, UserRoundPlus } from 'lucide-react';
 import { api, ApiError } from '../api';
 import { Empty, ErrorNotice, Form, Modal, Success } from '../components/Interface';
 import Reauthentication from '../components/Reauthentication';
-import SearchSelect from '../components/SearchSelect';
+import StakeholderLookup from '../components/StakeholderLookup';
 import { usePagedSearch } from '../components/usePagedSearch';
 import { PageFilters } from '../components/WorkspaceLayout';
 import type { Context, Organization, Session } from '../types';
@@ -18,7 +18,12 @@ type Stakeholder = {
   tic_manager: boolean;
   login_status: 'blocked' | 'institutional' | 'other' | 'unlinked';
 };
-type Person = { id: string; full_name: string; organization_names: string | null };
+type Person = {
+  id: string;
+  full_name: string;
+  organization_names: string | null;
+  login_email: string | null;
+};
 const loginLabels: Record<Stakeholder['login_status'], string> = {
   blocked: 'Bloqueado',
   institutional: 'LDAP vinculado',
@@ -47,8 +52,7 @@ export default function Stakeholders({
   }
   const [q, setQ] = useState('');
   const [revision, setRevision] = useState(0);
-  const [create, setCreate] = useState(false);
-  const [mode, setMode] = useState<'existing' | 'new'>('existing');
+  const [mode, setMode] = useState<'choose' | 'existing' | 'new' | null>(null);
   const [person, setPerson] = useState<Person | null>(null);
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [action, setAction] = useState<{ item: Stakeholder; kind: 'gestao' | 'identidade' } | null>(
@@ -73,7 +77,7 @@ export default function Stakeholders({
     setBusy(true);
     try {
       await api(path, body);
-      setCreate(false);
+      setMode(null);
       setAction(null);
       setRevision((n) => n + 1);
       setSuccess(message);
@@ -97,9 +101,8 @@ export default function Stakeholders({
           onClick={() => {
             clearNotice();
             setOrganization(null);
-            setMode('existing');
             setPerson(null);
-            setCreate(true);
+            setMode('choose');
           }}
         >
           <Plus size={17} aria-hidden="true" /> Cadastrar stakeholder
@@ -122,7 +125,7 @@ export default function Stakeholders({
           </button>
         </section>
       </PageFilters>
-      <ErrorNotice message={result.error || (!action && !create ? error : '')} />
+      <ErrorNotice message={result.error || (!action && !mode ? error : '')} />
       <Success message={success} />
       <div className="panel table-scroll" aria-busy={result.loading}>
         {!!result.items.length && (
@@ -243,69 +246,97 @@ export default function Stakeholders({
           onSaved={complete}
         />
       )}
-      {create && (
-        <Modal
-          title="Cadastrar stakeholder"
-          dismissOnEscape
-          onClose={() => !busy && setCreate(false)}
-        >
-          <ErrorNotice message={error} />
-          <Reauthentication authMode={authMode} needed={reauth} />
-          <Form
-            busy={busy}
-            disabled={!organization || (mode === 'existing' && !person)}
-            submitLabel="Cadastrar"
-            onSubmit={async (data) => {
-              if (!organization || (mode === 'existing' && !person)) return;
-              await save(
-                '/api/stakeholders',
-                {
-                  organizationId: organization.id,
-                  ...(mode === 'existing'
-                    ? { personMode: 'existing', personId: person!.id }
-                    : { personMode: 'new', name: String(data.get('name')) }),
-                },
-                'Stakeholder cadastrado.',
-              );
-            }}
-          >
-            <label>
-              Cadastro da pessoa
-              <select
-                aria-label="Cadastro da pessoa"
-                value={mode}
-                onChange={(e) => setMode(e.target.value as typeof mode)}
+      {mode && (
+        <Modal title="Cadastrar stakeholder" dismissOnEscape onClose={() => !busy && setMode(null)}>
+          {mode === 'choose' ? (
+            <div className="stakeholder-choice">
+              <h3>A pessoa já está cadastrada no PRGD?</h3>
+              <button type="button" className="secondary" onClick={() => setMode('existing')}>
+                <UserRound size={20} aria-hidden="true" /> Pessoa existente
+              </button>
+              <button type="button" className="secondary" onClick={() => setMode('new')}>
+                <UserRoundPlus size={20} aria-hidden="true" /> Nova pessoa
+              </button>
+            </div>
+          ) : (
+            <div className="stakeholder-form">
+              <button
+                type="button"
+                className="text-button"
+                disabled={busy}
+                onClick={() => {
+                  clearNotice();
+                  setPerson(null);
+                  setOrganization(null);
+                  setMode('choose');
+                }}
               >
-                <option value="existing">Usar cadastro existente</option>
-                <option value="new">Cadastrar pessoa nova</option>
-              </select>
-            </label>
-            {mode === 'existing' ? (
-              <SearchSelect
-                label="Pessoa cadastrada"
-                endpoint="/api/stakeholders/pessoas"
-                required
-                value={person}
-                onChange={setPerson}
-                getLabel={(p) =>
-                  [p.full_name, p.organization_names, p.id.slice(-8)].filter(Boolean).join(' · ')
-                }
-              />
-            ) : (
-              <label>
-                Nome completo
-                <input name="name" autoComplete="off" required minLength={3} maxLength={150} />
-              </label>
-            )}
-            <SearchSelect
-              label="Órgão"
-              endpoint="/api/orgaos"
-              required
-              value={organization}
-              onChange={setOrganization}
-              getLabel={(o) => o.code + ' · ' + o.name}
-            />
-          </Form>
+                <ArrowLeft size={16} aria-hidden="true" /> Voltar à escolha
+              </button>
+              <h3>{mode === 'existing' ? 'Vincular pessoa existente' : 'Cadastrar nova pessoa'}</h3>
+              <ErrorNotice message={error} />
+              <Reauthentication authMode={authMode} needed={reauth} />
+              <Form
+                busy={busy}
+                disabled={!organization || (mode === 'existing' && !person)}
+                submitLabel="Cadastrar"
+                onSubmit={async (data) => {
+                  if (!organization || (mode === 'existing' && !person)) return;
+                  await save(
+                    '/api/stakeholders',
+                    {
+                      organizationId: organization.id,
+                      ...(mode === 'existing'
+                        ? { personMode: 'existing', personId: person!.id }
+                        : { personMode: 'new', name: String(data.get('name')) }),
+                    },
+                    'Stakeholder cadastrado.',
+                  );
+                }}
+              >
+                {mode === 'existing' ? (
+                  <StakeholderLookup
+                    label="Pessoa"
+                    searchLabel="Buscar pessoa por nome ou e-mail"
+                    placeholder="Digite o nome ou e-mail"
+                    endpoint="/api/stakeholders/pessoas"
+                    value={person}
+                    onChange={setPerson}
+                    describe={(p) => [
+                      p.full_name,
+                      [p.login_email, p.organization_names].filter(Boolean).join(' · '),
+                    ]}
+                    autoFocus
+                    disabled={busy}
+                  />
+                ) : (
+                  <label>
+                    Nome completo
+                    <input
+                      name="name"
+                      placeholder="Digite o nome completo"
+                      autoComplete="off"
+                      autoFocus
+                      required
+                      minLength={3}
+                      maxLength={150}
+                      disabled={busy}
+                    />
+                  </label>
+                )}
+                <StakeholderLookup
+                  label="Órgão"
+                  searchLabel="Buscar órgão"
+                  placeholder="Digite o nome ou a sigla do órgão"
+                  endpoint="/api/orgaos"
+                  value={organization}
+                  onChange={setOrganization}
+                  describe={(o) => [o.name, o.code]}
+                  disabled={busy}
+                />
+              </Form>
+            </div>
+          )}
         </Modal>
       )}
       {action && (
