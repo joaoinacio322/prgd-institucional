@@ -485,3 +485,9 @@ Verificações locais aprovadas: build, 350 testes em PostgreSQL nativo e roteir
 ## Stakeholders — cadastro em dois caminhos (24/11/2026)
 
 João pediu simplificar o formulário antes da próxima entrega ao GitLab. Base main `4f1d7cc`, branch `fix/cadastro-stakeholder`. A escolha inicial separa pessoa existente de nova pessoa. A busca por nome ou e-mail mostra somente cadastros elegíveis, omite os perfis arquivados pela unificação e preserva homônimos sem vínculo entre si. A confirmação em homologação e a entrega institucional são etapas próprias.
+
+## DOE — consulta de stakeholders para o monitor (25/11/2026)
+
+- João autorizou uma rota de leitura com credencial de serviço própria, a partir da main `0ee12f7`, na branch `feat/doe-stakeholders-leitura`. A consulta entrega todos os stakeholders com pessoa ativa e pelo menos um órgão ativo, deduplicados pelo ID da pessoa. Os envios existentes usam a credencial anterior.
+- Build aprovado. PostgreSQL 18 descartável com 367 testes aprovados e cinco verificações focadas também aprovadas em WASM. Chamada HTTP local confirmou 401 sem credencial e 200 com 130 IDs únicos, com a contagem correspondente no cabeçalho. A regressão de contas e cadastro de stakeholders passou no Chromium.
+- Aguardando conferência local de João e teste com o monitor. Publicação da branch, PR, CI remoto e integração à main ficam para depois da conferência. [Contrato, exemplos e roteiro no VS Code](doe-stakeholders-integracao.md).

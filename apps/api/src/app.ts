@@ -4,7 +4,8 @@ import { doeMonitorPath } from './modules/doe-monitor-contract.js';
 import { doeMonitorReviewPath } from './modules/doe-monitor-review-contract.js';
 import { doeMonitorReviewRoutes } from './modules/doe-monitor-reviews.js';
 import { doeMonitorRoutes } from './modules/doe-monitor.js';
-import { authenticateDoeService } from './auth/doe-service.js';
+import { authenticateDoeService, authenticateDoeStakeholders } from './auth/doe-service.js';
+import { doeStakeholdersPath, doeStakeholderRoutes } from './modules/doe-stakeholders.js';
 import { doeReceivePath } from './modules/doe-contract.js';
 import { doeAlertRoutes } from './modules/doe-alerts.js';
 import Fastify from 'fastify';
@@ -85,12 +86,16 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
   app.addHook('onRequest', async (req, reply) => {
     if (req.url.startsWith('/api') || req.url.startsWith('/auth'))
       reply.header('Cache-Control', 'no-store');
-    // Exceção exclusiva da rota de máquina já resolvida pelo roteador.
+    // Exceções exclusivas das rotas de máquina já resolvidas pelo roteador.
     if (
       req.method === 'POST' &&
       [doeReceivePath, doeMonitorPath, doeMonitorReviewPath].includes(req.routeOptions.url ?? '')
     ) {
       authenticateDoeService(req, config);
+      return;
+    }
+    if (req.method === 'GET' && req.routeOptions.url === doeStakeholdersPath) {
+      authenticateDoeStakeholders(req, config);
       return;
     }
     if (
@@ -156,6 +161,7 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
   await doeAlertRoutes(app, db);
   await doeMonitorRoutes(app, db);
   await doeMonitorReviewRoutes(app, db);
+  await doeStakeholderRoutes(app, db);
   await authRoutes(app, db, config);
   await passwordRoutes(app, db, config, sendInvitation);
   await catalogRoutes(app, db);

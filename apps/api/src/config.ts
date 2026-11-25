@@ -10,6 +10,10 @@ const schema = z.object({
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
+  DOE_STAKEHOLDERS_TOKEN: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   AUTH_MODE: z.enum(['disabled', 'development', 'oidc', 'google']).default('disabled'),
   SESSION_TTL_MINUTES: z.coerce.number().int().min(5).max(480).default(30),
   OIDC_ISSUER: z.string().url().optional(),
@@ -41,6 +45,10 @@ const schema = z.object({
 export type Config = z.infer<typeof schema>;
 export function readConfig(input: NodeJS.ProcessEnv = process.env): Config {
   const c = schema.parse(input);
+  if (c.DOE_STAKEHOLDERS_TOKEN && c.DOE_STAKEHOLDERS_TOKEN === c.DOE_INTEGRACAO_TOKEN)
+    throw Error(
+      'Configure credenciais distintas para a consulta de stakeholders e o recebimento DOE.',
+    );
   const url = new URL(c.APP_ORIGIN);
   if (
     !['http:', 'https:'].includes(url.protocol) ||
