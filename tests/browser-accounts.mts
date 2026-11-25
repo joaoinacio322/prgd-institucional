@@ -2194,15 +2194,58 @@ try {
     await enter(stakeholderPage, 'Administração PRGD');
     await navigateOrganization(stakeholderPage, 'Stakeholders');
     await stakeholderPage.getByRole('heading', { name: 'Stakeholders', exact: true }).waitFor();
-    await stakeholderPage.getByRole('button', { name: 'Cadastrar stakeholder', exact: true }).click();
+    const existing = randomUUID(),
+      archived = randomUUID();
+    await pools.owner.query(
+      "INSERT INTO people(id,full_name) VALUES($1,'Cadastro fictício unificado'),($2,'Cadastro fictício unificado')",
+      [existing, archived],
+    );
+    await pools.owner.query('INSERT INTO access_accounts(person_id) VALUES($1)', [existing]);
+    await pools.owner.query(
+      "INSERT INTO access_accounts(person_id,status,status_changed_by,consolidated_into) VALUES($1,'blocked',$2,$3)",
+      [archived, ids.admin, existing],
+    );
+    const start = stakeholderPage.getByRole('button', {
+      name: 'Cadastrar stakeholder',
+      exact: true,
+    });
+    await start.click();
     const form = stakeholderPage.getByRole('dialog', { name: 'Cadastrar stakeholder' });
-    await form.getByLabel('Cadastro da pessoa', { exact: true }).selectOption('new');
+    await form.getByRole('heading', { name: 'A pessoa já está cadastrada no PRGD?' }).waitFor();
+    assert.equal(await form.getByRole('searchbox').count(), 0);
+    await form.getByRole('button', { name: 'Pessoa existente', exact: true }).press('Enter');
+    const personSearch = form.getByLabel('Buscar pessoa por nome ou e-mail');
+    await personSearch.waitFor();
+    assert.ok(
+      await personSearch.evaluate((input: HTMLElement) => document.activeElement === input),
+    );
+    assert.equal(await form.getByRole('list', { name: 'Resultados da busca' }).count(), 0);
+    await personSearch.fill('Cadastro fictício unificado');
+    const result = form.getByRole('button', { name: 'Cadastro fictício unificado', exact: true });
+    await result.waitFor();
+    assert.equal(await result.count(), 1);
+    await result.click();
+    await form.getByRole('button', { name: 'Trocar pessoa' }).waitFor();
+    await form.getByLabel('Buscar órgão', { exact: true }).fill('Aurora');
+    await form.getByRole('button', { name: /^Órgão Aurora — fictício/ }).click();
+    await form.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+    await stakeholderPage
+      .getByRole('row')
+      .filter({ hasText: 'Cadastro fictício unificado' })
+      .waitFor();
+    assert.equal(
+      (await pools.owner.query('SELECT person_id FROM stakeholders WHERE person_id=$1', [existing]))
+        .rows[0]?.person_id,
+      existing,
+    );
+    await start.click();
+    await form.getByRole('button', { name: 'Pessoa existente', exact: true }).click();
+    await form.getByRole('button', { name: 'Voltar à escolha', exact: true }).click();
+    await form.getByRole('button', { name: 'Nova pessoa', exact: true }).click();
     await form.getByLabel('Nome completo', { exact: true }).fill('Pessoa DOE fictícia');
-    await form
-      .getByRole('group', { name: 'Órgão', exact: true })
-      .getByLabel('Buscar por nome')
-      .fill('Aurora');
-    await form.getByLabel('Selecionar órgão', { exact: true }).selectOption(ids.aurora);
+    assert.equal(await form.getByLabel('Buscar pessoa por nome ou e-mail').count(), 0);
+    await form.getByLabel('Buscar órgão', { exact: true }).fill('Aurora');
+    await form.getByRole('button', { name: /^Órgão Aurora — fictício/ }).click();
     await form.getByRole('button', { name: 'Cadastrar', exact: true }).click();
     const stakeholder = stakeholderPage.getByRole('row').filter({ hasText: 'Pessoa DOE fictícia' });
     await stakeholder.getByText('Sem login', { exact: true }).waitFor();

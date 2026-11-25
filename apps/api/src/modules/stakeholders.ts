@@ -23,6 +23,9 @@ const newStakeholder = z.discriminatedUnion('personMode', [
 ]);
 const catalog = `FROM stakeholders s JOIN people p ON p.id=s.person_id
   JOIN organizations o ON o.id=s.organization_id LEFT JOIN access_accounts a ON a.person_id=p.id`;
+const activeCandidate = `p.active AND NOT EXISTS (
+  SELECT 1 FROM access_accounts archived WHERE archived.person_id=p.id
+  AND archived.consolidated_into IS NOT NULL)`;
 const manager = `EXISTS(SELECT 1 FROM memberships m
   WHERE m.person_id=s.person_id AND m.organization_id=s.organization_id AND m.role='manager'
     AND m.sector_id IS NULL AND m.approved_by IS NOT NULL AND m.status='active'
@@ -68,10 +71,23 @@ export async function stakeholderRoutes(app: FastifyInstance, db: Pool, config: 
     const f = pagination.parse(req.query);
     const rows = (
       await db.query(
-        `SELECT p.id,p.full_name,
+        `SELECT p.id,p.full_name,contact.email AS login_email,
        (SELECT string_agg(DISTINCT o.name,', ' ORDER BY o.name) FROM participants t
         JOIN organizations o ON o.id=t.organization_id WHERE t.person_id=p.id AND t.active AND o.active) AS organization_names
-       FROM people p WHERE p.active AND p.full_name ILIKE $1
+       FROM people p
+       LEFT JOIN LATERAL (
+         SELECT e.email FROM (
+           SELECT w.email,1 AS priority FROM password_accounts w
+           JOIN identities i ON i.id=w.identity_id AND i.active WHERE w.person_id=p.id
+           UNION ALL
+           SELECT g.verified_email,2 FROM google_profiles g
+           JOIN identities i ON i.id=g.identity_id AND i.active WHERE i.person_id=p.id
+           UNION ALL
+           SELECT i.institutional_email,3 FROM identities i WHERE i.person_id=p.id AND i.active
+             AND i.institutional_email IS NOT NULL
+         ) e ORDER BY (e.email ILIKE $1) DESC,e.priority,e.email LIMIT 1
+       ) contact ON true
+       WHERE ${activeCandidate} AND (p.full_name ILIKE $1 OR contact.email ILIKE $1)
        ORDER BY p.full_name,p.id LIMIT $2 OFFSET $3`,
         ['%' + f.q.trim() + '%', f.limit + 1, f.offset],
       )
@@ -96,10 +112,14 @@ export async function stakeholderRoutes(app: FastifyInstance, db: Pool, config: 
         await client.query('INSERT INTO people(id,full_name) VALUES($1,$2)', [personId, body.name]);
       } else {
         ensure(
-          (await client.query('SELECT 1 FROM people WHERE id=$1 AND active FOR SHARE', [personId]))
-            .rows[0],
+          (
+            await client.query(
+              `SELECT 1 FROM people p WHERE p.id=$1 AND ${activeCandidate} FOR SHARE OF p`,
+              [personId],
+            )
+          ).rows[0],
           400,
-          'Pessoa inexistente ou inativa.',
+          'Pessoa inexistente, inativa ou unificada. Busque o cadastro atual.',
         );
       }
       const result = await client.query(
