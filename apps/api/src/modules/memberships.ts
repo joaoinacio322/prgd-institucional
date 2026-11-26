@@ -109,7 +109,9 @@ export async function membershipRoutes(app: FastifyInstance, db: Pool) {
       })
       .strict()
       .parse(req.body);
-    return changeAccess(db, req, (client, ctx) => approveMembership(client, ctx, body));
+    return changeAccess(db, req, (client, ctx) => approveMembership(client, ctx, body), {
+      requireRecent: false,
+    });
   });
 
   app.post('/api/vinculos/:id/renovar', async (req) => {

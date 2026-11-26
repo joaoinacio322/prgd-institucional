@@ -376,7 +376,7 @@ export default function App() {
                     Voltar para Stakeholders
                   </button>
                 )}
-                <Collaborators key={ctx.membershipId} ctx={ctx} authMode={session.authMode} />
+                <Collaborators key={ctx.membershipId} ctx={ctx} />
               </>
             ) : view === 'sessoes' ? (
               <Sessions

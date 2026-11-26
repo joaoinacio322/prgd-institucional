@@ -411,7 +411,7 @@ export default function Memberships({
           busy={busy}
           onClose={() => setModal(false)}
         >
-          {notice}
+          <ErrorNotice message={error} />
           {draft ? (
             <>
               <dl className="permission-summary">
