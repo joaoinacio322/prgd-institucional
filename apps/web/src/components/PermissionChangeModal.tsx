@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError } from '../api';
-import type { Context, ProfileProposal, ProfileState, Session } from '../types';
+import { api } from '../api';
+import type { Context, ProfileProposal, ProfileState } from '../types';
 import { ErrorNotice, Form, inputValue, ProtectedModal } from './Interface';
-import Reauthentication from './Reauthentication';
+import ProfileConfirmation from './ProfileConfirmation';
 import AccessProfileEditor from './AccessProfileEditor';
 import { commonProfile, CurrentPermissions } from './AccessProfiles';
 function initialProposal(s: ProfileState): ProfileProposal {
@@ -39,13 +39,11 @@ function initialProposal(s: ProfileState): ProfileProposal {
 export default function PermissionChangeModal({
   personId,
   ctx,
-  authMode,
   onClose,
   onSaved,
 }: {
   personId: string;
   ctx: Context;
-  authMode: Session['authMode'];
   onClose: () => void;
   onSaved: (s: string) => void;
 }) {
@@ -53,7 +51,7 @@ export default function PermissionChangeModal({
     [proposal, setProposal] = useState<ProfileProposal>({ ...commonProfile }),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
-    [reauth, setReauth] = useState(false);
+    [confirmation, setConfirmation] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     setState(null);
@@ -69,15 +67,16 @@ export default function PermissionChangeModal({
       active = false;
     };
   }, [personId]);
-  async function save(data: FormData) {
+  async function save(reason: string) {
     if (!state || busy) return;
+    setConfirmation(null);
     setBusy(true);
     setError('');
     try {
       const r = await api<{ status: string }>('/api/contas/' + personId + '/perfil', {
         expectedVersion: state.version,
         proposal,
-        reason: inputValue(data, 'reason'),
+        reason,
       });
       onSaved(
         r.status === 'pending'
@@ -86,7 +85,6 @@ export default function PermissionChangeModal({
       );
     } catch (e) {
       setError((e as Error).message);
-      setReauth(e instanceof ApiError && e.code === 'REAUTHENTICATION_REQUIRED');
     } finally {
       setBusy(false);
     }
@@ -99,7 +97,6 @@ export default function PermissionChangeModal({
       onClose={onClose}
     >
       <ErrorNotice message={error} />
-      <Reauthentication authMode={authMode} needed={reauth} />
       {state ? (
         <>
           <h3>{state.account.full_name}</h3>
@@ -113,7 +110,7 @@ export default function PermissionChangeModal({
           <Form
             busy={busy}
             disabled={self}
-            onSubmit={save}
+            onSubmit={async (data) => setConfirmation(inputValue(data, 'reason'))}
             submitLabel={
               ctx.role === 'admin' ? 'Confirmar troca de perfil' : 'Enviar para aprovação'
             }
@@ -124,6 +121,19 @@ export default function PermissionChangeModal({
               <textarea name="reason" required minLength={3} maxLength={300} rows={3} />
             </label>
           </Form>
+          {confirmation !== null && (
+            <ProfileConfirmation
+              title={
+                ctx.role === 'admin'
+                  ? 'Confirmar troca de perfil?'
+                  : 'Enviar alteração para aprovação?'
+              }
+              name={state.account.full_name}
+              profile={proposal.profile}
+              onClose={() => setConfirmation(null)}
+              onConfirm={() => void save(confirmation)}
+            />
+          )}
         </>
       ) : (
         !error && <p role="status">Carregando permissões…</p>

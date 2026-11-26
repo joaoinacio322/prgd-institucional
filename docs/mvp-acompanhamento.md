@@ -485,3 +485,9 @@ Verificações locais aprovadas: build, 350 testes em PostgreSQL nativo e roteir
 ## Stakeholders — cadastro em dois caminhos (24/11/2026)
 
 João pediu simplificar o formulário antes da próxima entrega ao GitLab. Base main `4f1d7cc`, branch `fix/cadastro-stakeholder`. A escolha inicial separa pessoa existente de nova pessoa. A busca por nome ou e-mail mostra somente cadastros elegíveis, omite os perfis arquivados pela unificação e preserva homônimos sem vínculo entre si. A confirmação em homologação e a entrega institucional são etapas próprias.
+
+## Acessos — confirmação na delegação de perfis (26/11/2026)
+
+- João aprovou a conferência visual do formulário de eventos e solicitou, em um lote separado, retirar o novo pedido de identidade ao delegar um perfil. Base main `0ee12f7`, branch `feat/confirmacao-delegacao-perfil`. A concessão de vínculo, a concessão direta em Stakeholders, a alteração de perfil e a aprovação administrativa usam confirmação na interface e a sessão autenticada em vigor.
+- A solicitação da GRGD continua dependente de aprovação administrativa. O servidor verifica sessão, autorização e CSRF, preserva os critérios do perfil e registra auditoria. Cadastro, bloqueio, renovação, revogação, reprovação e cancelamento de revisão conservam a reconfirmação de identidade.
+- Conferência no VS Code: em **Acessos e segurança → Contas de acesso**, abra **Alterar perfil**, selecione um perfil permitido e informe o motivo. Volte no alerta para verificar que nada foi gravado. Reabra o alerta e confirme. Confira também a concessão de Gestor de TIC em **Órgãos → Stakeholders** e a aprovação da solicitação da GRGD.

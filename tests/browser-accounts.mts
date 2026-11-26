@@ -1047,6 +1047,8 @@ try {
         .getByLabel('Justificativa da solicitação', { exact: true })
         .fill('Indicação funcional para análise do administrador');
       await review.getByRole('button', { name: 'Enviar para aprovação', exact: true }).click();
+      await staffPage.getByRole('alertdialog', { name: 'Enviar alteração para aprovação?' })
+        .getByRole('button', { name: 'Confirmar', exact: true }).click();
       await review.waitFor({ state: 'hidden' });
       await staffPage.getByText('Alteração enviada para aprovação', { exact: false }).waitFor();
       assert.equal(
@@ -1095,6 +1097,8 @@ try {
         .fill('Substituição confirmada com validade delimitada');
       await page.screenshot({ path: output + '/aprovacao-acesso-com-ajustes.png', fullPage: true });
       await decision.getByRole('button', { name: 'Aprovar com ajustes', exact: true }).click();
+      await page.getByRole('alertdialog', { name: 'Confirmar aprovação do perfil?' })
+        .getByRole('button', { name: 'Confirmar', exact: true }).click();
       await page.getByText('Solicitação aprovada com ajustes.', { exact: false }).waitFor();
       const storedReview = (
         await pools.owner.query(
@@ -1116,6 +1120,8 @@ try {
         .getByLabel('Justificativa da solicitação', { exact: true })
         .fill('Pedido de retirada a conferir pelo administrador');
       await review.getByRole('button', { name: 'Enviar para aprovação', exact: true }).click();
+      await staffPage.getByRole('alertdialog', { name: 'Enviar alteração para aprovação?' })
+        .getByRole('button', { name: 'Confirmar', exact: true }).click();
       await review.waitFor({ state: 'hidden' });
       await staffPage.getByText('Alteração enviada para aprovação', { exact: false }).waitFor();
       await page.getByRole('tab', { name: 'Contas', exact: true }).click();
@@ -1207,9 +1213,18 @@ try {
     await permission
       .getByLabel('Motivo da troca de perfil', { exact: true })
       .fill('Encerramento da função de gestão; permanece usuário de eventos');
-    await permission
-      .getByRole('button', { name: 'Confirmar troca de perfil', exact: true })
-      .click();
+    const changeProfile = permission.getByRole('button', { name: 'Confirmar troca de perfil', exact: true });
+    await changeProfile.click();
+    const confirmProfile = page.getByRole('alertdialog', { name: 'Confirmar troca de perfil?' });
+    await confirmProfile.getByText(/Pessoa Google do cadastro.*Usuário padrão/).waitFor();
+    await confirmProfile.getByRole('button', { name: 'Voltar', exact: true }).click();
+    assert.equal(await permission.getByLabel('Novo perfil', { exact: true }).inputValue(), 'common');
+    assert.equal((await pools.owner.query(
+      "SELECT count(*)::int AS n FROM memberships WHERE person_id=$1 AND role='manager' AND status='active'",
+      [account.person_id],
+    )).rows[0].n, 1);
+    await changeProfile.click();
+    await confirmProfile.getByRole('button', { name: 'Confirmar', exact: true }).click();
     await permission.waitFor({ state: 'hidden' });
     await page.getByText('Perfil atualizado.', { exact: false }).waitFor();
     // Recarregar a aplicação consulta o acesso novamente.
@@ -2251,7 +2266,7 @@ try {
     await stakeholder.getByText('Sem login', { exact: true }).waitFor();
     await stakeholder.getByRole('button', { name: 'Conceder Gestor de TIC' }).click();
     await stakeholderPage
-      .getByRole('dialog', { name: 'Conceder Gestor de TIC' })
+      .getByRole('alertdialog', { name: 'Conceder Gestor de TIC' })
       .getByRole('button', { name: 'Confirmar concessão' })
       .click();
     await stakeholder.getByText('Gestor de TIC', { exact: true }).waitFor();
