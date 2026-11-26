@@ -333,10 +333,13 @@ try {
   await eventDialog.getByRole('button', { name: /^Público/ }).press('Enter');
   await eventDialog.getByRole('heading', { name: 'Evento público' }).waitFor();
   assert.equal(await eventDialog.getByLabel('Buscar órgãos do público').count(), 0);
+  assert.equal(await eventDialog.getByRole('spinbutton', { name: 'Vagas', exact: true }).inputValue(), '');
   assert.equal(await eventDialog.getByRole('button', {name:'Salvar rascunho'}).count(),0);
   await eventDialog.getByLabel('Título',{exact:true}).fill('L02');
   await eventDialog.getByRole('button', { name: 'Voltar à escolha' }).click();
   await eventDialog.getByRole('button', { name: /^Privado/ }).click();
+  assert.equal(await eventDialog.getByLabel('Buscar órgãos do público').isVisible(), false);
+  await eventDialog.getByText('Órgãos elegíveis', { exact: true }).click();
   await eventDialog.getByLabel('Buscar órgãos do público').waitFor();
   assert.equal(await eventDialog.getByLabel('Título', { exact: true }).inputValue(), 'L02');
   await eventDialog.getByRole('button', { name: 'Voltar à escolha' }).click();
@@ -389,14 +392,13 @@ try {
   });
   await eventDialog.getByAltText('Prévia do cartão').waitFor();
   await eventDialog.getByText('Inscrições e responsável', { exact: true }).click();
-  await eventDialog.getByRole('spinbutton',{name:/Capacidade/}).fill('');
   await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
   await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
   const shortEvent = page.locator('.event-card').filter({hasText:'L02'});
   await shortEvent.locator('.event-cover img').waitFor();
   assert.equal(await shortEvent.locator('.event-cover img').evaluate(async (img: HTMLImageElement) => { await img.decode(); return img.naturalWidth > 0; }), true);
   const storedSchedule = (await pools.owner.query(
-    'SELECT starts_at,ends_at,additional_days,day_schedule,venue_id,venue_address FROM events WHERE title=$1',
+    'SELECT starts_at,ends_at,additional_days,day_schedule,venue_id,venue_address,capacity FROM events WHERE title=$1',
     ['L02'],
   )).rows[0];
   assert.equal(storedSchedule.starts_at.toISOString().slice(11, 16), '12:15');
@@ -406,6 +408,7 @@ try {
     ['12:15', '14:45'], ['17:05', '19:30'],
   ]);
   assert.equal(storedSchedule.venue_id, qaVenueId);
+  assert.equal(storedSchedule.capacity, null);
   assert.match(storedSchedule.venue_address, /Rua Fictícia, 42/);
   await shortEvent.getByText('Não publicado',{exact:true}).waitFor();
   await page.reload();
@@ -419,13 +422,23 @@ try {
   assert.equal(await eventDialog.getByLabel('Hora inicial do dia adicional 1').inputValue(), '14:05');
   assert.equal(await eventDialog.getByLabel('Hora final do dia adicional 1').inputValue(), '16:30');
   await eventDialog.getByText('Inscrições e responsável', { exact: true }).click();
-  assert.equal(await eventDialog.getByRole('spinbutton',{name:/Capacidade/}).inputValue(),'');
+  const eventCapacity = eventDialog.getByRole('spinbutton', { name: 'Vagas', exact: true });
+  assert.equal(await eventCapacity.inputValue(), '');
+  await eventCapacity.fill('95');
+  await eventDialog.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+  const capacityWarning = page.getByRole('alertdialog', { name: 'Vagas acima da capacidade do local' });
+  await capacityWarning.getByText(/95 vagas.*90/).waitFor();
+  await capacityWarning.getByRole('button', { name: 'Corrigir vagas' }).click();
+  await eventCapacity.fill('90');
   await eventDialog.getByRole('button',{name:'Salvar alterações',exact:true}).click();
   await page.getByText('Evento atualizado, ainda não publicado.',{exact:true}).waitFor();
   await shortEvent.getByRole('button',{name:'Editar evento',exact:true}).click();
   eventDialog = page.getByRole('dialog');
+  await eventDialog.getByRole('spinbutton', { name: 'Vagas', exact: true }).fill('95');
   await eventDialog.getByRole('button',{name:'Publicar evento',exact:true}).click();
+  await capacityWarning.getByRole('button', { name: 'Continuar assim' }).click();
   await page.getByText('Evento publicado para o público definido.',{exact:true}).waitFor();
+  assert.equal((await pools.owner.query("SELECT capacity FROM events WHERE title='L02'")).rows[0].capacity, 95);
   await shortEvent.getByText('Publicado',{exact:true}).waitFor();
   await shortEvent.getByRole('button', { name: 'Ver evento' }).click();
   await page.getByRole('dialog').getByText(/14:05 até 16:30/).waitFor();
@@ -439,8 +452,17 @@ try {
   await eventDialog.getByRole('button', { name: /^Privado/ }).click();
   await fillEvent(eventDialog,'Cotas não publicadas para QA');
   await eventDialog.getByRole('checkbox',{name:/Limitar vagas por órgão/}).check();
+  const organizationSummary = eventDialog.locator('summary').filter({ hasText: 'Órgãos elegíveis' });
+  await organizationSummary.click();
   await eventDialog.getByLabel('Buscar órgãos do público').fill('AURORA');
   await eventDialog.getByRole('checkbox',{name:/AURORA.*Órgão Aurora/}).check();
+  await eventDialog.getByLabel('Buscar órgãos do público').fill('HORIZONTE');
+  await eventDialog.getByRole('checkbox',{name:/HORIZONTE.*Órgão Horizonte/}).check();
+  await organizationSummary.click();
+  await eventDialog.getByLabel('Vagas por órgão', { exact: true }).fill('3');
+  await eventDialog.getByRole('button', { name: 'Aplicar aos selecionados' }).click();
+  assert.equal(await eventDialog.getByLabel('Vagas para AURORA').inputValue(), '3');
+  assert.equal(await eventDialog.getByLabel('Vagas para HORIZONTE').inputValue(), '3');
   await eventDialog.getByLabel('Vagas para AURORA').fill('2');
   await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
   await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
@@ -448,6 +470,7 @@ try {
   await quotaEvent.getByRole('button',{name:'Editar evento',exact:true}).click();
   eventDialog = page.getByRole('dialog');
   assert.equal(await eventDialog.getByLabel('Vagas para AURORA').inputValue(),'2');
+  assert.equal(await eventDialog.getByLabel('Vagas para HORIZONTE').inputValue(),'3');
   await eventDialog.getByRole('button',{name:'Fechar',exact:true}).click();
   await pools.owner.query("UPDATE events SET status='cancelled',registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE title='Cotas não publicadas para QA'");
   assert.equal(draftRequests,0);
@@ -492,6 +515,7 @@ try {
   await audienceDialog
     .getByLabel('Local ou modalidade', { exact: true })
     .fill('Auditório de teste');
+  await audienceDialog.getByText('Órgãos elegíveis', { exact: true }).click();
   await audienceDialog.getByLabel('Buscar órgãos do público').fill('AURORA');
   await audienceDialog.getByRole('checkbox', { name: /AURORA.*Órgão Aurora/ }).check();
   await audienceDialog.getByText('Setores, perfis e cargos (opcional)', { exact: true }).click();
@@ -1688,6 +1712,7 @@ try {
   await eventEditor.getByLabel('Encerramento das inscrições', { exact: true }).fill(localDate(9));
   await eventEditor.getByLabel('Local ou modalidade', { exact: true }).fill('Auditório para QA');
   await eventEditor.getByText('Setores, perfis e cargos (opcional)', { exact: true }).click();
+  await eventEditor.getByText('Órgãos elegíveis', { exact: true }).click();
   await eventEditor.getByLabel('Buscar órgãos do público', { exact: true }).fill('ATI');
   await eventEditor.getByRole('button', { name: 'Marcar todos os órgãos', exact: true }).click();
   const activeOrgCount = Number(
@@ -1761,6 +1786,7 @@ try {
     await eventEditor.getByRole('checkbox', { name: sectorName, exact: true }).isChecked(),
     true,
   );
+  await eventEditor.getByText(/Órgãos elegíveis/).click();
   await eventEditor.getByRole('checkbox', { name: /HORIZONTE.*Órgão Horizonte/ }).uncheck();
   await eventEditor
     .getByLabel('Motivo da edição', { exact: true })

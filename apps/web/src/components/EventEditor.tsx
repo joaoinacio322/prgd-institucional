@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Globe, Lock } from 'lucide-react';
 import { api, catalogItems } from '../api';
 import type { Context, Organization, Sector, Event, AccessProfile } from '../types';
-import { ProtectedModal, Form, inputValue, ErrorNotice } from './Interface';
+import { ProtectedModal, Modal, Form, inputValue, ErrorNotice } from './Interface';
 import { profileLabels } from './AccessProfiles';
 import { prepareEventCover } from './event-cover';
 import { sectorOptions } from './event-sector-options';
@@ -114,7 +114,7 @@ export default function EventEditor({
     [orgIds, setOrgIds] = useState<string[]>([]),
     [quotaEnabled, setQuotaEnabled] = useState(false),
     [quotaByOrg, setQuotaByOrg] = useState<{ [organizationId: string]: string }>({}),
-    [capacity, setCapacity] = useState('20'),
+    [capacity, setCapacity] = useState(''),
     [sectorIds, setSectorIds] = useState<string[]>([]),
     [profiles, setProfiles] = useState<AccessProfile[]>([]),
     [orgSearch, setOrgSearch] = useState(''),
@@ -131,10 +131,21 @@ export default function EventEditor({
   const [additionalDays, setAdditionalDays] = useState<DayFields[]>([]);
   const [cover, setCover] = useState<string | null>(null);
   const [preparingCover, setPreparingCover] = useState(false);
+  const [quotaForAll, setQuotaForAll] = useState('');
+  const [confirmCapacity, setConfirmCapacity] = useState<{
+    form: FormData;
+    publish: boolean;
+  } | null>(null);
+  const capacityInput = useRef<HTMLInputElement>(null);
+  const organizationDetails = useRef<HTMLDetailsElement>(null);
   const audienceProfiles: AccessProfile[] = ['nsi_manager', 'grgd', 'admin'];
   if (record?.eligible_profiles?.includes('sector_manager'))
     audienceProfiles.push('sector_manager');
   const chosenVenue = venues.find((venue) => venue.id === venueId);
+  const exceedsVenue =
+    chosenVenue?.capacity != null && capacity !== '' && Number(capacity) > chosenVenue.capacity;
+  const quotaTotal = orgIds.reduce((sum, org) => sum + Number(quotaByOrg[org] || 0), 0);
+  const validQuotaForAll = /^[1-9]\d*$/.test(quotaForAll) && Number(quotaForAll) <= 10000;
   const displayedAddress =
     chosenVenue && venueId !== record?.venue_id
       ? [
@@ -182,9 +193,7 @@ export default function EventEditor({
             ]),
           ),
         );
-        setCapacity(
-          savedEvent ? (savedEvent.capacity === null ? '' : String(savedEvent.capacity)) : '20',
-        );
+        setCapacity(savedEvent?.capacity == null ? '' : String(savedEvent.capacity));
         setSectorIds(savedEvent?.sector_ids || []);
         setProfiles(savedEvent?.eligible_profiles || []);
         setJobs(savedEvent?.job_titles.join('\n') || '');
@@ -213,17 +222,21 @@ export default function EventEditor({
       old.filter((id) => sectors.some((s) => s.id === id && ids.includes(s.organization_id))),
     );
   }
-  async function save(form: FormData, publish = false) {
+  function correctCapacity() {
+    setConfirmCapacity(null);
+    requestAnimationFrame(() => capacityInput.current?.focus());
+  }
+  async function save(form: FormData, publish = false, capacityConfirmed = false) {
     if (!audience || choosing || busy || loading || preparingCover) return;
     if (!inputValue(form, 'title') || !inputValue(form, 'description')) {
       setError('Informe título e descrição para criar ou publicar o evento.');
       return;
     }
     if (audience === 'restricted' && !orgIds.length) {
+      if (organizationDetails.current) organizationDetails.current.open = true;
       setError('Selecione ao menos um órgão do público restrito.');
       return;
     }
-    const quotaTotal = orgIds.reduce((sum, org) => sum + Number(quotaByOrg[org] || 0), 0);
     if (
       quotaEnabled &&
       (audience !== 'restricted' ||
@@ -251,6 +264,10 @@ export default function EventEditor({
       }
       if ((end && end <= start) || additionalDays.some((day) => day.end && day.end <= day.start)) {
         setError('A hora final precisa ser posterior à hora inicial de cada dia.');
+        return;
+      }
+      if (exceedsVenue && !capacityConfirmed) {
+        setConfirmCapacity({ form, publish });
         return;
       }
       const sortedDays = [...additionalDays].sort((a, b) => a.date.localeCompare(b.date));
@@ -553,6 +570,25 @@ export default function EventEditor({
                 />
               </label>
             )}
+            <label>
+              Vagas
+              <input
+                ref={capacityInput}
+                type="number"
+                name="capacity"
+                min={Math.max(1, record?.occupied || 0)}
+                max={10000}
+                value={capacity}
+                aria-describedby="event-capacity-help"
+                onChange={(e) => setCapacity(e.target.value)}
+              />
+            </label>
+            <p id="event-capacity-help" className="field-help">
+              Em branco, o evento fica sem limite total de vagas.
+            </p>
+            {exceedsVenue && (
+              <p className="notice">O número de vagas supera a capacidade cadastrada do local.</p>
+            )}
             <details className="event-editor-options">
               <summary>
                 Imagem do cartão (opcional)
@@ -615,35 +651,21 @@ export default function EventEditor({
                 </label>
               </div>
               <p className="field-help">Horário de Recife.</p>
-              <div className="two-columns">
-                <label>
-                  Capacidade
-                  <input
-                    type="number"
-                    name="capacity"
-                    min={Math.max(1, record?.occupied || 0)}
-                    max={10000}
-                    value={capacity}
-                    onChange={(e) => setCapacity(e.target.value)}
-                  />
-                  <small>Deixe em branco para permitir inscrições sem limite global.</small>
-                </label>
-                <label>
-                  Responsável GRGD
-                  <select
-                    aria-label="Responsável GRGD"
-                    name="responsibleId"
-                    required
-                    defaultValue={record?.responsible_id || ctx.personId}
-                  >
-                    {responsibles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.full_name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+              <label>
+                Responsável GRGD
+                <select
+                  aria-label="Responsável GRGD"
+                  name="responsibleId"
+                  required
+                  defaultValue={record?.responsible_id || ctx.personId}
+                >
+                  {responsibles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.full_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </details>
             {id && record?.status !== 'draft' && (
               <label>
@@ -675,8 +697,11 @@ export default function EventEditor({
             )}
             {audience === 'restricted' && (
               <>
-                <fieldset className="lookup-field">
-                  <legend>Órgãos elegíveis</legend>
+                <details className="event-editor-options" ref={organizationDetails}>
+                  <summary>
+                    <span>Órgãos elegíveis{orgIds.length > 0 && ` (${orgIds.length})`}</span>
+                    <ChevronDown size={20} aria-hidden="true" />
+                  </summary>
                   <input
                     type="search"
                     aria-label="Buscar órgãos do público"
@@ -732,7 +757,7 @@ export default function EventEditor({
                       ))}
                   </div>
                   <small>{orgIds.length} órgão(s) selecionado(s). Selecione ao menos um.</small>
-                </fieldset>
+                </details>
                 <label className="checkbox-row">
                   <input
                     type="checkbox"
@@ -745,11 +770,35 @@ export default function EventEditor({
                   <fieldset className="lookup-field">
                     <legend>Vagas destinadas aos órgãos</legend>
                     <p className="field-help">
-                      Informe uma cota para cada órgão selecionado. A soma não pode exceder a
-                      capacidade total quando ela estiver preenchida. O gestor de TIC decide como
-                      liberar a cota do órgão aos setores e conclui a distribuição antes de o evento
-                      aparecer para eles.
+                      Defina as vagas dos órgãos selecionados. Cada gestor de TIC libera as vagas do
+                      seu órgão para os setores.
                     </p>
+                    <div className="quota-fill-all">
+                      <label>
+                        Vagas por órgão
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={5}
+                          value={quotaForAll}
+                          onChange={(e) => setQuotaForAll(e.target.value)}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="secondary"
+                        data-form-change
+                        disabled={!orgIds.length || !validQuotaForAll}
+                        onClick={() =>
+                          setQuotaByOrg((previous) => ({
+                            ...previous,
+                            ...Object.fromEntries(orgIds.map((org) => [org, quotaForAll])),
+                          }))
+                        }
+                      >
+                        Aplicar aos selecionados
+                      </button>
+                    </div>
                     <div className="quota-list">
                       {organizations
                         .filter((o) => orgIds.includes(o.id))
@@ -774,12 +823,8 @@ export default function EventEditor({
                         ))}
                     </div>
                     <small>
-                      Distribuídas:{' '}
-                      {orgIds.reduce((sum, org) => sum + Number(quotaByOrg[org] || 0), 0)} de{' '}
-                      {capacity === ''
-                        ? 'capacidade global sem limite'
-                        : Number(capacity) + ' vagas'}
-                      .
+                      {quotaTotal}
+                      {capacity !== '' && ` de ${capacity}`} vagas distribuídas.
                     </small>
                   </fieldset>
                 )}
@@ -905,6 +950,36 @@ export default function EventEditor({
             )}
           </Form>
         )
+      )}
+      {confirmCapacity && (
+        <Modal
+          title="Vagas acima da capacidade do local"
+          role="alertdialog"
+          confirmOnDirty={false}
+          dismissOnEscape
+          onClose={correctCapacity}
+        >
+          <p>
+            Você informou {capacity} vagas. O local cadastrado comporta {chosenVenue?.capacity}.
+            Deseja continuar?
+          </p>
+          <div className="form-actions">
+            <button className="secondary" type="button" autoFocus onClick={correctCapacity}>
+              Corrigir vagas
+            </button>
+            <button
+              className="primary"
+              type="button"
+              onClick={() => {
+                const { form, publish } = confirmCapacity;
+                setConfirmCapacity(null);
+                void save(form, publish, true);
+              }}
+            >
+              Continuar assim
+            </button>
+          </div>
+        </Modal>
       )}
     </ProtectedModal>
   );

@@ -1403,6 +1403,15 @@ tr:last-child td {
   margin: 0;
   flex-shrink: 0;
 }
+.quota-fill-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin: 12px 0;
+}
+.quota-fill-all label { margin: 0; }
+.quota-fill-all input { width: 112px; }
 .quota-list {
   max-height: 265px;
   overflow-y: auto;
