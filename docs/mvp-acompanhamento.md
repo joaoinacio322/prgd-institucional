@@ -488,6 +488,6 @@ João pediu simplificar o formulário antes da próxima entrega ao GitLab. Base 
 
 ## Eventos — escolha do público e horários por dia (25/11/2026)
 
-- João autorizou aplicar à criação de eventos a escolha em dois caminhos usada em Stakeholders. Base main `0ee12f7`, branch `feat/eventos-publico-privado`. O formulário público reúne os campos comuns. O privado acrescenta órgãos e as regras opcionais de restrição e cotas.
+- João autorizou aplicar à criação de eventos a escolha em dois caminhos usada em Stakeholders. Base main `0ee12f7`, branch `feat/eventos-publico-privado`, código `9ee9bc4` no [PR #66](https://github.com/joaoinacio322/prgd-institucional/pull/66). O formulário público reúne os campos comuns. O privado acrescenta órgãos e as regras opcionais de restrição e cotas.
 - A migração 034 acrescenta a programação com início e término de cada dia em Recife, preservando os dados anteriores. O término do último dia continua sendo a referência para encerramento e presença. Títulos e setas deixam as seções opcionais mais visíveis.
 - Build e 363 testes em PostgreSQL 18 aprovados localmente, incluindo edição, detalhe do participante, horários inválidos e compatibilidade com os eventos já cadastrados. [Roteiro de conferência local](agenda-eventos-simplificada.md). Aceite funcional e publicação em homologação ficam para etapa própria.
