@@ -187,6 +187,47 @@ void test('Eventos editáveis, públicos por perfil e inscrição pessoal autori
   const managed = (id: string, p: string, u = staff) =>
     call(u, '/api/eventos/' + id + '/inscricoes', { participantId: p, requestKey: randomUUID() });
   try {
+    await t.test('horários por dia persistem na edição e na agenda pública', async () => {
+      const date = (offset: number) =>
+        new Date(Date.now() + day * offset).toLocaleDateString('sv-SE', {
+          timeZone: 'America/Recife',
+        });
+      const startsAt = date(3) + 'T12:00:00.000Z';
+      const daySchedule = [
+        { startsAt, endsAt: date(3) + 'T15:00:00.000Z' },
+        { startsAt: date(5) + 'T17:30:00.000Z', endsAt: date(5) + 'T21:00:00.000Z' },
+      ];
+      const id = await create({
+        audience: 'all', organizationIds: [], eligibleProfiles: [], startsAt, daySchedule,
+      });
+      const saved = await record(id);
+      assert.deepEqual(saved.day_schedule, daySchedule);
+      assert.deepEqual(saved.additional_days, [date(5)]);
+      assert.equal(saved.ends_at, daySchedule[1].endsAt);
+      const detail = await call(common, '/api/area-eventos/' + id);
+      assert.equal(detail.statusCode, 200, detail.body);
+      assert.deepEqual(detail.json().event.day_schedule, daySchedule);
+
+      const unchanged = await edit(id, { title: 'Programação preservada' });
+      assert.equal(unchanged.statusCode, 200, unchanged.body);
+      assert.deepEqual((await record(id)).day_schedule, daySchedule);
+      for (const schedule of [
+        [daySchedule[0], { ...daySchedule[1], endsAt: date(5) + 'T16:00:00.000Z' }],
+        [daySchedule[0], { ...daySchedule[1], endsAt: date(6) + 'T04:00:00.000Z' }],
+        [daySchedule[0], daySchedule[0]],
+      ]) {
+        const response = await edit(id, { daySchedule: schedule });
+        assert.equal(response.statusCode, 400, response.body);
+      }
+      assert.deepEqual((await record(id)).day_schedule, daySchedule);
+
+      const legacy = await create({ startsAt, additionalDays: [date(5)] });
+      const oldEnd = (await record(legacy)).ends_at;
+      const legacyEdit = await edit(legacy, { title: 'Agenda antiga preservada' });
+      assert.equal(legacyEdit.statusCode, 200, legacyEdit.body);
+      assert.equal((await record(legacy)).day_schedule, null);
+      assert.equal((await record(legacy)).ends_at, oldEnd);
+    });
     await t.test('agenda rejeita dias inválidos, capa externa e local indisponível', async () => {
       const future = (offset: number) =>
         new Date(Date.now() + offset * day).toLocaleDateString('sv-SE', {

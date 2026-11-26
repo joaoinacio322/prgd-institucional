@@ -193,6 +193,7 @@ export function Form({
   submitLabel = 'Salvar',
   disabled = false,
   hideSubmit = false,
+  hidden = false,
 }: {
   children: ReactNode;
   onSubmit: (data: FormData) => Promise<void>;
@@ -200,9 +201,11 @@ export function Form({
   submitLabel?: string;
   disabled?: boolean;
   hideSubmit?: boolean;
+  hidden?: boolean;
 }) {
   return (
     <form
+      hidden={hidden}
       onSubmit={async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         await onSubmit(new FormData(e.currentTarget));
