@@ -424,17 +424,13 @@ void test('API institucional com PostgreSQL e papel limitado', async (t) => {
         assert.equal(revoke.json().code, 'SELF_REVOCATION_DENIED');
       },
     );
-    await t.test('mudanças de permissão exigem autenticação recente no servidor', async () => {
+    await t.test('revogação de vínculo exige autenticação recente no servidor', async () => {
       await owner.query(
         "UPDATE sessions SET authenticated_at=now()-interval '6 minutes' WHERE person_id=$1",
         [ids.admin],
       );
       try {
-        const r = await call(admin, '/api/vinculos', {
-          personId: ids.pending,
-          organizationId: ids.aurora,
-          role: 'manager',
-        });
+        const r = await call(admin, '/api/vinculos/' + ids.membershipA + '/revogar', {});
         assert.equal(r.statusCode, 428);
         assert.equal(r.json().code, 'REAUTHENTICATION_REQUIRED');
       } finally {

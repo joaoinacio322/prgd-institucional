@@ -533,7 +533,6 @@ export default function Accounts({
         <PermissionChangeModal
           personId={permissionPerson}
           ctx={ctx}
-          authMode={authMode}
           onClose={() => setPermissionPerson('')}
           onSaved={(s) => {
             setPermissionPerson('');

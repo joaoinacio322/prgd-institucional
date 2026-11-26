@@ -493,3 +493,13 @@ João pediu simplificar o formulário antes da próxima entrega ao GitLab. Base 
 - Build e 363 testes em PostgreSQL 18 aprovados localmente, incluindo edição, detalhe do participante, horários inválidos e compatibilidade com os eventos já cadastrados. [Roteiro de conferência local](agenda-eventos-simplificada.md). Aceite funcional e publicação em homologação ficam para etapa própria.
 - Na conferência local do PR #66, João solicitou deixar Vagas em branco abaixo do local, confirmar excesso sobre a capacidade cadastrada, recolher a seleção de órgãos e preencher cotas em lote com ajuste individual. Revisão na mesma branch, sem migração adicional.
 - Na revisão seguinte, Dados do evento passou a abrir por padrão nos dois formulários. No privado, a seção Limitar vagas por órgão pode ser recolhida com os valores preenchidos. O formulário volta a abrir a seção se houver um campo inválido.
+
+## Acessos — confirmação na delegação de perfis (26/11/2026)
+
+- João aprovou a conferência visual do formulário de eventos e solicitou, em um lote separado, retirar o novo pedido de identidade ao delegar um perfil. Base main `0ee12f7`, branch `feat/confirmacao-delegacao-perfil`, código `fd61572` no [PR #67](https://github.com/joaoinacio322/prgd-institucional/pull/67). A concessão de vínculo, a concessão direta em Stakeholders, a alteração de perfil e a aprovação administrativa usam confirmação na interface e a sessão autenticada em vigor.
+- A solicitação da GRGD continua dependente de aprovação administrativa. O servidor verifica sessão, autorização e CSRF, preserva os critérios do perfil e registra auditoria. Cadastro, bloqueio, renovação, revogação, reprovação e cancelamento de revisão conservam a reconfirmação de identidade.
+- Conferência no VS Code: em **Acessos e segurança → Contas de acesso**, abra **Alterar perfil**, selecione um perfil permitido e informe o motivo. Volte no alerta para verificar que nada foi gravado. Reabra o alerta e confirme. Confira também a concessão de Gestor de TIC em **Órgãos → Stakeholders** e a aprovação da solicitação da GRGD.
+
+### Publicação conjunta de Eventos e perfis — 26/11/2026
+
+João autorizou a publicação após testar a versão conjunta `21f95c4`. Essa versão reúne os formulários, cotas e horários por dia do PR #66 e a confirmação de perfis do PR #67. Build, 363 testes em PostgreSQL e o roteiro conjunto no Chromium foram aprovados. O PR #66 entrou na main em `74f116a`. O PR #67 recebe a árvore conferida e segue para integração após os checks. A atualização de homologação é uma etapa separada.

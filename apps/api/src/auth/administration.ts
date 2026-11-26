@@ -16,11 +16,12 @@ export async function changeAccess<T>(
   db: Pool,
   req: FastifyRequest,
   work: (client: PoolClient, ctx: AccessContext) => Promise<T>,
+  { requireRecent = true } = {},
 ) {
   return transaction(db, async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(1347569476, 1)');
     const ctx = await adminContext(client, req, true);
-    assertRecent(ctx);
+    if (requireRecent) assertRecent(ctx);
     return work(client, ctx);
   });
 }
@@ -35,16 +36,17 @@ export async function staffContext(db: Pool | PoolClient, req: FastifyRequest, l
   return ctx;
 }
 
-/** Serializa mudanças administrativas e reconfirma a sessão da equipe autorizada. */
+/** Serializa mudanças administrativas e verifica a sessão da equipe autorizada. */
 export async function changeProfileAccess<T>(
   db: Pool,
   req: FastifyRequest,
   work: (client: PoolClient, ctx: AccessContext) => Promise<T>,
+  { requireRecent = true } = {},
 ) {
   return transaction(db, async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(1347569476, 1)');
     const ctx = await staffContext(client, req, true);
-    assertRecent(ctx);
+    if (requireRecent) assertRecent(ctx);
     return work(client, ctx);
   });
 }

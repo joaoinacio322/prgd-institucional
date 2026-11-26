@@ -5,6 +5,7 @@ import type { AccessReview, Context, ProfileProposal, ProfileState, Session } fr
 import { Empty, ErrorNotice, formatDate, Modal, Success } from '../components/Interface';
 import { CurrentPermissions, profileLabels, ProposalSummary } from '../components/AccessProfiles';
 import AccessProfileEditor from '../components/AccessProfileEditor';
+import ProfileConfirmation from '../components/ProfileConfirmation';
 import Reauthentication from '../components/Reauthentication';
 import { usePagedSearch } from '../components/usePagedSearch';
 const statuses: Record<string, string> = {
@@ -33,7 +34,8 @@ function ReviewModal({
     [why, setWhy] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [reauth, setReauth] = useState(false);
+    [reauth, setReauth] = useState(false),
+    [confirmApproval, setConfirmApproval] = useState(false);
   useEffect(() => {
     let active = true;
     setError('');
@@ -57,6 +59,7 @@ function ReviewModal({
       setError('Informe o motivo da decisão com pelo menos 3 caracteres.');
       return;
     }
+    setConfirmApproval(false);
     setBusy(true);
     setError('');
     try {
@@ -142,7 +145,11 @@ function ReviewModal({
                   const decision = (
                     (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
                   )?.value;
-                  if (decision === 'approve' || decision === 'reject') void decide(decision);
+                  if (decision === 'approve') {
+                    setReauth(false);
+                    setConfirmApproval(true);
+                  }
+                  else if (decision === 'reject') void decide(decision);
                 }}
               >
                 <button
@@ -194,6 +201,15 @@ function ReviewModal({
                   </button>
                 </div>
               </form>
+              {confirmApproval && (
+                <ProfileConfirmation
+                  title="Confirmar aprovação do perfil?"
+                  name={r.full_name}
+                  profile={proposal.profile}
+                  onClose={() => setConfirmApproval(false)}
+                  onConfirm={() => void decide('approve')}
+                />
+              )}
             </>
           ) : r.status === 'pending' ? (
             <>

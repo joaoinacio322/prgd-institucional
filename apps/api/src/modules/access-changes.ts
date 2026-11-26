@@ -223,44 +223,50 @@ export async function accessChangeRoutes(app: FastifyInstance, db: Pool) {
       })
       .strict()
       .parse(req.body);
-    return changeProfileAccess(db, req, async (client, ctx) => {
-      const state = await stateFor(client, id);
-      versionCheck(state, body.expectedVersion);
-      await validateProposal(client, ctx, state, body.proposal);
-      if (ctx.role === 'admin') return applyProfile(client, ctx, state, body.proposal, body.reason);
-      ensure(
-        !(
-          await client.query(
-            "SELECT id FROM access_change_requests WHERE person_id=$1 AND status='pending'",
-            [id],
-          )
-        ).rows[0],
-        409,
-        'Já existe uma revisão de acesso pendente para esta pessoa.',
-        'ACCESS_PENDING',
-      );
-      const requestId = randomUUID();
-      await client.query(
-        `INSERT INTO access_change_requests(id,person_id,expected_version,before_data,proposed_data,reason,requested_by,requested_membership_id)
+    return changeProfileAccess(
+      db,
+      req,
+      async (client, ctx) => {
+        const state = await stateFor(client, id);
+        versionCheck(state, body.expectedVersion);
+        await validateProposal(client, ctx, state, body.proposal);
+        if (ctx.role === 'admin')
+          return applyProfile(client, ctx, state, body.proposal, body.reason);
+        ensure(
+          !(
+            await client.query(
+              "SELECT id FROM access_change_requests WHERE person_id=$1 AND status='pending'",
+              [id],
+            )
+          ).rows[0],
+          409,
+          'Já existe uma revisão de acesso pendente para esta pessoa.',
+          'ACCESS_PENDING',
+        );
+        const requestId = randomUUID();
+        await client.query(
+          `INSERT INTO access_change_requests(id,person_id,expected_version,before_data,proposed_data,reason,requested_by,requested_membership_id)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [
-          requestId,
-          id,
-          state.version,
-          JSON.stringify(state),
-          JSON.stringify(body.proposal),
-          body.reason,
-          ctx.personId,
-          ctx.membershipId,
-        ],
-      );
-      await audit(client, ctx, 'access_change.submitted', 'access_change', requestId, {
-        personId: id,
-        proposal: body.proposal,
-        reason: body.reason,
-      });
-      return { id: requestId, status: 'pending' };
-    });
+          [
+            requestId,
+            id,
+            state.version,
+            JSON.stringify(state),
+            JSON.stringify(body.proposal),
+            body.reason,
+            ctx.personId,
+            ctx.membershipId,
+          ],
+        );
+        await audit(client, ctx, 'access_change.submitted', 'access_change', requestId, {
+          personId: id,
+          proposal: body.proposal,
+          reason: body.reason,
+        });
+        return { id: requestId, status: 'pending' };
+      },
+      { requireRecent: false },
+    );
   });
   app.get('/api/revisoes-acesso', async (req) => {
     const ctx = await staffContext(db, req);
@@ -315,47 +321,61 @@ export async function accessChangeRoutes(app: FastifyInstance, db: Pool) {
       .strict()
       .parse(req.body);
     ensure(body.decision === 'approve' || !body.proposal, 400, 'Reprovação não altera a proposta.');
-    return changeProfileAccess(db, req, async (client, ctx) => {
-      ensure(ctx.role === 'admin', 403, 'Somente o administrador PRGD aprova ou reprova acessos.');
-      const r = (
-        await client.query('SELECT * FROM access_change_requests WHERE id=$1 FOR UPDATE', [id])
-      ).rows[0];
-      ensure(r, 404, 'Revisão de acesso não encontrada.');
-      const status = body.decision === 'approve' ? 'approved' : 'rejected';
-      const finalProposal =
-        body.decision === 'approve' ? proposalSchema.parse(body.proposal ?? r.proposed_data) : null;
-      if (
-        r.status === status &&
-        r.reviewed_by === ctx.personId &&
-        r.review_reason === body.reason &&
-        isDeepStrictEqual(finalProposal, r.applied_data)
-      )
-        return { ok: true, replayed: true };
-      ensure(r.status === 'pending', 409, 'Esta revisão já foi decidida ou cancelada.');
-      if (finalProposal) {
-        const current = await stateFor(client, r.person_id);
-        versionCheck(current, r.expected_version);
-        await applyProfile(client, ctx, current, finalProposal, body.reason, r.id);
-      }
-      await client.query(
-        'UPDATE access_change_requests SET status=$1,reviewed_by=$2,review_reason=$3,reviewed_at=now(),applied_data=$4 WHERE id=$5',
-        [
-          status,
-          ctx.personId,
-          body.reason,
-          finalProposal ? JSON.stringify(finalProposal) : null,
-          id,
-        ],
-      );
-      await audit(client, ctx, 'access_change.' + status, 'access_change', id, {
-        personId: r.person_id,
-        reason: body.reason,
-        ...(finalProposal
-          ? { applied: finalProposal, adjusted: !isDeepStrictEqual(finalProposal, r.proposed_data) }
-          : {}),
-      });
-      return { ok: true, replayed: false };
-    });
+    return changeProfileAccess(
+      db,
+      req,
+      async (client, ctx) => {
+        ensure(
+          ctx.role === 'admin',
+          403,
+          'Somente o administrador PRGD aprova ou reprova acessos.',
+        );
+        const r = (
+          await client.query('SELECT * FROM access_change_requests WHERE id=$1 FOR UPDATE', [id])
+        ).rows[0];
+        ensure(r, 404, 'Revisão de acesso não encontrada.');
+        const status = body.decision === 'approve' ? 'approved' : 'rejected';
+        const finalProposal =
+          body.decision === 'approve'
+            ? proposalSchema.parse(body.proposal ?? r.proposed_data)
+            : null;
+        if (
+          r.status === status &&
+          r.reviewed_by === ctx.personId &&
+          r.review_reason === body.reason &&
+          isDeepStrictEqual(finalProposal, r.applied_data)
+        )
+          return { ok: true, replayed: true };
+        ensure(r.status === 'pending', 409, 'Esta revisão já foi decidida ou cancelada.');
+        if (finalProposal) {
+          const current = await stateFor(client, r.person_id);
+          versionCheck(current, r.expected_version);
+          await applyProfile(client, ctx, current, finalProposal, body.reason, r.id);
+        }
+        await client.query(
+          'UPDATE access_change_requests SET status=$1,reviewed_by=$2,review_reason=$3,reviewed_at=now(),applied_data=$4 WHERE id=$5',
+          [
+            status,
+            ctx.personId,
+            body.reason,
+            finalProposal ? JSON.stringify(finalProposal) : null,
+            id,
+          ],
+        );
+        await audit(client, ctx, 'access_change.' + status, 'access_change', id, {
+          personId: r.person_id,
+          reason: body.reason,
+          ...(finalProposal
+            ? {
+                applied: finalProposal,
+                adjusted: !isDeepStrictEqual(finalProposal, r.proposed_data),
+              }
+            : {}),
+        });
+        return { ok: true, replayed: false };
+      },
+      { requireRecent: body.decision !== 'approve' },
+    );
   });
   app.post('/api/revisoes-acesso/:id/cancelar', async (req) => {
     const id = idOf(req);
