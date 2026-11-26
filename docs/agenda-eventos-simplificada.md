@@ -2,13 +2,13 @@
 
 Em **Criar evento**, escolha **Público** para todos os usuários autenticados ou **Privado** para selecionar os órgãos elegíveis. No privado, as cotas e os critérios opcionais por setor, perfil e cargo ficam disponíveis no próprio formulário. **Voltar à escolha** mantém os campos de preenchimento comum.
 
-Informe título, descrição, data, hora inicial e local. A hora final é opcional e deve ser posterior ao início no mesmo dia. Em **Adicionar dia**, escolha uma data posterior e ajuste as horas inicial e final daquele dia. Todos os horários são de Recife, e as inscrições continuam vinculadas ao evento inteiro. A agenda e os relatórios usam o término do último dia ou o fim desse dia quando a hora final fica em branco. Editar outros dados de um evento antigo preserva a programação já gravada.
+**Dados do evento** é a única seção que abre inicialmente nos formulários público e privado. Ela reúne título, descrição, programação, local e vagas, e pode ser recolhida durante o preenchimento. A hora final é opcional e deve ser posterior ao início no mesmo dia. Em **Adicionar dia**, escolha uma data posterior e ajuste as horas inicial e final daquele dia. Todos os horários são de Recife, e as inscrições continuam vinculadas ao evento inteiro. A agenda e os relatórios usam o término do último dia ou o fim desse dia quando a hora final fica em branco. Editar outros dados de um evento antigo preserva a programação já gravada.
 
 O seletor **Local cadastrado** usa os locais ativos. Ele mostra endereço e capacidade do local. O endereço escolhido é salvo no evento para preservar o histórico mesmo que o cadastro seja editado ou arquivado. A capacidade do local é referência. O limite de inscrições é definido separadamente. Para evento online ou local externo, use **Outro local ou evento online**.
 
 O campo **Vagas** fica abaixo do local. Em branco, o evento fica sem limite total de vagas. Se a quantidade superar a capacidade do local selecionado, o formulário pede confirmação antes de salvar ou publicar. Você pode corrigir o número ou prosseguir com o valor informado.
 
-Em eventos privados, abra **Órgãos elegíveis** para selecionar os órgãos. Ao ativar **Limitar vagas por órgão**, informe a quantidade em **Vagas por órgão** e clique em **Aplicar aos selecionados**. Os campos individuais permanecem à vista para ajustes.
+Em eventos privados, abra **Órgãos elegíveis** para selecionar os órgãos. Abra **Limitar vagas por órgão**, ative o limite e use **Aplicar aos selecionados** para preencher as cotas de uma vez. Ajuste os campos individuais conforme necessário. Ao recolher a seção, os valores preenchidos são mantidos.
 
 Em **Imagem do cartão (opcional)**, selecione um arquivo JPG, PNG ou WebP de até 10 MB. O navegador reduz e converte a imagem antes do envio. A imagem aparece nos cartões a quem já pode ver o evento. **Inscrições e responsável** reúne as opções menos frequentes. Por padrão, em um evento novo, as inscrições abrem no momento do salvamento e fecham no início do evento.
 

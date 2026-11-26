@@ -332,12 +332,14 @@ try {
   assert.equal(await eventDialog.getByLabel('Título', { exact: true }).isVisible(), false);
   await eventDialog.getByRole('button', { name: /^Público/ }).press('Enter');
   await eventDialog.getByRole('heading', { name: 'Evento público' }).waitFor();
+  assert.deepEqual(await eventDialog.locator('details[open] > summary').allTextContents(), ['Dados do evento']);
   assert.equal(await eventDialog.getByLabel('Buscar órgãos do público').count(), 0);
   assert.equal(await eventDialog.getByRole('spinbutton', { name: 'Vagas', exact: true }).inputValue(), '');
   assert.equal(await eventDialog.getByRole('button', {name:'Salvar rascunho'}).count(),0);
   await eventDialog.getByLabel('Título',{exact:true}).fill('L02');
   await eventDialog.getByRole('button', { name: 'Voltar à escolha' }).click();
   await eventDialog.getByRole('button', { name: /^Privado/ }).click();
+  assert.deepEqual(await eventDialog.locator('details[open] > summary').allTextContents(), ['Dados do evento']);
   assert.equal(await eventDialog.getByLabel('Buscar órgãos do público').isVisible(), false);
   await eventDialog.getByText('Órgãos elegíveis', { exact: true }).click();
   await eventDialog.getByLabel('Buscar órgãos do público').waitFor();
@@ -345,8 +347,12 @@ try {
   await eventDialog.getByRole('button', { name: 'Voltar à escolha' }).click();
   await eventDialog.getByRole('button', { name: /^Público/ }).click();
   // Sem os campos obrigatórios, Criar evento não grava um registro parcial.
+  await eventDialog.getByText('Dados do evento', { exact: true }).click();
+  assert.equal(await eventDialog.getByLabel('Título', { exact: true }).isVisible(), false);
   await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
   assert.equal(await eventDialog.isVisible(),true);
+  assert.equal(await eventDialog.getByLabel('Título', { exact: true }).isVisible(), true);
+  assert.equal(await eventDialog.getByLabel('Título', { exact: true }).inputValue(), 'L02');
   assert.equal((await pools.owner.query("SELECT 1 FROM events WHERE title='L02'")).rows.length,0);
   const eventDate = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0,16);
   async function fillEvent(dialog: any, title: string) {
@@ -425,10 +431,12 @@ try {
   const eventCapacity = eventDialog.getByRole('spinbutton', { name: 'Vagas', exact: true });
   assert.equal(await eventCapacity.inputValue(), '');
   await eventCapacity.fill('95');
+  await eventDialog.getByText('Dados do evento', { exact: true }).click();
   await eventDialog.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
   const capacityWarning = page.getByRole('alertdialog', { name: 'Vagas acima da capacidade do local' });
   await capacityWarning.getByText(/95 vagas.*90/).waitFor();
   await capacityWarning.getByRole('button', { name: 'Corrigir vagas' }).click();
+  await eventCapacity.waitFor({ state: 'visible' });
   await eventCapacity.fill('90');
   await eventDialog.getByRole('button',{name:'Salvar alterações',exact:true}).click();
   await page.getByText('Evento atualizado, ainda não publicado.',{exact:true}).waitFor();
@@ -451,7 +459,11 @@ try {
   eventDialog = page.getByRole('dialog');
   await eventDialog.getByRole('button', { name: /^Privado/ }).click();
   await fillEvent(eventDialog,'Cotas não publicadas para QA');
-  await eventDialog.getByRole('checkbox',{name:/Limitar vagas por órgão/}).check();
+  const quotaSummary = eventDialog.getByText('Limitar vagas por órgão', { exact: true });
+  const quotaToggle = eventDialog.getByRole('checkbox', { name: 'Ativar limite de vagas por órgão' });
+  assert.equal(await quotaToggle.isVisible(), false);
+  await quotaSummary.click();
+  await quotaToggle.check();
   const organizationSummary = eventDialog.locator('summary').filter({ hasText: 'Órgãos elegíveis' });
   await organizationSummary.click();
   await eventDialog.getByLabel('Buscar órgãos do público').fill('AURORA');
@@ -459,16 +471,22 @@ try {
   await eventDialog.getByLabel('Buscar órgãos do público').fill('HORIZONTE');
   await eventDialog.getByRole('checkbox',{name:/HORIZONTE.*Órgão Horizonte/}).check();
   await organizationSummary.click();
+  await quotaSummary.click();
+  await eventDialog.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  await eventDialog.getByLabel('Vagas para AURORA').waitFor({ state: 'visible' });
   await eventDialog.getByLabel('Vagas por órgão', { exact: true }).fill('3');
   await eventDialog.getByRole('button', { name: 'Aplicar aos selecionados' }).click();
   assert.equal(await eventDialog.getByLabel('Vagas para AURORA').inputValue(), '3');
   assert.equal(await eventDialog.getByLabel('Vagas para HORIZONTE').inputValue(), '3');
   await eventDialog.getByLabel('Vagas para AURORA').fill('2');
+  await quotaSummary.click();
+  assert.equal(await eventDialog.getByLabel('Vagas para AURORA').isVisible(), false);
   await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
   await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
   const quotaEvent = page.locator('.event-card').filter({hasText:'Cotas não publicadas para QA'});
   await quotaEvent.getByRole('button',{name:'Editar evento',exact:true}).click();
   eventDialog = page.getByRole('dialog');
+  await eventDialog.getByText('Limitar vagas por órgão', { exact: true }).click();
   assert.equal(await eventDialog.getByLabel('Vagas para AURORA').inputValue(),'2');
   assert.equal(await eventDialog.getByLabel('Vagas para HORIZONTE').inputValue(),'3');
   await eventDialog.getByRole('button',{name:'Fechar',exact:true}).click();
