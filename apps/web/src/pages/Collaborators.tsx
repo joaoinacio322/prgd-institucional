@@ -2,7 +2,7 @@ import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { api, catalogItems } from '../api';
-import type { Context, Organization, Participant, Sector, Session } from '../types';
+import type { Context, Organization, Participant, Sector } from '../types';
 import {
   Empty,
   ErrorNotice,
@@ -15,13 +15,7 @@ import {
 import { AccessBadges, activeProfileLabels } from '../components/AccessProfiles';
 import PermissionChangeModal from '../components/PermissionChangeModal';
 import { usePagedSearch } from '../components/usePagedSearch';
-export default function Collaborators({
-  ctx,
-  authMode,
-}: {
-  ctx: Context;
-  authMode: Session['authMode'];
-}) {
+export default function Collaborators({ ctx }: { ctx: Context }) {
   const [q, setQ] = useState(''),
     [orgFilter, setOrgFilter] = useState(''),
     [sectorFilter, setSectorFilter] = useState(''),
@@ -271,7 +265,6 @@ export default function Collaborators({
         <PermissionChangeModal
           personId={permissionPerson}
           ctx={ctx}
-          authMode={authMode}
           onClose={() => setPermissionPerson('')}
           onSaved={(s) => {
             setPermissionPerson('');

@@ -239,7 +239,6 @@ export default function Stakeholders({
       )}
       {profilePerson && (
         <PermissionChangeModal
-          authMode={authMode}
           ctx={ctx}
           personId={profilePerson}
           onClose={() => setProfilePerson(null)}
@@ -343,13 +342,14 @@ export default function Stakeholders({
         <Modal
           title={grant ? 'Conceder Gestor de TIC' : 'Vincular LDAP'}
           dismissOnEscape
+          role={grant ? 'alertdialog' : undefined}
           onClose={() => !busy && setAction(null)}
         >
           <p>
             <strong>{action.item.full_name}</strong> · {action.item.organization_name}
           </p>
           <ErrorNotice message={error} />
-          <Reauthentication authMode={authMode} needed={reauth} />
+          {!grant && <Reauthentication authMode={authMode} needed={reauth} />}
           <Form
             busy={busy}
             submitLabel={grant ? 'Confirmar concessão' : 'Vincular login'}

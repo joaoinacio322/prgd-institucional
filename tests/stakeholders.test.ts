@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { hashToken } from '../apps/api/src/auth/access.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -116,11 +117,7 @@ void test('stakeholders DOE e concessão direta de Gestor de TIC com papel limit
       const session = (await app.inject({ url: '/api/session', headers: { cookie } })).json();
       return { origin, cookie, 'x-csrf-token': session.csrfToken as string };
     }
-    const [staff, manager, admin] = await Promise.all([
-      login(ids.staff),
-      login(ids.managerA),
-      login(ids.admin),
-    ]);
+    const [staff, manager] = await Promise.all([login(ids.staff), login(ids.managerA)]);
     const common = await login(ids.pending);
     const get = (url: string, headers = staff) => app.inject({ url, headers });
     const post = (url: string, payload: object, headers = staff) =>
@@ -215,9 +212,15 @@ void test('stakeholders DOE e concessão direta de Gestor de TIC com papel limit
     assert.equal(initial.tic_manager, false);
     assert.equal(initial.login_status, 'unlinked');
     assert.equal((await post(path + '/gestao', {}, manager)).statusCode, 403);
+    const older = await Promise.all([login(ids.staff), login(ids.admin)]);
+    for (const actor of older)
+      await owner.query(
+        "UPDATE sessions SET authenticated_at=now()-interval '10 minutes' WHERE token_hash=$1",
+        [hashToken(actor.cookie.split('=')[1])],
+      );
     const grants = await Promise.all([
-      post(path + '/gestao', {}, staff),
-      post(path + '/gestao', {}, admin),
+      post(path + '/gestao', {}, older[0]),
+      post(path + '/gestao', {}, older[1]),
     ]);
     assert.deepEqual(
       grants.map((res) => res.statusCode).sort(),

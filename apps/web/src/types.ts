@@ -53,6 +53,7 @@ export type Participant = {
 };
 export type Event = {
   additional_days?: string[];
+  day_schedule?: { startsAt: string; endsAt: string | null }[] | null;
   venue_id?: string | null;
   venue_address?: string | null;
   cover_image?: string | null;

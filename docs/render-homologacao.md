@@ -138,3 +138,9 @@ O deploy `dep-dc281ad6e07s73b1csa0`, revisão `1eccdd5f33ffe593de84d06795e4f6708
 ### Consulta de stakeholders para o monitor DOE — 25/11/2026
 
 João autorizou a publicação da rota de leitura na homologação. A branch recebe o código testado em `2fc15d8`, a partir da versão em serviço `5fdb013`. Configure `DOE_STAKEHOLDERS_TOKEN` como segredo próprio no Render. Quando configurado, o inicializador confere a rota por HTTP na própria instância e registra somente os códigos esperados, 401 sem credencial e 200 com credencial. [Contrato da consulta](doe-stakeholders-integracao.md).
+
+### Eventos e delegação de perfis — 26/11/2026
+
+João autorizou atualizar a homologação após o teste local conjunto. A main `c8dfdc0` contém os PRs #66 e #67 e passou no [CI da main](https://github.com/joaoinacio322/prgd-institucional/actions/runs/45857423657).
+
+A atualização mantém a consulta de stakeholders para o monitor DOE e o inicializador em uso na homologação. A migração 034 acrescenta os horários por dia e mantém a agenda dos eventos existentes. A árvore de publicação passou no build e nos cinco testes focados da consulta DOE com PostgreSQL via WASM.

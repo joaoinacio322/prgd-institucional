@@ -8,12 +8,14 @@ import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
 import { catalogWrite } from './catalog-write.js';
 import { eventProfiles } from './event-audience.js';
+import { dayScheduleSchema, eventSchedule } from './event-schedule.js';
 const eventData = z
   .object({
     title: z.string().trim().min(1).max(180),
     description: z.string().trim().min(1).max(3000),
     startsAt: z.string().datetime(),
     additionalDays: z.array(z.iso.date()).max(30).optional(),
+    daySchedule: dayScheduleSchema.optional(),
     venueId: z.uuid().nullable().optional(),
     coverImage: z.string().max(120000).refine((value) => {
       if (!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
@@ -219,22 +221,7 @@ async function save(
       400,
       'Os setores precisam estar ativos e pertencer aos órgãos selecionados.',
     );
-  const days = [...(data.additionalDays ?? before?.additional_days ?? [])].sort() as string[];
-  const firstDay = new Date(data.startsAt).toLocaleDateString('sv-SE', { timeZone: 'America/Recife' });
-  ensure(
-    new Set(days).size === days.length && days.every((day) => day > firstDay),
-    400,
-    'Informe dias adicionais diferentes e posteriores à primeira data.',
-  );
-  const previousDays = before?.additional_days ?? [];
-  const sameDays = JSON.stringify(previousDays) === JSON.stringify(days);
-  const sameStart = before && new Date(before.starts_at).getTime() === new Date(data.startsAt).getTime();
-  const lastDay = days.at(-1);
-  const endsAt = lastDay
-    ? new Date(new Date(lastDay + 'T00:00:00-03:00').getTime() + 86400000).toISOString()
-    : data.additionalDays !== undefined && (!sameStart || !sameDays)
-      ? null
-      : data.endsAt === undefined ? (before?.ends_at ?? null) : data.endsAt;
+  const { days, endsAt, schedule, changed } = eventSchedule(data, before);
 
   const venueId = data.venueId === undefined ? (before?.venue_id ?? null) : data.venueId;
   let location = data.location;
@@ -264,11 +251,7 @@ async function save(
     400,
     'O término precisa ser posterior ao início do evento.',
   );
-  if (
-    before &&
-    (!sameDays || (endsAt ? new Date(endsAt).getTime() : null) !==
-      (before.ends_at ? new Date(before.ends_at).getTime() : null))
-  ) {
+  if (before && changed) {
     const locked = (
       await client.query(
         `SELECT 1 FROM event_attendance_settings WHERE event_id=$1 AND (finalized_at IS NOT NULL OR closes_at<=now())`,
@@ -361,8 +344,8 @@ async function save(
     );
   }
   await client.query(
-    'UPDATE events SET ends_at=$2,additional_days=$3,venue_id=$4,venue_address=$5,cover_image=$6 WHERE id=$1',
-    [id, endsAt, days, venueId, venueAddress, coverImage],
+    'UPDATE events SET ends_at=$2,additional_days=$3,venue_id=$4,venue_address=$5,cover_image=$6,day_schedule=$7 WHERE id=$1',
+    [id, endsAt, days, venueId, venueAddress, coverImage, schedule && JSON.stringify(schedule)],
   );
   for (const org of organizations)
     await client.query('INSERT INTO event_organizations(event_id,organization_id)VALUES($1,$2)', [

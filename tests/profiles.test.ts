@@ -629,15 +629,51 @@ void test('Filtros de colaboradores e troca de perfil com revisão administrativ
       assert.equal((await state(u)).account.access_status, 'blocked');
     });
     await t.test(
-      'troca de perfil exige reconfirmação recente como as demais alterações de acesso',
+      'troca e aprovação de perfil aceitam sessão ativa sem reconfirmação, com autorização, CSRF e auditoria',
       async () => {
-        const u = await account('Reconferência'),
-          expiredAuth = await login(ids.admin);
+        const u = await account('Confirmação');
         await owner.query(
-          "UPDATE sessions SET authenticated_at=now()-interval '10 minutes' WHERE token_hash=$1",
-          [hashToken(expiredAuth.cookie.split('=')[1])],
+          "INSERT INTO identities(id,person_id,issuer,subject) VALUES($1,$2,'urn:prgd:development',$3)",
+          [randomUUID(), u, randomUUID()],
         );
-        assert.equal((await change(u, commonProposal, expiredAuth)).statusCode, 428);
+        const oldAdmin = await login(ids.admin),
+          oldStaff = await login(ids.staff);
+        for (const actor of [oldAdmin, oldStaff])
+          await owner.query(
+            "UPDATE sessions SET authenticated_at=now()-interval '10 minutes' WHERE token_hash=$1",
+            [hashToken(actor.cookie.split('=')[1])],
+          );
+        const newGrant = await call(oldAdmin, '/api/vinculos', {
+          personId: u,
+          organizationId: ids.aurora,
+          role: 'manager',
+        });
+        assert.equal(newGrant.statusCode, 200, newGrant.body);
+        assert.equal((await change(u, commonProposal, { ...oldAdmin, csrf: '' })).statusCode, 403);
+        assert.equal((await change(u, commonProposal, manager)).statusCode, 403);
+        const direct = await change(u, commonProposal, oldAdmin);
+        assert.equal(direct.statusCode, 200, direct.body);
+        const requested = await change(u, proposal(), oldStaff);
+        assert.equal(requested.statusCode, 200, requested.body);
+        const requestId = requested.json().id;
+        assert.equal((await decide(requestId, 'reject', {}, oldAdmin)).statusCode, 428);
+        assert.equal((await decide(requestId, 'approve', {}, oldStaff)).statusCode, 403);
+        const approved = await decide(requestId, 'approve', {}, oldAdmin);
+        assert.equal(approved.statusCode, 200, approved.body);
+        assert.equal(
+          (
+            await owner.query(
+              "SELECT count(*)::int AS n FROM audit_events WHERE action='access_change.approved' AND resource_id=$1",
+              [requestId],
+            )
+          ).rows[0].n,
+          1,
+        );
+        assert.equal(
+          (await call(oldAdmin, '/api/contas', { personMode: 'new', name: 'Conta protegida' }))
+            .statusCode,
+          428,
+        );
       },
     );
     await t.test(

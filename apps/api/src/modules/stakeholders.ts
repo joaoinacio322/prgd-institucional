@@ -146,43 +146,48 @@ export async function stakeholderRoutes(app: FastifyInstance, db: Pool, config: 
   app.post('/api/stakeholders/:id/gestao', async (req) => {
     const { id } = z.object({ id: uuid }).parse(req.params);
     z.object({}).strict().parse(req.body);
-    return changeProfileAccess(db, req, async (client, ctx) => {
-      const row = await findStakeholder(client, id);
-      ensure(
-        row.account_status !== 'blocked',
-        409,
-        'A conta está bloqueada. Consulte a administração.',
-      );
-      if (ctx.role === 'grgd') {
-        const targetIsStaff = await client.query(
-          `SELECT 1 FROM memberships WHERE person_id=$1 AND role IN('admin','grgd')
+    return changeProfileAccess(
+      db,
+      req,
+      async (client, ctx) => {
+        const row = await findStakeholder(client, id);
+        ensure(
+          row.account_status !== 'blocked',
+          409,
+          'A conta está bloqueada. Consulte a administração.',
+        );
+        if (ctx.role === 'grgd') {
+          const targetIsStaff = await client.query(
+            `SELECT 1 FROM memberships WHERE person_id=$1 AND role IN('admin','grgd')
            AND status='active' AND approved_by IS NOT NULL AND(valid_until IS NULL OR valid_until>now())`,
+            [row.person_id],
+          );
+          ensure(
+            !targetIsStaff.rows[0],
+            403,
+            'A administração revisa contas da equipe GRGD e de administradores.',
+          );
+        }
+        await client.query(
+          'INSERT INTO access_accounts(person_id) VALUES($1) ON CONFLICT DO NOTHING',
           [row.person_id],
         );
-        ensure(
-          !targetIsStaff.rows[0],
-          403,
-          'A administração revisa contas da equipe GRGD e de administradores.',
+        return approveMembership(
+          client,
+          ctx,
+          {
+            personId: row.person_id,
+            role: 'manager',
+            organizationId: row.organization_id,
+            sectorId: null,
+            validUntil: null,
+            managerDesignation: 'titular',
+          },
+          true,
         );
-      }
-      await client.query(
-        'INSERT INTO access_accounts(person_id) VALUES($1) ON CONFLICT DO NOTHING',
-        [row.person_id],
-      );
-      return approveMembership(
-        client,
-        ctx,
-        {
-          personId: row.person_id,
-          role: 'manager',
-          organizationId: row.organization_id,
-          sectorId: null,
-          validUntil: null,
-          managerDesignation: 'titular',
-        },
-        true,
-      );
-    });
+      },
+      { requireRecent: false },
+    );
   });
 
   app.post('/api/stakeholders/:id/identidade', async (req) => {
