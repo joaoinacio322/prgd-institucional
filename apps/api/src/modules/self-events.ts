@@ -99,7 +99,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       f = pagination.extend(agendaFields).parse(req.query);
     const rows = (
       await db.query(
-        `SELECT e.* FROM (SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,e.location,e.venue_address,e.additional_days,e.cover_image,e.status,e.audience,${eventEndSql} AS effective_ends_at,
+        `SELECT e.* FROM (SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,e.location,e.venue_address,e.additional_days,e.day_schedule,e.cover_image,e.status,e.audience,${eventEndSql} AS effective_ends_at,
       mr.id AS registration_id,mr.status AS registration_status,
       ${fullForPerson('$4')} AS full
       FROM events e JOIN people p ON p.id=e.responsible_id
@@ -128,7 +128,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
     const e = (
       await db.query(
         `SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.registration_opens_at,e.registration_closes_at,
-        e.location,e.venue_address,e.additional_days,e.cover_image,e.status,e.audience,p.full_name AS responsible_name,
+        e.location,e.venue_address,e.additional_days,e.day_schedule,e.cover_image,e.status,e.audience,p.full_name AS responsible_name,
         ${eventEndSql} AS effective_ends_at,
         ${fullForPerson('$2')} AS full
         FROM events e JOIN people p ON p.id=e.responsible_id WHERE e.id=$1 AND e.status<>'draft'

@@ -7,6 +7,7 @@ import type { Session, Event } from '../types';
 import { ErrorNotice, Success, Empty, Modal, formatDate, roleLabel } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
+import EventSchedule from '../components/EventSchedule';
 import { participantEventState } from '../components/participant-event-state';
 type MyRegistration = {
   attended_at: string | null;
@@ -363,13 +364,9 @@ export default function EventArea({
               <p className="participant-description">{e.description}</p>
               <dl className="participant-event-details">
                 <div>
-                  <dt>Início</dt>
-                  <dd>{formatDate(e.starts_at)}</dd>
+                  <dt>Programação</dt>
+                  <dd><EventSchedule event={e} /></dd>
                 </div>
-                {!!e.additional_days?.length && <div>
-                  <dt>Dias adicionais</dt>
-                  <dd>{e.additional_days.map((day) => day.split('-').reverse().join('/')).join(', ')} · mesma hora de início</dd>
-                </div>}
                 <div>
                   <dt>Local</dt>
                   <dd>{e.location}{e.venue_address && <><br />{e.venue_address}</>}</dd>

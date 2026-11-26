@@ -3,6 +3,7 @@ import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState, useRef } from 'react';
 import { CalendarDays, MapPin, Users, Plus, ArrowRight, Clock } from 'lucide-react';
 import EventEditor from '../components/EventEditor';
+import EventSchedule from '../components/EventSchedule';
 import SectorDistribution from '../components/SectorDistribution';
 import AttendanceManager from '../components/AttendanceManager';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
@@ -394,12 +395,9 @@ export default function Events({ ctx }: { ctx: Context }) {
         <Modal title={selected.title} onClose={() => setSelected(null)}>
           <p className="modal-description">{selected.description}</p>
           <div className="detail-box">
-            <span>{formatDate(selected.starts_at)} · Horário de Brasília</span>
+            <EventSchedule event={selected} />
             <span>{selected.location}</span>
             {selected.venue_address && <span>{selected.venue_address}</span>}
-            {!!selected.additional_days?.length && (
-              <span>Dias adicionais: {selected.additional_days.map((day) => day.split('-').reverse().join('/')).join(', ')} · mesma hora de início</span>
-            )}
             {staff && (
               <span>
                 {selected.audience === 'all'

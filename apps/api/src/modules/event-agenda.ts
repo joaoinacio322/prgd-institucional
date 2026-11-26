@@ -15,8 +15,11 @@ export function agendaWhere(f: Agenda) {
     f.period === 'upcoming'
       ? `(e.starts_at>now() OR EXISTS(
           SELECT 1 FROM unnest(e.additional_days) AS schedule(day)
-          WHERE (schedule.day::date + (e.starts_at AT TIME ZONE 'America/Recife')::time)
+          WHERE e.day_schedule IS NULL AND (schedule.day::date + (e.starts_at AT TIME ZONE 'America/Recife')::time)
             AT TIME ZONE 'America/Recife' > now()
+        ) OR EXISTS(
+          SELECT 1 FROM jsonb_array_elements(e.day_schedule) AS schedule(day)
+          WHERE (schedule.day->>'startsAt')::timestamptz > now()
         )) AND e.status NOT IN ('draft','cancelled')`
       : 'true',
     f.registration === 'open'

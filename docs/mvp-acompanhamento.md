@@ -485,3 +485,11 @@ Verificações locais aprovadas: build, 350 testes em PostgreSQL nativo e roteir
 ## Stakeholders — cadastro em dois caminhos (24/11/2026)
 
 João pediu simplificar o formulário antes da próxima entrega ao GitLab. Base main `4f1d7cc`, branch `fix/cadastro-stakeholder`. A escolha inicial separa pessoa existente de nova pessoa. A busca por nome ou e-mail mostra somente cadastros elegíveis, omite os perfis arquivados pela unificação e preserva homônimos sem vínculo entre si. A confirmação em homologação e a entrega institucional são etapas próprias.
+
+## Eventos — escolha do público e horários por dia (25/11/2026)
+
+- João autorizou aplicar à criação de eventos a escolha em dois caminhos usada em Stakeholders. Base main `0ee12f7`, branch `feat/eventos-publico-privado`, código `9ee9bc4` no [PR #66](https://github.com/joaoinacio322/prgd-institucional/pull/66). O formulário público reúne os campos comuns. O privado acrescenta órgãos e as regras opcionais de restrição e cotas.
+- A migração 034 acrescenta a programação com início e término de cada dia em Recife, preservando os dados anteriores. O término do último dia continua sendo a referência para encerramento e presença. Títulos e setas deixam as seções opcionais mais visíveis.
+- Build e 363 testes em PostgreSQL 18 aprovados localmente, incluindo edição, detalhe do participante, horários inválidos e compatibilidade com os eventos já cadastrados. [Roteiro de conferência local](agenda-eventos-simplificada.md). Aceite funcional e publicação em homologação ficam para etapa própria.
+- Na conferência local do PR #66, João solicitou deixar Vagas em branco abaixo do local, confirmar excesso sobre a capacidade cadastrada, recolher a seleção de órgãos e preencher cotas em lote com ajuste individual. Revisão na mesma branch, sem migração adicional.
+- Na revisão seguinte, Dados do evento passou a abrir por padrão nos dois formulários. No privado, a seção Limitar vagas por órgão pode ser recolhida com os valores preenchidos. O formulário volta a abrir a seção se houver um campo inválido.
