@@ -144,3 +144,5 @@ João autorizou a publicação da rota de leitura na homologação. A branch rec
 João autorizou atualizar a homologação após o teste local conjunto. A main `c8dfdc0` contém os PRs #66 e #67 e passou no [CI da main](https://github.com/joaoinacio322/prgd-institucional/actions/runs/45857423657).
 
 A atualização mantém a consulta de stakeholders para o monitor DOE e o inicializador em uso na homologação. A migração 034 acrescenta os horários por dia e mantém a agenda dos eventos existentes. A árvore de publicação passou no build e nos cinco testes focados da consulta DOE com PostgreSQL via WASM.
+
+O deploy `dep-dc45r96q1p3s73d0rljg` da revisão `0b0b286d6f485ee78d2ed4b86a3aac7157502af9` entrou no ar às 13:27, horário de Recife. Na nova instância, os logs confirmaram migrações e permissões, HTTP 200 em `/api/health` e, para a consulta de stakeholders, 401 sem credencial e 200 com credencial. A consulta aos logs de erro da instância retornou zero registros durante a conferência. A rede da sessão retornou 403 ao tentar consultar diretamente a URL pública. A verificação do serviço foi feita pelos checks e logs do Render. Esta anotação é documental.
