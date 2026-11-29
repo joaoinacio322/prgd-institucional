@@ -1,6 +1,6 @@
 import AgendaFilters, { defaultAgenda, agendaQuery } from '../components/AgendaFilters';
 import { PageFilters } from '../components/WorkspaceLayout';
-import { useEffect, useState, useRef } from 'react';
+import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { CalendarDays, MapPin, Users, Plus, ArrowRight, Clock } from 'lucide-react';
 import EventEditor from '../components/EventEditor';
 import EventSchedule from '../components/EventSchedule';
@@ -20,7 +20,10 @@ import {
   Empty,
   formatDate,
 } from '../components/Interface';
+const EventPageManager = lazy(() => import('../components/EventPageManager'));
+
 export default function Events({ ctx }: { ctx: Context }) {
+  const [manageId, setManageId] = useState('');
   const [events, setEvents] = useState<Event[]>([]),
     [publication, setPublication] = useState<'all' | 'published' | 'unpublished'>('all'),
     [loading, setLoading] = useState(false),
@@ -367,6 +370,11 @@ export default function Events({ ctx }: { ctx: Context }) {
                 </button>
               )}
               {staff && (
+                <button className="secondary wide" onClick={() => setManageId(e.id)}>
+                  Gerenciar evento
+                </button>
+              )}
+              {staff && (
                 <button
                   className="text-button event-edit"
                   onClick={() => {
@@ -548,6 +556,15 @@ export default function Events({ ctx }: { ctx: Context }) {
             void load();
           }}
         />
+      )}
+      {manageId && (
+        <Suspense fallback={<p role="status">Carregando gerenciamento…</p>}>
+        <EventPageManager eventId={manageId} close={() => setManageId('')} edit={() => {
+          setEditId(manageId);
+          setManageId('');
+          setCreate(true);
+        }} />
+        </Suspense>
       )}
       {attendanceId && (
         <AttendanceManager eventId={attendanceId} onClose={() => setAttendanceId('')} />

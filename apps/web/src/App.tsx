@@ -1,3 +1,4 @@
+import { publicRegistrationDestination, rememberPublicRegistration, clearPublicRegistration } from './components/public-event-types';
 import DoeWorkspace from './pages/DoeWorkspace';
 import BrandLogo from './components/BrandLogo';
 import { lazy, Suspense, useEffect, useState } from 'react';
@@ -120,9 +121,10 @@ function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) =>
 }
 export default function App() {
   const [attendanceTarget, setAttendanceTarget] = useState(attendanceDestination);
+  const [publicEventId] = useState(publicRegistrationDestination);
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
-    [view, setView] = useState('overview'),
+    [view, setView] = useState(publicEventId ? 'public-registration' : 'overview'),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true);
   async function reload() {
@@ -144,6 +146,7 @@ export default function App() {
   useEffect(() => {
     const theme = localStorage.getItem('prgd-theme');
     if (theme) document.documentElement.dataset.theme = theme;
+    if (publicEventId) rememberPublicRegistration(publicEventId);
     void reload();
     function accessChanged() {
       setCtx(null);
@@ -162,6 +165,9 @@ export default function App() {
     );
     return () => window.clearTimeout(timer);
   }, [session]);
+  useEffect(() => {
+    if (session?.authenticated && publicEventId) clearPublicRegistration();
+  }, [session?.authenticated, publicEventId]);
   async function logout() {
     try {
       await api('/auth/logout', {});
@@ -244,7 +250,7 @@ export default function App() {
           onBack={leaveAttendance}
           onLogout={logout}
         />
-      ) : !ctx ? (
+      ) : !ctx || view === 'public-registration' || (view === 'cadastro' && !!publicEventId) ? (
         <CommonWorkspace name={session.person!.name} view={view} navigate={setView} logout={logout}>
           {view === 'cadastro' ? (
             <main className="onboarding-page">
@@ -257,6 +263,7 @@ export default function App() {
           ) : (
             <EventArea
               session={session}
+              initialEventId={view === 'public-registration' ? publicEventId : null}
               tab={view === 'minhas-inscricoes' ? 'mine' : 'events'}
               onProfile={() => setView('cadastro')}
               onSessions={() => setView('sessoes')}

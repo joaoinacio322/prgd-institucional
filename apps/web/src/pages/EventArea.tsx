@@ -37,12 +37,14 @@ export default function EventArea({
   onProfile,
   onChoose,
   tab,
+  initialEventId,
 }: {
   session: Session;
   onProfile: () => void;
   onSessions: () => void;
   onChoose: (id: string) => Promise<void>;
   tab: 'events' | 'mine';
+  initialEventId?: string | null;
   onLogout: () => Promise<void>;
 }) {
   const [revision, setRevision] = useState(0),
@@ -90,6 +92,9 @@ export default function EventArea({
     setError('');
     setSuccess('');
   }, [tab]);
+  useEffect(() => {
+    if (initialEventId) setSelected(initialEventId);
+  }, [initialEventId]);
   useEffect(() => {
     if (!selected) {
       setDetail(null);

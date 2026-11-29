@@ -520,3 +520,11 @@ João autorizou a publicação após testar a versão conjunta `21f95c4`. Essa v
 - **Ajuste da prévia:** solicitado acesso direto pelo botão **Monitoramento DOE** do menu superior. O botão abre **Alertas DOE**, que reúne as abas **Lista de alertas** e **Histórico do DOE**. O acesso continua restrito a Admin/GRGD.
 - **Filtros:** o calendário do **Histórico do DOE** segue a coluna de filtros à esquerda no desktop e o layout adaptável existente no celular. A troca de aba alterna os controles da coluna e mantém o período selecionado.
 - **Aceite de João — 29/11/2026:** aprovada a versão local `2af3f25` com o acesso direto e os filtros à esquerda. João autorizou integrar o PR #69 à main e publicar na homologação Render. Build e Chromium passaram localmente nessa versão. [CI do código aprovado localmente](https://github.com/joaoinacio322/prgd-institucional/actions/runs/46292976676). SHA integrado no PR e versão publicada no histórico do serviço de homologação. Entrega institucional em etapa própria.
+
+## Eventos — página de divulgação e central de gestão
+
+João autorizou iniciar o primeiro lote em branch própria, com teste e aceite antes da integração. Base `f7c28e7`, branch `feat/pagina-publica-eventos`, em revisão. A migração 035 guarda a configuração de divulgação. A página tem link estável, identidade visual e prévia por dispositivo. Admin e GRGD gerenciam a divulgação. A inscrição continua usando o fluxo e as regras do evento existente. [Escopo e roteiro local](evento-pagina-publica.md).
+
+A exposição pela internet depende de DNS, HTTPS e aprovação da ATI. Próximo passo após a conferência técnica é o aceite de João em localhost. A infraestrutura institucional e os lotes de programação detalhada, comprovantes e credenciamento seguem em etapas próprias.
+
+Build e tipos aprovados. Os quatro testes focados de API passaram com PostgreSQL via WASM. O roteiro Chromium passou com dados fictícios, incluindo capa, logomarca, cor, prévia para desktop e celular, publicação, carregamento anônimo, login, inscrição confirmada e retirada da página. Os resultados do PostgreSQL nativo e da regressão de navegador ficam nos checks do PR.
