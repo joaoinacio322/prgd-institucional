@@ -68,7 +68,6 @@ async function open(p: any) {
   )
     await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
   await nav.getByRole('button', { name: 'Monitoramento DOE', exact: true }).click();
-  await nav.getByRole('button', { name: 'Alertas DOE', exact: true }).click();
   await p.getByRole('tab', { name: 'Histórico do DOE', exact: true }).click();
   const technical = p.getByRole('button', { name: 'Detalhes da execução', exact: true });
   if ((await technical.getAttribute('aria-expanded')) === 'false') await technical.click();
@@ -80,17 +79,18 @@ async function open(p: any) {
     'Monitoramento DOE',
     'Acessos e segurança',
   ]);
-  const group = nav.getByRole('button', {
+  const monitoring = nav.getByRole('button', {
     name: 'Monitoramento DOE',
     exact: true,
     includeHidden: true,
   });
-  assert.match(await group.getAttribute('class'), /group-active/);
+  assert.equal(await monitoring.getAttribute('aria-current'), 'page');
+  assert.equal(await monitoring.getAttribute('aria-expanded'), null);
   assert.equal(
     await nav
       .getByRole('button', { name: 'Alertas DOE', exact: true, includeHidden: true })
-      .getAttribute('aria-current'),
-    'page',
+      .count(),
+    0,
   );
 }
 async function checkLeftFilters(p: any, label: string) {
@@ -129,29 +129,17 @@ try {
       0,
     );
     const nav = p.locator('.workspace-navigation');
-    const toggle = nav.getByRole('button', { name: 'Monitoramento DOE', exact: true });
-    await toggle.click();
-    assert.deepEqual(await nav.locator('.nav-submenu:not([hidden]) button').allTextContents(), [
-      'Alertas DOE',
-    ]);
-    await p.keyboard.press('Escape');
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
-    assert.equal(await toggle.evaluate((e: HTMLElement) => document.activeElement === e), true);
-    await p.keyboard.press('Enter');
-    await nav.getByRole('button', { name: 'Órgãos', exact: true }).click();
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
-    await p.keyboard.press('Escape');
-    await toggle.click();
-    await nav.getByRole('button', { name: 'Alertas DOE', exact: true }).click();
-    await p.getByRole('tab', { name: 'Lista de alertas', exact: true }).click();
+    const monitoring = nav.getByRole('button', { name: 'Monitoramento DOE', exact: true });
+    await nav.getByRole('button', { name: 'Visão geral', exact: true }).click();
+    await monitoring.press('Enter');
     await p.getByRole('heading', { name: 'Alertas DOE', exact: true }).waitFor();
-    assert.match(await toggle.getAttribute('class'), /group-active/);
     assert.equal(
-      await nav
-        .getByRole('button', { name: 'Alertas DOE', exact: true, includeHidden: true })
-        .getAttribute('aria-current'),
-      'page',
+      await p
+        .getByRole('tab', { name: 'Lista de alertas', exact: true })
+        .getAttribute('aria-selected'),
+      'true',
     );
+    assert.equal(await monitoring.getAttribute('aria-current'), 'page');
     await checkLeftFilters(p, 'Buscar ocorrência');
     assert.equal(
       await p
@@ -168,6 +156,7 @@ try {
       0,
     );
     await p.getByRole('tab', { name: 'Histórico do DOE', exact: true }).click();
+    await p.getByRole('button', { name: 'Detalhes da execução', exact: true }).click();
     await p.getByText(/Nenhuma informação do monitor recebida/).waitFor();
     await p.screenshot({ path: output + '/menu-desktop.png' });
 
@@ -354,10 +343,6 @@ try {
     );
     await p.reload();
     await p.getByRole('button', { name: 'Monitoramento DOE', exact: true }).click();
-    await p
-      .locator('.workspace-navigation')
-      .getByRole('button', { name: 'Alertas DOE', exact: true })
-      .click();
     await p.getByRole('tab', { name: 'Lista de alertas' }).press('ArrowRight');
     assert.equal(
       await p.getByRole('tab', { name: 'Histórico do DOE' }).getAttribute('aria-selected'),

@@ -23,9 +23,12 @@ type NavigationItem = {
 const workspace: NavigationItem[] = [
   { id: 'overview', name: 'Visão geral', icon: LayoutDashboard },
 ];
-const monitoring: NavigationItem[] = [
-  { id: 'alertas-doe', name: 'Alertas DOE', icon: Bell, roles: ['admin', 'grgd'] },
-];
+const monitoring: NavigationItem = {
+  id: 'alertas-doe',
+  name: 'Monitoramento DOE',
+  icon: Bell,
+  roles: ['admin', 'grgd'],
+};
 const events: NavigationItem[] = [
   { id: 'eventos', name: 'Agenda de eventos', icon: CalendarDays },
   { id: 'locais', name: 'Locais', icon: Building2, roles: ['admin', 'grgd'] },
@@ -52,7 +55,7 @@ export function navigationLocation(view: string) {
     ...workspace,
     ...events,
     ...organizations,
-    ...monitoring,
+    monitoring,
     ...administration,
     ...personal,
   ].find((item) => item.id === view);
@@ -62,11 +65,9 @@ export function navigationLocation(view: string) {
       ? 'Eventos'
       : organizations.some((item) => item.id === view)
         ? 'Órgãos'
-        : monitoring.some((item) => item.id === view)
-          ? 'Monitoramento DOE'
-          : [...administration, ...personal].some((item) => item.id === view)
-            ? 'Acessos e segurança'
-            : null,
+        : [...administration, ...personal].some((item) => item.id === view)
+          ? 'Acessos e segurança'
+          : null,
   };
 }
 
@@ -103,13 +104,10 @@ export default function SidebarNavigation({
   const accessOpen = openGroup === 'access';
   const eventsOpen = openGroup === 'events';
   const organizationsOpen = openGroup === 'organizations';
-  const monitoringOpen = openGroup === 'monitoring';
   const location = navigationLocation(view);
   const submenuId = useId();
   const eventsId = useId();
   const organizationsId = useId();
-  const monitoringId = useId();
-  const allowedMonitoring = monitoring.filter((item) => item.roles?.includes(role));
   const allowed = administration.filter((item) => item.roles?.includes(role));
 
   function itemButton(item: NavigationItem, nested = false) {
@@ -170,26 +168,7 @@ export default function SidebarNavigation({
             .map((item) => itemButton(item, true))}
         </div>
       </div>
-      {allowedMonitoring.length > 0 && (
-        <div className="nav-group">
-          <button
-            type="button"
-            className={
-              'nav-group-toggle' + (location.group === 'Monitoramento DOE' ? ' group-active' : '')
-            }
-            aria-expanded={monitoringOpen}
-            aria-controls={monitoringId}
-            onClick={() => toggle('monitoring')}
-          >
-            <Bell size={19} aria-hidden="true" />
-            <span>Monitoramento DOE</span>
-            <ChevronDown size={15} className="nav-chevron" aria-hidden="true" />
-          </button>
-          <div id={monitoringId} className="nav-submenu" hidden={!monitoringOpen}>
-            {allowedMonitoring.map((item) => itemButton(item, true))}
-          </div>
-        </div>
-      )}
+      {monitoring.roles?.includes(role) && itemButton(monitoring)}
       <div className="nav-group">
         <button
           type="button"
