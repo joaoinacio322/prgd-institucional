@@ -1,3 +1,4 @@
+import { DateInput } from '../components/LocalizedInputs';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -478,11 +479,11 @@ export default function Memberships({
               {role !== 'admin' ? (
                 <label>
                   Válido até (opcional)
-                  <input
+                  <DateInput
                     name="validUntil"
-                    type="datetime-local"
+                    withTime
                     value={validUntil}
-                    onChange={(e) => setValidUntil(e.target.value)}
+                    onValueChange={(next) => setValidUntil(next)}
                   />
                   <small className="field-help">Deixe vazio para um vínculo sem vencimento.</small>
                 </label>

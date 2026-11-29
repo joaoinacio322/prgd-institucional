@@ -1,3 +1,4 @@
+import { PhoneInput } from './LocalizedInputs';
 import { useState } from 'react';
 import { api } from '../api';
 import { ErrorNotice, Form, inputValue } from './Interface';
@@ -95,7 +96,7 @@ export default function PasswordAccess({
             <>
               <label>
                 Telefone
-                <input name="phone" type="tel" autoComplete="tel" required maxLength={20} />
+                <PhoneInput name="phone" autoComplete="tel" required />
               </label>
               <label>
                 Matrícula (opcional)

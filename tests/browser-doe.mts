@@ -168,7 +168,10 @@ try {
       assert.equal(await modal.locator('img, script').count(), 0);
       assert.equal(await p.evaluate(() => Boolean((globalThis as any).doeExecutou)), false);
       await modal.getByRole('button', { name: 'Fechar', exact: true }).click();
+      const publicationFrom = p.getByLabel('Publicação de', { exact: true });
+      await publicationFrom.fill('12/11');
       await p.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
+      assert.equal(await publicationFrom.inputValue(), '');
       await p.getByLabel('Tipo', { exact: true }).selectOption('retificação');
       await p.getByLabel('Pendências', { exact: true }).selectOption('sem');
       await p.getByLabel('Publicação de', { exact: true }).fill('2026-11-12');

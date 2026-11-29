@@ -1,13 +1,9 @@
+import { DateInput, localDateTimeInputValue } from './LocalizedInputs';
 import { useEffect, useState } from 'react';
 import { catalogItems } from '../api';
 import type { AccessProfile, Organization, ProfileProposal } from '../types';
 import { ErrorNotice } from './Interface';
 import { activeProfileLabels, commonProfile, profileLabels } from './AccessProfiles';
-function localDate(value: string | null) {
-  if (!value) return '';
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}
 export default function AccessProfileEditor({
   value,
   onChange,
@@ -106,13 +102,13 @@ export default function AccessProfileEditor({
           {value.profile !== 'admin' && (
             <label>
               Validade do acesso (opcional)
-              <input
-                type="datetime-local"
-                value={localDate(value.validUntil)}
-                onChange={(e) =>
+              <DateInput
+                withTime
+                value={localDateTimeInputValue(value.validUntil)}
+                onValueChange={(next) =>
                   onChange({
                     ...value,
-                    validUntil: e.target.value ? new Date(e.target.value).toISOString() : null,
+                    validUntil: next ? new Date(next).toISOString() : null,
                   })
                 }
               />

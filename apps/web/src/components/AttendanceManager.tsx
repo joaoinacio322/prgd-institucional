@@ -1,3 +1,4 @@
+import { DateInput, localDateTimeInputValue } from './LocalizedInputs';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Modal, ErrorNotice, Form, inputValue, formatDate } from './Interface';
@@ -13,10 +14,6 @@ type Data = {
   settings: Settings | null;
   present: number;
 };
-function localDate(value: string) {
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}
 export default function AttendanceManager({
   eventId,
   onClose,
@@ -171,19 +168,19 @@ export default function AttendanceManager({
                 <div className="form-grid">
                   <label>
                     Abertura da presença
-                    <input
+                    <DateInput
                       name="opens"
-                      type="datetime-local"
-                      defaultValue={localDate(data.settings?.opens_at ?? data.event.starts_at)}
+                      withTime
+                      defaultValue={localDateTimeInputValue(data.settings?.opens_at ?? data.event.starts_at)}
                       required
                     />
                   </label>
                   <label>
                     Encerramento da presença
-                    <input
+                    <DateInput
                       name="closes"
-                      type="datetime-local"
-                      defaultValue={localDate(
+                      withTime
+                      defaultValue={localDateTimeInputValue(
                         data.settings?.closes_at ??
                           data.event.ends_at ??
                           new Date(

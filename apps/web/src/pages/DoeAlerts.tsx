@@ -1,3 +1,4 @@
+import { DateInput } from '../components/LocalizedInputs';
 import DoeReviewControls, { doeStatusLabel, type DoeReview } from './DoeReviewControls';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
@@ -81,6 +82,7 @@ export default function DoeAlerts({
 }) {
   const [q, setQ] = useState(''),
     [tipo, setTipo] = useState(''),
+    [dateFilterReset, setDateFilterReset] = useState(0),
     [de, setDe] = useState(''),
     [ate, setAte] = useState(''),
     [pendencias, setPendencias] = useState(''),
@@ -219,11 +221,11 @@ export default function DoeAlerts({
         </label>
         <label>
           {dateLabel} de
-          <input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
+          <DateInput key={dateFilterReset} value={de} onValueChange={setDe} />
         </label>
         <label>
           {dateLabel} até
-          <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
+          <DateInput key={dateFilterReset} value={ate} onValueChange={setAte} />
         </label>
         <label>
           Pendências
@@ -242,6 +244,7 @@ export default function DoeAlerts({
           onClick={() => {
             setQ('');
             setTipo('');
+            setDateFilterReset((reset) => reset + 1);
             setDe('');
             setAte('');
             setPendencias('');

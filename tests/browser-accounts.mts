@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { formatInputDate } from '../apps/web/src/components/LocalizedInputs.tsx';
 import { createRequire } from 'node:module';
 import { readFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -40,7 +41,7 @@ const browser = await chromium.launch({
     ? { executablePath: process.env.PRGD_BROWSER_EXECUTABLE }
     : {}),
 });
-// Os campos datetime-local do roteiro recebem datas ISO em UTC.
+// Os testes de horários locais usam UTC como fuso do navegador.
 const page = await browser.newPage({ timezoneId: 'UTC', viewport: { width: 1440, height: 1000 } });
 const jsErrors: string[] = [];
 page.on('pageerror', (e: Error) => jsErrors.push(e.message));
@@ -367,7 +368,16 @@ try {
   }
   await eventDialog.getByLabel('Título', { exact: true }).fill('L02');
   await eventDialog.getByLabel('Descrição', { exact: true }).fill('TESTE L02');
-  await eventDialog.getByLabel('Data do evento', { exact: true }).fill(eventDate(10).slice(0, 10));
+  const eventDateField = eventDialog.getByLabel('Data do evento', { exact: true });
+  await eventDateField.fill('');
+  await eventDateField.pressSequentially('31022027');
+  assert.equal(await eventDateField.inputValue(), '31/02/2027');
+  assert.equal(
+    await eventDateField.evaluate((input: HTMLInputElement) => input.validity.customError),
+    true,
+  );
+  await eventDateField.fill(formatInputDate(eventDate(10).slice(0, 10)));
+  assert.equal(await eventDateField.evaluate((input: HTMLInputElement) => input.validity.valid), true);
   await eventDialog.getByLabel('Hora inicial', { exact: true }).fill('09:15');
   await eventDialog.getByLabel('Hora final', { exact: true }).fill('11:45');
   await eventDialog.getByRole('button', { name: 'Adicionar dia', exact: true }).click();
@@ -773,7 +783,10 @@ try {
   await dialog.getByRole('button', { name: 'Revisar renovação' }).click();
   await dialog.getByRole('heading', { name: 'Confirmar renovação do vínculo' }).waitFor();
   await dialog.getByRole('button', { name: 'Voltar e ajustar' }).click();
-  assert.equal(await dialog.getByLabel('Nova validade', { exact: true }).inputValue(), newUntil);
+  assert.equal(
+    await dialog.getByLabel('Nova validade', { exact: true }).inputValue(),
+    formatInputDate(newUntil),
+  );
   await dialog.getByRole('button', { name: 'Revisar renovação' }).click();
   await page.screenshot({ path: output + '/renovacao.png', fullPage: true });
   await dialog.getByRole('button', { name: 'Confirmar renovação' }).click();
