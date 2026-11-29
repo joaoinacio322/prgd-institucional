@@ -1,3 +1,4 @@
+import { DateInput } from '../components/LocalizedInputs';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useState } from 'react';
 import { api } from '../api';
@@ -67,6 +68,7 @@ export default function AuditHistory() {
   const [q, setQ] = useState(''),
     [action, setAction] = useState(''),
     [organization, setOrganization] = useState<Organization | null>(null),
+    [dateFilterReset, setDateFilterReset] = useState(0),
     [from, setFrom] = useState(''),
     [to, setTo] = useState(''),
     [detail, setDetail] = useState<Audit | null>(null),
@@ -133,15 +135,11 @@ export default function AuditHistory() {
             <div className="two-columns">
               <label>
                 Desde
-                <input
-                  type="datetime-local"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
-                />
+                <DateInput withTime key={dateFilterReset} value={from} onValueChange={setFrom} />
               </label>
               <label>
                 Até
-                <input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
+                <DateInput withTime key={dateFilterReset} value={to} onValueChange={setTo} />
               </label>
             </div>
             <SearchSelect
@@ -159,6 +157,7 @@ export default function AuditHistory() {
               setQ('');
               setAction('');
               setOrganization(null);
+              setDateFilterReset((reset) => reset + 1);
               setFrom('');
               setTo('');
             }}

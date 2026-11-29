@@ -1,3 +1,4 @@
+import { PhoneInput } from '../components/LocalizedInputs';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { Organization, Sector } from '../types';
@@ -130,13 +131,10 @@ export default function MyRegistration({
               </label>
               <label>
                 Telefone profissional
-                <input
+                <PhoneInput
                   required
-                  type="tel"
-                  minLength={8}
-                  maxLength={30}
                   value={fields.phone}
-                  onChange={(e) => setFields({ ...fields, phone: e.target.value })}
+                  onValueChange={(next) => setFields({ ...fields, phone: next })}
                 />
               </label>
               <label>

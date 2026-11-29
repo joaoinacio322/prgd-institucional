@@ -1,3 +1,4 @@
+import { DateInput } from './LocalizedInputs';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ChevronDown, Globe, Lock } from 'lucide-react';
 import { api, catalogItems } from '../api';
@@ -476,9 +477,8 @@ export default function EventEditor({
               <div className="event-day-fields">
                 <label>
                   Data do evento
-                  <input
+                  <DateInput
                     name="eventDate"
-                    type="date"
                     required
                     defaultValue={eventDateTime(record?.starts_at).slice(0, 10)}
                   />
@@ -504,12 +504,11 @@ export default function EventEditor({
                   <div className="event-day-fields">
                     <label>
                       Data
-                      <input
-                        type="date"
+                      <DateInput
                         aria-label={`Data do dia adicional ${index + 1}`}
                         required
                         value={day.date}
-                        onChange={(e) => updateDay(index, 'date', e.target.value)}
+                        onValueChange={(next) => updateDay(index, 'date', next)}
                       />
                     </label>
                     <label>
@@ -658,16 +657,16 @@ export default function EventEditor({
               <div className="two-columns">
                 <label>
                   Abertura das inscrições
-                  <input
-                    type="datetime-local"
+                  <DateInput
+                    withTime
                     name="opensAt"
                     defaultValue={eventDateTime(record?.registration_opens_at).slice(0, 16)}
                   />
                 </label>
                 <label>
                   Encerramento das inscrições
-                  <input
-                    type="datetime-local"
+                  <DateInput
+                    withTime
                     name="closesAt"
                     defaultValue={eventDateTime(record?.registration_closes_at).slice(0, 16)}
                   />

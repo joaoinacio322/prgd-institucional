@@ -1,3 +1,4 @@
+import { DateInput } from '../components/LocalizedInputs';
 import { useState } from 'react';
 import { api, ApiError } from '../api';
 import type { Grant, Session } from '../types';
@@ -102,11 +103,11 @@ export default function MembershipRenewal({
         >
           <label>
             Nova validade
-            <input
-              type="datetime-local"
+            <DateInput
+              withTime
               required
               value={validUntil}
-              onChange={(e) => setUntil(e.target.value)}
+              onValueChange={(next) => setUntil(next)}
             />
           </label>
           <label>
