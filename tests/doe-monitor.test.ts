@@ -728,8 +728,8 @@ void test('DOE-3: recebimento, projeção e acompanhamento restrito sem falsa co
         assert.equal((await send(event('analise_concluida', 2))).statusCode, 201);
         for (const [i, tipo] of (['designação', 'exoneração'] as const).entries()) {
           const occurrence = doeDelivery(
-            { pessoa: 'Pessoa fictícia ' + i, tipo },
-            { sha256: hash },
+            { pessoa: i ? 'PESSOA  FICTÍCIA' : 'Pessoa fictícia', tipo },
+            { sha256: hash, dataPublicacao: '2026-11-20' },
           );
           const receipt = await app.inject({
             method: 'POST',
@@ -747,6 +747,31 @@ void test('DOE-3: recebimento, projeção e acompanhamento restrito sem falsa co
         assert.equal(data.publications[0].cobertura, 'parcial');
         assert.equal(data.publications[0].receivedOccurrences, 2);
         assert.equal(data.publications[0].revisoes, 2);
+        const days = '/api/monitoramento-doe/dias';
+        const date = '2026-11-20';
+        const dayPage = await get(`${days}?de=${date}&ate=${date}`, staff);
+        assert.equal(dayPage.statusCode, 200, dayPage.body);
+        assert.deepEqual(
+          dayPage.json().items.map((item: any) => ({
+            date: item.date,
+            total: item.total,
+            people: item.people.length,
+            partial: item.partial,
+            extra: item.extra,
+          })),
+          [{ date, total: 2, people: 1, partial: true, extra: 'nao_verificada' }],
+        );
+        assert.equal((await get(days + '/' + date)).json().reviews.pending, 1);
+        assert.equal((await get(days + '/' + date + '/revisoes', manager)).statusCode, 403);
+        assert.equal((await get(days + '/' + date + '/revisoes', staff)).json().total, 1);
+        assert.equal((await get(days + '/2026-11-21/revisoes', staff)).json().total, 0);
+        assert.equal((await get(days + '?de=2026-01-01&ate=2026-12-31')).statusCode, 400);
+        const linked = await get(
+          '/api/alertas-doe?situacao=todos&de=2026-11-20&ate=2026-11-20&pessoa=' +
+            encodeURIComponent('Pessoa fictícia'),
+        );
+        assert.equal(linked.statusCode, 200, linked.body);
+        assert.equal(linked.json().items.length, 2);
         const list = `/api/monitoramento-doe/execucoes/${data.id}/publicacoes/${hash}/revisoes`;
         assert.equal((await get(list, manager)).statusCode, 403);
         const pending = (await get(list, staff)).json();
@@ -769,6 +794,7 @@ void test('DOE-3: recebimento, projeção e acompanhamento restrito sem falsa co
         assert.equal((await reviewRequest()).statusCode, 200);
         const completed = (await get(list)).json();
         assert.equal(completed.concluidas, 1);
+        assert.equal((await get(days + '/' + date)).json().reviews.pending, 0);
         assert.deepEqual(completed.items[0].payload, review);
         assert.equal(completed.items[0].conclusao.observacao, 'Evidência conferida com o diário.');
         assert.ok(completed.items[0].conclusao.autor);

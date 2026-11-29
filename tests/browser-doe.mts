@@ -67,7 +67,6 @@ async function open(p: any) {
   )
     await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
   await nav.getByRole('button', { name: 'Monitoramento DOE', exact: true }).click();
-  await nav.getByRole('button', { name: 'Alertas DOE', exact: true }).click();
   await p.getByRole('heading', { name: 'Alertas DOE', exact: true }).waitFor();
 }
 try {
@@ -430,7 +429,7 @@ try {
       else await p.locator('.workspace-navigation').waitFor({ state: 'attached' });
       assert.equal(
         await p
-          .getByRole('button', { name: 'Alertas DOE', exact: true, includeHidden: true })
+          .getByRole('button', { name: 'Monitoramento DOE', exact: true, includeHidden: true })
           .count(),
         0,
       );

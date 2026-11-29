@@ -426,12 +426,18 @@ function Timeline({ id }: { id: string }) {
     </section>
   );
 }
-export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => void }) {
+export default function DoeMonitor({
+  onAlerts,
+  publicationDate,
+}: {
+  onAlerts: (hash: string) => void;
+  publicationDate?: string;
+}) {
   const [overview, setOverview] = useState<Overview | null>(null),
     [error, setError] = useState(''),
     [dateFilterReset, setDateFilterReset] = useState(0),
-    [de, setDe] = useState(''),
-    [ate, setAte] = useState(''),
+    [de, setDe] = useState(publicationDate ?? ''),
+    [ate, setAte] = useState(publicationDate ?? ''),
     [data, setData] = useState('publicacao'),
     [situacao, setSituacao] = useState('todas'),
     [resultados, setResultados] = useState('todos'),
