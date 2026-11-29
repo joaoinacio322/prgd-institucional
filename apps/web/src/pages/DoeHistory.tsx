@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { Empty, ErrorNotice } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
+import { PageFilters } from '../components/WorkspaceLayout';
 import DoeMonitor from './DoeMonitor';
 import DoeMonitorReviews from './DoeMonitorReviews';
 
@@ -189,54 +190,58 @@ export default function DoeHistory({
   const history = usePagedSearch<Day>('/api/monitoramento-doe/dias?' + period);
   return (
     <section className="doe-history" aria-label="Histórico do DOE por publicação">
-      <form
-        className="doe-history-period panel"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const first = start || end;
-          const last = end || start;
-          setSelected(null);
-          setExpandedNames(null);
-          setExecution(null);
-          setPeriod(first ? new URLSearchParams({ de: first, ate: last }).toString() : '');
-        }}
-      >
-        <label>
-          Data da publicação, de
-          <input
-            type="date"
-            value={start}
-            max={end || undefined}
-            onChange={(e) => setStart(e.target.value)}
-          />
-        </label>
-        <label>
-          Até (opcional)
-          <input
-            type="date"
-            value={end}
-            min={start || undefined}
-            onChange={(e) => setEnd(e.target.value)}
-          />
-        </label>
-        <button className="primary" type="submit">
-          Consultar
-        </button>
-        <button
-          className="text-button"
-          type="button"
-          onClick={() => {
-            setStart('');
-            setEnd('');
-            setPeriod('');
-            setSelected(null);
-            setExpandedNames(null);
-            setExecution(null);
-          }}
-        >
-          Limpar período
-        </button>
-      </form>
+      {active && (
+        <PageFilters>
+          <form
+            className="doe-history-period"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const first = start || end;
+              const last = end || start;
+              setSelected(null);
+              setExpandedNames(null);
+              setExecution(null);
+              setPeriod(first ? new URLSearchParams({ de: first, ate: last }).toString() : '');
+            }}
+          >
+            <label>
+              Data da publicação, de
+              <input
+                type="date"
+                value={start}
+                max={end || undefined}
+                onChange={(e) => setStart(e.target.value)}
+              />
+            </label>
+            <label>
+              Até (opcional)
+              <input
+                type="date"
+                value={end}
+                min={start || undefined}
+                onChange={(e) => setEnd(e.target.value)}
+              />
+            </label>
+            <button className="primary" type="submit">
+              Consultar
+            </button>
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => {
+                setStart('');
+                setEnd('');
+                setPeriod('');
+                setSelected(null);
+                setExpandedNames(null);
+                setExecution(null);
+              }}
+            >
+              Limpar período
+            </button>
+          </form>
+        </PageFilters>
+      )}
       <ErrorNotice message={history.error} />
       {history.items.length > 0 && (
         <div className="doe-history-table panel">

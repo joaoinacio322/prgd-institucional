@@ -3219,15 +3219,8 @@ tr:last-child td {
   gap: 1rem;
 }
 .doe-history-period {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
+  display: grid;
   gap: 0.75rem;
-  padding: 1rem;
-}
-.doe-history-period label {
-  flex: 0 1 12rem;
-  margin: 0;
 }
 .doe-history-table {
   overflow-x: auto;

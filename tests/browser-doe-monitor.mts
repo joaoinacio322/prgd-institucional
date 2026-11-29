@@ -349,6 +349,7 @@ try {
       'true',
     );
     const table = p.getByRole('table', { name: 'Publicações do DOE por dia' });
+    await checkLeftFilters(p, 'Data da publicação, de');
     const dayRow = table
       .getByRole('row')
       .filter({ has: p.getByRole('button', { name: '23/11/2026' }) });
@@ -389,6 +390,7 @@ try {
     await daily.getByText('Conferência fictícia registrada.', { exact: true }).waitFor();
     await daily.getByRole('button', { name: act.ocorrencia.pessoa, exact: true }).click();
     await p.locator('.doe-inbox-row').nth(1).waitFor();
+    assert.equal(await p.getByLabel('Data da publicação, de', { exact: true }).count(), 0);
     assert.equal(await p.locator('.doe-inbox-row').count(), 2);
     assert.ok(
       !(await p.locator('.doe-inbox-row').allTextContents())
