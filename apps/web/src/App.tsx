@@ -1,5 +1,4 @@
-import DoeMonitor from './pages/DoeMonitor';
-import DoeAlerts from './pages/DoeAlerts';
+import DoeWorkspace from './pages/DoeWorkspace';
 import BrandLogo from './components/BrandLogo';
 import { lazy, Suspense, useEffect, useState } from 'react';
 const Venues = lazy(() => import('./pages/Venues'));
@@ -124,7 +123,6 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
     [view, setView] = useState('overview'),
-    [doeDocumentHash, setDoeDocumentHash] = useState<string | undefined>(),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true);
   async function reload() {
@@ -183,7 +181,6 @@ export default function App() {
     }
   }
   function navigate(value: string) {
-    setDoeDocumentHash(undefined);
     setView(value);
   }
   function leaveAttendance() {
@@ -315,23 +312,7 @@ export default function App() {
               <Overview key={ctx.membershipId} ctx={ctx} navigate={navigate} />
             ) : view === 'alertas-doe' ? (
               ctx.role !== 'manager' ? (
-                <DoeAlerts
-                  key={ctx.membershipId + (doeDocumentHash ?? '')}
-                  documentHash={doeDocumentHash}
-                  onClearDocument={() => setDoeDocumentHash(undefined)}
-                />
-              ) : (
-                <ErrorNotice message="Acesso restrito à administração e GRGD." />
-              )
-            ) : view === 'monitoramento-doe' ? (
-              ctx.role !== 'manager' ? (
-                <DoeMonitor
-                  key={ctx.membershipId}
-                  onAlerts={(hash) => {
-                    navigate('alertas-doe');
-                    setDoeDocumentHash(hash);
-                  }}
-                />
+                <DoeWorkspace key={ctx.membershipId} />
               ) : (
                 <ErrorNotice message="Acesso restrito à administração e GRGD." />
               )

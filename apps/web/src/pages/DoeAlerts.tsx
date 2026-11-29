@@ -76,17 +76,23 @@ function sourceUrl(value: string | null) {
 export default function DoeAlerts({
   documentHash,
   onClearDocument,
+  publicationFilter,
+  onClearPublication,
+  active,
 }: {
   documentHash?: string;
   onClearDocument: () => void;
+  publicationFilter?: { date: string; person?: string };
+  onClearPublication: () => void;
+  active: boolean;
 }) {
   const [q, setQ] = useState(''),
     [tipo, setTipo] = useState(''),
     [dateFilterReset, setDateFilterReset] = useState(0),
-    [de, setDe] = useState(''),
-    [ate, setAte] = useState(''),
+    [de, setDe] = useState(publicationFilter?.date ?? ''),
+    [ate, setAte] = useState(publicationFilter?.date ?? ''),
     [pendencias, setPendencias] = useState(''),
-    [situacao, setSituacao] = useState(documentHash ? 'todos' : 'pendente'),
+    [situacao, setSituacao] = useState(documentHash || publicationFilter ? 'todos' : 'pendente'),
     [leitura, setLeitura] = useState('todos'),
     [data, setData] = useState('publicacao'),
     [revision, setRevision] = useState(0),
@@ -95,6 +101,7 @@ export default function DoeAlerts({
     [error, setError] = useState('');
   const query = new URLSearchParams({ q, situacao, leitura, data });
   if (documentHash) query.set('documentoHash', documentHash);
+  if (publicationFilter?.person) query.set('pessoa', publicationFilter.person);
   for (const [key, value] of Object.entries({ tipo, de, ate, pendencias }))
     if (value) query.set(key, value);
   const history = usePagedSearch<
@@ -136,12 +143,14 @@ export default function DoeAlerts({
     d = detail?.payload.documento;
   return (
     <>
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">DIÁRIO OFICIAL DO ESTADO</span>
-          <h1>Alertas DOE</h1>
-        </div>
-      </div>
+      {publicationFilter?.person && (
+        <p className="notice">
+          Pessoa: {publicationFilter.person}{' '}
+          <button className="text-button" onClick={onClearPublication}>
+            Remover filtro de pessoa
+          </button>
+        </p>
+      )}
       {documentHash && (
         <p className="notice">
           Mostrando ocorrências já recebidas para a publicação selecionada.{' '}
@@ -171,91 +180,94 @@ export default function DoeAlerts({
           </button>
         ))}
       </div>
-      <PageFilters>
-        <label>
-          Leitura individual
-          <select
-            aria-label="Leitura individual"
-            value={leitura}
-            onChange={(e) => setLeitura(e.target.value)}
-          >
-            <option value="todos">Todos ({history.meta?.readingCounts.todos ?? '…'})</option>
-            <option value="nao_lidos">
-              Não lidos ({history.meta?.readingCounts.nao_lidos ?? '…'})
-            </option>
-            <option value="lidos">Lidos ({history.meta?.readingCounts.lidos ?? '…'})</option>
-          </select>
-        </label>
-        <label>
-          Data utilizada
-          <select
-            aria-label="Data utilizada"
-            value={data}
-            onChange={(e) => setData(e.target.value)}
-          >
-            <option value="publicacao">Publicação</option>
-            <option value="recebimento">Recebimento</option>
-            <option value="conferencia">Conferência (última decisão)</option>
-          </select>
-        </label>
-        <label>
-          Buscar ocorrência
-          <input
-            type="search"
-            value={q}
-            maxLength={100}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Pessoa, órgão, tema ou ato"
-          />
-        </label>
-        <label>
-          Tipo
-          <select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value)}>
-            <option value="">Todos os tipos</option>
-            {types.map((value) => (
-              <option key={value} value={value}>
-                {value}
+      {active && (
+        <PageFilters>
+          <label>
+            Leitura individual
+            <select
+              aria-label="Leitura individual"
+              value={leitura}
+              onChange={(e) => setLeitura(e.target.value)}
+            >
+              <option value="todos">Todos ({history.meta?.readingCounts.todos ?? '…'})</option>
+              <option value="nao_lidos">
+                Não lidos ({history.meta?.readingCounts.nao_lidos ?? '…'})
               </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {dateLabel} de
-          <DateInput key={dateFilterReset} value={de} onValueChange={setDe} />
-        </label>
-        <label>
-          {dateLabel} até
-          <DateInput key={dateFilterReset} value={ate} onValueChange={setAte} />
-        </label>
-        <label>
-          Pendências
-          <select
-            aria-label="Pendências"
-            value={pendencias}
-            onChange={(e) => setPendencias(e.target.value)}
+              <option value="lidos">Lidos ({history.meta?.readingCounts.lidos ?? '…'})</option>
+            </select>
+          </label>
+          <label>
+            Data utilizada
+            <select
+              aria-label="Data utilizada"
+              value={data}
+              onChange={(e) => setData(e.target.value)}
+            >
+              <option value="publicacao">Publicação</option>
+              <option value="recebimento">Recebimento</option>
+              <option value="conferencia">Conferência (última decisão)</option>
+            </select>
+          </label>
+          <label>
+            Buscar ocorrência
+            <input
+              type="search"
+              value={q}
+              maxLength={100}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Pessoa, órgão, tema ou ato"
+            />
+          </label>
+          <label>
+            Tipo
+            <select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+              <option value="">Todos os tipos</option>
+              {types.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {dateLabel} de
+            <DateInput key={dateFilterReset} value={de} onValueChange={setDe} />
+          </label>
+          <label>
+            {dateLabel} até
+            <DateInput key={dateFilterReset} value={ate} onValueChange={setAte} />
+          </label>
+          <label>
+            Pendências
+            <select
+              aria-label="Pendências"
+              value={pendencias}
+              onChange={(e) => setPendencias(e.target.value)}
+            >
+              <option value="">Todas</option>
+              <option value="com">Com pendências informadas</option>
+              <option value="sem">Sem pendências informadas</option>
+            </select>
+          </label>
+          <button
+            className="text-button"
+            onClick={() => {
+              setQ('');
+              setTipo('');
+              if (publicationFilter?.person) onClearPublication();
+              setDateFilterReset((reset) => reset + 1);
+              setDe('');
+              setAte('');
+              setPendencias('');
+              setSituacao('pendente');
+              setLeitura('todos');
+              setData('publicacao');
+            }}
           >
-            <option value="">Todas</option>
-            <option value="com">Com pendências informadas</option>
-            <option value="sem">Sem pendências informadas</option>
-          </select>
-        </label>
-        <button
-          className="text-button"
-          onClick={() => {
-            setQ('');
-            setTipo('');
-            setDateFilterReset((reset) => reset + 1);
-            setDe('');
-            setAte('');
-            setPendencias('');
-            setSituacao('pendente');
-            setLeitura('todos');
-            setData('publicacao');
-          }}
-        >
-          Limpar filtros
-        </button>
-      </PageFilters>
+            Limpar filtros
+          </button>
+        </PageFilters>
+      )}
       <ErrorNotice message={history.error} />
       <section
         className="doe-inbox"

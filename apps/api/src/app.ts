@@ -4,6 +4,7 @@ import { doeMonitorPath } from './modules/doe-monitor-contract.js';
 import { doeMonitorReviewPath } from './modules/doe-monitor-review-contract.js';
 import { doeMonitorReviewRoutes } from './modules/doe-monitor-reviews.js';
 import { doeMonitorRoutes } from './modules/doe-monitor.js';
+import { doeHistoryRoutes } from './modules/doe-history.js';
 import { authenticateDoeService } from './auth/doe-service.js';
 import { doeReceivePath } from './modules/doe-contract.js';
 import { doeAlertRoutes } from './modules/doe-alerts.js';
@@ -155,6 +156,7 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
   });
   await doeAlertRoutes(app, db);
   await doeMonitorRoutes(app, db);
+  await doeHistoryRoutes(app, db);
   await doeMonitorReviewRoutes(app, db);
   await authRoutes(app, db, config);
   await passwordRoutes(app, db, config, sendInvitation);

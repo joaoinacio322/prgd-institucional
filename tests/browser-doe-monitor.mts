@@ -68,7 +68,10 @@ async function open(p: any) {
   )
     await p.getByRole('button', { name: 'Abrir menu', exact: true }).click();
   await nav.getByRole('button', { name: 'Monitoramento DOE', exact: true }).click();
-  await nav.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
+  await nav.getByRole('button', { name: 'Alertas DOE', exact: true }).click();
+  await p.getByRole('tab', { name: 'Histórico do DOE', exact: true }).click();
+  const technical = p.getByRole('button', { name: 'Detalhes da execução', exact: true });
+  if ((await technical.getAttribute('aria-expanded')) === 'false') await technical.click();
   await p.getByRole('heading', { name: 'Monitoramento do Diário Oficial', exact: true }).waitFor();
   assert.deepEqual(await nav.locator('nav > button, nav > .nav-group > button').allTextContents(), [
     'Visão geral',
@@ -85,15 +88,9 @@ async function open(p: any) {
   assert.match(await group.getAttribute('class'), /group-active/);
   assert.equal(
     await nav
-      .getByRole('button', { name: 'Acompanhamento', exact: true, includeHidden: true })
-      .getAttribute('aria-current'),
-    'page',
-  );
-  assert.equal(
-    await nav
       .getByRole('button', { name: 'Alertas DOE', exact: true, includeHidden: true })
       .getAttribute('aria-current'),
-    null,
+    'page',
   );
 }
 async function checkLeftFilters(p: any, label: string) {
@@ -107,7 +104,10 @@ async function checkLeftFilters(p: any, label: string) {
   );
 }
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const ctx = await browser.newContext({
+    locale: 'pt-BR',
+    viewport: { width: 1440, height: 1000 },
+  });
   const p = await ctx.newPage();
   try {
     await enter(p, 'Administração PRGD');
@@ -133,7 +133,6 @@ try {
     await toggle.click();
     assert.deepEqual(await nav.locator('.nav-submenu:not([hidden]) button').allTextContents(), [
       'Alertas DOE',
-      'Acompanhamento',
     ]);
     await p.keyboard.press('Escape');
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
@@ -144,6 +143,7 @@ try {
     await p.keyboard.press('Escape');
     await toggle.click();
     await nav.getByRole('button', { name: 'Alertas DOE', exact: true }).click();
+    await p.getByRole('tab', { name: 'Lista de alertas', exact: true }).click();
     await p.getByRole('heading', { name: 'Alertas DOE', exact: true }).waitFor();
     assert.match(await toggle.getAttribute('class'), /group-active/);
     assert.equal(
@@ -167,8 +167,7 @@ try {
         .count(),
       0,
     );
-    await toggle.click();
-    await nav.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
+    await p.getByRole('tab', { name: 'Histórico do DOE', exact: true }).click();
     await p.getByText(/Nenhuma informação do monitor recebida/).waitFor();
     await p.screenshot({ path: output + '/menu-desktop.png' });
 
@@ -295,7 +294,7 @@ try {
       ),
     );
     await send(
-      doeDelivery({ tipo: 'designação' }, { sha256: hash }),
+      doeDelivery({ tipo: 'designação' }, { sha256: hash, dataPublicacao: draft.dataPublicacao }),
       '/api/integracao/doe/ocorrencias',
     );
     await p.reload();
@@ -310,13 +309,121 @@ try {
     const pdf = modal.getByRole('link', { name: 'Abrir PDF oficial na página 5', exact: true });
     assert.equal(await pdf.getAttribute('href'), sample.documento.fonte + '#page=5');
     await modal.getByText(sample.segmentos[1].trechoLiteral, { exact: true }).waitFor();
-    await modal.getByRole('button', { name: 'Registrar conclusão', exact: true }).click();
-    await modal.getByLabel('Observação (opcional)').fill('Conferência fictícia registrada.');
-    await modal.getByRole('button', { name: 'Confirmar conclusão', exact: true }).click();
-    await modal.getByText('1 recebidos · 0 pendentes · 1 concluídos').waitFor();
-    await modal.getByText('Conferência fictícia registrada.', { exact: true }).waitFor();
-    await modal.getByText(sample.segmentos[1].trechoLiteral, { exact: true }).waitFor();
     await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: 'Detalhes da execução', exact: true }).click();
+
+    // Mesmo PDF em outra execução, dois atos da mesma pessoa, um segundo PDF
+    // e uma entrega idempotente. O contrato não classifica nenhum PDF como extra.
+    const act = doeDelivery(
+      { tipo: 'dispensa', trecho: 'ATO FICTÍCIO DE DISPENSA' },
+      { sha256: hash, dataPublicacao: draft.dataPublicacao },
+    );
+    await send(act, '/api/integracao/doe/ocorrencias');
+    await send(act, '/api/integracao/doe/ocorrencias', 200);
+    const secondPdf = {
+      sha256: 'd'.repeat(64),
+      fonte: 'https://diariooficial.cepe.com.br/demonstracao/segunda-edicao.pdf',
+      dataPublicacao: draft.dataPublicacao,
+    };
+    const other = doeDelivery({ pessoa: 'Outra Pessoa Fictícia' }, secondPdf);
+    await send(other, '/api/integracao/doe/ocorrencias');
+    const repeat = { ...draft, execucaoId: 'doe-exec-00000000-0000-4000-8000-000000000132' };
+    await send(monitorEvent(repeat));
+    await send(
+      monitorEvent(
+        { ...repeat, sequencia: 2, tipo: 'analise_concluida', cobertura: 'parcial' },
+        sample.documento,
+        { ocorrencias: 2, revisoes: 1 },
+      ),
+    );
+    const completeDay = '2026-11-25';
+    const complete = {
+      ...draft,
+      execucaoId: 'doe-exec-00000000-0000-4000-8000-000000000133',
+      dataPublicacao: completeDay,
+      registradoEm: '2026-11-26T14:00:00Z',
+      demonstracao: false,
+    };
+    await send(monitorEvent(complete));
+    await send(
+      monitorEvent(
+        { ...complete, sequencia: 2, tipo: 'analise_concluida' },
+        { ...sample.documento, sha256: 'e'.repeat(64) },
+        { ocorrencias: 0, revisoes: 0 },
+      ),
+    );
+    await p.reload();
+    await p.getByRole('button', { name: 'Monitoramento DOE', exact: true }).click();
+    await p
+      .locator('.workspace-navigation')
+      .getByRole('button', { name: 'Alertas DOE', exact: true })
+      .click();
+    await p.getByRole('tab', { name: 'Lista de alertas' }).press('ArrowRight');
+    assert.equal(
+      await p.getByRole('tab', { name: 'Histórico do DOE' }).getAttribute('aria-selected'),
+      'true',
+    );
+    const table = p.getByRole('table', { name: 'Publicações do DOE por dia' });
+    const dayRow = table
+      .getByRole('row')
+      .filter({ has: p.getByRole('button', { name: '23/11/2026' }) });
+    await dayRow.getByText('3 ocorrências', { exact: true }).waitFor();
+    await dayRow.getByText('Análise parcial', { exact: true }).waitFor();
+    await dayRow.getByText('Não verificada', { exact: true }).waitFor();
+    assert.equal(
+      (await dayRow.locator('td').last().innerText()).split(act.ocorrencia.pessoa).length,
+      2,
+    );
+    await table
+      .getByRole('row')
+      .filter({ hasText: '25/11/2026' })
+      .getByText('0 ocorrências')
+      .waitFor();
+    await table.getByText('Análise interrompida', { exact: true }).waitFor();
+    await table.getByText('Edição não localizada', { exact: true }).waitFor();
+    await p.getByRole('heading', { name: 'Alertas DOE', exact: true }).click();
+    await p.screenshot({ path: output + '/historico-doe.png', fullPage: true });
+    await p.setViewportSize({ width: 390, height: 900 });
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await p.screenshot({ path: output + '/historico-doe-mobile.png', fullPage: true });
+    await p.setViewportSize({ width: 1440, height: 1000 });
+    await dayRow.getByRole('button', { name: '23/11/2026' }).click();
+    const daily = p.getByRole('region', { name: 'Publicações de 23/11/2026' });
+    await daily.getByRole('link', { name: 'Abrir PDF oficial', exact: true }).nth(1).waitFor();
+    assert.equal(
+      await daily.getByRole('link', { name: 'Abrir PDF oficial', exact: true }).count(),
+      2,
+    );
+    await daily.getByRole('button', { name: '1 caso para conferência' }).click();
+    await daily.getByText(sample.segmentos[1].trechoLiteral, { exact: true }).waitFor();
+    await p.screenshot({ path: output + '/historico-doe-dia.png', fullPage: true });
+    await daily.getByRole('button', { name: 'Registrar conclusão', exact: true }).click();
+    await daily.getByLabel('Observação (opcional)').fill('Conferência fictícia registrada.');
+    await daily.getByRole('button', { name: 'Confirmar conclusão', exact: true }).click();
+    await daily.getByText('1 recebidos · 0 pendentes · 1 concluídos').waitFor();
+    await daily.getByText('Conferência fictícia registrada.', { exact: true }).waitFor();
+    await daily.getByRole('button', { name: act.ocorrencia.pessoa, exact: true }).click();
+    await p.locator('.doe-inbox-row').nth(1).waitFor();
+    assert.equal(await p.locator('.doe-inbox-row').count(), 2);
+    assert.ok(
+      !(await p.locator('.doe-inbox-row').allTextContents())
+        .join('')
+        .includes(other.ocorrencia.pessoa),
+    );
+    await p.getByRole('tab', { name: 'Histórico do DOE' }).click();
+    await p.getByLabel('Data da publicação, de', { exact: true }).fill('2026-11-28');
+    await p.getByLabel('Até (opcional)', { exact: true }).fill('2026-11-29');
+    await p.getByRole('button', { name: 'Consultar', exact: true }).click();
+    await table
+      .getByRole('row')
+      .filter({ hasText: '28/11/2026' })
+      .getByText('Resultado ainda não informado')
+      .waitFor();
+    await table
+      .getByRole('row')
+      .filter({ hasText: '29/11/2026' })
+      .getByText('Resultado ainda não informado')
+      .waitFor();
     assert.ok(!(await p.locator('body').innerText()).includes(token));
     assert.ok(!(await (await p.request.get(base + '/api/session')).text()).includes(token));
   } catch (e) {
@@ -356,6 +463,11 @@ try {
           0,
         );
         assert.equal((await p.request.get(base + '/api/monitoramento-doe/resumo')).status(), 403);
+        assert.equal((await p.request.get(base + '/api/monitoramento-doe/dias')).status(), 403);
+        assert.equal(
+          (await p.request.get(base + '/api/monitoramento-doe/dias/2026-11-23/revisoes')).status(),
+          403,
+        );
       }
     } finally {
       await c.close();
@@ -363,6 +475,7 @@ try {
   }
   const c = await browser.newContext();
   assert.equal((await c.request.get(base + '/api/monitoramento-doe/resumo')).status(), 401);
+  assert.equal((await c.request.get(base + '/api/monitoramento-doe/dias')).status(), 401);
   await c.close();
   assert.deepEqual(errors, []);
   console.log(

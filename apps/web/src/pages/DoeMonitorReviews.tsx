@@ -17,18 +17,21 @@ export default function DoeMonitorReviews({
   runId,
   hash,
   reported,
-}: {
-  runId: string;
-  hash: string;
-  reported: number | null;
-}) {
+  date,
+  onComplete,
+}: (
+  | { runId: string; hash: string; reported: number | null; date?: never }
+  | { date: string; runId?: never; hash?: never; reported?: never }
+) & { onComplete?: () => void }) {
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const result = usePagedSearch<Review, { total: number; concluidas: number }>(
-    `/api/monitoramento-doe/execucoes/${runId}/publicacoes/${hash}/revisoes`,
+    date
+      ? `/api/monitoramento-doe/dias/${date}/revisoes`
+      : `/api/monitoramento-doe/execucoes/${runId}/publicacoes/${hash}/revisoes`,
     revision,
   );
   const counts = result.meta;
@@ -43,6 +46,7 @@ export default function DoeMonitorReviews({
       setSelected(null);
       setRevision((value) => value + 1);
       setSuccess('Conferência registrada.');
+      onComplete?.();
     } catch (e) {
       setError((e as Error).message);
       setRevision((value) => value + 1);

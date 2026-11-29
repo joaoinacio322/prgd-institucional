@@ -25,7 +25,6 @@ const workspace: NavigationItem[] = [
 ];
 const monitoring: NavigationItem[] = [
   { id: 'alertas-doe', name: 'Alertas DOE', icon: Bell, roles: ['admin', 'grgd'] },
-  { id: 'monitoramento-doe', name: 'Acompanhamento', icon: History, roles: ['admin', 'grgd'] },
 ];
 const events: NavigationItem[] = [
   { id: 'eventos', name: 'Agenda de eventos', icon: CalendarDays },
