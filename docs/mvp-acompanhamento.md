@@ -503,3 +503,10 @@ João pediu simplificar o formulário antes da próxima entrega ao GitLab. Base 
 ### Publicação conjunta de Eventos e perfis — 26/11/2026
 
 João autorizou a publicação após testar a versão conjunta `21f95c4`. Essa versão reúne os formulários, cotas e horários por dia do PR #66 e a confirmação de perfis do PR #67. Build, 363 testes em PostgreSQL e o roteiro conjunto no Chromium foram aprovados. O PR #66 entrou na main em `74f116a`. O PR #67 recebe a árvore conferida e segue para integração após os checks. A atualização de homologação é uma etapa separada.
+
+## Padronização de datas e telefones — 29/11/2026
+
+- **Objetivo e escopo:** João autorizou revisar os formulários enquanto as VMs aguardam liberação. Base `c8dfdc0`, branch `feat/padronizar-datas-telefones`. A interface usa componentes compartilhados para datas e telefones, com conversão de datas ao formato já usado nos filtros e nas requisições. A homologação institucional segue como etapa própria.
+- **Conferência:** em Eventos, digitar uma data impossível, corrigir para uma válida, incluir um dia adicional e reabrir o evento salvo. Conferir data e hora em inscrições, presença e validade de acesso. Nos filtros DOE e de auditoria, testar uma data completa e depois limpar um preenchimento parcial. Em Locais e nos cadastros que usam telefone, digitar e colar números com DDD e verificar a transição entre 10 e 11 dígitos. O cadastro de órgão continua exigindo telefone fixo.
+- **Aceite e verificações:** João aprovou a conferência no ambiente local da revisão `8b1e32e` e autorizou prosseguir com o [PR #68](https://github.com/joaoinacio322/prgd-institucional/pull/68). Build, tipos e suíte Chromium passaram localmente. Os três jobs do [CI da revisão](https://github.com/joaoinacio322/prgd-institucional/actions/runs/46285103343) passaram, incluindo PostgreSQL nativo e navegador.
+- **Estado:** aprovado localmente e encaminhado para integração no GitHub. O SHA integrado e o resultado do merge ficam no PR. Próximo passo institucional: preparar a atualização de `prgd-web` quando autorizada, registrar SHA, pipeline e digest e conferir as máscaras na homologação.

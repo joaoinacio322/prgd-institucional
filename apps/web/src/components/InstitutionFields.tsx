@@ -1,3 +1,4 @@
+import { PhoneInput } from './LocalizedInputs';
 export type InstitutionKind = 'orgaos' | 'setores';
 export type InstitutionForm = {
   name: string;
@@ -152,13 +153,11 @@ export default function InstitutionFields({
       </div>
       <label>
         {kind === 'orgaos' ? 'Telefone fixo (opcional)' : 'Telefone (opcional)'}
-        <input
-          type="tel"
+        <PhoneInput
           name="phone"
           value={value.phone}
-          onChange={(e) => change('phone', e.target.value)}
-          maxLength={30}
-          placeholder="(81) 3000-0000"
+          onValueChange={(next) => change('phone', next)}
+          fixed={kind === 'orgaos'}
           readOnly={readOnly}
           disabled={disabled}
         />

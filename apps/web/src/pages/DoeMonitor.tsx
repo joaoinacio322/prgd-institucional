@@ -1,3 +1,4 @@
+import { DateInput } from '../components/LocalizedInputs';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Empty, ErrorNotice, Modal, formatDate } from '../components/Interface';
@@ -428,6 +429,7 @@ function Timeline({ id }: { id: string }) {
 export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => void }) {
   const [overview, setOverview] = useState<Overview | null>(null),
     [error, setError] = useState(''),
+    [dateFilterReset, setDateFilterReset] = useState(0),
     [de, setDe] = useState(''),
     [ate, setAte] = useState(''),
     [data, setData] = useState('publicacao'),
@@ -555,11 +557,11 @@ export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => v
         </label>
         <label>
           De
-          <input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
+          <DateInput key={dateFilterReset} value={de} onValueChange={setDe} />
         </label>
         <label>
           Até
-          <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
+          <DateInput key={dateFilterReset} value={ate} onValueChange={setAte} />
         </label>
         <label>
           Situação
@@ -593,6 +595,7 @@ export default function DoeMonitor({ onAlerts }: { onAlerts: (hash: string) => v
         <button
           className="text-button"
           onClick={() => {
+            setDateFilterReset((reset) => reset + 1);
             setDe('');
             setAte('');
             setData('publicacao');

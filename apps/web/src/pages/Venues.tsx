@@ -1,3 +1,4 @@
+import { PhoneInput, formatPhone } from '../components/LocalizedInputs';
 import { useEffect, useRef, useState } from 'react';
 import { Building2, ChevronRight, Download, Plus } from 'lucide-react';
 import { api, downloadFile } from '../api';
@@ -46,14 +47,6 @@ type Options = {
 const category = (nature: string) =>
   ['estadual', 'municipal', 'privado'].includes(nature) ? nature : 'outro';
 const formattedCep = (cep: string) => cep.replace(/^(\d{5})(\d+)/, '$1-$2');
-function formattedPhone(digits: string) {
-  if (!digits || digits.length > 11) return digits;
-  if (digits.length < 3) return '(' + digits;
-  const ddd = digits.slice(0, 2);
-  const number = digits.slice(2);
-  const prefix = digits.length === 11 ? 5 : 4;
-  return `(${ddd}) ${number.slice(0, prefix)}${number.length > prefix ? '-' + number.slice(prefix) : ''}`;
-}
 const venueName = (v: Venue) => (v.name === v.space ? v.name : `${v.name} — ${v.space}`);
 const resourceState = (v: boolean | null | undefined) =>
   v === true ? 'Disponível' : v === false ? 'Não disponível' : 'Não informado';
@@ -425,7 +418,7 @@ function VenueFacts({ data: v, options }: { data: Data; options: Options }) {
                   <div key={i}>
                     <dt>Telefone {i}</dt>
                     <dd>
-                      {[v[phone] && formattedPhone(v[phone]), v[name]].filter(Boolean).join(' · ')}
+                      {[v[phone] && formatPhone(v[phone]), v[name]].filter(Boolean).join(' · ')}
                     </dd>
                   </div>
                 ),
@@ -832,17 +825,10 @@ function VenueEditor({
                 <div className="venue-form-grid venue-span" key={i}>
                   <label>
                     Telefone {i}
-                    <input
-                      type="tel"
+                    <PhoneInput
                       autoComplete={`section-contato${i} tel-national`}
-                      placeholder="(00) 00000-0000"
-                      pattern={String.raw`\([0-9]{2}\) [0-9]{4,5}-[0-9]{4}`}
-                      title="Preencha o DDD e o telefone com 10 ou 11 dígitos."
-                      value={formattedPhone(contacts[phone])}
-                      onChange={(e) => {
-                        const digits = e.target.value.replace(/\D/g, '');
-                        setContacts((old) => ({ ...old, [phone]: digits }));
-                      }}
+                      value={contacts[phone]}
+                      onValueChange={(digits) => setContacts((old) => ({ ...old, [phone]: digits }))}
                     />
                   </label>
                   <label>

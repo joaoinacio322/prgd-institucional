@@ -1,3 +1,4 @@
+import { DateInput } from '../components/LocalizedInputs';
 import { useState } from 'react';
 import { api, ApiError } from '../api';
 import type {
@@ -199,7 +200,7 @@ function Review({
                 {kind !== 'participant' && (
                   <label>
                     Validade do acesso
-                    <input name="validUntil" type="datetime-local" required />
+                    <DateInput name="validUntil" withTime required />
                   </label>
                 )}
                 <label>

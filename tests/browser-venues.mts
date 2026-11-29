@@ -138,7 +138,10 @@ try {
   await editor.getByRole('button', { name: 'Salvar local', exact: true }).click();
   assert.equal(await phone1.isVisible(), true);
   assert.equal(await phone1.evaluate((el: HTMLInputElement) => el.validity.patternMismatch), true);
-  await phone1.fill('81991234567');
+  await phone1.fill('');
+  await phone1.pressSequentially('8199123456');
+  assert.equal(await phone1.inputValue(), '(81) 9912-3456');
+  await phone1.pressSequentially('7');
   await phone2.fill('(81) 3234-5678');
   assert.equal(await phone1.inputValue(), '(81) 99123-4567');
   assert.equal(await phone2.inputValue(), '(81) 3234-5678');
