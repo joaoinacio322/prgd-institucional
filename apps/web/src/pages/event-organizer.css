@@ -587,3 +587,9 @@
     height: 145px;
   }
 }
+
+.registration-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+}

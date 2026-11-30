@@ -18,6 +18,7 @@ import type { Context, Organization, Sector, Event, AccessProfile } from '../typ
 import { Modal, Form, inputValue, ErrorNotice } from './Interface';
 import { profileLabels } from './AccessProfiles';
 import { prepareEventCover } from './event-cover';
+import EventShowcaseFields, { emptyShowcase } from './EventShowcaseFields';
 import { sectorOptions } from './event-sector-options';
 type Record = Event & {
   version: number;
@@ -142,6 +143,11 @@ export default function EventEditor({
     [error, setError] = useState('');
   const [venues, setVenues] = useState<VenueOption[]>([]);
   const [venueId, setVenueId] = useState('');
+  const [manualLocation, setManualLocation] = useState('');
+  const [manualAddress, setManualAddress] = useState('');
+  const [showcase, setShowcase] = useState(emptyShowcase);
+  const [publishShowcase, setPublishShowcase] = useState(false);
+  const [uploadingShowcase, setUploadingShowcase] = useState(false);
   const [eventFormat, setEventFormat] = useState<NonNullable<Event['event_format']> | ''>(
     'presencial',
   );
@@ -183,6 +189,11 @@ export default function EventEditor({
       : venueId
         ? record?.venue_address
         : null;
+  const publicLocation = eventFormat === 'online' ? 'Evento online' :
+    chosenVenue ? (chosenVenue.name === chosenVenue.space ? chosenVenue.name :
+      chosenVenue.name + ' — ' + chosenVenue.space) : venueId ? record?.location ?? '' : manualLocation.trim();
+  const publicAddress = eventFormat === 'online' ? null : venueId ? displayedAddress ?? null : manualAddress.trim() || null;
+  const clearMarker = () => setShowcase((previous) => previous.map ? { ...previous, map: null } : previous);
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -203,6 +214,8 @@ export default function EventEditor({
         setRecord(savedEvent);
         setVenues(v);
         setVenueId(savedEvent?.venue_id ?? '');
+        setManualLocation(savedEvent?.venue_id ? '' : savedEvent?.location ?? '');
+        setManualAddress(savedEvent?.venue_id ? '' : savedEvent?.venue_address ?? '');
         setEventFormat(savedEvent ? (savedEvent.event_format ?? '') : 'presencial');
         setAdditionalDays(extraDaysFor(savedEvent));
         setCover(savedEvent?.cover_image ?? null);
@@ -336,6 +349,10 @@ export default function EventEditor({
         ),
         registrationClosesAt: dateSetting('closesAt', startsAt, record?.registration_closes_at),
         location: inputValue(form, 'location'),
+        venueAddress: publicAddress,
+        ...(!id && audience === 'all' && (showcase !== emptyShowcase || publishShowcase) ? {
+          showcase: { draft: showcase, publish: publish && publishShowcase },
+        } : {}),
         capacity: inputValue(form, 'capacity') === '' ? null : Number(inputValue(form, 'capacity')),
         organizationQuotaEnabled: quotaEnabled,
         organizationQuotas: quotaEnabled
@@ -449,6 +466,8 @@ export default function EventEditor({
     ['registration', 'Inscrições', Ticket],
     ['organization', 'Organização e divulgação', ImageIcon],
   ] as const;
+  const formSections = !id && audience === 'all'
+    ? [...sections, ['showcase', 'Página do evento', Globe] as const] : sections;
   const options = sectorOptions(organizations, sectors, orgIds);
   return (
     <section
@@ -472,7 +491,7 @@ export default function EventEditor({
       </header>
       {!choosing && audience && (
         <nav className="event-editor-navigation" aria-label="Seções do formulário">
-          {sections.map(([key, label, Icon]) => (
+          {formSections.map(([key, label, Icon]) => (
             <button
               key={key}
               type="button"
@@ -534,7 +553,7 @@ export default function EventEditor({
           <button
             type="button"
             className="text-button"
-            disabled={busy || preparingCover}
+            disabled={busy || preparingCover || uploadingShowcase}
             onClick={() => {
               setError('');
               setChoosing(true);
@@ -556,7 +575,7 @@ export default function EventEditor({
           <Form
             key={record?.version || 'new'}
             hidden={choosing}
-            busy={busy || preparingCover}
+            busy={busy || preparingCover || uploadingShowcase}
             onSubmit={save}
             submitLabel={id ? 'Salvar alterações' : 'Criar evento'}
             hideSubmit={!id || record?.status === 'draft'}
@@ -867,7 +886,7 @@ export default function EventEditor({
                 <select
                   aria-label="Formato do evento"
                   value={eventFormat}
-                  onChange={(e) => setEventFormat(e.target.value as typeof eventFormat)}
+                  onChange={(e) => { setEventFormat(e.target.value as typeof eventFormat); clearMarker(); }}
                 >
                   {eventFormat === '' && <option value="">Formato não informado</option>}
                   <option value="presencial">Presencial</option>
@@ -888,7 +907,7 @@ export default function EventEditor({
                   <select
                     aria-label="Local cadastrado"
                     value={venueId}
-                    onChange={(e) => setVenueId(e.target.value)}
+                    onChange={(e) => { setVenueId(e.target.value); clearMarker(); }}
                   >
                     <option value="">Outro local ou evento online</option>
                     {record?.venue_id && !venues.some((v) => v.id === record.venue_id) && (
@@ -916,9 +935,15 @@ export default function EventEditor({
                     maxLength={200}
                     required={!venueId && eventFormat !== 'online'}
                     disabled={Boolean(venueId)}
-                    defaultValue={record?.venue_id ? '' : record?.location || ''}
+                    value={manualLocation}
+                    onChange={(e) => { setManualLocation(e.target.value); clearMarker(); }}
                   />
                 </label>
+                {!venueId && <label>
+                  Endereço completo
+                  <input name="venueAddress" maxLength={1100} placeholder="Rua, número, bairro, cidade, UF e CEP"
+                    value={manualAddress} onChange={(e) => { setManualAddress(e.target.value); clearMarker(); }} />
+                </label>}
               </fieldset>
               <label>
                 Vagas
@@ -1106,7 +1131,10 @@ export default function EventEditor({
                 />
               </label>
               {cover && (
-                <button type="button" className="text-button" onClick={() => setCover(null)}>
+                <button type="button" className="text-button" onClick={() => {
+                  setCover(null);
+                  setShowcase((previous) => previous.useCardCover ? { ...previous, useCardCover: false } : previous);
+                }}>
                   Remover imagem
                 </button>
               )}
@@ -1126,6 +1154,23 @@ export default function EventEditor({
                 </select>
               </label>
             </details>
+            {!id && audience === 'all' && (
+              <details className="event-editor-options" id="event-form-showcase" tabIndex={-1}
+                onInvalidCapture={revealInvalidSection}>
+                <summary><span><Globe size={20} aria-hidden="true" /> Página do evento</span>
+                  <ChevronDown size={19} aria-hidden="true" /></summary>
+                <div className="showcase-fields">
+                  <EventShowcaseFields draft={showcase} onChange={setShowcase} location={publicLocation}
+                    address={publicAddress} online={eventFormat === 'online'} cardCover={cover}
+                    setError={setError} setUploading={setUploadingShowcase} />
+                  <label className="showcase-check">
+                    <input type="checkbox" checked={publishShowcase}
+                      onChange={(e) => setPublishShowcase(e.target.checked)} />
+                    Publicar a página junto com o evento
+                  </label>
+                </div>
+              </details>
+            )}
             {id && record?.status !== 'draft' && (
               <label>
                 Situação do evento
@@ -1151,13 +1196,13 @@ export default function EventEditor({
             )}
             {(!id || record?.status === 'draft') && (
               <div className="form-actions">
-                <button className="secondary" type="submit" disabled={busy || preparingCover}>
+                <button className="secondary" type="submit" disabled={busy || preparingCover || uploadingShowcase}>
                   {id ? 'Salvar alterações' : 'Criar evento'}
                 </button>
                 <button
                   className="primary"
                   type="button"
-                  disabled={busy || preparingCover}
+                  disabled={busy || preparingCover || uploadingShowcase}
                   onClick={(e) => {
                     const form = e.currentTarget.form;
                     if (!form) return;

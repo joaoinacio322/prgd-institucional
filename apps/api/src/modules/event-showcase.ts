@@ -9,10 +9,18 @@ import { catalogWrite } from './catalog-write.js';
 import { eventImage } from './event-image.js';
 import { eventUpcomingSql } from './event-visibility.js';
 
-const draftSchema = z
+export const showcaseDraftSchema = z
   .object({
     description: z.string().trim().max(3000),
-    location: z.string().trim().max(300),
+    location: z.string().trim().max(300).optional(),
+    organizer: z.string().trim().max(180).default(''),
+    map: z
+      .strictObject({
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+      })
+      .nullable()
+      .default(null),
     contact: z.union([z.literal(''), z.email().max(254)]),
     accent: z.string().regex(/^#[0-9a-f]{6}$/i),
     cover: eventImage.nullable(),
@@ -21,24 +29,30 @@ const draftSchema = z
   })
   .strict()
   .refine((value) => !(value.useCardCover && value.cover));
-type Draft = z.infer<typeof draftSchema>;
+type Draft = z.infer<typeof showcaseDraftSchema>;
+type StoredDraft = Draft & { mapLocation?: string };
 const emptyDraft: Draft = {
   description: '',
-  location: '',
+  organizer: '',
+  map: null,
   contact: '',
   accent: '#2563eb',
   cover: null,
   logo: null,
   useCardCover: false,
 };
-type Published = Omit<Draft, 'useCardCover'>;
+type Published = Omit<Draft, 'useCardCover'> & { location: string; address?: string | null };
 type PageRow = {
   id: string;
   title: string;
   cover_image: string | null;
+  location: string;
+  venue_address: string | null;
+  event_format: string | null;
+  version: number;
   can_publish: boolean;
   slug: string | null;
-  draft: Draft | null;
+  draft: StoredDraft | null;
   published: Published | null;
   revision: number | null;
 };
@@ -61,7 +75,7 @@ async function pageFor(db: Pool | PoolClient, id: string) {
   const {
     rows: [row],
   } = await db.query<PageRow>(
-    `SELECT e.id,e.title,e.cover_image,(${publiclyEligible}) AS can_publish,s.slug,s.draft,s.published,s.revision
+    `SELECT e.id,e.title,e.cover_image,e.location,e.venue_address,e.event_format,e.version,(${publiclyEligible}) AS can_publish,s.slug,s.draft,s.published,s.revision
      FROM events e LEFT JOIN event_showcases s ON s.event_id=e.id WHERE e.id=$1`,
     [id],
   );
@@ -69,10 +83,22 @@ async function pageFor(db: Pool | PoolClient, id: string) {
   return row;
 }
 
+function mapLocation(row: PageRow) {
+  return JSON.stringify([row.event_format, row.location, row.venue_address]);
+}
+
 function editorResponse(row: PageRow) {
+  const {
+    mapLocation: storedLocation,
+    location: _legacy,
+    ...draft
+  } = row.draft ?? (emptyDraft as StoredDraft);
+  const map =
+    storedLocation === mapLocation(row) && row.event_format !== 'online' ? draft.map : null;
   return {
     slug: row.slug ?? suggestSlug(row.title, row.id),
-    draft: row.draft ?? emptyDraft,
+    draft: { ...emptyDraft, ...draft, map },
+    eventVersion: row.version,
     revision: row.revision ?? 0,
     published: row.can_publish && row.published !== null,
     canPublish: row.can_publish,
@@ -95,10 +121,74 @@ const editSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.enum(['save', 'publish']),
     expectedRevision: revision,
-    draft: draftSchema,
+    expectedEventVersion: revision.optional(),
+    draft: showcaseDraftSchema,
   }),
   z.strictObject({ action: z.literal('withdraw'), expectedRevision: revision }),
 ]);
+
+async function storePage(
+  client: PoolClient,
+  ctx: AccessContext,
+  row: PageRow,
+  draft: Draft,
+  publishing: boolean,
+) {
+  ensure(
+    !publishing || row.can_publish,
+    409,
+    'A divulgação exige um evento público, publicado e em andamento ou futuro.',
+    'SHOWCASE_NOT_AVAILABLE',
+  );
+  const { useCardCover, location: _legacy, ...fields } = draft;
+  ensure(
+    !publishing || !useCardCover || row.cover_image,
+    409,
+    'Adicione uma imagem ao cartão do evento ou escolha outra capa.',
+    'SHOWCASE_NO_CARD',
+  );
+  const map = row.event_format === 'online' ? null : fields.map;
+  const stored: StoredDraft = {
+    ...fields,
+    map,
+    useCardCover,
+    ...(map ? { mapLocation: mapLocation(row) } : {}),
+  };
+  const published = publishing
+    ? {
+        ...fields,
+        map,
+        location: row.location,
+        address: row.venue_address,
+        cover: useCardCover ? row.cover_image : fields.cover,
+      }
+    : row.published;
+  const slug = row.slug ?? suggestSlug(row.title, row.id);
+  await client.query(
+    `INSERT INTO event_showcases(event_id,slug,draft,published) VALUES($1,$2,$3,$4)
+     ON CONFLICT (event_id) DO UPDATE
+     SET draft=EXCLUDED.draft,published=EXCLUDED.published,revision=event_showcases.revision+1`,
+    [row.id, slug, JSON.stringify(stored), published ? JSON.stringify(published) : null],
+  );
+  await audit(
+    client,
+    ctx,
+    publishing ? 'event.showcase.published' : 'event.showcase.saved',
+    'event',
+    row.id,
+    { slug },
+  );
+}
+
+export async function saveInitialShowcase(
+  client: PoolClient,
+  ctx: AccessContext,
+  id: string,
+  draft: Draft,
+  publishing: boolean,
+) {
+  await storePage(client, ctx, await pageFor(client, id), draft, publishing);
+}
 
 export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool) {
   app.get<{ Params: { id: string } }>('/api/eventos/:id/divulgacao', async (req) => {
@@ -125,38 +215,13 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool) {
           if (edit.action === 'withdraw') {
             await withdrawEventShowcase(client, ctx, id);
           } else {
-            const publishing = edit.action === 'publish';
             ensure(
-              !publishing || row.can_publish,
+              edit.expectedEventVersion === undefined || edit.expectedEventVersion === row.version,
               409,
-              'A divulgação exige um evento público, publicado e em andamento ou futuro.',
-              'SHOWCASE_NOT_AVAILABLE',
+              'O evento mudou. Recarregue a página antes de salvar.',
+              'SHOWCASE_CHANGED',
             );
-            const { useCardCover, ...fields } = edit.draft;
-            ensure(
-              !publishing || !useCardCover || row.cover_image,
-              409,
-              'Adicione uma imagem ao cartão do evento ou escolha outra capa.',
-              'SHOWCASE_NO_CARD',
-            );
-            const published = publishing
-              ? { ...fields, cover: useCardCover ? row.cover_image : fields.cover }
-              : row.published;
-            const slug = row.slug ?? suggestSlug(row.title, id);
-            await client.query(
-              `INSERT INTO event_showcases(event_id,slug,draft,published) VALUES($1,$2,$3,$4)
-           ON CONFLICT (event_id) DO UPDATE
-           SET draft=EXCLUDED.draft,published=EXCLUDED.published,revision=event_showcases.revision+1`,
-              [id, slug, JSON.stringify(edit.draft), published ? JSON.stringify(published) : null],
-            );
-            await audit(
-              client,
-              ctx,
-              publishing ? 'event.showcase.published' : 'event.showcase.saved',
-              'event',
-              id,
-              { slug },
-            );
+            await storePage(client, ctx, row, edit.draft, edit.action === 'publish');
           }
           return editorResponse(await pageFor(client, id));
         },
@@ -184,7 +249,17 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool) {
       [slug],
     );
     ensure(row, 404, unavailable);
-    const { description, location, contact, accent, cover, logo } = row.published as Published;
+    const {
+      description,
+      location,
+      address = null,
+      contact,
+      accent,
+      cover,
+      logo,
+      organizer = '',
+      map = null,
+    } = row.published as Published;
     return {
       id: row.id,
       title: row.title,
@@ -196,6 +271,9 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool) {
       registration_opens_at: row.registration_opens_at,
       description,
       location,
+      address,
+      organizer,
+      map,
       contact,
       accent,
       cover,

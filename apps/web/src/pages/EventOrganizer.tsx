@@ -17,15 +17,16 @@ import {
 } from 'lucide-react';
 import EventEditor from '../components/EventEditor';
 import EventShowcaseEditor from './EventShowcaseEditor';
+import Registrations from './Registrations';
 import type { ShowcaseState } from '../components/EventShowcaseView';
 import EventSchedule from '../components/EventSchedule';
 import { Empty, ErrorNotice, Success, formatDate } from '../components/Interface';
 import type { Context, Event } from '../types';
 
-type Section = 'visao-geral' | 'configuracao' | 'pagina';
+type Section = 'visao-geral' | 'configuracao' | 'pagina' | 'inscricoes';
 export function eventOrganizerRoute() {
   if (location.hash === '#eventos/criar') return 'criar' as const;
-  const route = /^#eventos\/([0-9a-f-]{36})\/(visao-geral|configuracao|pagina)$/i.exec(
+  const route = /^#eventos\/([0-9a-f-]{36})\/(visao-geral|configuracao|pagina|inscricoes)$/i.exec(
     location.hash,
   );
   return route ? { id: route[1], section: route[2] as Section } : null;
@@ -34,33 +35,46 @@ export function eventOrganizerRoute() {
 export default function EventOrganizer({
   id,
   section,
-  revision,
   ctx,
   message,
   onBack,
   onSection,
   onSaved,
-  onParticipation,
-  onAttendance,
+  onAddParticipant,
+  canAddParticipant,
+  registrationsRevision,
   children,
 }: {
   id: string;
   section: Section;
-  revision: number;
   ctx: Context;
   message: string;
   onBack: () => void;
   onSection: (section: Section) => void;
   onSaved: (message: string, id: string) => void;
-  onParticipation: (event: Event) => void;
-  onAttendance: () => void;
+  onAddParticipant: (event: Event) => void;
+  canAddParticipant: (event: Event) => boolean;
+  registrationsRevision: number;
   children: ReactNode;
 }) {
-  const [event, setEvent] = useState<Event>();
+  const [event, setEvent] = useState<Event & { version: number }>();
   const [showcase, setShowcase] = useState<ShowcaseState>();
   const [showcaseError, setShowcaseError] = useState('');
   const [showcaseReload, setShowcaseReload] = useState(0);
   const [copyState, setCopyState] = useState('');
+  const [startingQr, setStartingQr] = useState(false);
+  const [qrError, setQrError] = useState('');
+  async function startQr() {
+    setQrError('');
+    setStartingQr(true);
+    try {
+      await api('/api/eventos/' + id + '/presenca/iniciar-projecao', {});
+      window.location.assign('/?projetarPresenca=' + id + '#eventos/' + id + '/visao-geral');
+    } catch (error) {
+      setQrError((error as Error).message);
+      setStartingQr(false);
+    }
+  }
   const showcasePath = '/api/eventos/' + id + '/divulgacao';
   useEffect(() => {
     let active = true;
@@ -78,7 +92,7 @@ export default function EventOrganizer({
     return () => {
       active = false;
     };
-  }, [showcasePath, revision]);
+  }, [showcasePath]);
   const publicUrl = showcase?.published ? location.origin + '/eventos/' + showcase.slug : null;
   const [present, setPresent] = useState<number>();
   const [menuExpanded, setMenuExpanded] = useState(true);
@@ -86,7 +100,7 @@ export default function EventOrganizer({
   const [overview, setOverview] = useState<'planejamento' | 'acompanhamento'>();
   useEffect(() => {
     let active = true;
-    api<Event>('/api/eventos/' + id + '/edicao')
+    api<Event & { version: number }>('/api/eventos/' + id + '/edicao')
       .then((data) => {
         if (!active) return;
         setEvent(data);
@@ -104,7 +118,7 @@ export default function EventOrganizer({
     return () => {
       active = false;
     };
-  }, [id, revision]);
+  }, [id]);
   const activeOverview =
     overview ?? (event?.status === 'draft' ? 'planejamento' : 'acompanhamento');
   const status =
@@ -152,6 +166,13 @@ export default function EventOrganizer({
               onClick={() => onSection('pagina')}
             >
               <Globe size={19} aria-hidden="true" /> Página do evento
+            </button>
+            <button
+              type="button"
+              aria-current={section === 'inscricoes' ? 'page' : undefined}
+              onClick={() => onSection('inscricoes')}
+            >
+              <Ticket size={19} aria-hidden="true" /> Inscrições
             </button>
           </nav>
         </div>
@@ -207,7 +228,18 @@ export default function EventOrganizer({
                 )}
               </div>
             </header>
-            {section === 'pagina' ? (
+            {section === 'inscricoes' ? (
+              <section className="event-organizer-overview">
+                <Registrations
+                  ctx={ctx}
+                  fixedEventId={id}
+                  key={registrationsRevision}
+                  onAddParticipant={
+                    canAddParticipant(event) ? () => onAddParticipant(event) : undefined
+                  }
+                />
+              </section>
+            ) : section === 'pagina' ? (
               showcase ? (
                 <EventShowcaseEditor
                   key={showcaseReload}
@@ -215,7 +247,12 @@ export default function EventOrganizer({
                   state={showcase}
                   onSave={setShowcase}
                   onReload={async () => {
-                    setShowcase(await api<ShowcaseState>(showcasePath));
+                    const [next, record] = await Promise.all([
+                      api<ShowcaseState>(showcasePath),
+                      api<Event & { version: number }>('/api/eventos/' + id + '/edicao'),
+                    ]);
+                    setShowcase(next);
+                    setEvent(record);
                     setShowcaseReload((count) => count + 1);
                   }}
                 />
@@ -294,21 +331,23 @@ export default function EventOrganizer({
                     {event.status === 'draft' ? (
                       <Empty>Publique o evento para receber inscrições.</Empty>
                     ) : (
-                      <div className="event-organizer-actions">
-                        <button className="secondary" onClick={() => onParticipation(event)}>
-                          Ver inscrições do evento
-                        </button>
-                        <button className="secondary" onClick={onAttendance}>
-                          <ScanLine size={17} aria-hidden="true" /> Gerenciar presença
-                        </button>
-                        <a
-                          className="secondary attendance-project-link"
-                          href={'/?projetarPresenca=' + id}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Gerar código do evento
-                        </a>
+                      <div>
+                        <ErrorNotice message={qrError} />
+                        <div className="event-organizer-actions">
+                          <button
+                            className="primary"
+                            type="button"
+                            disabled={
+                              startingQr ||
+                              event.status !== 'open' ||
+                              event.lifecycle === 'finished'
+                            }
+                            onClick={() => void startQr()}
+                          >
+                            <ScanLine size={17} aria-hidden="true" />
+                            {startingQr ? 'Gerando QR…' : 'Gerar QR de presença'}
+                          </button>
+                        </div>
                       </div>
                     )}
                   </>

@@ -17,7 +17,9 @@ const logo =
   uri + 'UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoCAAIAAUAmJaACdLoB+AADsAD+82mX/mwIGaH0wf+mkeNI8aR8poAA';
 const page = {
   description: 'Apresentação revisada para divulgação',
-  location: 'Auditório da Aurora, Recife',
+  location: 'Campo legado que não substitui o endereço do evento',
+  organizer: 'Organização Fictícia',
+  map: { latitude: -8.06, longitude: -34.88 },
   contact: 'eventos@aurora.example',
   accent: '#ffe801',
   cover: null,
@@ -162,10 +164,12 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
     assert.equal(response.statusCode, 200, response.body);
     assert.equal(response.headers['cache-control'], 'no-store');
     const data = response.json();
-    const { useCardCover, ...fields } = page;
+    const { useCardCover, location: _legacy, ...fields } = page;
     assert.deepEqual(data, {
       ...fields,
       cover: banner,
+      location: 'Endereço de bastidores',
+      address: null,
       id,
       title: 'Encontro de Inovação',
       starts_at: data.starts_at,
@@ -175,6 +179,103 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       registration_state: 'open',
       registration_opens_at: data.registration_opens_at,
     });
+  });
+  await t.test('Criação salva página e endereço de catálogo na mesma transação', async () => {
+    const venueId = randomUUID();
+    await owner.query(
+      `INSERT INTO event_venues(id,name,space,nature,status,resources,address,address_number,neighborhood,municipality,state,postal_code,created_by,updated_by,identity_key)
+       VALUES($1,'Biblioteca Fictícia','Auditório','estadual','ativo','{}','Rua de Ensaio','20','Bairro Exemplo','Recife','PE','50000000',$2,$2,$3)`,
+      [venueId, ids.admin, 'venue-' + venueId],
+    );
+    const data = {
+      title: 'Encontro de Teste ' + venueId,
+      description: 'Informações internas',
+      startsAt: new Date(Date.now() + 72e5).toISOString(),
+      registrationOpensAt: new Date(Date.now() - 72e5).toISOString(),
+      registrationClosesAt: new Date(Date.now() + 36e5).toISOString(),
+      capacity: null,
+      audience: 'all',
+      responsibleId: ids.staff,
+      venueId,
+      eventFormat: 'presencial',
+    };
+    const create = (published: boolean, publish: boolean, extra = {}) =>
+      app.inject({
+        method: 'POST',
+        url: published ? '/api/eventos/publicar' : '/api/eventos',
+        headers: staff,
+        payload: {
+          ...data,
+          ...extra,
+          showcase: { draft: { ...page, useCardCover: false }, publish },
+        },
+      });
+    assert.equal((await create(false, true)).statusCode, 400);
+    assert.equal(
+      (await create(true, false, { audience: 'restricted', organizationIds: [ids.aurora] }))
+        .statusCode,
+      400,
+    );
+    const invalidPublication = await app.inject({
+      method: 'POST',
+      url: '/api/eventos/publicar',
+      headers: staff,
+      payload: { ...data, showcase: { draft: page, publish: true } },
+    });
+    assert.equal(invalidPublication.json().code, 'SHOWCASE_NO_CARD');
+    assert.equal(
+      (await owner.query('SELECT 1 FROM events WHERE title=$1', [data.title])).rowCount,
+      0,
+    );
+    const draft = await create(false, false);
+    assert.equal(draft.statusCode, 200, draft.body);
+    const getState = async (created: { id: string }) =>
+      (
+        await app.inject({
+          url: '/api/eventos/' + created.id + '/divulgacao',
+          headers: staff,
+        })
+      ).json();
+    const saved = await getState(draft.json());
+    assert.equal(saved.draft.organizer, page.organizer);
+    assert.equal(saved.published, false);
+    assert.equal(
+      (await app.inject({ url: '/api/divulgacao/eventos/' + saved.slug })).statusCode,
+      404,
+    );
+
+    const published = await create(true, true);
+    assert.equal(published.statusCode, 200, published.body);
+    const publishedId = published.json().id;
+    const state = await getState({ id: publishedId });
+    const publicLink = '/api/divulgacao/eventos/' + state.slug;
+    const result = (await app.inject({ url: publicLink })).json();
+    assert.equal(result.location, 'Biblioteca Fictícia — Auditório');
+    assert.equal(result.address, 'Rua de Ensaio, 20 · Bairro Exemplo · Recife - PE · 50000-000');
+    assert.deepEqual(result.map, page.map);
+    await owner.query(
+      "UPDATE events SET venue_address='Novo endereço',version=version+1 WHERE id=$1",
+      [publishedId],
+    );
+    const updated = await getState({ id: publishedId });
+    assert.equal(updated.draft.map, null);
+    assert.deepEqual((await app.inject({ url: publicLink })).json().map, page.map);
+    assert.equal(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/eventos/' + publishedId + '/divulgacao',
+          headers: staff,
+          payload: {
+            action: 'publish',
+            expectedRevision: state.revision,
+            expectedEventVersion: state.eventVersion,
+            draft: page,
+          },
+        })
+      ).statusCode,
+      409,
+    );
   });
   await t.test('Endereço permanece estável e atualizações exigem revisão vigente', async () => {
     await owner.query("UPDATE events SET title='Encontro renomeado',cover_image=$2 WHERE id=$1", [

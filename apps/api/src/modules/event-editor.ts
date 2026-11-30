@@ -12,7 +12,7 @@ import { dayScheduleSchema, eventSchedule } from './event-schedule.js';
 import { eventEndSql } from './event-visibility.js';
 import { eventLifecycle } from './event-lifecycle.js';
 import { eventImage } from './event-image.js';
-import { withdrawEventShowcase } from './event-showcase.js';
+import { saveInitialShowcase, showcaseDraftSchema, withdrawEventShowcase } from './event-showcase.js';
 const eventData = z
   .object({
     title: z.string().trim().min(1).max(180),
@@ -27,6 +27,7 @@ const eventData = z
     registrationOpensAt: z.string().datetime(),
     registrationClosesAt: z.string().datetime(),
     location: z.string().trim().max(200).default(''),
+    venueAddress: z.string().trim().max(1100).nullable().optional(),
     capacity: z.number().int().min(1).max(10000).nullable(),
     audience: z.enum(['all', 'restricted']),
     organizationIds: z.array(z.string().uuid()).max(1000).default([]),
@@ -51,6 +52,8 @@ const eventData = z
   .strict();
 type Data = z.infer<typeof eventData>;
 const publicationData = eventData.omit({ status: true }).strict();
+const initialShowcase = z.strictObject({ draft: showcaseDraftSchema, publish: z.boolean().default(false) }).optional();
+const eventCreationLimit = 393216;
 async function recordFor(db: Pool | PoolClient, id: string) {
   return (
     await db.query(
@@ -231,7 +234,9 @@ async function save(
   const venueId = eventFormat === 'online' ? null :
     data.venueId === undefined ? (before?.venue_id ?? null) : data.venueId;
   let location = eventFormat === 'online' ? 'Evento online' : data.location;
-  let venueAddress: string | null = null;
+  let venueAddress: string | null = eventFormat === 'online'
+    ? null : data.venueAddress === undefined && !before?.venue_id
+      ? before?.venue_address ?? null : data.venueAddress || null;
   if (venueId) {
     if (venueId === before?.venue_id) {
       location = before.location;
@@ -408,15 +413,22 @@ async function save(
   return { id };
 }
 export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
-  app.post('/api/eventos', { bodyLimit: 262144 }, async (req) => {
-    const data = eventData.extend({ status: z.literal('draft').default('draft') }).parse(req.body);
-    return catalogWrite(db, req, (client, ctx) => save(client, ctx, data, randomUUID()));
+  async function create(client: PoolClient, ctx: AccessContext, data: Data, showcase?: z.infer<typeof initialShowcase>) {
+    ensure(!showcase || data.audience === 'all', 400, 'A página de divulgação está disponível para eventos públicos.');
+    ensure(!showcase?.publish || data.status === 'open', 400, 'Publique o evento para divulgar a página.');
+    const event = await save(client, ctx, data, randomUUID());
+    if (showcase) await saveInitialShowcase(client, ctx, event.id, showcase.draft, showcase.publish);
+    return event;
+  }
+  app.post('/api/eventos', { bodyLimit: eventCreationLimit }, async (req) => {
+    const { showcase, ...data } = eventData.extend({
+      status: z.literal('draft').default('draft'), showcase: initialShowcase,
+    }).parse(req.body);
+    return catalogWrite(db, req, (client, ctx) => create(client, ctx, data, showcase));
   });
-  app.post('/api/eventos/publicar', { bodyLimit: 262144 }, async (req) => {
-    const data = publicationData.parse(req.body);
-    return catalogWrite(db, req, (client, ctx) =>
-      save(client, ctx, { ...data, status: 'open' }, randomUUID()),
-    );
+  app.post('/api/eventos/publicar', { bodyLimit: eventCreationLimit }, async (req) => {
+    const { showcase, ...data } = publicationData.extend({ showcase: initialShowcase }).parse(req.body);
+    return catalogWrite(db, req, (client, ctx) => create(client, ctx, { ...data, status: 'open' }, showcase));
   });
   app.get('/api/eventos/:id/edicao', async (req) => {
     await staffContext(db, req);

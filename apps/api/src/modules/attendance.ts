@@ -145,6 +145,25 @@ function ownState(r: any, s: any) {
   };
 }
 
+async function configureRotatingAttendance(
+  client: PoolClient, ctx: AccessContext, id: string, version: number,
+  opens: Date, closes: Date, reason: string,
+) {
+  const secret = randomBytes(32).toString('hex');
+  const startedAt = new Date(Math.max(Date.now(), opens.getTime()));
+  await client.query(
+    `INSERT INTO event_attendance_settings(event_id,code_hash,code_salt,version,opens_at,closes_at,updated_by,code_mode,rotation_secret,rotation_started_at)
+     VALUES($1,NULL,NULL,$2,$3,$4,$5,'rotating',$6,$7) ON CONFLICT(event_id) DO UPDATE SET
+     code_hash=NULL,code_salt=NULL,code_mode='rotating',rotation_secret=excluded.rotation_secret,
+     rotation_started_at=excluded.rotation_started_at,version=excluded.version,
+     opens_at=excluded.opens_at,closes_at=excluded.closes_at,updated_by=excluded.updated_by,updated_at=now()`,
+    [id, version, opens, closes, ctx.personId, secret, startedAt],
+  );
+  const settings = { version, codeMode: 'rotating', opensAt: opens.toISOString(), closesAt: closes.toISOString() };
+  await audit(client, ctx, 'attendance.configured', 'event', id, { ...settings, reason });
+  return settings;
+}
+
 export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: Config) {
   app.get('/api/eventos/:id/presenca', async (req) => {
     ensure(
@@ -220,33 +239,32 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
           'O período de presença já terminou. O relatório está consolidado.',
         );
         ensure(!e.ends_at || e.ends_at > new Date(), 409, 'O evento já foi finalizado.');
-        const secret = randomBytes(32).toString('hex');
-        const startedAt = new Date(Math.max(Date.now(), opens.getTime()));
-        const version = b.expectedVersion + 1;
-        await client.query(
-          `INSERT INTO event_attendance_settings(event_id,code_hash,code_salt,version,opens_at,closes_at,updated_by,code_mode,rotation_secret,rotation_started_at)
-        VALUES($1,NULL,NULL,$2,$3,$4,$5,'rotating',$6,$7) ON CONFLICT(event_id) DO UPDATE SET
-        code_hash=NULL,code_salt=NULL,code_mode='rotating',rotation_secret=excluded.rotation_secret,
-        rotation_started_at=excluded.rotation_started_at,version=excluded.version,
-        opens_at=excluded.opens_at,closes_at=excluded.closes_at,updated_by=excluded.updated_by,updated_at=now()`,
-          [id, version, opens, closes, ctx.personId, secret, startedAt],
-        );
-        await audit(client, ctx, 'attendance.configured', 'event', id, {
-          version,
-          opensAt: opens.toISOString(),
-          closesAt: b.closesAt,
-          reason: b.reason,
-          codeMode: 'rotating',
-        });
-        return {
-          version,
-          codeMode: 'rotating',
-          opensAt: opens.toISOString(),
-          closesAt: b.closesAt,
-        };
+        return configureRotatingAttendance(client, ctx, id, b.expectedVersion + 1, opens, closes, b.reason);
       },
       (client) => client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [id]),
     );
+  });
+  app.post('/api/eventos/:id/presenca/iniciar-projecao', async (req) => {
+    const id = idOf(req.params);
+    z.strictObject({}).parse(req.body);
+    return catalogWrite(db, req, async (client, ctx) => {
+      const { rows: [event] } = await client.query<{ status: string; ends_at: Date }>(
+        `SELECT e.status,${eventEndSql} AS ends_at FROM events e WHERE e.id=$1`, [id],
+      );
+      ensure(event, 404, 'Evento não encontrado.');
+      ensure(event.status === 'open', 409,
+        'Publique um evento válido antes de gerar o QR de presença.');
+      const { rows: [previous] } = await client.query<{
+        version: number; opens_at: Date; closes_at: Date; finalized_at: Date | null; code_mode: string;
+      }>('SELECT version,opens_at,closes_at,finalized_at,code_mode FROM event_attendance_settings WHERE event_id=$1', [id]);
+      const now = new Date();
+      const closes = new Date(Math.min(event.ends_at.getTime(), previous?.closes_at.getTime() ?? Infinity));
+      ensure(!previous?.finalized_at && closes > now, 409, 'A confirmação de presença está encerrada.');
+      if (previous?.code_mode === 'rotating' && previous.opens_at <= now) return { ready: true };
+      await configureRotatingAttendance(client, ctx, id, (previous?.version ?? 0) + 1, now, closes,
+        'Liberação do QR de presença pelo painel do evento');
+      return { ready: true };
+    }, (client) => client.query('SELECT id FROM events WHERE id=$1 FOR UPDATE', [id]));
   });
   app.get('/api/eventos/:id/presenca/projecao', async (req) => {
     ensure(

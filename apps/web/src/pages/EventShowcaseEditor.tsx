@@ -1,62 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { ChevronDown, Monitor, Smartphone } from 'lucide-react';
+import { Monitor, Smartphone } from 'lucide-react';
 import { api, ApiError } from '../api';
-import { prepareEventCover } from '../components/event-cover';
+import EventShowcaseFields from '../components/EventShowcaseFields';
 import EventShowcaseView, {
-  type ShowcaseDraft,
   type ShowcaseEvent,
   type ShowcaseState,
 } from '../components/EventShowcaseView';
 import { ErrorNotice, Success } from '../components/Interface';
 import type { Event } from '../types';
-
-function ImageField({
-  label,
-  image,
-  onSelect,
-  setError,
-  setBusy,
-}: {
-  label: string;
-  image: string | null;
-  onSelect: (image: string | null) => void;
-  setError: (text: string) => void;
-  setBusy: (busy: boolean) => void;
-}) {
-  return (
-    <div className="showcase-image-field">
-      <label>
-        {label}
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={async ({ currentTarget }) => {
-            const file = currentTarget.files?.[0];
-            currentTarget.value = '';
-            if (!file) return;
-            setBusy(true);
-            setError('');
-            try {
-              onSelect(await prepareEventCover(file));
-            } catch (error) {
-              setError((error as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        />
-      </label>
-      {image && (
-        <div>
-          <img src={image} alt="" />
-          <button className="text-button" type="button" onClick={() => onSelect(null)}>
-            Remover {label.toLowerCase()}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function registrationState(event: Event): ShowcaseEvent['registration_state'] {
   const now = Date.now();
@@ -71,7 +22,7 @@ export default function EventShowcaseEditor({
   onSave,
   onReload,
 }: {
-  event: Event;
+  event: Event & { version: number };
   state: ShowcaseState;
   onSave: (value: ShowcaseState) => void;
   onReload: () => Promise<void>;
@@ -86,6 +37,7 @@ export default function EventShowcaseEditor({
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const busy = working || uploading;
   const changed = JSON.stringify(draft) !== JSON.stringify(state.draft);
+  const venueOutdated = event.version !== state.eventVersion;
   const cover = draft.useCardCover ? (event.cover_image ?? null) : draft.cover;
 
   async function submit(action: 'save' | 'publish' | 'withdraw') {
@@ -96,7 +48,7 @@ export default function EventShowcaseEditor({
       const updated = await api<ShowcaseState>('/api/eventos/' + event.id + '/divulgacao', {
         action,
         expectedRevision: state.revision,
-        ...(action === 'withdraw' ? {} : { draft }),
+        ...(action === 'withdraw' ? {} : { draft, expectedEventVersion: event.version }),
       });
       onSave(updated);
       if (action !== 'withdraw') setDraft(updated.draft);
@@ -124,10 +76,6 @@ export default function EventShowcaseEditor({
     );
   }
 
-  function field<K extends keyof ShowcaseDraft>(name: K, value: ShowcaseDraft[K]) {
-    setDraft((previous) => ({ ...previous, [name]: value }));
-  }
-
   return (
     <section className="showcase-editor">
       <div className="showcase-editor-heading">
@@ -153,7 +101,7 @@ export default function EventShowcaseEditor({
       </div>
       <ErrorNotice message={error} />
       <Success message={success} />
-      {conflict && (
+      {(conflict || venueOutdated) && (
         <button
           className="secondary"
           type="button"
@@ -179,92 +127,29 @@ export default function EventShowcaseEditor({
         <div className={'showcase-preview ' + (mode === 'mobile' ? 'is-mobile' : '')}>
           <EventShowcaseView
             event={{ ...event, registration_state: registrationState(event) }}
-            page={{ ...draft, cover }}
+            page={{
+              ...draft,
+              cover,
+              location: event.location,
+              address: event.venue_address ?? null,
+            }}
             preview
           />
         </div>
       ) : (
         <form onSubmit={onSubmit}>
-          <fieldset className="showcase-fields" disabled={busy || conflict}>
+          <fieldset className="showcase-fields" disabled={busy || conflict || venueOutdated}>
             <legend>Conteúdo da página</legend>
-            <label>
-              Apresentação{' '}
-              <textarea
-                rows={4}
-                maxLength={3000}
-                value={draft.description}
-                onChange={(e) => field('description', e.target.value)}
-              />
-            </label>
-            <div className="showcase-fields-row">
-              <label>
-                Local para divulgação
-                <input
-                  maxLength={300}
-                  placeholder="Nome do local e endereço público"
-                  value={draft.location}
-                  onChange={(e) => field('location', e.target.value)}
-                />
-              </label>
-              <label>
-                E-mail institucional{' '}
-                <input
-                  type="email"
-                  maxLength={254}
-                  value={draft.contact}
-                  onChange={(e) => field('contact', e.target.value)}
-                />
-              </label>
-            </div>
-            <details className="showcase-identity">
-              <summary>
-                Identidade visual <ChevronDown size={18} aria-hidden="true" />
-              </summary>
-              <div className="showcase-fields-row">
-                <div>
-                  <ImageField
-                    label="Capa"
-                    image={cover}
-                    setError={setError}
-                    setBusy={setUploading}
-                    onSelect={(image) =>
-                      setDraft((previous) => ({ ...previous, cover: image, useCardCover: false }))
-                    }
-                  />
-                  {event.cover_image && (
-                    <label className="showcase-check">
-                      <input
-                        type="checkbox"
-                        checked={draft.useCardCover}
-                        onChange={(e) =>
-                          setDraft((previous) => ({
-                            ...previous,
-                            useCardCover: e.target.checked,
-                            cover: null,
-                          }))
-                        }
-                      />
-                      Usar imagem do cartão
-                    </label>
-                  )}
-                </div>
-                <ImageField
-                  label="Logomarca"
-                  image={draft.logo}
-                  setError={setError}
-                  setBusy={setUploading}
-                  onSelect={(image) => field('logo', image)}
-                />
-              </div>
-              <label className="showcase-accent">
-                Cor de destaque{' '}
-                <input
-                  type="color"
-                  value={draft.accent}
-                  onChange={(e) => field('accent', e.target.value)}
-                />
-              </label>
-            </details>
+            <EventShowcaseFields
+              draft={draft}
+              onChange={setDraft}
+              location={event.location}
+              address={event.venue_address ?? null}
+              online={event.event_format === 'online'}
+              cardCover={event.cover_image ?? null}
+              setError={setError}
+              setUploading={setUploading}
+            />
             <div className="showcase-editor-actions">
               <button className="secondary" type="submit">
                 Salvar rascunho
@@ -300,7 +185,7 @@ export default function EventShowcaseEditor({
               <button
                 className="primary red"
                 type="button"
-                disabled={busy || conflict}
+                disabled={busy || conflict || venueOutdated}
                 onClick={() => void submit('withdraw')}
               >
                 Confirmar retirada
@@ -310,7 +195,7 @@ export default function EventShowcaseEditor({
             <button
               className="text-button danger"
               type="button"
-              disabled={busy || conflict}
+              disabled={busy || conflict || venueOutdated}
               onClick={() => setConfirmWithdraw(true)}
             >
               Retirar divulgação

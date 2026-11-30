@@ -16,7 +16,6 @@ import EventOrganizer, { eventOrganizerRoute } from './EventOrganizer';
 import EventEditor from '../components/EventEditor';
 import EventSchedule from '../components/EventSchedule';
 import SectorDistribution from '../components/SectorDistribution';
-import AttendanceManager from '../components/AttendanceManager';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
 import { participantEventState } from '../components/participant-event-state';
 import { profileLabels } from '../components/AccessProfiles';
@@ -52,8 +51,7 @@ export default function Events({ ctx }: { ctx: Context }) {
   const [query, setQuery] = useState('');
   const listRequest = useRef(0);
   const [participantSearch, setParticipantSearch] = useState('');
-  const [attendanceId, setAttendanceId] = useState('');
-  const [panelRevision, refreshPanel] = useState(0);
+  const [registrationsRevision, refreshRegistrations] = useState(0);
   const requestKeys = useRef(new Map<string, string>());
   const staff = ['admin', 'grgd'].includes(ctx.role);
   function go(target = '') {
@@ -177,7 +175,7 @@ export default function Events({ ctx }: { ctx: Context }) {
         requestKey: requestKeys.current.get(key),
       });
       setSelected(null);
-      refreshPanel((value) => value + 1);
+      refreshRegistrations((value) => value + 1);
       setSuccess('Sua inscrição foi confirmada.');
       await load();
     } catch (e) {
@@ -199,7 +197,7 @@ export default function Events({ ctx }: { ctx: Context }) {
         requestKey: requestKeys.current.get(key),
       });
       setSelected(null);
-      refreshPanel((value) => value + 1);
+      refreshRegistrations((value) => value + 1);
       setSuccess(
         'Inscrição confirmada. O histórico registra o participante e quem realizou a inscrição.',
       );
@@ -244,7 +242,6 @@ export default function Events({ ctx }: { ctx: Context }) {
         key={route.id + route.section}
         id={route.id}
         section={route.section}
-        revision={panelRevision}
         ctx={ctx}
         message={success}
         onBack={() => {
@@ -253,8 +250,9 @@ export default function Events({ ctx }: { ctx: Context }) {
         }}
         onSection={(section) => go(route.id + '/' + section)}
         onSaved={afterSave}
-        onParticipation={open}
-        onAttendance={() => setAttendanceId(route.id)}
+        canAddParticipant={(event) => openNow(event) && !event.organization_quota_enabled}
+        onAddParticipant={open}
+        registrationsRevision={registrationsRevision}
       >
         {participationDialogs()}
       </EventOrganizer>
@@ -681,15 +679,7 @@ export default function Events({ ctx }: { ctx: Context }) {
             )}
           </Modal>
         )}
-        {attendanceId && (
-          <AttendanceManager
-            eventId={attendanceId}
-            onClose={() => {
-              setAttendanceId('');
-              refreshPanel((value) => value + 1);
-            }}
-          />
-        )}
+
       </>
     );
   }

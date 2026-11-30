@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -22,6 +23,32 @@ await pools.owner.query(
   `INSERT INTO professional_profiles(person_id,full_name,phone,work_email,organization_id,sector_id)
    VALUES($1,'Pessoa de demonstração','81999991234','pessoa@aurora.example',$2,$3)`,
   [ids.pending, ids.aurora, ids.sectorA],
+);
+const venue = randomUUID();
+const address = 'Rua de Ensaio, 20 · Bairro Exemplo · Recife - PE · 50000-000';
+await pools.owner.query(
+  `INSERT INTO event_venues(id,name,space,nature,status,resources,address,address_number,neighborhood,municipality,state,postal_code,created_by,updated_by,identity_key)
+   VALUES($1,'Biblioteca Fictícia','Auditório','estadual','ativo','{}','Rua de Ensaio','20','Bairro Exemplo','Recife','PE','50000000',$2,$2,$3)`,
+  [venue, ids.admin, 'venue-' + venue],
+);
+await pools.owner.query('UPDATE events SET venue_id=$1,venue_address=$2,location=$3 WHERE id=$4', [
+  venue,
+  address,
+  'Biblioteca Fictícia — Auditório',
+  ids.event,
+]);
+await pools.owner.query(
+  'INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+  [
+    randomUUID(),
+    ids.restrictedEvent,
+    ids.participantA,
+    ids.aurora,
+    ids.sectorA,
+    ids.admin,
+    ids.membershipA,
+    randomUUID(),
+  ],
 );
 const app = await buildApp(
   readConfig({
@@ -49,6 +76,9 @@ const visitor = await browser.newPage({
 });
 const jsErrors: string[] = [];
 for (const page of [admin, visitor]) {
+  await page.route('https://www.openstreetmap.org/export/embed.html?*', (route: any) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>Mapa de teste</p>' }),
+  );
   page.on('pageerror', (error: Error) => jsErrors.push(error.message));
   page.on('console', (message: { text: () => string }) => {
     if (/refused.*content security policy|violates.*content security policy/i.test(message.text()))
@@ -67,6 +97,24 @@ try {
   const events = menu.getByRole('button', { name: 'Eventos', exact: true });
   if ((await events.getAttribute('aria-expanded')) === 'false') await events.click();
   await menu.getByRole('button', { name: 'Agenda de eventos', exact: true }).click();
+  await admin.getByRole('button', { name: 'Criar evento', exact: true }).click();
+  const creating = admin.locator('.event-editor-page');
+  await creating.getByRole('button', { name: /^Público/ }).click();
+  await creating.locator('[name="title"]').fill('Divulgação durante o cadastro');
+  await creating.locator('[name="description"]').fill('Demonstração da criação integrada.');
+  await creating.getByLabel('Local cadastrado').selectOption(venue);
+  const nextDay = new Date(Date.now() + 86_400_000 * 3).toISOString().slice(0, 10);
+  await creating.getByLabel('Data do evento', { exact: true }).fill(nextDay);
+  await creating.getByLabel('Hora inicial', { exact: true }).fill('10:00');
+  const pageForm = creating.locator('#event-form-showcase');
+  await pageForm.locator(':scope > summary').click();
+  await pageForm.getByLabel('Apresentação').fill('Página preenchida antes de salvar.');
+  await pageForm.getByLabel('Organizador').fill('Organizador fictício');
+  await pageForm.getByText(address).waitFor();
+  await pageForm.getByLabel('Publicar a página junto com o evento').check();
+  await creating.getByRole('button', { name: 'Publicar evento', exact: true }).click();
+  await admin.getByRole('link', { name: 'Abrir página' }).waitFor();
+  await admin.getByRole('button', { name: 'Voltar à Agenda' }).click();
   const title = 'Encontro de Governo Digital';
   await admin.locator('.event-card').filter({ hasText: title }).click();
   const publicationNav = admin.getByRole('button', { name: 'Página do evento', exact: true });
@@ -74,7 +122,13 @@ try {
   await admin.keyboard.press('Enter');
   const description = 'Demonstração do PRGD: encontro fictício sobre serviços digitais.';
   await admin.getByLabel('Apresentação').fill(description);
-  await admin.getByLabel('Local para divulgação').fill('Auditório fictício da Aurora, Recife');
+  await admin.getByText(address, { exact: true }).waitFor();
+  await admin.getByLabel('Organizador').fill('Organizador fictício');
+  await admin
+    .getByLabel('Link do marcador ou coordenadas')
+    .fill('https://www.openstreetmap.org/?mlat=-8.06&mlon=-34.88#map=17/-8.06/-34.88');
+  await admin.getByRole('button', { name: 'Usar marcador' }).click();
+  await admin.getByRole('link', { name: 'Conferir marcador selecionado' }).waitFor();
   await admin.getByLabel('E-mail institucional').fill('eventos@aurora.example');
   await admin.getByText('Identidade visual', { exact: true }).click();
   const cover = await admin.evaluate(() => {
@@ -100,6 +154,12 @@ try {
     buffer: Buffer.from(cover, 'base64'),
   });
   await admin.getByRole('button', { name: 'Remover capa' }).waitFor();
+  await admin.getByLabel('Logomarca', { exact: true }).setInputFiles({
+    name: 'logo-ficticia.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(cover, 'base64'),
+  });
+  await admin.getByRole('button', { name: 'Remover logomarca' }).waitFor();
   await admin.getByLabel('Cor de destaque').fill('#35a98d');
   await admin.getByRole('button', { name: 'Prévia desktop' }).click();
   await admin.getByText(description, { exact: true }).waitFor();
@@ -131,8 +191,8 @@ try {
   );
   assert.equal(
     await visitor
-      .locator('.showcase-hero')
-      .evaluate((hero: HTMLElement) => getComputedStyle(hero).borderBottomColor),
+      .locator('.showcase-summary')
+      .evaluate((summary: HTMLElement) => getComputedStyle(summary).borderInlineStartColor),
     'rgb(53, 169, 141)',
   );
   assert.ok(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -140,6 +200,26 @@ try {
     await visitor.getByRole('link', { name: 'eventos@aurora.example' }).getAttribute('href'),
     'mailto:eventos@aurora.example',
   );
+  const blocks = await visitor.locator('.event-showcase').evaluate((surface: HTMLElement) =>
+    Array.from(surface.children)
+      .slice(1)
+      .map((element) => element.className),
+  );
+  assert.deepEqual(blocks, [
+    'showcase-cover',
+    'showcase-summary',
+    'showcase-about',
+    'showcase-map',
+    'showcase-organizer',
+  ]);
+  await visitor.getByText(address, { exact: true }).waitFor();
+  const map = visitor.getByTitle('Mapa com o local do evento marcado');
+  await map.scrollIntoViewIfNeeded();
+  const src = new URL((await map.getAttribute('src'))!);
+  assert.equal(src.origin, 'https://www.openstreetmap.org');
+  assert.equal(src.searchParams.get('marker'), '-8.06,-34.88');
+  await visitor.locator('.showcase-organizer').getByText('Organizador fictício').waitFor();
+  await visitor.getByAltText('Logomarca do organizador').waitFor();
   await visitor.screenshot({ path: output + '/divulgacao-publica-celular.png', fullPage: true });
 
   await admin.getByLabel('Apresentação').fill('Novo rascunho de demonstração');
@@ -169,9 +249,24 @@ try {
   await admin.getByText('Divulgação retirada.').waitFor();
   await visitor.reload();
   await visitor.getByRole('heading', { name: 'Página do evento indisponível.' }).waitFor();
+  const navigation = admin.getByRole('navigation', { name: 'Menu do evento' });
+  await navigation.getByRole('button', { name: 'Inscrições', exact: true }).click();
+  await admin.locator('tbody').getByText('pessoa@aurora.example', { exact: true }).waitFor();
+  assert.equal(await admin.locator('tbody tr').count(), 1);
+  await navigation.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await admin.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
+  assert.equal(await admin.getByRole('button', { name: 'Gerenciar presença' }).count(), 0);
+  await admin.getByRole('button', { name: 'Gerar QR de presença' }).click();
+  await admin.getByAltText('QR Code para acessar a presença deste evento').waitFor();
+  await admin
+    .getByLabel('Código atual de presença')
+    .getByText(/^\d{6}$/)
+    .waitFor();
+  await admin.getByRole('button', { name: 'Voltar ao sistema' }).click();
+  await navigation.getByRole('button', { name: 'Inscrições', exact: true }).waitFor();
   assert.deepEqual(jsErrors, []);
   console.log(
-    'Divulgação, prévias, link anônimo, retorno após login, inscrição e retirada verificados.',
+    'Criação integrada, mapa, divulgação, lista de inscritos e projeção com QR ativo verificados.',
   );
   console.log(output);
 } finally {

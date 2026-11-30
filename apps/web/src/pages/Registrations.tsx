@@ -1,20 +1,33 @@
 import { PageFilters } from '../components/WorkspaceLayout';
-import { useEffect, useState } from 'react';
-import { Download, ClipboardList } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Download, ClipboardList, UserPlus } from 'lucide-react';
 import { api, exportRegistrations, catalogItems } from '../api';
 import type { Page, Event, Registration, Context } from '../types';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
 import { Modal, ErrorNotice, Success, Empty, formatDate } from '../components/Interface';
-export default function Registrations({ ctx }: { ctx: Context }) {
+function RegistrationFilters({ inline, children }: { inline: boolean; children: ReactNode }) {
+  return inline ? children : <PageFilters>{children}</PageFilters>;
+}
+
+export default function Registrations({
+  ctx,
+  fixedEventId,
+  onAddParticipant,
+}: {
+  ctx: Context;
+  fixedEventId?: string;
+  onAddParticipant?: () => void;
+}) {
   const [rows, setRows] = useState<Registration[]>([]),
     [events, setEvents] = useState<Event[]>([]),
-    [eventId, setEventId] = useState(''),
+    [selectedEventId, setEventId] = useState(''),
     [status, setStatus] = useState(''),
     [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
     [next, setNext] = useState<number | null>(null),
     [cancel, setCancel] = useState<Registration | null>(null),
     [busy, setBusy] = useState(false);
+  const eventId = fixedEventId ?? selectedEventId;
   async function load(offset = 0) {
     setError('');
     try {
@@ -29,10 +42,11 @@ export default function Registrations({ ctx }: { ctx: Context }) {
     }
   }
   useEffect(() => {
+    if (fixedEventId) return;
     catalogItems<Event>('/api/eventos')
       .then(setEvents)
       .catch((e) => setError(e.message));
-  }, []);
+  }, [fixedEventId]);
   useEffect(() => {
     void load();
   }, [eventId, status]);
@@ -54,10 +68,21 @@ export default function Registrations({ ctx }: { ctx: Context }) {
     <>
       <div className="section-heading">
         <div>
-          <span className="eyebrow">PARTICIPAÇÃO DOS ÓRGÃOS</span>
-          <h1>Inscrições</h1>
+          {fixedEventId ? (
+            <h2>Inscrições</h2>
+          ) : (
+            <>
+              <span className="eyebrow">PARTICIPAÇÃO DOS ÓRGÃOS</span>
+              <h1>Inscrições</h1>
+            </>
+          )}
         </div>
-        {true && (
+        <div className="registration-list-actions">
+          {onAddParticipant && (
+            <button className="primary" type="button" onClick={onAddParticipant}>
+              <UserPlus size={16} aria-hidden="true" /> Inscrever colaborador
+            </button>
+          )}
           <button
             className="secondary"
             disabled={busy}
@@ -79,29 +104,31 @@ export default function Registrations({ ctx }: { ctx: Context }) {
             <Download size={16} />
             Exportar CSV
           </button>
-        )}
+        </div>
       </div>
       <>
         <Success message={success} />
         <ErrorNotice message={!cancel ? error : ''} />
         <div className="panel">
-          <PageFilters>
+          <RegistrationFilters inline={Boolean(fixedEventId)}>
             <div className="toolbar">
-              <label>
-                Evento
-                <select
-                  aria-label="Filtrar por evento"
-                  value={eventId}
-                  onChange={(e) => setEventId(e.target.value)}
-                >
-                  <option value="">Todos os eventos</option>
-                  {events.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {!fixedEventId && (
+                <label>
+                  Evento
+                  <select
+                    aria-label="Filtrar por evento"
+                    value={eventId}
+                    onChange={(e) => setEventId(e.target.value)}
+                  >
+                    <option value="">Todos os eventos</option>
+                    {events.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
                 Situação
                 <select
@@ -115,13 +142,13 @@ export default function Registrations({ ctx }: { ctx: Context }) {
                 </select>
               </label>
             </div>
-          </PageFilters>
+          </RegistrationFilters>
           <div className="table-scroll">
             <table>
               <thead>
                 <tr>
                   <th>Participante</th>
-                  <th>Evento</th>
+                  {!fixedEventId && <th>Evento</th>}
                   <th>Órgão e setor</th>
                   <th>Inscrito por</th>
                   <th>Situação</th>
@@ -135,7 +162,7 @@ export default function Registrations({ ctx }: { ctx: Context }) {
                       <strong>{r.participant_name}</strong>
                       <small>{r.work_email}</small>
                     </td>
-                    <td>{r.event_title}</td>
+                    {!fixedEventId && <td>{r.event_title}</td>}
                     <td>
                       {r.organization_name}
                       <small>{r.sector_name}</small>

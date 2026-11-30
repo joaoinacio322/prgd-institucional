@@ -153,6 +153,27 @@ void test('Presença por código, encerramento e relatório com escopo', async (
       reason: 'Evento e confirmação de presença encerrados',
     });
   try {
+    await t.test('QR direto libera apenas evento publicado e preserva versão em solicitações simultâneas', async () => {
+      const e = await event([], false, false);
+      const route = '/api/eventos/' + e.id + '/presenca/iniciar-projecao';
+      assert.equal((await call(common, route, {})).statusCode, 403);
+      assert.equal((await app.inject({ method: 'POST', url: route, headers: { origin, cookie: staff.cookie }, payload: {} })).statusCode, 403);
+      const released = await Promise.all([call(staff, route, {}), call(admin, route, {})]);
+      for (const result of released) assert.equal(result.statusCode, 200, result.body);
+      const history = await owner.query("SELECT details FROM audit_events WHERE resource_id=$1 AND action='attendance.configured'", [e.id]);
+      assert.equal(history.rows.length, 1);
+      assert.equal(history.rows[0].details.version, 1);
+      assert.match(await projectedCode(e.id), /^\d{6}$/);
+      const settings = await call(staff, '/api/eventos/' + e.id + '/presenca');
+      assert.equal(settings.json().settings.version, 1);
+      await owner.query(
+        "UPDATE events SET starts_at=now()-interval '1 hour',registration_opens_at=now()-interval '3 hours',registration_closes_at=now()-interval '2 hours',ends_at=now()+interval '2 hours' WHERE id=$1", [e.id],
+      );
+      assert.equal((await end(e.id)).statusCode, 200);
+      assert.equal((await call(staff, route, {})).statusCode, 409);
+      await owner.query("UPDATE events SET status='draft' WHERE id=$1", [e.id]);
+      assert.equal((await call(staff, route, {})).statusCode, 409);
+    });
     await t.test(
       'migração aditiva é reaplicável e não transforma inscrição anterior em presença',
       async () => {

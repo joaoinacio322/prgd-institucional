@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import EventShowcaseView, {
-  type ShowcaseDraft,
+  type ShowcasePage,
   type ShowcaseEvent,
 } from '../components/EventShowcaseView';
 import { GovernmentBar } from '../components/Interface';
 import type { Session } from '../types';
 
-type Publication = ShowcaseEvent & Omit<ShowcaseDraft, 'useCardCover'>;
+type Publication = ShowcaseEvent & ShowcasePage;
 
 export default function PublicEvent({ slug }: { slug: string }) {
   const [page, setPage] = useState<Publication>();

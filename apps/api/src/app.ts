@@ -74,6 +74,7 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
         styleSrc: ["'self'"],
         imgSrc: ["'self'", 'data:'],
         connectSrc: ["'self'"],
+        frameSrc: ['https://www.openstreetmap.org'],
         frameAncestors: ["'none'"],
         formAction: ["'self'"],
         baseUri: ["'none'"],
