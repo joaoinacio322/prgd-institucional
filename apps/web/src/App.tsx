@@ -26,6 +26,10 @@ import Collaborators from './pages/Collaborators';
 import Sessions from './pages/Sessions';
 import MyRegistration from './pages/MyRegistration';
 import EventArea from './pages/EventArea';
+import {
+  clearEventRegistrationDestination,
+  eventRegistrationDestination,
+} from './components/event-registration-destination';
 import CommonWorkspace from './components/CommonWorkspace';
 import AttendanceProjection from './pages/AttendanceProjection';
 import AttendanceLanding from './pages/AttendanceLanding';
@@ -119,10 +123,14 @@ function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) =>
   );
 }
 export default function App() {
+  const [registrationTarget, setRegistrationTarget] = useState(eventRegistrationDestination);
+  const [personalEvents, setPersonalEvents] = useState(!!registrationTarget);
   const [attendanceTarget, setAttendanceTarget] = useState(attendanceDestination);
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
-    [view, setView] = useState(() => location.hash.startsWith('#eventos/') ? 'eventos' : 'overview'),
+    [view, setView] = useState(() =>
+      !registrationTarget && location.hash.startsWith('#eventos/') ? 'eventos' : 'overview',
+    ),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true);
   async function reload() {
@@ -162,9 +170,19 @@ export default function App() {
     );
     return () => window.clearTimeout(timer);
   }, [session]);
+  useEffect(() => {
+    if (session?.authenticated && registrationTarget) clearEventRegistrationDestination();
+  }, [session?.authenticated, registrationTarget]);
+
+  function navigatePersonal(next: string) {
+    if (next !== 'cadastro' && next !== 'inscricao-publica') setRegistrationTarget(undefined);
+    setView(next);
+  }
   async function logout() {
     try {
       await api('/auth/logout', {});
+      setPersonalEvents(false);
+      setRegistrationTarget(undefined);
       setView('overview');
       await reload();
     } catch (e) {
@@ -174,6 +192,8 @@ export default function App() {
   async function choose(membershipId: string) {
     try {
       await api('/api/context', { membershipId });
+      setPersonalEvents(false);
+      setRegistrationTarget(undefined);
       setView('overview');
       await reload();
     } catch (e) {
@@ -248,10 +268,30 @@ export default function App() {
           onBack={leaveAttendance}
           onLogout={logout}
         />
-      ) : !ctx ? (
-        <CommonWorkspace name={session.person!.name} view={view} navigate={setView} logout={logout}>
+      ) : !ctx || personalEvents ? (
+        <CommonWorkspace
+          name={session.person!.name}
+          view={view}
+          navigate={navigatePersonal}
+          logout={logout}
+        >
+          {ctx && personalEvents && (
+            <div className="showcase-workspace-back">
+              <button className="text-button" onClick={() => {
+                setPersonalEvents(false);
+                navigatePersonal('overview');
+              }}>
+                Voltar à gestão do PRGD
+              </button>
+            </div>
+          )}
           {view === 'cadastro' ? (
             <main className="onboarding-page">
+              {registrationTarget && (
+                <button className="text-button" onClick={() => navigatePersonal('inscricao-publica')}>
+                  Voltar à inscrição
+                </button>
+              )}
               <MyRegistration onRefreshAccess={reload} />
             </main>
           ) : view === 'sessoes' ? (
@@ -261,9 +301,10 @@ export default function App() {
           ) : (
             <EventArea
               session={session}
+              initialEventId={registrationTarget}
               tab={view === 'minhas-inscricoes' ? 'mine' : 'events'}
               onProfile={() => setView('cadastro')}
-              onSessions={() => setView('sessoes')}
+              onSessions={() => navigatePersonal('sessoes')}
               onChoose={choose}
               onLogout={logout}
             />

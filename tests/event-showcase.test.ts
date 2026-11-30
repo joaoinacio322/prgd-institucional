@@ -1,0 +1,329 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { Pool } from 'pg';
+import { buildApp } from '../apps/api/src/app.js';
+import { readConfig } from '../apps/api/src/config.js';
+import { migrate } from '../apps/api/src/db/migrate.js';
+import { ids, seedDevelopment } from '../apps/api/src/db/seed.js';
+import { createTestPools } from './pglite-pool.js';
+
+const origin = 'http://localhost:5173';
+const uri = 'data:image/webp;base64,';
+const banner =
+  uri + 'UklGRjoAAABXRUJQVlA4IC4AAACQAQCdASoCAAIAAUAmJaACdLoAA5gA/vtV4/+lwf/S4P/pcH/pcH8bss4bpAAA';
+const logo =
+  uri + 'UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoCAAIAAUAmJaACdLoB+AADsAD+82mX/mwIGaH0wf+mkeNI8aR8poAA';
+const page = {
+  description: 'Apresentação revisada para divulgação',
+  location: 'Auditório da Aurora, Recife',
+  contact: 'eventos@aurora.example',
+  accent: '#ffe801',
+  cover: null,
+  logo,
+  useCardCover: true,
+};
+
+void test('Página pública de eventos, divulgação e autorização', async (t) => {
+  const embedded = process.env.PRGD_WASM_TEST === '1' ? await createTestPools() : null;
+  if (!embedded) assert.match(new URL(process.env.DATABASE_URL!).pathname, /_test$/);
+  const owner =
+    embedded?.owner ??
+    new Pool({
+      connectionString: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL,
+    });
+  await migrate(owner);
+  await seedDevelopment(owner);
+  await owner.query(
+    "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='prgd_app') THEN CREATE ROLE prgd_app NOLOGIN; END IF; END $$",
+  );
+  await owner.query(await readFile('db/roles.sql', 'utf8'));
+  const runtime =
+    embedded?.runtime ??
+    new Pool({
+      connectionString: process.env.DATABASE_URL,
+      options: '-c role=prgd_app',
+    });
+  const app = await buildApp(
+    readConfig({
+      NODE_ENV: 'test',
+      AUTH_MODE: 'development',
+      APP_ORIGIN: origin,
+      DATABASE_URL: 'postgresql://unused@localhost/prgd_test',
+    }),
+    runtime,
+  );
+  t.after(async () => {
+    await app.close();
+    if (embedded) await embedded.close();
+    else {
+      await runtime.end();
+      await owner.end();
+    }
+  });
+  const id = randomUUID();
+  await owner.query(
+    `INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by,cover_image,event_format)
+     VALUES($1,'Encontro de Inovação','Notas internas',now()+interval '2 days',now()-interval '1 day',now()+interval '1 day','Endereço de bastidores',1,'open','all',$2,$2,$3,'presencial')`,
+    [id, ids.staff, banner],
+  );
+  async function login(personId: string) {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/auth/development',
+      headers: { origin },
+      payload: { personId },
+    });
+    assert.equal(response.statusCode, 200, response.body);
+    const header = response.headers['set-cookie'];
+    const cookie = (Array.isArray(header) ? header[0] : header)!.split(';')[0];
+    const session = (await app.inject({ url: '/api/session', headers: { cookie } })).json();
+    return { cookie, origin, 'x-csrf-token': session.csrfToken as string };
+  }
+  const admin = await login(ids.admin);
+  const staff = await login(ids.staff);
+  const manager = await login(ids.managerA);
+  const participantId = randomUUID();
+  await owner.query("INSERT INTO people(id,full_name) VALUES($1,'Participante Fictícia')", [
+    participantId,
+  ]);
+  await owner.query(
+    "INSERT INTO identities(id,person_id,issuer,subject) VALUES($1,$2,'urn:prgd:development',$3)",
+    [randomUUID(), participantId, participantId],
+  );
+  await owner.query('INSERT INTO access_accounts(person_id) VALUES($1)', [participantId]);
+  const participant = await login(participantId);
+  const path = '/api/eventos/' + id + '/divulgacao';
+  const post = (
+    action: string,
+    expectedRevision: number,
+    draft: typeof page = page,
+    headers = staff,
+  ) =>
+    app.inject({
+      method: 'POST',
+      url: path,
+      headers,
+      payload: {
+        action,
+        expectedRevision,
+        ...(action === 'withdraw' ? {} : { draft }),
+      },
+    });
+  const state = () => app.inject({ url: path, headers: admin });
+  const start = (await state()).json();
+  assert.match(start.slug, /^encontro-de-inovacao-/);
+  const publicUrl = '/api/divulgacao/eventos/' + start.slug;
+  const anonymous = () => app.inject({ url: publicUrl });
+  const expectUnavailable = async () => {
+    const response = await anonymous();
+    assert.equal(response.statusCode, 404, response.body);
+    assert.deepEqual(response.json(), unavailable.json());
+  };
+  const unavailable = await app.inject({ url: '/api/divulgacao/eventos/pagina-inexistente' });
+  assert.equal(unavailable.statusCode, 404);
+
+  await t.test('Área de edição só aceita Admin e GRGD com sessão e CSRF', async () => {
+    assert.equal((await app.inject({ url: path })).statusCode, 401);
+    for (const headers of [manager, participant]) {
+      assert.equal((await app.inject({ url: path, headers })).statusCode, 403);
+      assert.equal((await post('save', 0, page, headers)).statusCode, 403);
+    }
+    assert.equal(
+      (await post('save', 0, page, { ...staff, 'x-csrf-token': 'invalid' })).json().code,
+      'CSRF_DENIED',
+    );
+    assert.equal(
+      (await post('save', 0, page, { ...staff, origin: 'https://example.test' })).json().code,
+      'ORIGIN_DENIED',
+    );
+    assert.equal((await post('save', 0, { ...page, contact: 'invalid' })).statusCode, 400);
+    assert.equal(
+      (await post('save', 0, { ...page, logo: 'data:image/svg+xml;base64,AAAA' })).statusCode,
+      400,
+    );
+    assert.equal(
+      (await post('save', 0, { ...page, description: 'a'.repeat(263000) })).statusCode,
+      413,
+    );
+  });
+  let version = 0;
+  await t.test('Rascunho e imagem do cartão ficam reservados até publicar', async () => {
+    await expectUnavailable();
+    const saved = await post('save', version);
+    assert.equal(saved.statusCode, 200, saved.body);
+    version = saved.json().revision;
+    await expectUnavailable();
+    const published = await post('publish', version);
+    assert.equal(published.statusCode, 200, published.body);
+    version = published.json().revision;
+    const response = await anonymous();
+    assert.equal(response.statusCode, 200, response.body);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    const data = response.json();
+    const { useCardCover, ...fields } = page;
+    assert.deepEqual(data, {
+      ...fields,
+      cover: banner,
+      id,
+      title: 'Encontro de Inovação',
+      starts_at: data.starts_at,
+      additional_days: [],
+      day_schedule: null,
+      event_format: 'presencial',
+      registration_state: 'open',
+      registration_opens_at: data.registration_opens_at,
+    });
+  });
+  await t.test('Endereço permanece estável e atualizações exigem revisão vigente', async () => {
+    await owner.query("UPDATE events SET title='Encontro renomeado',cover_image=$2 WHERE id=$1", [
+      id,
+      logo,
+    ]);
+    assert.equal((await state()).json().slug, start.slug);
+    assert.equal((await anonymous()).json().title, 'Encontro renomeado');
+    assert.equal((await anonymous()).json().cover, banner);
+    const responses = await Promise.all([
+      post('save', version, { ...page, description: 'Rascunho A' }),
+      post('save', version, { ...page, description: 'Rascunho B' }, admin),
+    ]);
+    assert.deepEqual(responses.map((r) => r.statusCode).sort(), [200, 409]);
+    assert.equal(responses.find((r) => r.statusCode === 409)!.json().code, 'SHOWCASE_CHANGED');
+    assert.equal((await anonymous()).json().description, page.description);
+    assert.equal((await anonymous()).json().cover, banner);
+    version = (await state()).json().revision;
+  });
+  await t.test(
+    'Inscrição autentica e a divulgação reflete abertura, lotação e encerramento',
+    async () => {
+      await owner.query(
+        "UPDATE events SET registration_opens_at=now()+interval '1 hour' WHERE id=$1",
+        [id],
+      );
+      assert.equal((await anonymous()).json().registration_state, 'upcoming');
+      await owner.query(
+        "UPDATE events SET registration_opens_at=now()-interval '1 hour' WHERE id=$1",
+        [id],
+      );
+      const profile = await app.inject({
+        method: 'POST',
+        url: '/api/meu-cadastro/salvar',
+        headers: participant,
+        payload: {
+          name: 'Participante Fictícia',
+          phone: '81999991234',
+          workEmail: randomUUID() + '@aurora.example',
+          registrationNumber: '',
+          organizationId: ids.aurora,
+          sectorId: ids.sectorA,
+        },
+      });
+      assert.equal(profile.statusCode, 200, profile.body);
+      const registration = await app.inject({
+        method: 'POST',
+        url: '/api/area-eventos/' + id + '/inscricao',
+        headers: participant,
+        payload: { requestKey: randomUUID() },
+      });
+      assert.equal(registration.statusCode, 200, registration.body);
+      assert.equal((await anonymous()).json().registration_state, 'full');
+      await owner.query(
+        "UPDATE events SET registration_closes_at=now()-interval '1 minute' WHERE id=$1",
+        [id],
+      );
+      assert.equal((await anonymous()).json().registration_state, 'closed');
+    },
+  );
+  await t.test(
+    'Privado, rascunho, encerrado, cancelado, terminado e retirada têm o mesmo 404',
+    async () => {
+      for (const [set, reset] of [
+        ["status='draft'", "status='open'"],
+        ["status='closed'", "status='open'"],
+        ["status='cancelled'", "status='open'"],
+        ["audience='restricted'", "audience='all'"],
+        [
+          "audience='restricted',organization_quota_enabled=true",
+          "audience='all',organization_quota_enabled=false",
+        ],
+        [
+          "starts_at=now()-interval '1 day',ends_at=now()-interval '1 hour',registration_opens_at=now()-interval '4 days',registration_closes_at=now()-interval '2 days'",
+          "starts_at=now()+interval '2 days',ends_at=NULL,registration_opens_at=now()-interval '1 day',registration_closes_at=now()+interval '1 day'",
+        ],
+      ]) {
+        await owner.query('UPDATE events SET ' + set + ' WHERE id=$1', [id]);
+        await expectUnavailable();
+        assert.equal((await post('publish', version)).json().code, 'SHOWCASE_NOT_AVAILABLE');
+        await owner.query('UPDATE events SET ' + reset + ' WHERE id=$1', [id]);
+      }
+      const withdrawn = await post('withdraw', version);
+      assert.equal(withdrawn.statusCode, 200, withdrawn.body);
+      assert.equal(withdrawn.json().published, false);
+      assert.match(withdrawn.json().draft.description, /^Rascunho [AB]$/);
+      await expectUnavailable();
+      assert.equal((await app.inject({ url: publicUrl + '/capa' })).statusCode, 404);
+      const { rows } = await owner.query(
+        "SELECT action,details FROM audit_events WHERE resource_id=$1 AND action LIKE 'event.showcase.%' ORDER BY created_at",
+        [id],
+      );
+      assert.deepEqual(
+        rows.map((row) => row.action),
+        [
+          'event.showcase.saved',
+          'event.showcase.published',
+          'event.showcase.saved',
+          'event.showcase.withdrawn',
+        ],
+      );
+      assert.ok(
+        rows.every(
+          (row) => row.details.slug === start.slug && Object.keys(row.details).length === 1,
+        ),
+      );
+    },
+  );
+  await t.test(
+    'Fechar o evento pela configuração retira a divulgação e reabrir não a restaura',
+    async () => {
+      const adminState = (await state()).json();
+      const published = await post('publish', adminState.revision, {
+        ...page,
+        location: '',
+        contact: '',
+      });
+      assert.equal(published.statusCode, 200, published.body);
+      async function setStatus(status: 'closed' | 'open') {
+        const route = '/api/eventos/' + id;
+        const event = (await app.inject({ url: route + '/edicao', headers: admin })).json();
+        const response = await app.inject({
+          method: 'POST',
+          url: route + '/editar',
+          headers: admin,
+          payload: {
+            expectedVersion: event.version,
+            reason: 'Verificação fictícia',
+            data: {
+              title: event.title,
+              description: event.description,
+              startsAt: event.starts_at,
+              registrationOpensAt: event.registration_opens_at,
+              registrationClosesAt: event.registration_closes_at,
+              location: event.location,
+              capacity: event.capacity,
+              status,
+              audience: event.audience,
+              responsibleId: event.responsible_id,
+            },
+          },
+        });
+        assert.equal(response.statusCode, 200, response.body);
+      }
+      await setStatus('closed');
+      await expectUnavailable();
+      await setStatus('open');
+      await expectUnavailable();
+      assert.equal((await state()).json().published, false);
+    },
+  );
+});

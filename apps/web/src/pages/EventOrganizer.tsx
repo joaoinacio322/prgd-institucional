@@ -3,6 +3,9 @@ import { api } from '../api';
 import {
   ArrowLeft,
   CalendarDays,
+  Copy,
+  ExternalLink,
+  Globe,
   ClipboardCheck,
   LayoutDashboard,
   Link2,
@@ -13,14 +16,18 @@ import {
   Users,
 } from 'lucide-react';
 import EventEditor from '../components/EventEditor';
+import EventShowcaseEditor from './EventShowcaseEditor';
+import type { ShowcaseState } from '../components/EventShowcaseView';
 import EventSchedule from '../components/EventSchedule';
 import { Empty, ErrorNotice, Success, formatDate } from '../components/Interface';
 import type { Context, Event } from '../types';
 
-type Section = 'visao-geral' | 'configuracao';
+type Section = 'visao-geral' | 'configuracao' | 'pagina';
 export function eventOrganizerRoute() {
   if (location.hash === '#eventos/criar') return 'criar' as const;
-  const route = /^#eventos\/([0-9a-f-]{36})\/(visao-geral|configuracao)$/i.exec(location.hash);
+  const route = /^#eventos\/([0-9a-f-]{36})\/(visao-geral|configuracao|pagina)$/i.exec(
+    location.hash,
+  );
   return route ? { id: route[1], section: route[2] as Section } : null;
 }
 
@@ -50,6 +57,29 @@ export default function EventOrganizer({
   children: ReactNode;
 }) {
   const [event, setEvent] = useState<Event>();
+  const [showcase, setShowcase] = useState<ShowcaseState>();
+  const [showcaseError, setShowcaseError] = useState('');
+  const [showcaseReload, setShowcaseReload] = useState(0);
+  const [copyState, setCopyState] = useState('');
+  const showcasePath = '/api/eventos/' + id + '/divulgacao';
+  useEffect(() => {
+    let active = true;
+    setShowcaseError('');
+    api<ShowcaseState>(showcasePath)
+      .then((value) => {
+        if (active) setShowcase(value);
+      })
+      .catch((cause: Error) => {
+        if (active) {
+          setShowcase(undefined);
+          setShowcaseError(cause.message);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [showcasePath, revision]);
+  const publicUrl = showcase?.published ? location.origin + '/eventos/' + showcase.slug : null;
   const [present, setPresent] = useState<number>();
   const [menuExpanded, setMenuExpanded] = useState(true);
   const [error, setError] = useState('');
@@ -116,6 +146,13 @@ export default function EventOrganizer({
             >
               <Settings2 size={19} aria-hidden="true" /> Configuração
             </button>
+            <button
+              type="button"
+              aria-current={section === 'pagina' ? 'page' : undefined}
+              onClick={() => onSection('pagina')}
+            >
+              <Globe size={19} aria-hidden="true" /> Página do evento
+            </button>
           </nav>
         </div>
       </aside>
@@ -143,10 +180,51 @@ export default function EventOrganizer({
               <div className="event-organizer-link-state">
                 <Link2 size={18} aria-hidden="true" />
                 <strong>Página do evento</strong>
-                <span>Link público ainda indisponível</span>
+                {publicUrl ? (
+                  <>
+                    <a href={publicUrl} target="_blank" rel="noopener noreferrer">
+                      Abrir página <ExternalLink size={15} aria-hidden="true" />
+                    </a>
+                    <button
+                      className="text-button"
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(publicUrl);
+                          setCopyState('Link copiado.');
+                        } catch {
+                          setCopyState('Abra a página para copiar o link pela barra de endereço.');
+                        }
+                      }}
+                    >
+                      <Copy size={15} aria-hidden="true" /> Copiar link
+                    </button>
+                    <span role="status">{copyState}</span>
+                    <span className="showcase-address">{publicUrl}</span>
+                  </>
+                ) : (
+                  <span>Link público ainda indisponível</span>
+                )}
               </div>
             </header>
-            {section === 'configuracao' ? (
+            {section === 'pagina' ? (
+              showcase ? (
+                <EventShowcaseEditor
+                  key={showcaseReload}
+                  event={event}
+                  state={showcase}
+                  onSave={setShowcase}
+                  onReload={async () => {
+                    setShowcase(await api<ShowcaseState>(showcasePath));
+                    setShowcaseReload((count) => count + 1);
+                  }}
+                />
+              ) : showcaseError ? (
+                <ErrorNotice message={showcaseError} />
+              ) : (
+                <p role="status">Carregando página do evento…</p>
+              )
+            ) : section === 'configuracao' ? (
               <EventEditor
                 id={id}
                 ctx={ctx}

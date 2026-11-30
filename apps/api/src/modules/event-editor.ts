@@ -11,6 +11,8 @@ import { eventProfiles } from './event-audience.js';
 import { dayScheduleSchema, eventSchedule } from './event-schedule.js';
 import { eventEndSql } from './event-visibility.js';
 import { eventLifecycle } from './event-lifecycle.js';
+import { eventImage } from './event-image.js';
+import { withdrawEventShowcase } from './event-showcase.js';
 const eventData = z
   .object({
     title: z.string().trim().min(1).max(180),
@@ -20,12 +22,7 @@ const eventData = z
     daySchedule: dayScheduleSchema.optional(),
     venueId: z.uuid().nullable().optional(),
     eventFormat: z.enum(['presencial', 'online', 'hibrido']).optional(),
-    coverImage: z.string().max(120000).refine((value) => {
-      if (!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
-      const image = Buffer.from(value.slice('data:image/webp;base64,'.length), 'base64');
-      return image.length >= 16 && image.toString('ascii', 0, 4) === 'RIFF' &&
-        image.toString('ascii', 8, 12) === 'WEBP' && image.readUInt32LE(4) + 8 === image.length;
-    }, 'Envie uma imagem WebP em tamanho compatível.').nullable().optional(),
+    coverImage: eventImage.nullable().optional(),
     endsAt: z.string().datetime().nullable().optional(),
     registrationOpensAt: z.string().datetime(),
     registrationClosesAt: z.string().datetime(),
@@ -324,6 +321,11 @@ async function save(
         data.organizationQuotaEnabled,
       ],
     );
+    if (
+      data.status !== 'open' || data.audience !== 'all' || data.organizationQuotaEnabled ||
+      new Date(before.effective_ends_at) <= new Date()
+    )
+      await withdrawEventShowcase(client, ctx, id);
     for (const table of [
       'event_sectors',
       'event_organization_quotas',

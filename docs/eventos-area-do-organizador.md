@@ -96,3 +96,25 @@ Lista de espera, certificados verificáveis, lembretes e inscrição por ativida
 | DNS, HTTPS, backup/restauração, imagens e procedimento de implantação | Lote 5 e entrega institucional | ATI/DevOps com GRGD |
 
 Os prints de **Página do Evento** e **Inscrições** do Even3 podem refinar os Lotes 2 e 3. Os materiais já examinados definem a estrutura suficiente para iniciar o Lote 1.
+
+## Roteiro local do Lote 2
+
+Use a mesma cópia de teste do Lote 1, no VS Code, com Node 24, PostgreSQL local de desenvolvimento e dados fictícios. Confirme o destino local antes da migração. O banco de teste pode conservar os eventos já cadastrados. Execute no PowerShell da raiz do projeto:
+
+```powershell
+git fetch origin feat/eventos-area-do-organizador
+git switch --detach origin/feat/eventos-area-do-organizador
+npm.cmd ci
+npm.cmd run db:migrate
+npm.cmd run dev
+```
+
+Se o banco de teste usa o papel limitado `prgd_app`, aplique `db/roles.sql` como proprietário do banco após a migração 037. Abra **http://localhost:5173**.
+
+1. Como Admin ou GRGD, abra **Eventos → Agenda de eventos**, escolha um evento público publicado e futuro e entre em **Página do evento**.
+2. Preencha uma apresentação fictícia, local de divulgação e contato institucional de exemplo. Em **Identidade visual**, escolha uma imagem de teste e uma cor. Use **Prévia desktop** e **Prévia celular**. Volte a **Editar** e salve o rascunho. O link só aparece após **Publicar página**.
+3. Copie o link e recarregue-o em janela anônima. Confira título, datas de Recife, endereço, contato e capa. Salve um novo rascunho e confirme em janela anônima que a versão divulgada permanece a mesma até publicar as alterações.
+4. Com inscrições abertas, clique em **Fazer inscrição** na página anônima. Entre com um usuário fictício de cadastro profissional completo e confira se o detalhe do evento abre para a confirmação da inscrição.
+5. Renomeie o evento em **Configuração** e confira que o link continua válido. Depois retire a divulgação e reabra o mesmo endereço, que deve mostrar **Página do evento indisponível**. Confira com um evento privado que a ação de divulgar está indisponível.
+
+As datas e os horários vêm do evento. O local de divulgação e o contato são preenchidos explicitamente. A API entrega a capa e a logomarca junto com a publicação e verifica a mesma elegibilidade para todo o conteúdo. A cópia da imagem do cartão é feita no momento da publicação. Os endereços locais são para ensaio. Homologação externa depende de autorização e configuração da ATI.

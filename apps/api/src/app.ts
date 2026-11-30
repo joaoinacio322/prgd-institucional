@@ -30,6 +30,7 @@ import { stakeholderRoutes } from './modules/stakeholders.js';
 import { accessChangeRoutes } from './modules/access-changes.js';
 import { catalogRoutes } from './modules/catalogs.js';
 import { catalogChangeRoutes } from './modules/catalog-changes.js';
+import { eventShowcaseRoutes } from './modules/event-showcase.js';
 import { eventEditorRoutes } from './modules/event-editor.js';
 import { attendanceRoutes } from './modules/attendance.js';
 import { eventRoutes } from './modules/events.js';
@@ -172,6 +173,7 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
   await venueRoutes(app, db);
   await eventDistributionRoutes(app, db);
   await eventEditorRoutes(app, db);
+  await eventShowcaseRoutes(app, db);
   await attendanceRoutes(app, db, config);
   await registrationRequestRoutes(app, db);
   await selfEventRoutes(app, db);
