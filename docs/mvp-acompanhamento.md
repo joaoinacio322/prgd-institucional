@@ -520,3 +520,9 @@ João autorizou a publicação após testar a versão conjunta `21f95c4`. Essa v
 - **Ajuste da prévia:** solicitado acesso direto pelo botão **Monitoramento DOE** do menu superior. O botão abre **Alertas DOE**, que reúne as abas **Lista de alertas** e **Histórico do DOE**. O acesso continua restrito a Admin/GRGD.
 - **Filtros:** o calendário do **Histórico do DOE** segue a coluna de filtros à esquerda no desktop e o layout adaptável existente no celular. A troca de aba alterna os controles da coluna e mantém o período selecionado.
 - **Aceite de João — 29/11/2026:** aprovada a versão local `2af3f25` com o acesso direto e os filtros à esquerda. João autorizou integrar o PR #69 à main e publicar na homologação Render. Build e Chromium passaram localmente nessa versão. [CI do código aprovado localmente](https://github.com/joaoinacio322/prgd-institucional/actions/runs/46292976676). SHA integrado no PR e versão publicada no histórico do serviço de homologação. Entrega institucional em etapa própria.
+
+## Eventos — nova área do organizador (29/11/2026)
+
+João autorizou registrar o plano completo depois de revisar as referências de Meus eventos, Área do Organizador e o PDF de configuração do Even3. Base reconferida em `f7c28e7`. A evolução segue inteira na branch `feat/eventos-area-do-organizador`, com um lote ativo por vez, checkpoints de teste e aceite local e revisão integrada antes da autorização para merge. O [PR #70](https://github.com/joaoinacio322/prgd-institucional/pull/70) foi fechado sem merge e permanece como histórico.
+
+Estado **Planejado**. Este registro é documental. Próximo passo: iniciar o Lote 1, que compreende Agenda em cartões, criação em página inteira e painel dedicado com Visão geral e Configuração. Os demais lotes, dependências e critérios de aceite estão no [plano da área do organizador](eventos-area-do-organizador.md). Render, GitLab e VMs seguem com suas autorizações de publicação próprias.

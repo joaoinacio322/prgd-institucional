@@ -1,0 +1,87 @@
+# Eventos no PRGD — plano da área do organizador
+
+Plano registrado em 29/11/2026, horário de Recife. Base inicial `main` em `f7c28e76fa61ed1662e0b5fb68fe5a4e65ef7873`. A implementação seguirá na branch `feat/eventos-area-do-organizador`. O PR #70 foi fechado sem merge e fica como registro histórico.
+
+## Objetivo e referências
+
+Dar à GRGD um fluxo completo para realizar encontros institucionais no PRGD. A equipe encontra seus eventos na Agenda, cria em uma tela inteira e abre a área de gerenciamento de cada evento para preparar, divulgar, inscrever, credenciar e fechar o encontro. O público encontra uma página com o visual do evento e segue para a inscrição conforme as regras do PRGD.
+
+As referências são as capturas de **Meus eventos** e **Área do Organizador** do Even3 enviadas por João e o PDF de configuração, que mostra blocos claros para dados básicos, divulgação, local, data e hora, organização e privacidade. O PRGD adota essa estrutura de navegação com desenho institucional próprio. Usar exemplos fictícios para protótipos, testes e documentação.
+
+A base já oferece criação pública e privada, catálogo de locais, agenda em dias com horários próprios em Recife, capa de cartão, regras de vagas e cotas, inscrições, presença, QR coletivo e exportações. O plano reutiliza esses fluxos para conservar inscrições, permissões e histórico. [Cadastro atual de eventos](agenda-eventos-simplificada.md) · [Acompanhamento do MVP](mvp-acompanhamento.md)
+
+## Experiência proposta
+
+| Tela | Comportamento esperado |
+| --- | --- |
+| **Agenda de eventos** | Busca por nome, ação **Criar evento** para GRGD/Admin e cartões enxutos com capa, nome, data, local e situação. Visualizações **Próximos**, **Não publicados** e **Encerrados**, conforme o acesso, com paginação e estados vazios claros. O cartão inteiro abre o evento e funciona por teclado. |
+| **Criar evento** | Página inteira com navegação por seções, títulos e campos legíveis e opções que aparecem conforme as escolhas. O formulário mantém os dados já digitados ao navegar. Ao salvar, abre a visão geral do próprio evento. |
+| **Gerenciar evento** | Tela dedicada com **Voltar à Agenda**, título, situação e estado do link no cabeçalho. Menu lateral de contexto com Visão geral, Configuração, Página do evento, Inscrições, Credenciamento e Relatórios, disponíveis conforme o avanço dos lotes. No celular, o menu pode ser recolhido. A seção aberta tem endereço interno direto e permanece ao recarregar a tela. |
+| **Página de divulgação** | Página responsiva com endereço estável, identidade visual do evento e seções preenchidas conforme o conteúdo. Mostra título, capa, datas, inscrições, descrição, local e organização, com programação detalhada quando cadastrada. O botão de inscrição reflete as regras e a situação do evento. |
+
+### Escopo por perfil
+
+- **Admin e GRGD** criam e gerenciam eventos conforme suas permissões. Os indicadores, listas, cota detalhada e relatórios ficam no painel protegido.
+- **Gestor de TIC** vê e opera as inscrições somente no seu escopo, conforme vínculo, público e cotas existentes. O cartão direciona ao fluxo permitido.
+- **Participante autenticado** vê os eventos elegíveis e gerencia a própria participação.
+- **Visitante sem sessão** pode ver a divulgação explicitamente autorizada de evento público, publicado e vigente. Para se inscrever, entra pela forma de acesso vigente e retorna ao evento. Um endereço interno ou uma prévia editorial exige sessão e autorização. Eventos privados, não publicados, encerrados, cancelados ou com divulgação retirada ficam fora da leitura pública.
+
+## Etapas de implementação
+
+### Lote 1 — Agenda, criação em tela inteira e painel do evento
+
+- **Agenda.** Reorganizar a lista em cartões, com busca, situações, paginação e ação de criação. O organizador abre o painel pelo cartão. Manter as visões e as ações permitidas aos demais perfis.
+- **Criar e editar.** Reutilizar o formulário e as regras atuais em uma página inteira. Estruturar em **Informações básicas**, **Público**, **Formato e local**, **Data e horário**, **Inscrições** e **Organização e divulgação**. Campos condicionais evitam que a pessoa tenha de percorrer opções irrelevantes. Voltar entre seções preserva os dados preenchidos. Ao sair com alterações, permitir confirmar a saída.
+- **Regras a conservar.** Escolha Público/Privado. Órgãos elegíveis e cotas aparecem quando aplicáveis ao privado. Usar local do catálogo, com endereço e referência de capacidade, ou local informado. Presencial, online e híbrido revelam seus campos pertinentes. Evitar expor endereços de reunião no conteúdo público. Data em calendário com início e término opcional para cada dia em Recife. Vagas em branco indicam ausência de limite global. Se superar a capacidade do local, manter a escolha de corrigir ou prosseguir. Conservar cotas em lote e o ajuste individual.
+- **Gestão.** Implementar **Visão geral** com **Planejamento** e **Acompanhamento** e **Configuração** para editar. Exibir apenas indicadores disponíveis, como inscrições confirmadas, vagas quando houver limite e presenças registradas. Usar as ações existentes de salvar sem publicar e publicar no contexto certo. Ao salvar um evento novo, abrir sua visão geral. A área no cabeçalho informa a situação real da divulgação. O link público, sua ativação e a prévia editorial chegam no Lote 2. As demais seções entram ao se tornarem utilizáveis. Os atalhos para fluxos existentes continuam disponíveis quando aplicáveis.
+- **Aceite.** Criar e editar um evento público e um privado a partir da Agenda. Testar campos condicionais, dois dias com horários diferentes, vagas em branco, confirmação de excesso de capacidade e cotas aplicadas a dois órgãos com ajuste individual. Abrir de novo pelo cartão e recarregar a Configuração para confirmar a rota e a persistência. Conferir desktop, celular, teclado, acesso Admin/GRGD e recusa do painel a outros perfis. Regredir agenda, inscrições, presença e relatórios existentes.
+
+### Lote 2 — Página pública, endereço próprio e identidade visual
+
+- Ativar **Página do evento** no painel e manter a área de publicação separada da edição interna. Sugerir endereço a partir do título e manter o mesmo endereço após publicar, mesmo se o título for alterado. Mostrar **Prévia** enquanto em preparação e **Abrir página** e **Copiar link** quando a divulgação estiver disponível.
+- Personalização controlada de capa, logomarca, cor de destaque, texto e contato institucional de divulgação. Incluir prévias de desktop e celular. Permitir reaproveitar a imagem do cartão. Seções vazias ficam ocultas. Manter contraste, foco e legibilidade com qualquer tema permitido.
+- Usar conteúdo público aprovado e mostrar as datas, horários e local pertinentes. Depois do login, recuperar o evento pretendido por um destino interno validado e aplicar as regras existentes de inscrição. Mostrar estados de abertura futura, abertas, esgotadas e encerradas quando aplicáveis.
+- Aplicar a política no servidor e na entrega de imagens. A resposta pública inclui só campos de divulgação autorizados. Testar a recusa uniforme de conteúdo e imagens para privado, não publicado, encerrado, cancelado, inexistente e divulgação retirada, além de identidade, capacidade e dados administrativos ausentes da resposta.
+- **Aceite.** Publicar o evento e habilitar sua divulgação, abrir link direto e recarregar em janela anônima, conferir prévia e tema, entrar e retornar ao evento, mudar o título sem quebrar o link e retirar a divulgação. Conferir que uma URL interna adivinhada não abre conteúdo privado. A disponibilidade fora da rede aguarda autorização da ATI, DNS e HTTPS. Cartões de prévia em mensageiros ficam sujeitos à estratégia de metadados aprovada.
+
+### Lote 3 — Programação e operação das inscrições
+
+- Acrescentar atividades por dia, horários, palestrantes e salas quando informados. Respeitar o dia e a janela do evento. Exibir na página apenas as atividades liberadas. A inscrição padrão continua sendo para o evento.
+- Centralizar **Inscrições** no painel do evento com busca, filtros por situação e órgão, paginação, cotas, ações autorizadas e exportação existente. A equipe acompanha totais e vagas. Usar o escopo de cada Gestor de TIC. Preservar concorrência, mensagens de capacidade e auditoria.
+- Gerar comprovante em **Minhas inscrições** após confirmação. Incluir evento, datas, horários, local e identificação no documento acessível à própria pessoa. Preparar envio por SMTP institucional e reenvio auditado. Confirmar a inscrição e emitir o comprovante antes de tratar o envio do e-mail. O lote seguinte acrescenta o QR individual.
+- **Aceite.** Conferir inscrição própria e por gestor, última vaga com dois pedidos simultâneos, cancelamento, filtros, acesso por órgão e comprovante quando o envio de e-mail falha. Validar programação em dois dias e a entrega real de e-mail após homologar o SMTP.
+
+### Lote 4 — Credenciamento e relatórios por evento
+
+- Acrescentar um QR individual ao comprovante. O QR contém um identificador opaco da inscrição. Cancelamento invalida a credencial. Para vários dias, usar a mesma credencial e registrar presença por dia dentro da janela autorizada.
+- Disponibilizar leitura USB em navegador e busca manual com operador identificado. Mostrar entrada liberada, presença já registrada, ingresso inválido ou evento incorreto, com retorno de foco ao leitor. Preservar o fluxo coletivo de presença e integrar os registros onde se aplicarem à mesma regra. Permissão de operadores de apoio, se necessária, deve ser limitada ao evento e aprovada pela GRGD.
+- Abrir **Relatórios** no contexto do evento, com inscritos, presentes, ausentes conforme a regra, participação por órgão e exportação no modelo institucional.
+- **Aceite.** Ensaiar dois postos ao mesmo tempo, duplicidade, cancelamento, entrada de outro evento, busca manual, evento de mais de um dia e relatório final. Meta inicial de piloto: resposta em até dois segundos em ao menos 95% de 30 leituras consecutivas na rede do local. Combinar contingência de rede e reconciliação com a equipe antes do dia do evento.
+
+### Lote 5 — Validação integrada e preparação da entrega
+
+- Ensaiar com um encontro fictício desde a criação até o fechamento. Registrar o roteiro, a versão e a evidência de cada papel. Incluir teclado e celular, página pública, login e retorno, inscrição, última vaga, presença, e-mail, relatórios e regressão do restante da Agenda.
+- Validar build e tipos, testes de API/regras, PostgreSQL nativo no CI e navegador, além de compatibilidade de atualização a partir da base existente. Preservar dados e registros anteriores. Confirmar escopo dos usuários e acesso externo quando previsto.
+- Preparar o roteiro institucional com a ATI/DevOps. Conferir URL e alcance público, HTTPS, provedor OIDC/LDAP, acesso de convidados, SMTP, migrações, permissões limitadas do banco, backup e ensaio de restauração, imagens correspondentes e health check. A integração à `main` depende do aceite integrado. A transferência GitLab e a implantação em homologação têm autorização e conferência próprias.
+- **Aceite.** Percurso completo demonstrado com a GRGD, pendências externas identificadas com responsáveis e evidências anexadas antes da revisão final da branch.
+
+Lista de espera, certificados verificáveis, lembretes e inscrição por atividade são evoluções opcionais após avaliação do piloto. A GRGD define em etapa própria a abertura autônoma para convidados sem conta institucional. O piloto pode usar o acesso institucional vigente e convites PRGD autorizados.
+
+## Como a branch será usada
+
+1. Manter **uma única branch de trabalho**, `feat/eventos-area-do-organizador`, para os cinco lotes desta entrega. Cada lote tem commits identificáveis, verificação e aceite próprios. Trabalhar em um lote por vez, com a próxima etapa condicionada à revisão do lote anterior.
+2. Usar a branch para teste no VS Code e, quando iniciar a implementação, usar um PR em rascunho para revisão e CI. Atualizações da `main` entram de forma deliberada, preservando os commits de trabalho e conferindo as regressões afetadas.
+3. Antes de editar, ler `AGENTS.md`, `docs/situacao-atual.md`, `docs/mvp-plano.md`, `docs/mvp-acompanhamento.md` e este documento. Conferir o estado local e a base da branch. Preservar migrações existentes e criar uma nova somente se necessário. Fazer os ensaios com dados fictícios e sem segredos. Preservar portas, Nginx, Dockerfiles, jobs, configurações institucionais e demais módulos.
+4. Ao terminar cada lote, registrar escopo, data, commit, testes efetivamente executados, link do CI, pendências e aceite no acompanhamento. Entregar o roteiro de Windows PowerShell/VS Code correspondente à revisão para João.
+5. A `main` do GitHub recebe a evolução após os cinco lotes e a revisão integrada, mediante autorização de João. GitLab, Render e homologação em VM seguem etapas próprias.
+
+## Pendências para os lotes seguintes
+
+| Decisão ou dependência | Quando | Responsável pela confirmação |
+| --- | --- | --- |
+| Conteúdo e marcas autorizados e disponibilidade de URL externa | Lote 2 e homologação | GRGD e ATI |
+| Entrada de convidados externos, provedor OIDC/LDAP e remetente SMTP institucional | Lotes 2 e 3 e homologação | GRGD e ATI |
+| Permissão de recepção, janela de credenciamento e plano de rede do local | Lote 4 | GRGD |
+| DNS, HTTPS, backup/restauração, imagens e procedimento de implantação | Lote 5 e entrega institucional | ATI/DevOps com GRGD |
+
+Os prints de **Página do Evento** e **Inscrições** do Even3 podem refinar os Lotes 2 e 3. Os materiais já examinados definem a estrutura suficiente para iniciar o Lote 1.
