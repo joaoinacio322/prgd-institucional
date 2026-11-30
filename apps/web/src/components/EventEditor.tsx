@@ -1,6 +1,18 @@
 import { DateInput } from './LocalizedInputs';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ChevronDown, Globe, Lock } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  ChevronDown,
+  FileText,
+  Globe,
+  Image as ImageIcon,
+  Lock,
+  MapPin,
+  Ticket,
+  Users,
+} from 'lucide-react';
 import { api, catalogItems } from '../api';
 import type { Context, Organization, Sector, Event, AccessProfile } from '../types';
 import { Modal, Form, inputValue, ErrorNotice } from './Interface';
@@ -130,7 +142,9 @@ export default function EventEditor({
     [error, setError] = useState('');
   const [venues, setVenues] = useState<VenueOption[]>([]);
   const [venueId, setVenueId] = useState('');
-  const [eventFormat, setEventFormat] = useState<NonNullable<Event['event_format']> | ''>('presencial');
+  const [eventFormat, setEventFormat] = useState<NonNullable<Event['event_format']> | ''>(
+    'presencial',
+  );
   const [choosing, setChoosing] = useState(!id);
   const choiceHeading = useRef<HTMLHeadingElement>(null);
   const formHeading = useRef<HTMLHeadingElement>(null);
@@ -189,7 +203,7 @@ export default function EventEditor({
         setRecord(savedEvent);
         setVenues(v);
         setVenueId(savedEvent?.venue_id ?? '');
-        setEventFormat(savedEvent ? savedEvent.event_format ?? '' : 'presencial');
+        setEventFormat(savedEvent ? (savedEvent.event_format ?? '') : 'presencial');
         setAdditionalDays(extraDaysFor(savedEvent));
         setCover(savedEvent?.cover_image ?? null);
         if (savedEvent) setAudience(savedEvent.audience);
@@ -215,7 +229,8 @@ export default function EventEditor({
     };
   }, [id]);
   useEffect(() => {
-    if (!id && audience) (choosing ? choiceHeading : formHeading).current?.focus();
+    if (!id && audience)
+      (choosing ? choiceHeading : formHeading).current?.focus({ preventScroll: true });
   }, [id, audience, choosing, loading]);
   function chooseAudience(value: string) {
     setAudience(value);
@@ -393,6 +408,7 @@ export default function EventEditor({
     }
   }
   const [dirty, setDirty] = useState(false);
+  const [activeSection, setActiveSection] = useState('basics');
   useEffect(() => {
     if (!dirty && !busy) return;
     const editingUrl = location.pathname + location.search + location.hash;
@@ -408,7 +424,7 @@ export default function EventEditor({
       if (
         !(target instanceof Element) ||
         !target.closest(
-          '.workspace-navigation button:not(.nav-group-toggle), .workspace-brand, .event-organizer-menu button:not([aria-current="page"]), .event-organizer-back',
+          '.workspace-navigation button:not(.nav-group-toggle), .workspace-brand, .event-organizer-menu nav button:not([aria-current="page"]), .event-organizer-back',
         )
       )
         return;
@@ -426,22 +442,24 @@ export default function EventEditor({
     };
   }, [dirty, busy]);
   const sections = [
-    ['basics', 'Informações básicas'],
-    ['audience', 'Público'],
-    ['location', 'Formato e local'],
-    ['schedule', 'Data e horário'],
-    ['registration', 'Inscrições'],
-    ['organization', 'Organização e divulgação'],
-  ];
+    ['basics', 'Informações básicas', FileText],
+    ['audience', 'Público', Users],
+    ['location', 'Formato e local', MapPin],
+    ['schedule', 'Data e horário', CalendarDays],
+    ['registration', 'Inscrições', Ticket],
+    ['organization', 'Organização e divulgação', ImageIcon],
+  ] as const;
   const options = sectorOptions(organizations, sectors, orgIds);
   return (
     <section
-      className="event-editor-page"
+      className={
+        'event-editor-page ' + (id ? 'is-editing' : choosing ? 'is-choosing' : 'is-creating')
+      }
       aria-label={id ? 'Editar evento' : 'Criar evento'}
       onChangeCapture={() => setDirty(true)}
     >
-      <header className="section-heading">
-        <h1>{id ? 'Editar evento' : 'Criar evento'}</h1>
+      <header className="event-editor-title">
+        {id ? <h2>Editar evento</h2> : <h1>Criar evento</h1>}
         <button
           className="secondary"
           disabled={busy}
@@ -449,31 +467,33 @@ export default function EventEditor({
             if (!dirty || window.confirm('Sair e descartar as alterações?')) onClose();
           }}
         >
-          Voltar
+          <ArrowLeft size={17} aria-hidden="true" /> Voltar
         </button>
       </header>
       {!choosing && audience && (
-        <nav className="event-editor-navigation" aria-label="Seções do formul?rio">
-          {sections.map(([key, label]) => (
+        <nav className="event-editor-navigation" aria-label="Seções do formulário">
+          {sections.map(([key, label, Icon]) => (
             <button
               key={key}
               type="button"
               className="text-button"
+              aria-current={activeSection === key ? 'location' : undefined}
               onClick={() => {
+                setActiveSection(key);
                 const section = document.getElementById('event-form-' + key);
                 if (section instanceof HTMLDetailsElement) section.open = true;
                 section?.focus();
                 section?.scrollIntoView({ block: 'start' });
               }}
             >
-              {label}
+              <Icon size={17} aria-hidden="true" /> {label}
             </button>
           ))}
         </nav>
       )}
       <ErrorNotice message={error} />
       {choosing && (
-        <div className="event-choice">
+        <div className="event-choice organizer-event-choice">
           <h3 ref={choiceHeading} tabIndex={-1}>
             Qual é o tipo de evento?
           </h3>
@@ -490,6 +510,7 @@ export default function EventEditor({
               <strong>Público</strong>
               <small>Para todos os usuários autenticados</small>
             </span>
+            <ArrowRight size={18} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -504,6 +525,7 @@ export default function EventEditor({
               <strong>Privado</strong>
               <small>Para o público selecionado</small>
             </span>
+            <ArrowRight size={18} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -548,8 +570,11 @@ export default function EventEditor({
               onInvalidCapture={revealInvalidSection}
             >
               <summary>
-                Dados do evento
-                <ChevronDown size={20} aria-hidden="true" />
+                <span>
+                  <FileText size={20} aria-hidden="true" />
+                  Dados do evento
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
               </summary>
               <label>
                 Título
@@ -567,8 +592,16 @@ export default function EventEditor({
               </label>
             </details>
             <section id="event-form-audience" tabIndex={-1} className="event-editor-options">
-              <h3>Público</h3>
-              {!id && <p>{audience === 'all' ? 'Público' : 'Privado'}</p>}
+              <h3>
+                <Users size={20} aria-hidden="true" /> Público
+              </h3>
+              {!id && (
+                <p>
+                  {audience === 'all'
+                    ? 'Para usuários autenticados no PRGD.'
+                    : 'Escolha os órgãos que poderão participar.'}
+                </p>
+              )}
               {id && (
                 <label>
                   Público
@@ -822,7 +855,13 @@ export default function EventEditor({
               open
               onInvalidCapture={revealInvalidSection}
             >
-              <summary>Formato e local</summary>
+              <summary>
+                <span>
+                  <MapPin size={20} aria-hidden="true" />
+                  Formato e local
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
+              </summary>
               <label>
                 Formato do evento
                 <select
@@ -908,7 +947,13 @@ export default function EventEditor({
               open
               onInvalidCapture={revealInvalidSection}
             >
-              <summary>Data e horário</summary>
+              <summary>
+                <span>
+                  <CalendarDays size={20} aria-hidden="true" />
+                  Data e horário
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
+              </summary>
               <div className="event-day-fields">
                 <label>
                   Data do evento
@@ -998,8 +1043,11 @@ export default function EventEditor({
               onInvalidCapture={revealInvalidSection}
             >
               <summary>
-                Inscrições e responsável
-                <ChevronDown size={20} aria-hidden="true" />
+                <span>
+                  <Ticket size={20} aria-hidden="true" />
+                  Período de inscrições
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
               </summary>
               <p className="field-help">
                 Por padrão, abre agora e encerra no início do evento. Ao editar, as datas já
@@ -1027,9 +1075,13 @@ export default function EventEditor({
             </details>
             <details className="event-editor-options" id="event-form-organization" tabIndex={-1}>
               <summary>
-                Imagem do cartão (opcional)
-                <ChevronDown size={20} aria-hidden="true" />
+                <span>
+                  <ImageIcon size={20} aria-hidden="true" />
+                  Organização e divulgação
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
               </summary>
+              <p className="field-help">A imagem é opcional e aparece no cartão da Agenda.</p>
               {cover && <img className="event-cover-preview" src={cover} alt="Prévia do cartão" />}
               <label>
                 Arquivo de imagem

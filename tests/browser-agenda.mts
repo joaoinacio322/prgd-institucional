@@ -103,6 +103,7 @@ try {
     await p.waitForFunction(() => document.querySelectorAll('.event-card').length === 3);
     assert.equal(await p.locator('.event-audience-label').count(), staff ? 3 : 0);
     assert.equal(await p.getByText('Agendado', { exact: true }).count(), staff ? 3 : 0);
+    if (staff) await p.locator('.organizer-agenda-filters summary').click();
     const response = p.waitForResponse(
       (r: any) =>
         r.url().includes(common ? '/api/area-eventos?' : '/api/eventos?') &&
@@ -135,13 +136,34 @@ try {
         '-agenda-mobile.png',
       fullPage: true,
     });
-    await p
-      .locator('.event-card')
-      .first()
-      .getByRole('button', { name: staff ? 'Gerenciar evento' : 'Ver evento', exact: true })
-      .click();
+    const firstCard = p.locator('.event-card').first();
+    if (staff) {
+      await p.locator('.organizer-agenda-filters summary').click();
+      // A capa também abre a gestão, tal como o título e a seta do cartão.
+      await p.mouse.click(...await firstCard.locator('.event-cover').evaluate((cover: HTMLElement) => {
+        cover.scrollIntoView({ block: 'center' });
+        const rect = cover.getBoundingClientRect();
+        return [rect.x + rect.width / 2, rect.y + rect.height / 2] as const;
+      }));
+    } else {
+      await firstCard.getByRole('button', { name: 'Ver evento', exact: true }).click();
+    }
     if (staff) {
       await p.getByRole('heading', { name: 'Visão geral', exact: true }).waitFor();
+      await p.getByText('Link público ainda indisponível', { exact: true }).waitFor();
+      const eventMenuToggle = p.getByRole('button', { name: 'Menu do evento', exact: true });
+      await eventMenuToggle.click();
+      assert.equal(await p.getByRole('button', { name: 'Configuração', exact: true }).isVisible(), false);
+      await eventMenuToggle.click();
+      await p.getByRole('button', { name: 'Configuração', exact: true }).waitFor();
+      await p.getByRole('button', { name: 'Planejamento', exact: true }).click();
+      await p.getByRole('heading', { name: 'Data e horário', exact: true }).waitFor();
+      await p.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
+      await p.getByText('Inscrições confirmadas', { exact: true }).waitFor();
+      if (label === 'Administração PRGD') {
+        await p.setViewportSize({ width: 1440, height: 1000 });
+        await p.screenshot({ path: output + '/painel-evento-desktop.png', fullPage: true });
+      }
       await p.getByRole('button', { name: 'Voltar à Agenda', exact: true }).click();
     } else {
       await p.getByRole('dialog').waitFor();
@@ -155,6 +177,16 @@ try {
       await p.getByRole('button', { name: 'Fechar', exact: true }).click();
     }
     await p.setViewportSize({ width: 1440, height: 1000 });
+    if (staff) {
+      const toolbar = p.getByRole('region', { name: 'Agenda de eventos' });
+      await toolbar.getByLabel('Buscar evento', { exact: true }).waitFor();
+      await toolbar.getByRole('button', { name: 'Encerrados', exact: true }).waitFor();
+      await p.locator('.organizer-agenda-filters summary').click();
+      for (const name of ['Período', 'Inscrições', 'Ordenar por']) {
+        assert.equal(await toolbar.getByLabel(name, { exact: true }).count(), 1);
+      }
+      await p.locator('.organizer-agenda-filters summary').click();
+    } else {
     const filters = p.getByLabel('Filtros da página', { exact: true });
     for (const name of ['Buscar evento', 'Período', 'Inscrições', 'Ordenar por']) {
       assert.equal(await filters.getByLabel(name, { exact: true }).count(), 1);
@@ -171,6 +203,7 @@ try {
       };
     });
     assert.ok(placement.left && placement.vertical, JSON.stringify(placement));
+    }
     await p.screenshot({
       path:
         output +

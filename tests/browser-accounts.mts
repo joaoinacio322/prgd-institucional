@@ -335,6 +335,8 @@ try {
   await eventDialog.getByRole('heading', { name: 'Evento público' }).waitFor();
   assert.deepEqual(await eventDialog.locator('details[open] > summary').allTextContents(), ['Dados do evento', 'Formato e local', 'Data e horário']);
   assert.equal(await eventDialog.getByLabel('Buscar órgãos do público').count(), 0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: output + '/criar-evento-organizador.png' });
   assert.equal(await eventDialog.getByRole('spinbutton', { name: 'Vagas', exact: true }).inputValue(), '');
   assert.equal(await eventDialog.getByRole('button', {name:'Salvar rascunho'}).count(),0);
   await eventDialog.getByLabel('Título',{exact:true}).fill('L02');
@@ -361,7 +363,7 @@ try {
     await dialog.getByLabel('Descrição',{exact:true}).fill('TESTE L02');
     await dialog.getByLabel('Data do evento', { exact: true }).fill(eventDate(10).slice(0, 10));
     await dialog.getByLabel('Hora inicial', { exact: true }).fill(eventDate(10).slice(11, 16));
-    await dialog.getByText('Inscrições e responsável', { exact: true }).click();
+    await dialog.getByText('Período de inscrições', { exact: true }).click();
     await dialog.getByLabel('Abertura das inscrições',{exact:true}).fill(eventDate(-1));
     await dialog.getByLabel('Encerramento das inscrições',{exact:true}).fill(eventDate(9));
     await dialog.getByLabel('Local ou modalidade',{exact:true}).fill('Auditório fictício');
@@ -401,7 +403,7 @@ try {
   assert.equal(await eventDialog.evaluate((dialog: HTMLElement) => dialog.scrollWidth <= dialog.clientWidth), true);
   await eventDialog.screenshot({ path: output + '/evento-horarios-mobile.png' });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await eventDialog.getByText('Imagem do cartão (opcional)', { exact: true }).click();
+  await eventDialog.locator('#event-form-organization > summary').click();
   const cover = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 64; canvas.height = 32;
@@ -414,7 +416,7 @@ try {
     name: 'capa.png', mimeType: 'image/png', buffer: Buffer.from(cover, 'base64'),
   });
   await eventDialog.getByAltText('Prévia do cartão').waitFor();
-  await eventDialog.getByText('Inscrições e responsável', { exact: true }).click();
+  await eventDialog.getByText('Período de inscrições', { exact: true }).click();
   await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
   await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
   await page.getByRole('button', { name: 'Voltar à Agenda', exact: true }).click();
@@ -448,7 +450,7 @@ try {
   assert.equal(await eventDialog.getByLabel('Hora final', { exact: true }).inputValue(), '11:45');
   assert.equal(await eventDialog.getByLabel('Hora inicial do dia adicional 1').inputValue(), '14:05');
   assert.equal(await eventDialog.getByLabel('Hora final do dia adicional 1').inputValue(), '16:30');
-  await eventDialog.getByText('Inscrições e responsável', { exact: true }).click();
+  await eventDialog.getByText('Período de inscrições', { exact: true }).click();
   const eventCapacity = eventDialog.getByRole('spinbutton', { name: 'Vagas', exact: true });
   assert.equal(await eventCapacity.inputValue(), '');
   await eventCapacity.fill('95');
@@ -468,6 +470,7 @@ try {
   await capacityWarning.getByRole('button', { name: 'Continuar assim' }).click();
   await page.getByText('Evento publicado para o público definido.',{exact:true}).waitFor();
   assert.equal((await pools.owner.query("SELECT capacity FROM events WHERE title='L02'")).rows[0].capacity, 95);
+  await page.getByRole('button', { name: 'Planejamento', exact: true }).click();
   await page.getByRole('region', { name: 'Gerenciar evento' }).getByText(/14:05 até 16:30/).waitFor();
   await page.getByRole('button', { name: 'Voltar à Agenda', exact: true }).click();
   const shortCleanup = await pools.owner.query(
@@ -534,7 +537,7 @@ try {
   }
   await audienceDialog.getByLabel('Data do evento', { exact: true }).fill(localDate(10).slice(0, 10));
   await audienceDialog.getByLabel('Hora inicial', { exact: true }).fill(localDate(10).slice(11, 16));
-  await audienceDialog.getByText('Inscrições e responsável', { exact: true }).click();
+  await audienceDialog.getByText('Período de inscrições', { exact: true }).click();
   await audienceDialog.getByLabel('Abertura das inscrições', { exact: true }).fill(localDate(-1));
   await audienceDialog
     .getByLabel('Encerramento das inscrições', { exact: true })
@@ -1731,7 +1734,7 @@ try {
   }
   // Evento editável: seleção em lote, setor comum com IDs por órgão e participação por perfil.
   await navigateEvents(page);
-  await page.getByRole('heading', { name: 'Eventos', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Agenda de eventos', exact: true }).waitFor();
   const eventsNav = page.locator('.workspace-navigation');
   await eventsNav.getByRole('button', { name: 'Eventos', exact: true }).click();
   assert.equal(await eventsNav.getByRole('button', { name: 'Inscrições', exact: true }).count(), 1);
@@ -1749,7 +1752,7 @@ try {
     .fill('Encontro de QA com perfis de acesso aprovados.');
   await eventEditor.getByLabel('Data do evento', { exact: true }).fill(localDate(10).slice(0, 10));
   await eventEditor.getByLabel('Hora inicial', { exact: true }).fill(localDate(10).slice(11, 16));
-  await eventEditor.getByText('Inscrições e responsável', { exact: true }).click();
+  await eventEditor.getByText('Período de inscrições', { exact: true }).click();
   await eventEditor.getByLabel('Abertura das inscrições', { exact: true }).fill(localDate(-1));
   await eventEditor.getByLabel('Encerramento das inscrições', { exact: true }).fill(localDate(9));
   await eventEditor.getByLabel('Local ou modalidade', { exact: true }).fill('Auditório para QA');
@@ -2268,12 +2271,12 @@ try {
     await wrongEventContext.close();
   }
   await navigateEvents(page);
-  const eventFilters = page.getByLabel('Filtros da página', { exact: true });
-  await eventFilters.getByLabel('Buscar evento', { exact: true }).fill('Evento inexistente QA');
+  await page.getByLabel('Buscar evento', { exact: true }).fill('Evento inexistente QA');
   await page
     .getByText('Nenhum evento encontrado com esses filtros no seu escopo.', { exact: true })
     .waitFor();
-  await eventFilters.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
+  await page.locator('.organizer-agenda-filters summary').click();
+  await page.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
   await page.locator('.event-card').first().waitFor();
   assert.ok((await page.locator('.event-audience-label').count()) > 0);
   await page.getByLabel('Inscrições', { exact: true }).selectOption('open');

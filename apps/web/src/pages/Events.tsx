@@ -1,7 +1,17 @@
 import AgendaFilters, { defaultAgenda, agendaQuery } from '../components/AgendaFilters';
 import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState, useRef } from 'react';
-import { CalendarDays, MapPin, Users, Plus, ArrowRight, Clock } from 'lucide-react';
+import {
+  CalendarDays,
+  MapPin,
+  Users,
+  Plus,
+  ArrowRight,
+  Clock,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
+import './event-organizer.css';
 import EventOrganizer, { eventOrganizerRoute } from './EventOrganizer';
 import EventEditor from '../components/EventEditor';
 import EventSchedule from '../components/EventSchedule';
@@ -250,36 +260,155 @@ export default function Events({ ctx }: { ctx: Context }) {
       </EventOrganizer>
     );
   }
+  function clearFilters() {
+    setSearch('');
+    setPublication('all');
+    setAgenda(defaultAgenda);
+  }
+  if (staff) {
+    const views = [
+      { label: 'Todos', period: 'all', publication: 'all' },
+      { label: 'Próximos', period: 'upcoming', publication: 'published' },
+      { label: 'Não publicados', period: 'all', publication: 'unpublished' },
+      { label: 'Encerrados', period: 'finished', publication: 'published' },
+    ] as const;
+    return (
+      <section className="organizer-agenda" aria-label="Agenda de eventos">
+        <header className="organizer-agenda-header">
+          <h1>Agenda de eventos</h1>
+          <div className="organizer-agenda-tools">
+            <label className="organizer-search">
+              <Search size={19} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Buscar evento"
+                placeholder="Buscar evento"
+                maxLength={100}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+            <button className="primary organizer-create" onClick={newEvent}>
+              <Plus size={19} aria-hidden="true" /> Criar evento
+            </button>
+          </div>
+        </header>
+        <ErrorNotice message={error} />
+        <Success message={success} />
+        <div className="organizer-agenda-bar">
+          <nav className="organizer-view-switch" aria-label="Situação dos eventos">
+            {views.map((view) => (
+              <button
+                className="text-button"
+                key={view.label}
+                type="button"
+                aria-pressed={agenda.period === view.period && publication === view.publication}
+                onClick={() => {
+                  setPublication(view.publication);
+                  setAgenda({ ...agenda, period: view.period });
+                }}
+              >
+                {view.label}
+              </button>
+            ))}
+          </nav>
+          <details className="organizer-agenda-filters">
+            <summary>
+              <SlidersHorizontal size={17} aria-hidden="true" /> Filtros
+            </summary>
+            <div className="organizer-filter-fields" role="group" aria-label="Filtros da agenda">
+              <AgendaFilters
+                includeFinished
+                value={agenda}
+                onChange={(filters) => {
+                  setAgenda(filters);
+                  if (filters.period !== agenda.period) {
+                    setPublication(filters.period === 'all' ? 'all' : 'published');
+                  }
+                }}
+              />
+              <button className="text-button" type="button" onClick={clearFilters}>
+                Limpar filtros
+              </button>
+            </div>
+          </details>
+        </div>
+        <div className="event-grid organizer-grid" aria-busy={loading}>
+          {events.map((event) => (
+            <article className="event-card organizer-card" key={event.id}>
+              <div className="event-cover">
+                {event.cover_image ? (
+                  <img src={event.cover_image} alt="" loading="lazy" />
+                ) : (
+                  <CalendarDays size={44} strokeWidth={1.3} aria-hidden="true" />
+                )}
+              </div>
+              <div className="organizer-card-content">
+                <div className="organizer-card-meta">
+                  <span
+                    className={'organizer-status ' + (event.status === 'draft' ? 'is-draft' : '')}
+                  >
+                    {event.status === 'draft'
+                      ? 'Não publicado'
+                      : event.lifecycle === 'cancelled'
+                        ? 'Cancelado'
+                        : event.lifecycle === 'finished'
+                          ? 'Encerrado'
+                          : event.lifecycle === 'in_progress'
+                            ? 'Em andamento'
+                            : 'Agendado'}
+                  </span>
+                  <small className="event-audience-label">
+                    {event.audience === 'all' ? 'Público' : 'Privado'}
+                  </small>
+                </div>
+                <h2 id={'agenda-event-' + event.id}>{event.title}</h2>
+                <div className="organizer-card-facts">
+                  <span>
+                    <CalendarDays size={16} aria-hidden="true" />
+                    {formatDate(event.starts_at)}
+                  </span>
+                  <span>
+                    <MapPin size={16} aria-hidden="true" />
+                    {event.location || 'Local ainda não informado'}
+                  </span>
+                </div>
+                <button
+                  className="organizer-card-action"
+                  title="Gerenciar evento"
+                  aria-label="Gerenciar evento"
+                  aria-describedby={'agenda-event-' + event.id}
+                  onClick={() => go(event.id + '/visao-geral')}
+                >
+                  <ArrowRight size={19} aria-hidden="true" />
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+        {loading && <p role="status">Carregando eventos…</p>}
+        {!loading && !error && !events.length && (
+          <Empty>Nenhum evento encontrado com esses filtros no seu escopo.</Empty>
+        )}
+        {next !== null && (
+          <button className="secondary more" disabled={loading} onClick={() => load(next)}>
+            Carregar mais eventos
+          </button>
+        )}
+      </section>
+    );
+  }
+
   return (
     <>
       <div className="section-heading">
         <div>
           <h1>Eventos</h1>
         </div>
-        {staff && (
-          <button className="primary" onClick={newEvent}>
-            <Plus size={17} />
-            Criar evento
-          </button>
-        )}
       </div>
       <ErrorNotice message={!selected ? error : ''} />
       <Success message={success} />
       <PageFilters>
-        {staff && (
-          <label>
-            Publicação
-            <select
-              aria-label="Filtrar publicação"
-              value={publication}
-              onChange={(e) => setPublication(e.target.value as typeof publication)}
-            >
-              <option value="all">Todos</option>
-              <option value="published">Publicados</option>
-              <option value="unpublished">Não publicados</option>
-            </select>
-          </label>
-        )}
         <label>
           Buscar evento
           <input
@@ -290,21 +419,14 @@ export default function Events({ ctx }: { ctx: Context }) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
-        <AgendaFilters includeFinished={staff} value={agenda} onChange={setAgenda} />
-        <button
-          className="text-button"
-          onClick={() => {
-            setSearch('');
-            setPublication('all');
-            setAgenda(defaultAgenda);
-          }}
-        >
+        <AgendaFilters value={agenda} onChange={setAgenda} />
+        <button className="text-button" onClick={clearFilters}>
           Limpar filtros
         </button>
       </PageFilters>
       <div className="event-grid">
         {events.map((e, index) => (
-          <article className={'event-card' + (staff ? ' organizer-card' : '')} key={e.id}>
+          <article className="event-card" key={e.id}>
             <div className={'event-cover cover-' + (index % 3)}>
               {e.cover_image ? (
                 <img src={e.cover_image} alt="" loading="lazy" />
@@ -313,11 +435,6 @@ export default function Events({ ctx }: { ctx: Context }) {
               )}
             </div>
             <div className="event-content">
-              {staff && (
-                <span className={'badge ' + (e.status === 'draft' ? 'gray' : 'green')}>
-                  {e.status === 'draft' ? 'Não publicado' : 'Publicado'}
-                </span>
-              )}
               {e.status !== 'draft' && (
                 <span
                   className={
@@ -341,27 +458,8 @@ export default function Events({ ctx }: { ctx: Context }) {
                     : participantEventState(e)}
                 </span>
               )}
-              {staff && (
-                <small className="event-audience-label">
-                  {e.audience === 'all' ? 'Evento público' : 'Evento restrito'}
-                </small>
-              )}
-              {staff && e.status !== 'draft' && (
-                <span className="badge gray">
-                  {
-                    (
-                      {
-                        scheduled: 'Agendado',
-                        in_progress: 'Em andamento',
-                        finished: 'Finalizado',
-                        cancelled: 'Cancelado',
-                      } as Record<string, string>
-                    )[e.lifecycle ?? 'scheduled']
-                  }
-                </span>
-              )}
               <h2>{e.title}</h2>
-              {!staff && <p>{e.description}</p>}
+              <p>{e.description}</p>
               <div className="event-details">
                 <span>
                   <Clock size={15} />
@@ -373,14 +471,6 @@ export default function Events({ ctx }: { ctx: Context }) {
                   <MapPin size={15} />
                   {e.location}
                 </span>
-                {staff && (
-                  <span>
-                    <Users size={15} />
-                    {e.capacity == null
-                      ? 'Inscrições sem limite global'
-                      : `${e.occupied ?? 0} de ${e.capacity} vagas ocupadas`}
-                  </span>
-                )}
                 {ctx.role === 'manager' &&
                   e.organization_quota_enabled &&
                   (!ctx.sectorId || e.release_mode === 'sector') &&
@@ -402,14 +492,6 @@ export default function Events({ ctx }: { ctx: Context }) {
                     </span>
                   )}
               </div>
-              {staff && e.capacity != null && (
-                <progress
-                  className="event-progress"
-                  value={e.occupied ?? 0}
-                  max={e.capacity}
-                  aria-label="Vagas ocupadas"
-                />
-              )}
               {ctx.role === 'manager' &&
                 e.organization_quota_enabled &&
                 e.quota_capacity != null &&
@@ -423,11 +505,8 @@ export default function Events({ ctx }: { ctx: Context }) {
                     }
                   />
                 )}
-              <button
-                className={staff ? 'text-button organizer-card-action' : 'secondary wide'}
-                onClick={() => (staff ? go(e.id + '/visao-geral') : open(e))}
-              >
-                {staff ? 'Gerenciar evento' : 'Ver evento'}
+              <button className="secondary wide" onClick={() => open(e)}>
+                Ver evento
                 <ArrowRight size={15} />
               </button>
             </div>
