@@ -1,10 +1,8 @@
-import { ArrowRight, CalendarDays, Mail, MapPin, Ticket } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ArrowRight, CalendarDays, Mail, MapPin } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Event } from '../types';
 import BrandLogo from './BrandLogo';
 import EventSchedule from './EventSchedule';
-import { formatDate } from './Interface';
 import { eventMapEmbed, type EventPin } from './event-map';
 import { api } from '../api';
 import './event-showcase.css';
@@ -35,7 +33,6 @@ export type ShowcaseEvent = Pick<
   Event,
   'id' | 'title' | 'starts_at' | 'day_schedule' | 'additional_days' | 'event_format'
 > & {
-  registration_opens_at: string;
   registration_state: 'upcoming' | 'open' | 'closed' | 'full';
 };
 
@@ -126,24 +123,7 @@ export default function EventShowcaseView({
   }, [page.accent]);
   const Title = preview ? 'h3' : 'h1';
   const Heading = preview ? 'h4' : 'h2';
-  const registration: Record<ShowcaseEvent['registration_state'], ReactNode> = {
-    open: 'Inscrições abertas',
-    upcoming: <>Inscrições abrem em {formatDate(event.registration_opens_at)}</>,
-    full: 'Vagas esgotadas',
-    closed: 'Inscrições encerradas',
-  };
   const registrationLabel = registered ? 'Ver minha inscrição' : 'Fazer inscrição';
-  const registrationAction =
-    (registered || event.registration_state === 'open') &&
-    (preview ? (
-      <span className="primary showcase-register-button">
-        {registrationLabel} <ArrowRight size={17} aria-hidden="true" />
-      </span>
-    ) : (
-      <a className="primary showcase-register-button" href={'/?evento=' + event.id}>
-        {registrationLabel} <ArrowRight size={17} aria-hidden="true" />
-      </a>
-    ));
   return (
     <div className="event-showcase" ref={surface}>
       <div className="showcase-brand">
@@ -170,18 +150,21 @@ export default function EventShowcaseView({
             </div>
           </div>
         )}
-        <div className="showcase-cta">
-          <span>
-            <Ticket size={18} aria-hidden="true" /> {registration[event.registration_state]}
-          </span>
-          {registrationAction}
-        </div>
+        {event.registration_state === 'open' &&
+          (preview ? (
+            <span className="primary showcase-register-button">
+              {registrationLabel} <ArrowRight size={17} aria-hidden="true" />
+            </span>
+          ) : (
+            <a className="primary showcase-register-button" href={'/?evento=' + event.id}>
+              {registrationLabel} <ArrowRight size={17} aria-hidden="true" />
+            </a>
+          ))}
       </section>
       {page.description && (
         <section className="showcase-about">
           <Heading>Sobre o evento</Heading>
           <p>{page.description}</p>
-          {registrationAction}
         </section>
       )}
       {event.event_format !== 'online' && (

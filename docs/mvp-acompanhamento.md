@@ -586,3 +586,9 @@ Build e tipos, 373 testes em PostgreSQL 18 e roteiro Chromium aprovados. Os test
 João aprovou a revisão anterior e pediu o ajuste final da página pública no PR #71. A ação de inscrição aparece abaixo do local e, quando há apresentação, também no fim de **Sobre o evento**. Os dois botões levam à mesma inscrição, e quem já se inscreveu vê **Ver minha inscrição**.
 
 Build e tipos, 373 testes em PostgreSQL 18 e roteiro Chromium aprovados. O navegador conferiu a posição dos botões em 1440 px e 390 px, o destino dos links e a inscrição completa iniciada pelo botão de **Sobre o evento**. A revisão segue para conferência de João antes do Lote 3. [Roteiro local](eventos-area-do-organizador.md#conferência-da-revisão-do-lote-2).
+
+### Lote 2 — ação única de inscrição na divulgação — 30/11/2026
+
+Depois de conferir a revisão anterior, João pediu retirar o botão de **Sobre o evento** e o texto de status da página pública. O único botão fica abaixo do local, com mais espaço, e aparece durante as inscrições abertas. Nesse período, quem já se inscreveu vê **Ver minha inscrição**.
+
+Build e tipos, 373 testes em PostgreSQL 18 e roteiro Chromium aprovados. O navegador conferiu o botão único e o espaçamento em 1440 px e 390 px, completou o fluxo de inscrição e verificou que a ação desaparece após o encerramento do prazo, inclusive para quem já tinha inscrição confirmada. O PR #71 segue para conferência no VS Code.

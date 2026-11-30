@@ -246,7 +246,7 @@ try {
   await admin.getByLabel('Cor de destaque').fill('#35a98d');
   await admin.getByRole('button', { name: 'Prévia desktop' }).click();
   await admin.getByText(description, { exact: true }).waitFor();
-  assert.equal(await admin.locator('.showcase-preview .showcase-register-button').count(), 2);
+  assert.equal(await admin.locator('.showcase-preview .showcase-register-button').count(), 1);
   assert.equal(await admin.getByRole('link', { name: 'Fazer inscrição' }).count(), 0);
   await admin.screenshot({ path: output + '/divulgacao-previa-desktop.png', fullPage: true });
   await admin.getByRole('button', { name: 'Prévia celular' }).click();
@@ -311,25 +311,18 @@ try {
   const summaryRegistration = visitor
     .locator('.showcase-summary')
     .getByRole('link', { name: 'Fazer inscrição' });
-  const aboutRegistration = visitor
-    .locator('.showcase-about')
-    .getByRole('link', { name: 'Fazer inscrição' });
+  assert.equal(await visitor.getByRole('link', { name: 'Fazer inscrição' }).count(), 1);
+  assert.equal(await visitor.getByText('Inscrições abertas', { exact: true }).count(), 0);
   for (const width of [1440, 390]) {
     await visitor.setViewportSize({ width, height: 844 });
     const locationBox = await visitor.getByText(address, { exact: true }).boundingBox();
-    const descriptionBox = await visitor.getByText(description, { exact: true }).boundingBox();
     const summaryButton = await summaryRegistration.boundingBox();
-    const aboutButton = await aboutRegistration.boundingBox();
     assert.ok(
-      locationBox && summaryButton && summaryButton.y >= locationBox.y + locationBox.height,
-    );
-    assert.ok(
-      descriptionBox && aboutButton && aboutButton.y >= descriptionBox.y + descriptionBox.height,
+      locationBox && summaryButton && summaryButton.y >= locationBox.y + locationBox.height + 32,
     );
   }
   const registrationUrl = '/?evento=' + ids.event;
   assert.equal(await summaryRegistration.getAttribute('href'), registrationUrl);
-  assert.equal(await aboutRegistration.getAttribute('href'), registrationUrl);
   const map = visitor.getByTitle('Mapa com o local do evento marcado');
   await map.scrollIntoViewIfNeeded();
   const src = new URL((await map.getAttribute('src'))!);
@@ -360,7 +353,7 @@ try {
       JSON.stringify({ mode: 'participant', eventId }),
     );
   }, ids.restrictedEvent);
-  await aboutRegistration.click();
+  await summaryRegistration.click();
   await visitor.getByLabel('Conta de desenvolvimento').waitFor();
   // Simula o retorno do provedor à raiz sem a query original.
   await visitor.goto(base);
@@ -370,8 +363,33 @@ try {
   await visitor.getByText('Sua inscrição foi confirmada. Consulte Minhas inscrições.').waitFor();
   await visitor.goto(url.href);
   const myRegistration = visitor.getByRole('link', { name: 'Ver minha inscrição' });
-  await myRegistration.first().waitFor();
-  assert.equal(await myRegistration.count(), 2);
+  await myRegistration.waitFor();
+
+  const {
+    rows: [registrationWindow],
+  } = await pools.owner.query<{ registration_closes_at: string }>(
+    'SELECT registration_closes_at::text FROM events WHERE id=$1',
+    [ids.event],
+  );
+  await pools.owner.query(
+    "UPDATE events SET registration_closes_at=now()-interval '1 minute' WHERE id=$1",
+    [ids.event],
+  );
+  const registrationAfterClosing = visitor.waitForResponse((response: any) =>
+    response.url().endsWith('/api/area-eventos/' + ids.event),
+  );
+  await visitor.reload();
+  await visitor.getByRole('heading', { name: title }).waitFor();
+  assert.equal((await (await registrationAfterClosing).json()).registration.status, 'confirmed');
+  await visitor.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  assert.equal(await visitor.locator('.showcase-register-button').count(), 0);
+  assert.equal(await visitor.getByText('Inscrições encerradas', { exact: true }).count(), 0);
+  await pools.owner.query('UPDATE events SET registration_closes_at=$1 WHERE id=$2', [
+    registrationWindow.registration_closes_at,
+    ids.event,
+  ]);
 
   await admin.getByRole('button', { name: 'Retirar divulgação' }).click();
   await admin.getByRole('button', { name: 'Confirmar retirada' }).click();
