@@ -130,7 +130,7 @@ export default function EventEditor({
     [error, setError] = useState('');
   const [venues, setVenues] = useState<VenueOption[]>([]);
   const [venueId, setVenueId] = useState('');
-  const [eventFormat, setEventFormat] = useState<NonNullable<Event['event_format']>>('presencial');
+  const [eventFormat, setEventFormat] = useState<NonNullable<Event['event_format']> | ''>('presencial');
   const [choosing, setChoosing] = useState(!id);
   const choiceHeading = useRef<HTMLHeadingElement>(null);
   const formHeading = useRef<HTMLHeadingElement>(null);
@@ -189,7 +189,7 @@ export default function EventEditor({
         setRecord(savedEvent);
         setVenues(v);
         setVenueId(savedEvent?.venue_id ?? '');
-        setEventFormat(savedEvent?.event_format ?? 'presencial');
+        setEventFormat(savedEvent ? savedEvent.event_format ?? '' : 'presencial');
         setAdditionalDays(extraDaysFor(savedEvent));
         setCover(savedEvent?.cover_image ?? null);
         if (savedEvent) setAudience(savedEvent.audience);
@@ -313,7 +313,7 @@ export default function EventEditor({
         daySchedule,
         coverImage: cover,
         venueId: eventFormat === 'online' ? null : venueId || null,
-        eventFormat,
+        eventFormat: eventFormat || undefined,
         registrationOpensAt: dateSetting(
           'opensAt',
           new Date().toISOString(),
@@ -395,7 +395,14 @@ export default function EventEditor({
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
     if (!dirty && !busy) return;
+    const editingUrl = location.pathname + location.search + location.hash;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const confirmHistory = (event: PopStateEvent) => {
+      if (location.pathname + location.search + location.hash === editingUrl) return;
+      if (!busy && window.confirm('Sair e descartar as alterações?')) return;
+      history.pushState(null, '', editingUrl);
+      event.stopImmediatePropagation();
+    };
     const confirmNavigation = (event: MouseEvent) => {
       const target = event.target;
       if (
@@ -410,9 +417,11 @@ export default function EventEditor({
       event.stopPropagation();
     };
     window.addEventListener('beforeunload', warn);
+    window.addEventListener('popstate', confirmHistory, true);
     document.addEventListener('click', confirmNavigation, true);
     return () => {
       window.removeEventListener('beforeunload', warn);
+      window.removeEventListener('popstate', confirmHistory, true);
       document.removeEventListener('click', confirmNavigation, true);
     };
   }, [dirty, busy]);
@@ -817,9 +826,11 @@ export default function EventEditor({
               <label>
                 Formato do evento
                 <select
+                  aria-label="Formato do evento"
                   value={eventFormat}
                   onChange={(e) => setEventFormat(e.target.value as typeof eventFormat)}
                 >
+                  {eventFormat === '' && <option value="">Formato não informado</option>}
                   <option value="presencial">Presencial</option>
                   <option value="online">Online</option>
                   <option value="hibrido">Híbrido</option>
