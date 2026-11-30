@@ -143,6 +143,7 @@ export default function EventEditor({
     [error, setError] = useState('');
   const [venues, setVenues] = useState<VenueOption[]>([]);
   const [venueId, setVenueId] = useState('');
+  const [refreshVenueAddress, setRefreshVenueAddress] = useState(false);
   const [manualLocation, setManualLocation] = useState('');
   const [manualAddress, setManualAddress] = useState('');
   const [showcase, setShowcase] = useState(emptyShowcase);
@@ -175,20 +176,18 @@ export default function EventEditor({
     chosenVenue?.capacity != null && capacity !== '' && Number(capacity) > chosenVenue.capacity;
   const quotaTotal = orgIds.reduce((sum, org) => sum + Number(quotaByOrg[org] || 0), 0);
   const validQuotaForAll = /^[1-9]\d*$/.test(quotaForAll) && Number(quotaForAll) <= 10000;
-  const displayedAddress =
-    chosenVenue && venueId !== record?.venue_id
-      ? [
-          [chosenVenue.address, chosenVenue.address_number].filter(Boolean).join(', '),
-          chosenVenue.neighborhood,
-          [chosenVenue.municipality, chosenVenue.state].filter(Boolean).join(' - '),
-          chosenVenue.postal_code?.replace(/^(\d{5})(\d{3})$/, '$1-$2'),
-          chosenVenue.address_reference,
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : venueId
-        ? record?.venue_address
-        : null;
+  const catalogAddress = chosenVenue
+    ? [
+        [chosenVenue.address, chosenVenue.address_number].filter(Boolean).join(', '),
+        chosenVenue.neighborhood,
+        [chosenVenue.municipality, chosenVenue.state].filter(Boolean).join(' - '),
+        chosenVenue.postal_code?.replace(/^(\d{5})(\d{3})$/, '$1-$2'),
+        chosenVenue.address_reference,
+      ].filter(Boolean).join(' · ') || null
+    : null;
+  const sameVenue = Boolean(venueId && venueId === record?.venue_id);
+  const catalogAddressChanged = sameVenue && chosenVenue && catalogAddress !== (record?.venue_address ?? null);
+  const displayedAddress = sameVenue && !refreshVenueAddress ? record?.venue_address : catalogAddress;
   const publicLocation = eventFormat === 'online' ? 'Evento online' :
     chosenVenue ? (chosenVenue.name === chosenVenue.space ? chosenVenue.name :
       chosenVenue.name + ' — ' + chosenVenue.space) : venueId ? record?.location ?? '' : manualLocation.trim();
@@ -214,6 +213,7 @@ export default function EventEditor({
         setRecord(savedEvent);
         setVenues(v);
         setVenueId(savedEvent?.venue_id ?? '');
+        setRefreshVenueAddress(false);
         setManualLocation(savedEvent?.venue_id ? '' : savedEvent?.location ?? '');
         setManualAddress(savedEvent?.venue_id ? '' : savedEvent?.venue_address ?? '');
         setEventFormat(savedEvent ? (savedEvent.event_format ?? '') : 'presencial');
@@ -341,6 +341,7 @@ export default function EventEditor({
         daySchedule,
         coverImage: cover,
         venueId: eventFormat === 'online' ? null : venueId || null,
+        refreshVenueAddress: eventFormat !== 'online' && sameVenue && refreshVenueAddress || undefined,
         eventFormat: eventFormat || undefined,
         registrationOpensAt: dateSetting(
           'opensAt',
@@ -907,7 +908,11 @@ export default function EventEditor({
                   <select
                     aria-label="Local cadastrado"
                     value={venueId}
-                    onChange={(e) => { setVenueId(e.target.value); clearMarker(); }}
+                    onChange={(e) => {
+                      setVenueId(e.target.value);
+                      setRefreshVenueAddress(false);
+                      clearMarker();
+                    }}
                   >
                     <option value="">Outro local ou evento online</option>
                     {record?.venue_id && !venues.some((v) => v.id === record.venue_id) && (
@@ -926,6 +931,16 @@ export default function EventEditor({
                     {chosenVenue?.capacity != null &&
                       ` · Capacidade do local: ${chosenVenue.capacity}`}
                   </p>
+                )}
+                {catalogAddressChanged && (
+                  <label className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={refreshVenueAddress}
+                      onChange={(e) => setRefreshVenueAddress(e.target.checked)}
+                    />
+                    Atualizar endereço pelo cadastro de Locais
+                  </label>
                 )}
                 <label hidden={Boolean(venueId)}>
                   Local ou modalidade

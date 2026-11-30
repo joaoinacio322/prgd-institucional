@@ -562,3 +562,9 @@ Após testar `661d4d4`, João solicitou que o endereço cadastrado alimente o ma
 A rede do ambiente bloqueou a consulta real ao serviço externo. O roteiro Chromium verificou com dados simulados a busca automática, o cache, o mapa incorporado, o alinhamento e o destinatário do botão. A confirmação ao vivo permanece pendente no ambiente de João. [Roteiro da revisão](eventos-area-do-organizador.md#conferência-da-revisão-do-lote-2).
 
 Build e tipos aprovados. A suíte em PostgreSQL 18 passou com 373 testes. O cenário da página pública também passou com nove testes na suíte focada e com o navegador Chromium.
+
+### Lote 2 — endereços sem número e correção de local — 30/11/2026
+
+O teste local mostrou que um evento recém-criado com endereço corrigido ainda exibia o aviso de mapa. O filtro anterior exigia número antes da busca. A revisão do PR #71 também consulta endereços com `s/n` ou campo de número vazio. Para esses endereços, o marcador depende da identificação do próprio local em rua e município compatíveis. A configuração do evento permite reaproveitar o endereço atualizado em **Locais** antes de revisar e publicar a página novamente. As migrações existentes são suficientes para a revisão.
+
+Build e tipos aprovados. Os 373 testes passaram em PostgreSQL 18. O Chromium confirmou a atualização do endereço de um evento existente, a republicação no mesmo link e o mapa incorporado com `s/n`, usando respostas simuladas do OpenStreetMap. O ponto real do PROCAPE permanece para conferência no ambiente de João.

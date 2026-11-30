@@ -56,6 +56,23 @@ globalThis.fetch = async (input, options) => {
   const url = new URL(input instanceof Request ? input.url : input);
   if (url.hostname !== 'nominatim.openstreetmap.org') return internetFetch(input, options);
   geocoderRequests++;
+  if (url.searchParams.get('namedetails') === '1') {
+    assert.match(url.searchParams.get('q') ?? '', /Biblioteca Fictícia, Rua do Cadastro Corrigido/);
+    return Response.json([
+      {
+        name: 'Biblioteca Fictícia',
+        category: 'amenity',
+        lat: '-8.07',
+        lon: '-34.89',
+        address: {
+          country_code: 'br',
+          road: 'Rua do Cadastro Corrigido',
+          city: 'Recife',
+          postcode: '50000-000',
+        },
+      },
+    ]);
+  }
   assert.match(url.searchParams.get('q') ?? '', /20 Rua de Ensaio.*50000-000/);
   return Response.json([
     {
@@ -312,6 +329,32 @@ try {
     .waitFor();
   await admin.getByRole('button', { name: 'Voltar ao sistema' }).click();
   await navigation.getByRole('button', { name: 'Inscrições', exact: true }).waitFor();
+  await pools.owner.query(
+    "UPDATE event_venues SET address='Rua do Cadastro Corrigido',address_number='s/n' WHERE id=$1",
+    [venue],
+  );
+  await pools.owner.query("UPDATE event_map_cache SET requested_at=now()-interval '10 seconds'");
+  await navigation.getByRole('button', { name: 'Configuração', exact: true }).click();
+  const editing = admin.locator('.event-editor-page');
+  const refreshAddress = editing.getByLabel('Atualizar endereço pelo cadastro de Locais');
+  await refreshAddress.check();
+  const corrected = 'Rua do Cadastro Corrigido, s/n · Bairro Exemplo · Recife - PE · 50000-000';
+  await editing.getByText(corrected, { exact: true }).waitFor();
+  await editing.getByLabel('Motivo da edição').fill('Endereço atualizado no cadastro de locais');
+  await editing.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+  await admin.getByText(/Evento atualizado/).waitFor();
+  await navigation.getByRole('button', { name: 'Página do evento', exact: true }).click();
+  await admin.getByText(corrected, { exact: true }).waitFor();
+  await admin.getByRole('button', { name: 'Publicar página', exact: true }).click();
+  await admin.getByText('Página do evento publicada.', { exact: true }).waitFor();
+  await visitor.goto(url.href);
+  await visitor.getByText(corrected, { exact: true }).waitFor();
+  const mapAfterEdit = visitor.getByTitle('Mapa com o local do evento marcado');
+  await mapAfterEdit.waitFor();
+  assert.equal(
+    new URL((await mapAfterEdit.getAttribute('src'))!).searchParams.get('marker'),
+    '-8.07,-34.89',
+  );
   assert.deepEqual(jsErrors, []);
   console.log(
     'Criação integrada, mapa, divulgação, lista de inscritos e projeção com QR ativo verificados.',

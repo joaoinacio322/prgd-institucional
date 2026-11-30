@@ -254,9 +254,29 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
     assert.equal(result.address, 'Rua de Ensaio, 20 · Bairro Exemplo · Recife - PE · 50000-000');
     assert.deepEqual(result.map, page.map);
     await owner.query(
-      "UPDATE events SET venue_address='Novo endereço',version=version+1 WHERE id=$1",
-      [publishedId],
+      "UPDATE event_venues SET address='Rua do Cadastro Corrigido',address_number=$2 WHERE id=$1",
+      [venueId, 's/n'],
     );
+    const editPath = '/api/eventos/' + publishedId;
+    async function updateEvent(refreshVenueAddress: boolean) {
+      const record = (await app.inject({ url: editPath + '/edicao', headers: staff })).json();
+      const edit = await app.inject({
+        method: 'POST',
+        url: editPath + '/editar',
+        headers: staff,
+        payload: {
+          expectedVersion: record.version,
+          reason: 'Conferir o endereço do cadastro',
+          data: { ...data, status: 'open', refreshVenueAddress },
+        },
+      });
+      assert.equal(edit.statusCode, 200, edit.body);
+      return (await app.inject({ url: editPath + '/edicao', headers: staff })).json();
+    }
+    assert.equal((await updateEvent(false)).venue_address, result.address);
+    const corrected = 'Rua do Cadastro Corrigido, s/n · Bairro Exemplo · Recife - PE · 50000-000';
+    assert.equal((await updateEvent(true)).venue_address, corrected);
+    assert.equal((await app.inject({ url: publicLink })).json().address, result.address);
     const updated = await getState({ id: publishedId });
     assert.equal(updated.draft.map, null);
     assert.deepEqual((await app.inject({ url: publicLink })).json().map, page.map);
@@ -296,6 +316,35 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
           assert.equal(options.redirect, 'error');
           assert.match(new Headers(options.headers).get('user-agent') ?? '', /PRGD-Eventos/);
           const query = input.searchParams.get('q') ?? '';
+          if (query.includes('Biblioteca Fictícia')) {
+            assert.match(query, /^Biblioteca Fictícia, Rua de Validação, Bairro Exemplo, Recife/);
+            assert.equal(input.searchParams.get('namedetails'), '1');
+            const { house_number, ...unNumbered } = exactAddress;
+            return Response.json([
+              {
+                lat: '-8.063',
+                lon: '-34.901',
+                name: 'Biblioteca Fictícia',
+                category: 'highway',
+                address: unNumbered,
+              },
+              {
+                lat: '-8.064',
+                lon: '-34.902',
+                name: 'Biblioteca Fictícia',
+                category: 'amenity',
+                address: { ...unNumbered, postcode: '50001-000' },
+              },
+              {
+                lat: '-8.067',
+                lon: '-34.905',
+                name: 'Biblioteca Municipal de Ensaio',
+                category: 'amenity',
+                namedetails: { short_name: 'Biblioteca Fictícia' },
+                address: unNumbered,
+              },
+            ]);
+          }
           if (query.includes('1356')) {
             assert.match(query, /1356 Rua de Validação, Bairro Exemplo, Recife, 50000-000, Brasil/);
             return Response.json([
@@ -308,19 +357,24 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
           ]);
         },
       );
-      async function fixture(number: string, format = 'presencial') {
+      async function fixture(
+        number: string,
+        format = 'presencial',
+        location = 'Auditório de exemplo',
+      ) {
         const fixtureId = randomUUID();
         await owner.query(
           `INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,venue_address,event_format,status,audience,responsible_id,created_by)
          VALUES($1,'Localização fictícia','Descrição interna',now()+interval '2 days',now()-interval '1 day',now()+interval '1 day',
-          'Auditório de exemplo',$2,$3,'open','all',$4,$4)`,
+          $5,$2,$3,'open','all',$4,$4)`,
           [
             fixtureId,
-            'Rua de Validação, ' +
-              number +
+            'Rua de Validação' +
+              (number ? ', ' + number : '') +
               ' · Bairro Exemplo · Recife - PE · 50000-000 · Referência interna',
             format,
             ids.staff,
+            location,
           ],
         );
         const preparedPath = '/api/eventos/' + fixtureId + '/divulgacao';
@@ -364,6 +418,14 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       await owner.query("UPDATE events SET audience='restricted' WHERE id=$1", [first.id]);
       assert.equal((await app.inject({ url: first.url })).statusCode, 404);
       assert.equal(lookup.mock.callCount(), 3);
+
+      await owner.query("UPDATE event_map_cache SET requested_at=now()-interval '10 seconds'");
+      const noNumber = await fixture('s/n', 'presencial', 'Biblioteca Fictícia');
+      const venuePin = { status: 'ready', pin: { latitude: -8.067, longitude: -34.905 } };
+      assert.deepEqual((await app.inject({ url: noNumber.url })).json(), venuePin);
+      const omittedNumber = await fixture('', 'presencial', 'Biblioteca Fictícia');
+      assert.deepEqual((await app.inject({ url: omittedNumber.url })).json(), venuePin);
+      assert.equal(lookup.mock.callCount(), 4);
     },
   );
   await t.test('Endereço permanece estável e atualizações exigem revisão vigente', async () => {

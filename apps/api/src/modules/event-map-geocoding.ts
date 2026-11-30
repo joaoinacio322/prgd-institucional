@@ -37,18 +37,20 @@ const postalDigits = (value: string) => value.replace(/\D/g, '');
 function readAddress(snapshot: string) {
   const parts = snapshot.split(/\s*[·,]\s*/).filter(Boolean);
   const number = parts[1]?.match(/^\d+(?:\s*[a-z])?(?:[/-]\d+)?$/i)?.[0];
-  const cityAndState = parts.slice(2).find((part) => /\s*-\s*[A-Z]{2}$/i.test(part));
+  const noNumber = /^(?:s\s*\/\s*n\.?|sem n[uú]mero)$/i.test(parts[1] ?? '');
+  const localityStart = number || noNumber ? 2 : 1;
+  const cityAndState = parts.slice(localityStart).find((part) => /\s*-\s*[A-Z]{2}$/i.test(part));
   const cityIndex = cityAndState
     ? parts.indexOf(cityAndState)
-    : parts.findIndex((part, index) => index > 2 && /^[A-Z]{2}$/i.test(part)) - 1;
+    : parts.findIndex((part, index) => index > localityStart && /^[A-Z]{2}$/i.test(part)) - 1;
   const city =
     cityAndState?.replace(/\s*-\s*[A-Z]{2}$/i, '') ??
-    (cityIndex >= 2 ? parts[cityIndex] : undefined);
+    (cityIndex >= localityStart ? parts[cityIndex] : undefined);
   const state = cityAndState?.slice(-2) ?? (city ? parts[cityIndex + 1] : undefined);
-  const neighborhood = cityIndex > 2 ? parts.slice(2, cityIndex).join(', ') : '';
+  const neighborhood = parts.slice(localityStart, Math.max(localityStart, cityIndex)).join(', ');
   const cepPart = parts[cityIndex + (cityAndState ? 1 : 2)];
   const cep = cepPart?.match(/^(?:CEP\s*)?(\d{5}-?\d{3})$/i)?.[1];
-  return number && city && state && parts[0]
+  return city && state && parts[0]
     ? { street: parts[0], number, city, state: state.toUpperCase(), neighborhood, cep }
     : null;
 }
@@ -57,15 +59,44 @@ const candidatesSchema = z
   .array(
     z.object({
       lat: z.string(),
+      name: z.string().optional(),
+      category: z.string().optional(),
+      namedetails: z.record(z.string(), z.string()).nullish(),
       lon: z.string(),
       address: z.record(z.string(), z.string()).default({}),
     }),
   )
   .max(5);
 
-function exactPin(result: z.infer<typeof candidatesSchema>, address: Address): Pin | null {
+type Candidate = z.infer<typeof candidatesSchema>[number];
+const venueCategories = new Set([
+  'amenity',
+  'building',
+  'healthcare',
+  'historic',
+  'leisure',
+  'office',
+  'shop',
+  'tourism',
+]);
+
+function matchesVenue(candidate: Candidate, venue: string) {
+  const name = fold(venue);
+  if (!name || !candidate.category || !venueCategories.has(candidate.category)) return false;
+  const aliases = Object.entries(candidate.namedetails ?? {})
+    .filter(([tag]) => /^(?:name|alt_name|short_name|official_name)(?::|$)/.test(tag))
+    .flatMap(([, value]) => value.split(';'));
+  const names = [candidate.name ?? '', ...aliases].map(fold);
+  return (
+    names.includes(name) ||
+    (/^[A-Z0-9]{5,}$/.test(venue) && names.some((value) => value.split(' ').includes(name)))
+  );
+}
+
+function exactPin(result: Candidate[], address: Address, venue: string): Pin | null {
   const pins: Pin[] = [];
-  for (const { lat, lon, address: found } of result) {
+  for (const candidate of result) {
+    const { lat, lon, address: found } = candidate;
     const street = found.road ?? found.pedestrian ?? found.residential ?? found.square;
     const state = found['ISO3166-2-lvl4'];
     const postcodeMatches =
@@ -74,8 +105,9 @@ function exactPin(result: z.infer<typeof candidatesSchema>, address: Address): P
       found.country_code !== 'br' ||
       !street ||
       roadName(street) !== roadName(address.street) ||
-      !found.house_number ||
-      fold(found.house_number) !== fold(address.number) ||
+      (address.number
+        ? !found.house_number || fold(found.house_number) !== fold(address.number)
+        : !matchesVenue(candidate, venue)) ||
       ![found.city, found.town, found.village, found.municipality].some(
         (city) => city && fold(city) === fold(address.city),
       ) ||
@@ -96,13 +128,19 @@ function exactPin(result: z.infer<typeof candidatesSchema>, address: Address): P
     : null;
 }
 
-async function lookup(endpoint: string, terms: Record<string, string>, address: Address) {
+async function lookup(
+  endpoint: string,
+  terms: Record<string, string>,
+  address: Address,
+  venue: string,
+) {
   const url = new URL(endpoint);
   for (const [key, value] of Object.entries({
     addressdetails: '1',
     format: 'jsonv2',
     countrycodes: 'br',
     limit: '5',
+    ...(!address.number ? { namedetails: '1' } : {}),
     ...terms,
   }))
     url.searchParams.set(key, value);
@@ -115,24 +153,31 @@ async function lookup(endpoint: string, terms: Record<string, string>, address: 
     },
   });
   if (!response.ok) throw new Error('Serviço de localização indisponível.');
-  return exactPin(candidatesSchema.parse(await response.json()), address);
+  return exactPin(candidatesSchema.parse(await response.json()), address, venue);
 }
 
 async function getPin(endpoint: string, name: string, address: Address): Promise<ResolvedMap> {
-  const street = address.number + ' ' + address.street;
-  const query = [street, address.neighborhood, address.city, address.cep, 'Brasil']
+  const venue = name.split(' — ')[0]?.trim() ?? '';
+  const street = address.number ? address.number + ' ' + address.street : address.street;
+  const query = [
+    address.number ? '' : venue,
+    street,
+    address.neighborhood,
+    address.city,
+    address.cep,
+    'Brasil',
+  ]
     .filter(Boolean)
     .join(', ');
-  let pin = await lookup(endpoint, { q: query }, address);
+  let pin = await lookup(endpoint, { q: query }, address, venue);
   if (!pin) {
     // A política do Nominatim exige um intervalo mínimo entre as consultas.
     await sleep(1100);
-    const venue = name.split(' — ')[0]?.trim();
     const fallback: Record<string, string> =
       venue && fold(venue) !== fold(address.street)
         ? { q: [venue, address.city, 'Brasil'].join(', ') }
         : { street, city: address.city };
-    pin = await lookup(endpoint, fallback, address);
+    pin = await lookup(endpoint, fallback, address, venue);
   }
   return pin ? { status: 'ready', pin } : { status: 'not_found' };
 }
@@ -157,7 +202,8 @@ export async function resolvePublishedMap(
   snapshot: string | null,
 ): Promise<MapResult> {
   const address = snapshot && readAddress(snapshot);
-  if (!address) return { status: 'not_found' };
+  if (!address || (!address.number && fold(location) === fold(address.street)))
+    return { status: 'not_found' };
   const key = createHash('sha256')
     .update(JSON.stringify([endpoint, fold(location), address]))
     .digest('hex');

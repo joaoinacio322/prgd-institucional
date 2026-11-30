@@ -130,6 +130,9 @@ As datas e os horários vêm do evento. O local de divulgação vem do evento e 
 
 #### Busca do mapa pelo endereço
 
-A migração 038 acrescenta o cache de localização. O servidor consulta o Nominatim ao abrir uma página pública com endereço suficiente, limitado a endereços já divulgados. A consulta usa rua e número, bairro, município e CEP, com uma segunda busca pelo nome do local quando necessário. O ponto precisa corresponder a rua, número e município, com conferência de UF e CEP conforme a resposta. Quando a base não confirma o endereço, a página exibe essa informação. O marcador manual pode ser usado nesses casos.
+A migração 038 acrescenta o cache de localização. O servidor consulta o Nominatim ao abrir uma página pública com endereço suficiente, limitado a endereços já divulgados. A consulta usa rua e número, bairro, município e CEP, com uma segunda busca pelo nome do local quando necessário. Em endereço numerado, o ponto precisa corresponder a rua, número e município. Para endereço sem número, o OpenStreetMap precisa identificar o próprio local pelo nome cadastrado ou um nome alternativo, na rua e no município informados. A busca confere UF e CEP conforme a resposta. Quando a base não confirma o endereço, a página exibe essa informação. O marcador manual pode ser usado nesses casos.
 
 O endereço da integração pode ser trocado em `EVENT_MAP_GEOCODER_URL` por uma URL HTTPS compatível com a API de busca do Nominatim. A configuração padrão usa o serviço público para baixo volume, com identificação do PRGD, limitação de requisições e cache compartilhado. O navegador também precisa acessar o OpenStreetMap para carregar o mapa incorporado. [Política de uso do Nominatim](https://operations.osmfoundation.org/policies/nominatim/).
+
+
+Se corrigir um endereço em **Locais** depois de vincular o local ao evento, abra **Configuração → Formato e local**, marque **Atualizar endereço pelo cadastro de Locais** e salve. Em **Página do evento**, clique em **Publicar alterações** para divulgar a correção. Um evento novo já criado com o endereço correto pode usar o link publicado após a atualização do PRGD.

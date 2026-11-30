@@ -21,6 +21,7 @@ const eventData = z
     additionalDays: z.array(z.iso.date()).max(30).optional(),
     daySchedule: dayScheduleSchema.optional(),
     venueId: z.uuid().nullable().optional(),
+    refreshVenueAddress: z.boolean().optional(),
     eventFormat: z.enum(['presencial', 'online', 'hibrido']).optional(),
     coverImage: eventImage.nullable().optional(),
     endsAt: z.string().datetime().nullable().optional(),
@@ -238,7 +239,7 @@ async function save(
     ? null : data.venueAddress === undefined && !before?.venue_id
       ? before?.venue_address ?? null : data.venueAddress || null;
   if (venueId) {
-    if (venueId === before?.venue_id) {
+    if (venueId === before?.venue_id && !data.refreshVenueAddress) {
       location = before.location;
       venueAddress = before.venue_address;
     } else {
