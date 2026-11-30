@@ -6,6 +6,7 @@ const schema = z.object({
   APP_ORIGIN: z.string().url().default('http://localhost:5173'),
   DATABASE_URL: z.string().min(1),
   DATABASE_SSL_CA: z.string().optional(),
+  EVENT_MAP_GEOCODER_URL: z.url({ protocol: /^https$/ }).default('https://nominatim.openstreetmap.org/search'),
   DOE_INTEGRACAO_TOKEN: z
     .string()
     .regex(/^[a-f0-9]{64}$/)

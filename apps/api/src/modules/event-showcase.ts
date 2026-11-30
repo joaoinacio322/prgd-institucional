@@ -8,19 +8,14 @@ import { audit } from '../shared/audit.js';
 import { catalogWrite } from './catalog-write.js';
 import { eventImage } from './event-image.js';
 import { eventUpcomingSql } from './event-visibility.js';
+import { eventPinSchema, resolvePublishedMap } from './event-map-geocoding.js';
 
 export const showcaseDraftSchema = z
   .object({
     description: z.string().trim().max(3000),
     location: z.string().trim().max(300).optional(),
     organizer: z.string().trim().max(180).default(''),
-    map: z
-      .strictObject({
-        latitude: z.number().min(-90).max(90),
-        longitude: z.number().min(-180).max(180),
-      })
-      .nullable()
-      .default(null),
+    map: eventPinSchema.nullable().default(null),
     contact: z.union([z.literal(''), z.email().max(254)]),
     accent: z.string().regex(/^#[0-9a-f]{6}$/i),
     cover: eventImage.nullable(),
@@ -190,7 +185,7 @@ export async function saveInitialShowcase(
   await storePage(client, ctx, await pageFor(client, id), draft, publishing);
 }
 
-export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool) {
+export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocoder: string) {
   app.get<{ Params: { id: string } }>('/api/eventos/:id/divulgacao', async (req) => {
     await staffContext(db, req);
     return editorResponse(await pageFor(db, z.uuid().parse(req.params.id)));
@@ -229,6 +224,28 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool) {
       );
     },
   );
+
+  app.get<{ Params: { slug: string } }>('/api/divulgacao/eventos/:slug/mapa', async (req) => {
+    const slug = req.params.slug;
+    const unavailable = 'Página do evento indisponível.';
+    ensure(/^[a-z0-9][a-z0-9-]{0,71}$/.test(slug), 404, unavailable);
+    const {
+      rows: [row],
+    } = await db.query<{
+      event_format: string | null;
+      published: Published;
+    }>(
+      `SELECT e.event_format,s.published FROM event_showcases s JOIN events e ON e.id=s.event_id
+       WHERE s.slug=$1 AND s.published IS NOT NULL AND ${publiclyEligible}`,
+      [slug],
+    );
+    ensure(row, 404, unavailable);
+    if (row.event_format === 'online') return { status: 'not_found' };
+    const { map, location, address } = row.published;
+    return map
+      ? { status: 'ready', pin: map }
+      : resolvePublishedMap(db, geocoder, location, address ?? null);
+  });
 
   app.get<{ Params: { slug: string } }>('/api/divulgacao/eventos/:slug', async (req) => {
     const slug = req.params.slug;

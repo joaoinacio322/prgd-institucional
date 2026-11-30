@@ -554,3 +554,11 @@ João confirmou o ensaio local de `c8f6c73` e solicitou a revisão visual e oper
 [Roteiro da revisão](eventos-area-do-organizador.md#conferência-da-revisão-do-lote-2). A revisão permanece para teste local antes do Lote 3.
 
 Build e tipos aprovados. Os 372 testes passaram em PostgreSQL 18. Os roteiros da Agenda e da divulgação em Chromium confirmaram criação integrada, endereço completo, layout, URL do marcador, lista restrita ao evento e QR com código de seis dígitos. O navegador usou uma resposta de teste para o mapa. A rede do ambiente bloqueou o acesso ao OpenStreetMap, por isso os mapas reais ficam para a conferência no computador de João.
+
+### Lote 2 — mapa automático e organizador — 30/11/2026
+
+Após testar `661d4d4`, João solicitou que o endereço cadastrado alimente o mapa incorporado automaticamente. A revisão do PR #71 busca somente o endereço já publicado. A migração 038 mantém um cache compartilhado e aplica um intervalo entre consultas. O marcador manual continua disponível para endereços que a base não confirmar. A seção do organizador centraliza a logomarca e o nome definido no formulário. O botão **Entrar em contato** abre o e-mail institucional cadastrado.
+
+A rede do ambiente bloqueou a consulta real ao serviço externo. O roteiro Chromium verificou com dados simulados a busca automática, o cache, o mapa incorporado, o alinhamento e o destinatário do botão. A confirmação ao vivo permanece pendente no ambiente de João. [Roteiro da revisão](eventos-area-do-organizador.md#conferência-da-revisão-do-lote-2).
+
+Build e tipos aprovados. A suíte em PostgreSQL 18 passou com 373 testes. O cenário da página pública também passou com nove testes na suíte focada e com o navegador Chromium.

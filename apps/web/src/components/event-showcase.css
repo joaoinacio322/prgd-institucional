@@ -144,11 +144,9 @@
   gap: 0.65rem;
   padding: 1.15rem clamp(1.1rem, 4cqi, 2.8rem);
 }
-.showcase-map-header a {
-  display: inline-flex;
-  gap: 0.35rem;
-  align-items: center;
-  text-decoration: underline;
+.showcase-map-status {
+  padding: 0 clamp(1.1rem, 4cqi, 2.8rem) 1.15rem;
+  color: var(--muted);
 }
 .showcase-map iframe {
   display: block;
@@ -158,26 +156,37 @@
 }
 
 .showcase-organizer {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-}
-.showcase-organizer a,
-.showcase-unavailable a {
-  text-decoration: underline;
+  justify-items: center;
+  text-align: center;
+  gap: 1rem;
+  padding-block: clamp(2rem, 5cqi, 3.6rem);
 }
 .showcase-organizer :is(h2, h4) {
   line-height: 1.25;
 }
-.showcase-logo {
+.showcase-organizer p {
+  margin-top: 0.35rem;
+}
+.showcase-organizer .showcase-contact-button {
+  min-height: 2.8rem;
+  border-radius: 0.65rem;
+  padding-inline: 1.1rem;
+  font-weight: 650;
+}
+.showcase-unavailable a {
+  text-decoration: underline;
+}
+.showcase-logo,
+.showcase-organizer .grgd-logo {
   display: block;
-  max-width: min(100%, 9rem);
-  max-height: 5rem;
+  width: min(100%, 11rem);
+  height: auto;
+  max-height: 6rem;
   padding: 0.3rem;
   border-radius: 0.55rem;
   background: #fff;
   object-fit: contain;
 }
-
 .showcase-map-fields {
   display: grid;
   justify-items: start;
@@ -378,8 +387,7 @@
 }
 
 @container (max-width: 40rem) {
-  .showcase-summary,
-  .showcase-organizer {
+  .showcase-summary {
     grid-template-columns: minmax(0, 1fr);
   }
 }

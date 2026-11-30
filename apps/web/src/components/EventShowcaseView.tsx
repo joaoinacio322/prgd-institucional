@@ -1,11 +1,12 @@
-import { ArrowRight, CalendarDays, ExternalLink, MapPin, Ticket } from 'lucide-react';
+import { ArrowRight, CalendarDays, Mail, MapPin, Ticket } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Event } from '../types';
 import BrandLogo from './BrandLogo';
 import EventSchedule from './EventSchedule';
 import { formatDate } from './Interface';
-import { eventMapEmbed, eventMapLink, eventMapSearch, type EventPin } from './event-map';
+import { eventMapEmbed, type EventPin } from './event-map';
+import { api } from '../api';
 import './event-showcase.css';
 
 export type ShowcaseDraft = {
@@ -40,16 +41,84 @@ export type ShowcaseEvent = Pick<
 
 const formats = { presencial: 'Presencial', online: 'Online', hibrido: 'Híbrido' };
 
+type MapResult =
+  | { status: 'ready'; pin: EventPin }
+  | { status: 'pending' | 'not_found' | 'unavailable' };
+
+function ShowcaseMap({
+  slug,
+  manualPin,
+  address,
+}: {
+  slug?: string;
+  manualPin: EventPin | null;
+  address: string | null;
+}) {
+  const [result, setResult] = useState<MapResult>({ status: 'pending' });
+  useEffect(() => {
+    if (manualPin || !slug || !address) return;
+    let active = true;
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        const response = await api<MapResult>('/api/divulgacao/eventos/' + slug + '/mapa');
+        if (!active) return;
+        if (response.status === 'pending' && ++attempts < 6) timer = setTimeout(load, 2000);
+        else setResult(response.status === 'pending' ? { status: 'unavailable' } : response);
+      } catch {
+        if (active) setResult({ status: 'unavailable' });
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [address, manualPin, slug]);
+  if (!manualPin && !address) return null;
+  const pin = manualPin ?? (result.status === 'ready' ? result.pin : null);
+  const Heading = slug ? 'h2' : 'h4';
+  return (
+    <section className="showcase-map">
+      <div className="showcase-map-header">
+        <Heading>Como chegar</Heading>
+      </div>
+      {pin ? (
+        <iframe
+          title="Mapa com o local do evento marcado"
+          src={eventMapEmbed(pin)}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          sandbox="allow-scripts allow-same-origin"
+        />
+      ) : (
+        <p className="showcase-map-status" role="status">
+          {!slug
+            ? 'O mapa automático fica disponível na página publicada.'
+            : result.status === 'pending'
+              ? 'Localizando o endereço no OpenStreetMap…'
+              : result.status === 'not_found'
+                ? 'O OpenStreetMap ainda não confirmou esse endereço.'
+                : 'O mapa está temporariamente indisponível.'}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function EventShowcaseView({
   event,
   page,
   registered,
   preview = false,
+  publicSlug,
 }: {
   event: ShowcaseEvent;
   page: ShowcasePage;
   registered?: boolean;
   preview?: boolean;
+  publicSlug?: string;
 }) {
   const surface = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -63,11 +132,6 @@ export default function EventShowcaseView({
     full: 'Vagas esgotadas',
     closed: 'Inscrições encerradas',
   };
-  const mapLink = page.map
-    ? eventMapLink(page.map)
-    : page.address
-      ? eventMapSearch(page.location, page.address)
-      : null;
   return (
     <div className="event-showcase" ref={surface}>
       <div className="showcase-brand">
@@ -120,37 +184,38 @@ export default function EventShowcaseView({
           <p>{page.description}</p>
         </section>
       )}
-      {event.event_format !== 'online' && mapLink && (
-        <section className="showcase-map">
-          <div className="showcase-map-header">
-            <Heading>Como chegar</Heading>
-            <a href={mapLink} target="_blank" rel="noopener noreferrer">
-              {page.map ? 'Abrir mapa' : 'Buscar endereço no mapa'}{' '}
-              <ExternalLink size={15} aria-hidden="true" />
-            </a>
-          </div>
-          {page.map && (
-            <iframe
-              title="Mapa com o local do evento marcado"
-              src={eventMapEmbed(page.map)}
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              sandbox="allow-scripts allow-same-origin"
-            />
-          )}
-        </section>
+      {event.event_format !== 'online' && (
+        <ShowcaseMap
+          key={publicSlug ?? 'previa'}
+          slug={publicSlug}
+          address={page.address}
+          manualPin={page.map}
+        />
       )}
       {(page.logo || page.organizer || page.contact) && (
         <footer className="showcase-organizer">
-          {page.logo && (
+          {page.logo ? (
             <img className="showcase-logo" src={page.logo} alt="Logomarca do organizador" />
+          ) : (
+            <BrandLogo />
           )}
-          <div>
-            <Heading>Organizado por</Heading>
-            {page.organizer && <p>{page.organizer}</p>}
-          </div>
+          {page.organizer && (
+            <div>
+              <Heading>Organizado por</Heading>
+              <p>{page.organizer}</p>
+            </div>
+          )}
           {page.contact && (
-            <a href={preview ? undefined : 'mailto:' + page.contact}>{page.contact}</a>
+            <a
+              className="secondary showcase-contact-button"
+              href={
+                preview
+                  ? undefined
+                  : 'mailto:' + encodeURIComponent(page.contact).replace('%40', '@')
+              }
+            >
+              <Mail size={17} aria-hidden="true" /> Entrar em contato
+            </a>
           )}
         </footer>
       )}

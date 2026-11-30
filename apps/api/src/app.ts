@@ -174,7 +174,7 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
   await venueRoutes(app, db);
   await eventDistributionRoutes(app, db);
   await eventEditorRoutes(app, db);
-  await eventShowcaseRoutes(app, db);
+  await eventShowcaseRoutes(app, db, config.EVENT_MAP_GEOCODER_URL);
   await attendanceRoutes(app, db, config);
   await registrationRequestRoutes(app, db);
   await selfEventRoutes(app, db);

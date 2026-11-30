@@ -46,7 +46,7 @@ export default function PublicEvent({ slug }: { slug: string }) {
       <GovernmentBar />
       <main className="public-event-page">
         {page ? (
-          <EventShowcaseView event={page} page={page} registered={registered} />
+          <EventShowcaseView event={page} page={page} registered={registered} publicSlug={slug} />
         ) : error ? (
           <div className="showcase-unavailable">
             <h1>{error}</h1>

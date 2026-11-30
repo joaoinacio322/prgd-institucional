@@ -277,6 +277,95 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       409,
     );
   });
+  await t.test(
+    'Mapa automático usa o endereço publicado, confere o número e reaproveita resultados',
+    async (t) => {
+      const exactAddress = {
+        house_number: '1356',
+        road: 'Rua de Validação',
+        city: 'Recife',
+        postcode: '50000-000',
+        country_code: 'br',
+        'ISO3166-2-lvl4': 'BR-PE',
+      };
+      const lookup = t.mock.method(
+        globalThis,
+        'fetch',
+        async (input: URL, options: RequestInit) => {
+          assert.equal(input.origin, 'https://nominatim.openstreetmap.org');
+          assert.equal(options.redirect, 'error');
+          assert.match(new Headers(options.headers).get('user-agent') ?? '', /PRGD-Eventos/);
+          const query = input.searchParams.get('q') ?? '';
+          if (query.includes('1356')) {
+            assert.match(query, /1356 Rua de Validação, Bairro Exemplo, Recife, 50000-000, Brasil/);
+            return Response.json([
+              { lat: '-8.063', lon: '-34.901', address: { ...exactAddress, house_number: '1300' } },
+              { lat: '-8.065', lon: '-34.903', address: exactAddress },
+            ]);
+          }
+          return Response.json([
+            { lat: '-8.063', lon: '-34.901', address: { ...exactAddress, house_number: '999' } },
+          ]);
+        },
+      );
+      async function fixture(number: string, format = 'presencial') {
+        const fixtureId = randomUUID();
+        await owner.query(
+          `INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,venue_address,event_format,status,audience,responsible_id,created_by)
+         VALUES($1,'Localização fictícia','Descrição interna',now()+interval '2 days',now()-interval '1 day',now()+interval '1 day',
+          'Auditório de exemplo',$2,$3,'open','all',$4,$4)`,
+          [
+            fixtureId,
+            'Rua de Validação, ' +
+              number +
+              ' · Bairro Exemplo · Recife - PE · 50000-000 · Referência interna',
+            format,
+            ids.staff,
+          ],
+        );
+        const preparedPath = '/api/eventos/' + fixtureId + '/divulgacao';
+        const publish = await app.inject({
+          method: 'POST',
+          url: preparedPath,
+          headers: staff,
+          payload: {
+            action: 'publish',
+            expectedRevision: 0,
+            draft: { ...page, map: null, useCardCover: false },
+          },
+        });
+        assert.equal(publish.statusCode, 200, publish.body);
+        return { id: fixtureId, url: '/api/divulgacao/eventos/' + publish.json().slug + '/mapa' };
+      }
+      const first = await fixture('1356');
+      const ready = { status: 'ready', pin: { latitude: -8.065, longitude: -34.903 } };
+      const [result, concurrent] = await Promise.all([
+        app.inject({ url: first.url }),
+        app.inject({ url: first.url }),
+      ]);
+      assert.ok([result, concurrent].some((r) => r.json().status === 'ready'));
+      assert.deepEqual((await app.inject({ url: first.url })).json(), ready);
+      assert.equal(lookup.mock.callCount(), 1);
+      const sameAddress = await fixture('1356');
+      assert.deepEqual((await app.inject({ url: sameAddress.url })).json(), ready);
+      const differentAddress = await fixture('1250');
+      assert.deepEqual((await app.inject({ url: differentAddress.url })).json(), {
+        status: 'pending',
+      });
+      assert.equal(lookup.mock.callCount(), 1);
+      await owner.query("UPDATE event_map_cache SET requested_at=now()-interval '10 seconds'");
+      assert.deepEqual((await app.inject({ url: differentAddress.url })).json(), {
+        status: 'not_found',
+      });
+      assert.equal(lookup.mock.callCount(), 3);
+      assert.match(String(lookup.mock.calls[2].arguments[0]), /q=Audit/);
+      const online = await fixture('1356', 'online');
+      assert.deepEqual((await app.inject({ url: online.url })).json(), { status: 'not_found' });
+      await owner.query("UPDATE events SET audience='restricted' WHERE id=$1", [first.id]);
+      assert.equal((await app.inject({ url: first.url })).statusCode, 404);
+      assert.equal(lookup.mock.callCount(), 3);
+    },
+  );
   await t.test('Endereço permanece estável e atualizações exigem revisão vigente', async () => {
     await owner.query("UPDATE events SET title='Encontro renomeado',cover_image=$2 WHERE id=$1", [
       id,

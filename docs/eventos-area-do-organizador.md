@@ -109,7 +109,7 @@ npm.cmd run db:migrate
 npm.cmd run dev
 ```
 
-Se o banco de teste usa o papel limitado `prgd_app`, aplique `db/roles.sql` como proprietário do banco após a migração 037. Abra **http://localhost:5173**.
+Se o banco de teste usa o papel limitado `prgd_app`, aplique `db/roles.sql` como proprietário do banco após a migração 038. Abra **http://localhost:5173**.
 
 1. Como Admin ou GRGD, abra **Eventos → Agenda de eventos**, escolha um evento público publicado e futuro e entre em **Página do evento**.
 2. Preencha uma apresentação fictícia e um contato institucional de exemplo. Confira o local vinculado ao evento. Em **Identidade visual**, escolha uma imagem de teste e uma cor. Use **Prévia desktop** e **Prévia celular**. Volte a **Editar** e salve o rascunho. O link só aparece após **Publicar página**.
@@ -122,7 +122,14 @@ As datas e os horários vêm do evento. O local de divulgação vem do evento e 
 ### Conferência da revisão do Lote 2
 
 1. Em **Criar evento → Público**, escolha um local cadastrado com endereço completo. Em **Página do evento**, confira o endereço preenchido pelo PRGD e informe apresentação, organizador e logomarca. A opção **Publicar a página junto com o evento** é aplicada ao usar **Publicar evento**. Ao usar **Criar evento**, a divulgação fica em rascunho.
-2. Para marcar o local, abra a busca do endereço no OpenStreetMap. No ponto correto, use **Compartilhar → Incluir marcador**, copie o link, cole no PRGD e clique em **Usar marcador**. Também é possível colar latitude e longitude. Com marcador confirmado, a página embute o mapa. Sem marcador, o endereço cadastrado conserva o link de busca. A exibição do mapa depende do acesso ao OpenStreetMap.
-3. Na página pública, confira a capa no topo, o título com data, endereço e inscrição, **Sobre o evento**, o mapa e o organizador com a logomarca na última seção. Para incorporar o endereço em uma divulgação publicada antes deste ajuste, abra **Página do evento** e clique em **Publicar alterações**.
+2. Abra a página publicada. O PRGD consulta o endereço cadastrado e exibe o mapa incorporado em **Como chegar**. Para locais cujo endereço não está disponível no OpenStreetMap, use **Ajustar marcador manualmente** no editor. Cole as coordenadas ou um link do OpenStreetMap com marcador e publique as alterações.
+3. Na página pública, confira a capa no topo, o título com data, endereço e inscrição, **Sobre o evento**, o mapa e, na última seção, a logomarca e o nome do organizador centralizados. O botão **Entrar em contato** abre um e-mail destinado ao endereço institucional preenchido. Para incorporar o endereço em uma divulgação publicada antes deste ajuste, abra **Página do evento** e clique em **Publicar alterações**.
 4. No painel do evento, abra **Inscrições** à esquerda. Confira que a lista contém somente as inscrições do evento aberto e que o filtro de situação e a exportação usam o mesmo recorte.
 5. Em **Visão geral → Acompanhamento**, clique em **Gerar QR de presença**. Para um evento publicado e ainda ativo, a projeção deve abrir com o QR e o código de seis dígitos em contagem regressiva. Um código rotativo ativo é reaproveitado. Se ainda não houver janela, o código encerra no término efetivo do evento. Se já houver uma janela futura, o botão antecipa a abertura e mantém o limite de encerramento configurado. Presença encerrada permanece indisponível.
+
+
+#### Busca do mapa pelo endereço
+
+A migração 038 acrescenta o cache de localização. O servidor consulta o Nominatim ao abrir uma página pública com endereço suficiente, limitado a endereços já divulgados. A consulta usa rua e número, bairro, município e CEP, com uma segunda busca pelo nome do local quando necessário. O ponto precisa corresponder a rua, número e município, com conferência de UF e CEP conforme a resposta. Quando a base não confirma o endereço, a página exibe essa informação. O marcador manual pode ser usado nesses casos.
+
+O endereço da integração pode ser trocado em `EVENT_MAP_GEOCODER_URL` por uma URL HTTPS compatível com a API de busca do Nominatim. A configuração padrão usa o serviço público para baixo volume, com identificação do PRGD, limitação de requisições e cache compartilhado. O navegador também precisa acessar o OpenStreetMap para carregar o mapa incorporado. [Política de uso do Nominatim](https://operations.osmfoundation.org/policies/nominatim/).

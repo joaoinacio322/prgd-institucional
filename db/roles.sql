@@ -54,3 +54,5 @@ GRANT UPDATE(credential_hash,invitation_expires_at,failed_attempts,locked_until,
 GRANT SELECT,INSERT ON doe_monitor_cases,doe_monitor_case_completions TO prgd_app;
 
 GRANT SELECT,INSERT,UPDATE ON event_showcases TO prgd_app;
+
+GRANT SELECT,INSERT,UPDATE ON event_map_cache TO prgd_app;

@@ -50,6 +50,28 @@ await pools.owner.query(
     randomUUID(),
   ],
 );
+const internetFetch = globalThis.fetch;
+let geocoderRequests = 0;
+globalThis.fetch = async (input, options) => {
+  const url = new URL(input instanceof Request ? input.url : input);
+  if (url.hostname !== 'nominatim.openstreetmap.org') return internetFetch(input, options);
+  geocoderRequests++;
+  assert.match(url.searchParams.get('q') ?? '', /20 Rua de Ensaio.*50000-000/);
+  return Response.json([
+    {
+      lat: '-8.06',
+      lon: '-34.88',
+      address: {
+        country_code: 'br',
+        road: 'Rua de Ensaio',
+        house_number: '20',
+        city: 'Recife',
+        postcode: '50000-000',
+      },
+    },
+  ]);
+};
+
 const app = await buildApp(
   readConfig({
     NODE_ENV: 'development',
@@ -113,7 +135,22 @@ try {
   await pageForm.getByText(address).waitFor();
   await pageForm.getByLabel('Publicar a página junto com o evento').check();
   await creating.getByRole('button', { name: 'Publicar evento', exact: true }).click();
-  await admin.getByRole('link', { name: 'Abrir página' }).waitFor();
+  const createdLink = admin.getByRole('link', { name: 'Abrir página' });
+  await createdLink.waitFor();
+  await visitor.goto((await createdLink.getAttribute('href'))!);
+  const automaticMap = visitor.getByTitle('Mapa com o local do evento marcado');
+  await automaticMap.scrollIntoViewIfNeeded();
+  await visitor
+    .frameLocator('iframe[title="Mapa com o local do evento marcado"]')
+    .getByText('Mapa de teste', { exact: true })
+    .waitFor();
+  const markerUrl = new URL((await automaticMap.getAttribute('src'))!);
+  assert.equal(markerUrl.searchParams.get('marker'), '-8.06,-34.88');
+  assert.equal(geocoderRequests, 1);
+  await visitor.reload();
+  await visitor.getByTitle('Mapa com o local do evento marcado').waitFor();
+  assert.equal(geocoderRequests, 1);
+  await visitor.locator('.showcase-organizer').getByAltText(/GRGD/).waitFor();
   await admin.getByRole('button', { name: 'Voltar à Agenda' }).click();
   const title = 'Encontro de Governo Digital';
   await admin.locator('.event-card').filter({ hasText: title }).click();
@@ -124,6 +161,7 @@ try {
   await admin.getByLabel('Apresentação').fill(description);
   await admin.getByText(address, { exact: true }).waitFor();
   await admin.getByLabel('Organizador').fill('Organizador fictício');
+  await admin.getByText('Ajustar marcador manualmente', { exact: true }).click();
   await admin
     .getByLabel('Link do marcador ou coordenadas')
     .fill('https://www.openstreetmap.org/?mlat=-8.06&mlon=-34.88#map=17/-8.06/-34.88');
@@ -197,7 +235,7 @@ try {
   );
   assert.ok(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal(
-    await visitor.getByRole('link', { name: 'eventos@aurora.example' }).getAttribute('href'),
+    await visitor.getByRole('link', { name: 'Entrar em contato' }).getAttribute('href'),
     'mailto:eventos@aurora.example',
   );
   const blocks = await visitor.locator('.event-showcase').evaluate((surface: HTMLElement) =>
@@ -219,7 +257,17 @@ try {
   assert.equal(src.origin, 'https://www.openstreetmap.org');
   assert.equal(src.searchParams.get('marker'), '-8.06,-34.88');
   await visitor.locator('.showcase-organizer').getByText('Organizador fictício').waitFor();
-  await visitor.getByAltText('Logomarca do organizador').waitFor();
+  const organizer = visitor.locator('.showcase-organizer');
+  await organizer.getByAltText('Logomarca do organizador').waitFor();
+  const centered = await organizer.evaluate((section: HTMLElement) => {
+    const parent = section.getBoundingClientRect();
+    return [...section.children].every((child) => {
+      const box = child.getBoundingClientRect();
+      return Math.abs((box.left + box.right - parent.left - parent.right) / 2) < 3;
+    });
+  });
+  assert.equal(centered, true);
+  assert.equal(await visitor.locator('.showcase-map a').count(), 0);
   await visitor.screenshot({ path: output + '/divulgacao-publica-celular.png', fullPage: true });
 
   await admin.getByLabel('Apresentação').fill('Novo rascunho de demonstração');
@@ -272,5 +320,6 @@ try {
 } finally {
   await browser.close();
   await app.close();
+  globalThis.fetch = internetFetch;
   await pools.close();
 }
