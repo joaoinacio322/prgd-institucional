@@ -52,6 +52,7 @@ export type Participant = {
   sector_name: string;
 };
 export type Event = {
+  event_format?: 'presencial' | 'online' | 'hibrido' | null;
   additional_days?: string[];
   day_schedule?: { startsAt: string; endsAt: string | null }[] | null;
   venue_id?: string | null;

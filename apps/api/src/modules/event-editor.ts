@@ -9,6 +9,8 @@ import { audit } from '../shared/audit.js';
 import { catalogWrite } from './catalog-write.js';
 import { eventProfiles } from './event-audience.js';
 import { dayScheduleSchema, eventSchedule } from './event-schedule.js';
+import { eventEndSql } from './event-visibility.js';
+import { eventLifecycle } from './event-lifecycle.js';
 const eventData = z
   .object({
     title: z.string().trim().min(1).max(180),
@@ -17,6 +19,7 @@ const eventData = z
     additionalDays: z.array(z.iso.date()).max(30).optional(),
     daySchedule: dayScheduleSchema.optional(),
     venueId: z.uuid().nullable().optional(),
+    eventFormat: z.enum(['presencial', 'online', 'hibrido']).optional(),
     coverImage: z.string().max(120000).refine((value) => {
       if (!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
       const image = Buffer.from(value.slice('data:image/webp;base64,'.length), 'base64');
@@ -54,11 +57,15 @@ const publicationData = eventData.omit({ status: true }).strict();
 async function recordFor(db: Pool | PoolClient, id: string) {
   return (
     await db.query(
-      `SELECT e.*,
+      `SELECT e.*, ${eventEndSql} AS effective_ends_at,
+    (SELECT full_name FROM people WHERE id=e.responsible_id) AS responsible_name,
+    ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,
+    ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,
     ARRAY(SELECT organization_id FROM event_organizations WHERE event_id=e.id ORDER BY organization_id) AS organization_ids,
     COALESCE((SELECT json_agg(json_build_object('organizationId',organization_id,'capacity',capacity) ORDER BY organization_id) FROM event_organization_quotas WHERE event_id=e.id),'[]'::json) AS organization_quotas,
     ARRAY(SELECT sector_id FROM event_sectors WHERE event_id=e.id ORDER BY sector_id) AS sector_ids,
     ARRAY(SELECT job_title FROM event_job_titles WHERE event_id=e.id ORDER BY job_title) AS job_titles,
+    ARRAY(SELECT job_title FROM event_job_titles WHERE event_id=e.id ORDER BY job_title) AS audience_job_titles,
     ARRAY(SELECT profile FROM event_profiles WHERE event_id=e.id ORDER BY profile) AS eligible_profiles,
     (SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
     FROM events e WHERE e.id=$1`,
@@ -223,8 +230,10 @@ async function save(
     );
   const { days, endsAt, schedule, changed } = eventSchedule(data, before);
 
-  const venueId = data.venueId === undefined ? (before?.venue_id ?? null) : data.venueId;
-  let location = data.location;
+  const eventFormat = data.eventFormat ?? before?.event_format ?? null;
+  const venueId = eventFormat === 'online' ? null :
+    data.venueId === undefined ? (before?.venue_id ?? null) : data.venueId;
+  let location = eventFormat === 'online' ? 'Evento online' : data.location;
   let venueAddress: string | null = null;
   if (venueId) {
     if (venueId === before?.venue_id) {
@@ -344,8 +353,8 @@ async function save(
     );
   }
   await client.query(
-    'UPDATE events SET ends_at=$2,additional_days=$3,venue_id=$4,venue_address=$5,cover_image=$6,day_schedule=$7 WHERE id=$1',
-    [id, endsAt, days, venueId, venueAddress, coverImage, schedule && JSON.stringify(schedule)],
+    'UPDATE events SET ends_at=$2,additional_days=$3,venue_id=$4,venue_address=$5,cover_image=$6,day_schedule=$7,event_format=$8 WHERE id=$1',
+    [id, endsAt, days, venueId, venueAddress, coverImage, schedule && JSON.stringify(schedule), eventFormat],
   );
   for (const org of organizations)
     await client.query('INSERT INTO event_organizations(event_id,organization_id)VALUES($1,$2)', [
@@ -415,7 +424,7 @@ export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
         .parse((req.params as { id: string }).id),
       record = await recordFor(db, id);
     ensure(record, 404, 'Evento não encontrado.');
-    return record;
+    return { ...record, lifecycle: eventLifecycle({ ...record, ends_at: record.effective_ends_at }) };
   });
   app.post('/api/eventos/:id/editar', { bodyLimit: 262144 }, async (req) => {
     const id = z

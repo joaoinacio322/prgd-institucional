@@ -138,10 +138,13 @@ try {
     await p
       .locator('.event-card')
       .first()
-      .getByRole('button', { name: 'Ver evento', exact: true })
+      .getByRole('button', { name: staff ? 'Gerenciar evento' : 'Ver evento', exact: true })
       .click();
-    await p.getByRole('dialog').waitFor();
-    if (!staff) {
+    if (staff) {
+      await p.getByRole('heading', { name: 'Visão geral', exact: true }).waitFor();
+      await p.getByRole('button', { name: 'Voltar à Agenda', exact: true }).click();
+    } else {
+      await p.getByRole('dialog').waitFor();
       assert.equal(
         await p
           .getByRole('dialog')
@@ -149,8 +152,8 @@ try {
           .count(),
         0,
       );
+      await p.getByRole('button', { name: 'Fechar', exact: true }).click();
     }
-    await p.getByRole('button', { name: 'Fechar', exact: true }).click();
     await p.setViewportSize({ width: 1440, height: 1000 });
     const filters = p.getByLabel('Filtros da página', { exact: true });
     for (const name of ['Buscar evento', 'Período', 'Inscrições', 'Ordenar por']) {
@@ -187,6 +190,11 @@ try {
     console.log('PASSOU agenda:', label);
 
     if (label === 'Rafael — gestor Aurora') {
+      await p.goto(base + '#eventos/' + ids.restrictedEvent + '/configuracao');
+      await p.getByText('A gestão do evento é restrita à Administração e à GRGD.').waitFor();
+      assert.equal(await p.locator('.event-editor-page').count(), 0);
+      assert.equal((await p.request.get(base + '/api/eventos/' + ids.restrictedEvent + '/edicao')).status(), 403);
+      await p.getByRole('button', { name: 'Voltar à Agenda', exact: true }).click();
       const membership = randomUUID();
       await pools.owner.query(
         "INSERT INTO memberships(id,person_id,organization_id,role,status,approved_by) VALUES($1,$2,$3,'manager','active',$4)",

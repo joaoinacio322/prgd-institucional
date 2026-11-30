@@ -328,19 +328,19 @@ try {
     [qaVenueId],
   );
   await page.getByRole('button', {name:'Criar evento',exact:true}).click();
-  let eventDialog = page.getByRole('dialog');
+  let eventDialog = page.locator('.event-editor-page');
   await eventDialog.getByRole('heading', { name: 'Qual é o tipo de evento?' }).waitFor();
   assert.equal(await eventDialog.getByLabel('Título', { exact: true }).isVisible(), false);
   await eventDialog.getByRole('button', { name: /^Público/ }).press('Enter');
   await eventDialog.getByRole('heading', { name: 'Evento público' }).waitFor();
-  assert.deepEqual(await eventDialog.locator('details[open] > summary').allTextContents(), ['Dados do evento']);
+  assert.deepEqual(await eventDialog.locator('details[open] > summary').allTextContents(), ['Dados do evento', 'Formato e local', 'Data e horário']);
   assert.equal(await eventDialog.getByLabel('Buscar órgãos do público').count(), 0);
   assert.equal(await eventDialog.getByRole('spinbutton', { name: 'Vagas', exact: true }).inputValue(), '');
   assert.equal(await eventDialog.getByRole('button', {name:'Salvar rascunho'}).count(),0);
   await eventDialog.getByLabel('Título',{exact:true}).fill('L02');
   await eventDialog.getByRole('button', { name: 'Voltar à escolha' }).click();
   await eventDialog.getByRole('button', { name: /^Privado/ }).click();
-  assert.deepEqual(await eventDialog.locator('details[open] > summary').allTextContents(), ['Dados do evento']);
+  assert.deepEqual(await eventDialog.locator('details[open] > summary').allTextContents(), ['Dados do evento', 'Formato e local', 'Data e horário']);
   assert.equal(await eventDialog.getByLabel('Buscar órgãos do público').isVisible(), false);
   await eventDialog.getByText('Órgãos elegíveis', { exact: true }).click();
   await eventDialog.getByLabel('Buscar órgãos do público').waitFor();
@@ -368,6 +368,13 @@ try {
   }
   await eventDialog.getByLabel('Título', { exact: true }).fill('L02');
   await eventDialog.getByLabel('Descrição', { exact: true }).fill('TESTE L02');
+  const format = eventDialog.getByLabel('Formato do evento', { exact: true });
+  await format.selectOption('online');
+  assert.equal(await eventDialog.getByLabel('Local cadastrado', { exact: true }).isVisible(), false);
+  await format.selectOption('hibrido');
+  await eventDialog.getByLabel('Local cadastrado', { exact: true }).waitFor();
+  await eventDialog.getByRole('button', { name: 'Data e horário', exact: true }).press('Enter');
+  assert.equal(await eventDialog.getByLabel('Título', { exact: true }).inputValue(), 'L02');
   const eventDateField = eventDialog.getByLabel('Data do evento', { exact: true });
   await eventDateField.fill('');
   await eventDateField.pressSequentially('31022027');
@@ -410,6 +417,7 @@ try {
   await eventDialog.getByText('Inscrições e responsável', { exact: true }).click();
   await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
   await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
+  await page.getByRole('button', { name: 'Voltar à Agenda', exact: true }).click();
   const shortEvent = page.locator('.event-card').filter({hasText:'L02'});
   await shortEvent.locator('.event-cover img').waitFor();
   assert.equal(await shortEvent.locator('.event-cover img').evaluate(async (img: HTMLImageElement) => { await img.decode(); return img.naturalWidth > 0; }), true);
@@ -430,9 +438,12 @@ try {
   await page.reload();
   await page.locator('.workspace-navigation').waitFor();
   await navigateEvents(page);
-  await shortEvent.getByRole('button',{name:'Editar evento',exact:true}).waitFor();
-  await shortEvent.getByRole('button',{name:'Editar evento',exact:true}).click();
-  eventDialog = page.getByRole('dialog');
+  await shortEvent.getByRole('button', {name:'Gerenciar evento',exact:true}).press('Enter');
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
+  await page.reload();
+  eventDialog = page.locator('.event-editor-page');
+  await eventDialog.getByRole('heading', { name: 'Editar evento' }).waitFor();
+  assert.match(page.url(), /\/configuracao$/);
   assert.equal(await eventDialog.locator('textarea[name="description"]').inputValue(),'TESTE L02');
   assert.equal(await eventDialog.getByLabel('Hora final', { exact: true }).inputValue(), '11:45');
   assert.equal(await eventDialog.getByLabel('Hora inicial do dia adicional 1').inputValue(), '14:05');
@@ -450,23 +461,21 @@ try {
   await eventCapacity.fill('90');
   await eventDialog.getByRole('button',{name:'Salvar alterações',exact:true}).click();
   await page.getByText('Evento atualizado, ainda não publicado.',{exact:true}).waitFor();
-  await shortEvent.getByRole('button',{name:'Editar evento',exact:true}).click();
-  eventDialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
+  eventDialog = page.locator('.event-editor-page');
   await eventDialog.getByRole('spinbutton', { name: 'Vagas', exact: true }).fill('95');
   await eventDialog.getByRole('button',{name:'Publicar evento',exact:true}).click();
   await capacityWarning.getByRole('button', { name: 'Continuar assim' }).click();
   await page.getByText('Evento publicado para o público definido.',{exact:true}).waitFor();
   assert.equal((await pools.owner.query("SELECT capacity FROM events WHERE title='L02'")).rows[0].capacity, 95);
-  await shortEvent.getByText('Publicado',{exact:true}).waitFor();
-  await shortEvent.getByRole('button', { name: 'Ver evento' }).click();
-  await page.getByRole('dialog').getByText(/14:05 até 16:30/).waitFor();
-  await page.getByRole('dialog').getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('region', { name: 'Gerenciar evento' }).getByText(/14:05 até 16:30/).waitFor();
+  await page.getByRole('button', { name: 'Voltar à Agenda', exact: true }).click();
   const shortCleanup = await pools.owner.query(
     "UPDATE events SET status='cancelled',registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE title=$1 AND description=$2 RETURNING id", ['L02','TESTE L02']);
   assert.equal(shortCleanup.rowCount,1);
 
   await page.getByRole('button',{name:'Criar evento',exact:true}).click();
-  eventDialog = page.getByRole('dialog');
+  eventDialog = page.locator('.event-editor-page');
   await eventDialog.getByRole('button', { name: /^Privado/ }).click();
   await fillEvent(eventDialog,'Cotas não publicadas para QA');
   const quotaSummary = eventDialog.getByText('Limitar vagas por órgão', { exact: true });
@@ -493,35 +502,25 @@ try {
   assert.equal(await eventDialog.getByLabel('Vagas para AURORA').isVisible(), false);
   await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
   await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
-  const quotaEvent = page.locator('.event-card').filter({hasText:'Cotas não publicadas para QA'});
-  await quotaEvent.getByRole('button',{name:'Editar evento',exact:true}).click();
-  eventDialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
+  eventDialog = page.locator('.event-editor-page');
   await eventDialog.getByText('Limitar vagas por órgão', { exact: true }).click();
   assert.equal(await eventDialog.getByLabel('Vagas para AURORA').inputValue(),'2');
   assert.equal(await eventDialog.getByLabel('Vagas para HORIZONTE').inputValue(),'3');
-  await eventDialog.getByRole('button',{name:'Fechar',exact:true}).click();
+  await page.getByRole('button', { name: 'Voltar à Agenda', exact: true }).click();
   await pools.owner.query("UPDATE events SET status='cancelled',registration_opens_at=now()-interval '5 hours',registration_closes_at=now()-interval '4 hours',starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours' WHERE title='Cotas não publicadas para QA'");
   assert.equal(draftRequests,0);
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
-  protectedDialog = page.getByRole('dialog');
-  await protectedDialog.getByRole('button', { name: /^Público/ }).click();
-  await protectedDialog.getByLabel('Título', { exact: true }).fill('Evento interrompido');
-  await page.mouse.click(4, 4);
-  await page.keyboard.press('Escape');
-  assert.equal(await page.getByRole('dialog').count(), 1);
-  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
-  assert.equal(
-    await protectedDialog.getByLabel('Título', { exact: true }).inputValue(),
-    'Evento interrompido',
-  );
-  await protectedDialog.getByRole('button', { name: 'Fechar', exact: true }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
+  const interruptedEvent = page.locator('.event-editor-page');
+  await interruptedEvent.getByRole('button', { name: /^Público/ }).click();
+  await interruptedEvent.getByLabel('Título', { exact: true }).fill('Evento interrompido');
+  page.once('dialog', (confirm: any) => confirm.dismiss());
+  await interruptedEvent.getByRole('button', { name: 'Voltar', exact: true }).click();
+  assert.equal(await interruptedEvent.getByLabel('Título', { exact: true }).inputValue(), 'Evento interrompido');
+  page.once('dialog', (confirm: any) => confirm.accept());
+  await interruptedEvent.getByRole('button', { name: 'Voltar', exact: true }).click();
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Fechar', exact: true }).click();
-  assert.equal(await page.getByRole('dialog').count(), 0);
-  await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
-  audienceDialog = page.getByRole('dialog');
+  audienceDialog = page.locator('.event-editor-page');
   await audienceDialog.getByRole('button', { name: /^Privado/ }).click();
   await audienceDialog
     .getByLabel('Título', { exact: true })
@@ -556,10 +555,7 @@ try {
   await audienceDialog.screenshot({ path: output + '/publico-evento-restrito.png' });
   await audienceDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
   await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
-  const restrictedCard = page
-    .locator('.event-card')
-    .filter({ hasText: 'Oficina restrita por setor e cargo' });
-  await restrictedCard.getByRole('button', { name: 'Ver evento' }).click();
+  await page.getByRole('button', { name: 'Ver inscrições do evento', exact: true }).click();
   audienceDialog = page.getByRole('dialog');
   await audienceDialog
     .getByLabel('Colaborador', { exact: true })
@@ -1744,7 +1740,7 @@ try {
     0,
   );
   await page.getByRole('button', { name: 'Criar evento', exact: true }).click();
-  let eventEditor = page.getByRole('dialog');
+  let eventEditor = page.locator('.event-editor-page');
   await eventEditor.getByRole('button', { name: /^Privado/ }).click();
   const profileEventTitle = 'Encontro NSI com setores compartilhados QA';
   await eventEditor.getByLabel('Título', { exact: true }).fill(profileEventTitle);
@@ -1804,10 +1800,8 @@ try {
   assert.ok(
     profileSectors.some((r: any) => r.organization_id === ids.aurora && r.sector_id === one[0].id),
   );
-  const unpublishedCard = page.locator('.event-card').filter({ hasText: profileEventTitle });
-  await unpublishedCard.getByText('Não publicado', { exact: true }).first().waitFor();
-  await unpublishedCard.getByRole('button', { name: 'Editar evento', exact: true }).click();
-  eventEditor = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
+  eventEditor = page.locator('.event-editor-page');
   await eventEditor.getByRole('button', { name: 'Publicar evento', exact: true }).click();
   await eventEditor.waitFor({ state: 'hidden' });
   assert.equal(
@@ -1820,12 +1814,8 @@ try {
       .version,
     2,
   );
-  await page
-    .locator('.event-card')
-    .filter({ hasText: profileEventTitle })
-    .getByRole('button', { name: 'Editar evento', exact: true })
-    .click();
-  eventEditor = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Configuração', exact: true }).click();
+  eventEditor = page.locator('.event-editor-page');
   await eventEditor.getByLabel('Título', { exact: true }).fill('Encontro NSI revisado QA');
   await eventEditor.getByText('Setores, perfis e cargos (opcional)', { exact: true }).click();
   assert.equal(
@@ -1949,11 +1939,10 @@ try {
       [profileEvent.id],
     );
     await navigateEvents(page);
-    await page
-      .locator('.event-card')
-      .filter({ hasText: 'Encontro NSI revisado QA' })
-      .getByRole('button', { name: 'Gerenciar presença', exact: true })
-      .click();
+    if (!await page.getByRole('region', { name: 'Gerenciar evento' }).count()) {
+      await page.locator('.event-card').filter({ hasText: 'Encontro NSI revisado QA' }).getByRole('button', { name: 'Gerenciar evento', exact: true }).click();
+    }
+    await page.getByRole('button', { name: 'Gerenciar presença', exact: true }).click();
     const presenceManager = page.getByRole('dialog');
     await presenceManager
       .getByLabel('Abertura da presença', { exact: true })
@@ -2053,11 +2042,10 @@ try {
       fullPage: true,
     });
     await projector.close();
-    await page
-      .locator('.event-card')
-      .filter({ hasText: 'Encontro NSI revisado QA' })
-      .getByRole('button', { name: 'Gerenciar presença', exact: true })
-      .click();
+    if (!await page.getByRole('region', { name: 'Gerenciar evento' }).count()) {
+      await page.locator('.event-card').filter({ hasText: 'Encontro NSI revisado QA' }).getByRole('button', { name: 'Gerenciar evento', exact: true }).click();
+    }
+    await page.getByRole('button', { name: 'Gerenciar presença', exact: true }).click();
     await presenceManager
       .getByRole('button', { name: 'Encerrar presença antecipadamente', exact: true })
       .click();
@@ -2163,11 +2151,10 @@ try {
     ],
   );
   await navigateEvents(page);
-  await page
-    .locator('.event-card')
-    .filter({ hasText: 'Encontro público presença QA' })
-    .getByRole('button', { name: 'Gerenciar presença', exact: true })
-    .click();
+  if (!await page.getByRole('region', { name: 'Gerenciar evento' }).count()) {
+    await page.locator('.event-card').filter({ hasText: 'Encontro público presença QA' }).getByRole('button', { name: 'Gerenciar evento', exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Gerenciar presença', exact: true }).click();
   const publicManager = page.getByRole('dialog');
   await publicManager
     .getByLabel('Abertura da presença', { exact: true })

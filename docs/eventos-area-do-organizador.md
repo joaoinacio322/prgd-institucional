@@ -36,6 +36,17 @@ A base já oferece criação pública e privada, catálogo de locais, agenda em 
 - **Gestão.** Implementar **Visão geral** com **Planejamento** e **Acompanhamento** e **Configuração** para editar. Exibir apenas indicadores disponíveis, como inscrições confirmadas, vagas quando houver limite e presenças registradas. Usar as ações existentes de salvar sem publicar e publicar no contexto certo. Ao salvar um evento novo, abrir sua visão geral. A área no cabeçalho informa a situação real da divulgação. O link público, sua ativação e a prévia editorial chegam no Lote 2. As demais seções entram ao se tornarem utilizáveis. Os atalhos para fluxos existentes continuam disponíveis quando aplicáveis.
 - **Aceite.** Criar e editar um evento público e um privado a partir da Agenda. Testar campos condicionais, dois dias com horários diferentes, vagas em branco, confirmação de excesso de capacidade e cotas aplicadas a dois órgãos com ajuste individual. Abrir de novo pelo cartão e recarregar a Configuração para confirmar a rota e a persistência. Conferir desktop, celular, teclado, acesso Admin/GRGD e recusa do painel a outros perfis. Regredir agenda, inscrições, presença e relatórios existentes.
 
+#### Roteiro de aceite do Lote 1
+
+No Windows PowerShell, confira que `DATABASE_URL` e, se definida, `MIGRATION_DATABASE_URL` apontam para o PostgreSQL local. Execute `npm.cmd run db:migrate` e `npm.cmd run dev`. Abra http://localhost:5173. Use contas e eventos fictícios.
+
+1. Como Admin ou GRGD, abra **Eventos → Agenda de eventos**, busque pelo nome e alterne entre próximos, não publicados e encerrados. Abra um cartão com mouse e com Enter.
+2. Em **Criar evento**, escolha **Público**. Alterne o formato entre presencial, online e híbrido. Selecione um local do catálogo, use dois dias com horários distintos em Recife e deixe Vagas em branco. Navegue entre seções e confira os dados digitados. Salve e confirme que abre **Visão geral**.
+3. Volte à Agenda e abra o cartão. Entre em **Configuração**, recarregue e confira a seção e os valores. Informe vagas acima da capacidade do local e confira as opções de corrigir ou prosseguir. Teste também a confirmação ao sair com alterações.
+4. Crie um evento **Privado**, selecione dois órgãos e aplique cotas em lote. Ajuste uma delas, salve e reabra a configuração. No celular, recolha o menu do evento e confira o formulário. Com o perfil Gestor de TIC, confira o fluxo de participação e tente abrir um endereço interno de Configuração.
+
+A migração 036 registra o formato do evento. Cadastros antigos permanecem legíveis. A 035 do PR descartado não faz parte desta branch.
+
 ### Lote 2 — Página pública, endereço próprio e identidade visual
 
 - Ativar **Página do evento** no painel e manter a área de publicação separada da edição interna. Sugerir endereço a partir do título e manter o mesmo endereço após publicar, mesmo se o título for alterado. Mostrar **Prévia** enquanto em preparação e **Abrir página** e **Copiar link** quando a divulgação estiver disponível.

@@ -122,7 +122,7 @@ export default function App() {
   const [attendanceTarget, setAttendanceTarget] = useState(attendanceDestination);
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
-    [view, setView] = useState('overview'),
+    [view, setView] = useState(() => location.hash.startsWith('#eventos/') ? 'eventos' : 'overview'),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true);
   async function reload() {
@@ -181,6 +181,10 @@ export default function App() {
     }
   }
   function navigate(value: string) {
+    if (location.hash.startsWith('#eventos/')) {
+      history.replaceState(null, '', location.pathname + location.search);
+      window.dispatchEvent(new Event('hashchange'));
+    }
     setView(value);
   }
   function leaveAttendance() {

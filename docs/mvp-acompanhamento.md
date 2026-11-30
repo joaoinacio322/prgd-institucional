@@ -526,3 +526,9 @@ João autorizou a publicação após testar a versão conjunta `21f95c4`. Essa v
 João autorizou registrar o plano completo depois de revisar as referências de Meus eventos, Área do Organizador e o PDF de configuração do Even3. Base reconferida em `f7c28e7`. A evolução segue inteira na branch `feat/eventos-area-do-organizador`, com um lote ativo por vez, checkpoints de teste e aceite local e revisão integrada antes da autorização para merge. O [PR #70](https://github.com/joaoinacio322/prgd-institucional/pull/70) foi fechado sem merge e permanece como histórico.
 
 Estado **Planejado**. Este registro é documental. Próximo passo: iniciar o Lote 1, que compreende Agenda em cartões, criação em página inteira e painel dedicado com Visão geral e Configuração. Os demais lotes, dependências e critérios de aceite estão no [plano da área do organizador](eventos-area-do-organizador.md). Render, GitLab e VMs seguem com suas autorizações de publicação próprias.
+
+## Área do Organizador de Eventos — Lote 1 — 29/11/2026
+
+- **Escopo:** Agenda em cartões, criação e edição em página inteira, painel com Visão geral e Configuração e endereço interno por seção. Base `849d332` sobre `f7c28e7`, branch única `feat/eventos-area-do-organizador`. O PR #70 foi descartado.
+- **Banco:** migração aditiva 036 para o formato. A 035 histórica já aplicada no banco local foi preservada. Página e link públicos, identidade visual de divulgação e prévia editorial ficam no Lote 2.
+- **Verificação e aceite:** roteiro de Windows e critérios em [Área do Organizador](eventos-area-do-organizador.md). Integração nativa e regressão Chromium pelo CI do PR em rascunho. Aguarda aceite de João antes do Lote 2. Sem merge ou implantação.
