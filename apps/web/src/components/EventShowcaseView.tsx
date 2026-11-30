@@ -132,6 +132,18 @@ export default function EventShowcaseView({
     full: 'Vagas esgotadas',
     closed: 'Inscrições encerradas',
   };
+  const registrationLabel = registered ? 'Ver minha inscrição' : 'Fazer inscrição';
+  const registrationAction =
+    (registered || event.registration_state === 'open') &&
+    (preview ? (
+      <span className="primary showcase-register-button">
+        {registrationLabel} <ArrowRight size={17} aria-hidden="true" />
+      </span>
+    ) : (
+      <a className="primary showcase-register-button" href={'/?evento=' + event.id}>
+        {registrationLabel} <ArrowRight size={17} aria-hidden="true" />
+      </a>
+    ));
   return (
     <div className="event-showcase" ref={surface}>
       <div className="showcase-brand">
@@ -140,48 +152,36 @@ export default function EventShowcaseView({
       </div>
       {page.cover && <img className="showcase-cover" src={page.cover} alt="" />}
       <section className="showcase-summary">
-        <div className="showcase-intro">
-          {event.event_format && <p className="showcase-format">{formats[event.event_format]}</p>}
-          <Title>{event.title}</Title>
+        {event.event_format && <p className="showcase-format">{formats[event.event_format]}</p>}
+        <Title>{event.title}</Title>
+        <div className="showcase-detail-line">
+          <CalendarDays size={19} aria-hidden="true" />
+          <div>
+            <EventSchedule event={event} />
+            <small>Horário de Recife</small>
+          </div>
+        </div>
+        {(page.location || page.address) && (
           <div className="showcase-detail-line">
-            <CalendarDays size={19} aria-hidden="true" />
+            <MapPin size={19} aria-hidden="true" />
             <div>
-              <EventSchedule event={event} />
-              <small>Horário de Recife</small>
+              {page.location && <strong>{page.location}</strong>}
+              {page.address && <p>{page.address}</p>}
             </div>
           </div>
-          {(page.location || page.address) && (
-            <div className="showcase-detail-line">
-              <MapPin size={19} aria-hidden="true" />
-              <div>
-                {page.location && <strong>{page.location}</strong>}
-                {page.address && <p>{page.address}</p>}
-              </div>
-            </div>
-          )}
-        </div>
+        )}
         <div className="showcase-cta">
           <span>
             <Ticket size={18} aria-hidden="true" /> {registration[event.registration_state]}
           </span>
-          {registered || event.registration_state === 'open' ? (
-            preview ? (
-              <span className="primary">
-                Fazer inscrição <ArrowRight size={17} aria-hidden="true" />
-              </span>
-            ) : (
-              <a className="primary" href={'/?evento=' + event.id}>
-                {registered ? 'Ver minha inscrição' : 'Fazer inscrição'}{' '}
-                <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            )
-          ) : null}
+          {registrationAction}
         </div>
       </section>
       {page.description && (
         <section className="showcase-about">
           <Heading>Sobre o evento</Heading>
           <p>{page.description}</p>
+          {registrationAction}
         </section>
       )}
       {event.event_format !== 'online' && (

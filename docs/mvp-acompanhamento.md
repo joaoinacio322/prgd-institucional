@@ -580,3 +580,9 @@ Build e tipos aprovados. Os 373 testes em PostgreSQL 18 passaram, incluindo a bu
 João pediu retirar o campo de link e ajustar o ponto no próprio PRGD. A revisão do PR #71 abre o mapa junto ao endereço durante a configuração da divulgação e centraliza pelo local selecionado quando encontra uma posição. Admin e GRGD podem clicar no ponto ou marcar o centro pelo teclado. A posição sugerida serve para navegação até ser confirmada. O ponto escolhido é salvo no rascunho e passa a aparecer em **Como chegar** após a publicação. Usa as migrações existentes.
 
 Build e tipos, 373 testes em PostgreSQL 18 e roteiro Chromium aprovados. Os testes conferiram as permissões da busca, a separação entre a posição sugerida e o marcador publicado, e o caminho completo de clicar, salvar e exibir o mesmo ponto ao visitante. A rede deste ambiente bloqueou o acesso ao OpenStreetMap. O roteiro usou imagens e respostas simuladas. A conferência com o mapa real segue para o VS Code. [Roteiro local](eventos-area-do-organizador.md#conferência-da-revisão-do-lote-2).
+
+### Lote 2 — botões de inscrição na divulgação — 30/11/2026
+
+João aprovou a revisão anterior e pediu o ajuste final da página pública no PR #71. A ação de inscrição aparece abaixo do local e, quando há apresentação, também no fim de **Sobre o evento**. Os dois botões levam à mesma inscrição, e quem já se inscreveu vê **Ver minha inscrição**.
+
+Build e tipos, 373 testes em PostgreSQL 18 e roteiro Chromium aprovados. O navegador conferiu a posição dos botões em 1440 px e 390 px, o destino dos links e a inscrição completa iniciada pelo botão de **Sobre o evento**. A revisão segue para conferência de João antes do Lote 3. [Roteiro local](eventos-area-do-organizador.md#conferência-da-revisão-do-lote-2).

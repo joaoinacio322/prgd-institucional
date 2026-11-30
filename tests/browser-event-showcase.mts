@@ -246,6 +246,8 @@ try {
   await admin.getByLabel('Cor de destaque').fill('#35a98d');
   await admin.getByRole('button', { name: 'Prévia desktop' }).click();
   await admin.getByText(description, { exact: true }).waitFor();
+  assert.equal(await admin.locator('.showcase-preview .showcase-register-button').count(), 2);
+  assert.equal(await admin.getByRole('link', { name: 'Fazer inscrição' }).count(), 0);
   await admin.screenshot({ path: output + '/divulgacao-previa-desktop.png', fullPage: true });
   await admin.getByRole('button', { name: 'Prévia celular' }).click();
   const preview = await admin.locator('.showcase-preview').boundingBox();
@@ -306,6 +308,28 @@ try {
     'showcase-organizer',
   ]);
   await visitor.getByText(address, { exact: true }).waitFor();
+  const summaryRegistration = visitor
+    .locator('.showcase-summary')
+    .getByRole('link', { name: 'Fazer inscrição' });
+  const aboutRegistration = visitor
+    .locator('.showcase-about')
+    .getByRole('link', { name: 'Fazer inscrição' });
+  for (const width of [1440, 390]) {
+    await visitor.setViewportSize({ width, height: 844 });
+    const locationBox = await visitor.getByText(address, { exact: true }).boundingBox();
+    const descriptionBox = await visitor.getByText(description, { exact: true }).boundingBox();
+    const summaryButton = await summaryRegistration.boundingBox();
+    const aboutButton = await aboutRegistration.boundingBox();
+    assert.ok(
+      locationBox && summaryButton && summaryButton.y >= locationBox.y + locationBox.height,
+    );
+    assert.ok(
+      descriptionBox && aboutButton && aboutButton.y >= descriptionBox.y + descriptionBox.height,
+    );
+  }
+  const registrationUrl = '/?evento=' + ids.event;
+  assert.equal(await summaryRegistration.getAttribute('href'), registrationUrl);
+  assert.equal(await aboutRegistration.getAttribute('href'), registrationUrl);
   const map = visitor.getByTitle('Mapa com o local do evento marcado');
   await map.scrollIntoViewIfNeeded();
   const src = new URL((await map.getAttribute('src'))!);
@@ -336,7 +360,7 @@ try {
       JSON.stringify({ mode: 'participant', eventId }),
     );
   }, ids.restrictedEvent);
-  await visitor.getByRole('link', { name: 'Fazer inscrição' }).click();
+  await aboutRegistration.click();
   await visitor.getByLabel('Conta de desenvolvimento').waitFor();
   // Simula o retorno do provedor à raiz sem a query original.
   await visitor.goto(base);
@@ -345,7 +369,9 @@ try {
   await visitor.getByRole('button', { name: 'Confirmar minha inscrição' }).click();
   await visitor.getByText('Sua inscrição foi confirmada. Consulte Minhas inscrições.').waitFor();
   await visitor.goto(url.href);
-  await visitor.getByRole('link', { name: 'Ver minha inscrição' }).waitFor();
+  const myRegistration = visitor.getByRole('link', { name: 'Ver minha inscrição' });
+  await myRegistration.first().waitFor();
+  assert.equal(await myRegistration.count(), 2);
 
   await admin.getByRole('button', { name: 'Retirar divulgação' }).click();
   await admin.getByRole('button', { name: 'Confirmar retirada' }).click();
