@@ -56,3 +56,5 @@ GRANT SELECT,INSERT ON doe_monitor_cases,doe_monitor_case_completions TO prgd_ap
 GRANT SELECT,INSERT,UPDATE ON event_showcases TO prgd_app;
 
 GRANT SELECT,INSERT,UPDATE ON event_map_cache TO prgd_app;
+
+GRANT SELECT,INSERT,UPDATE ON event_programs,event_receipt_deliveries TO prgd_app;

@@ -138,3 +138,15 @@ Na edição de um evento público, o mapa abre no marcador já salvo ou busca um
 
 
 Se corrigir um endereço em **Locais** depois de vincular o local ao evento, abra **Configuração → Formato e local**, marque **Atualizar endereço pelo cadastro de Locais** e salve. Em **Página do evento**, clique em **Publicar alterações** para divulgar a correção. Um evento novo já criado com o endereço correto pode usar o link publicado após a atualização do PRGD.
+
+## Roteiro local do Lote 3
+
+Use a mesma cópia de teste do PR #71 com PostgreSQL local, Node 24 e dados fictícios. Confirme o destino local de `DATABASE_URL` e `MIGRATION_DATABASE_URL`. Depois de atualizar a branch, execute `npm.cmd run db:migrate` e `npm.cmd run dev`. A migração 039 cria a programação e a fila de comprovantes. Se o serviço usa `prgd_app`, aplique `db/roles.sql` como proprietário do banco após migrar.
+
+1. Abra um evento público com dois dias no painel do organizador. Em **Programação**, cadastre uma atividade para cada dia com horários, palestrante e sala. Marque **Divulgar na página do evento** em apenas uma e salve. Recarregue o editor e abra a página pública. Ela mostra apenas a atividade liberada, agrupada por dia e no horário de Recife. Se a página já estiver publicada, salvar a programação aplica essa escolha ao link na hora.
+2. Tente salvar uma atividade fora da janela do dia. Confirme que o servidor rejeita a mudança. Se precisar mover o evento para outro horário, ajuste ou remova da programação as atividades que ficariam fora da nova janela.
+3. Na aba **Inscrições**, busque por nome ou e-mail e combine os filtros de situação e órgão. Compare a lista com o CSV. Confira os totais de inscritos e vagas e, num evento privado com cotas, **Vagas por órgão**. Repita a busca como Gestor de TIC e confira o recorte do próprio órgão.
+4. Confirme uma inscrição com uma conta fictícia e baixe o PDF em **Minhas inscrições**. Confira nome, identificação, datas de Recife e local. O comprovante também fica disponível para quem foi inscrito por um gestor. Após cancelar a inscrição, o PDF fica indisponível.
+5. O ensaio de e-mail exige `EVENT_RECEIPT_EMAIL=true` e as variáveis `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` e, se usadas pelo servidor, `SMTP_USER` e `SMTP_PASSWORD`. Use um SMTP de teste com contas fictícias. A inscrição é confirmada e o PDF fica disponível antes do processamento do SMTP. O envio segue para o e-mail verificado da conta de acesso, e o resultado fica visível nas inscrições. Em caso de falha, confira que o PDF continua disponível. **Reenviar comprovante** solicita nova tentativa e registra quem pediu o reenvio. O intervalo mínimo entre tentativas manuais é de um minuto. Habilitar o envio não enfileira inscrições antigas.
+
+Para o ensaio local padrão, deixe `EVENT_RECEIPT_EMAIL` como `false` ou ausente e teste o PDF. A entrega real aguarda a homologação do SMTP institucional.

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Monitor, Smartphone } from 'lucide-react';
 import { api, ApiError } from '../api';
 import EventShowcaseFields from '../components/EventShowcaseFields';
@@ -8,6 +8,7 @@ import EventShowcaseView, {
 } from '../components/EventShowcaseView';
 import { ErrorNotice, Success } from '../components/Interface';
 import type { Event } from '../types';
+import type { ProgramItem, ProgramState } from '../components/event-program';
 
 function registrationState(event: Event): ShowcaseEvent['registration_state'] {
   const now = Date.now();
@@ -29,6 +30,22 @@ export default function EventShowcaseEditor({
 }) {
   const [draft, setDraft] = useState(state.draft);
   const [mode, setMode] = useState<'edit' | 'desktop' | 'mobile'>('edit');
+  const [program, setProgram] = useState<ProgramItem[]>([]);
+  const previewing = mode !== 'edit';
+  useEffect(() => {
+    if (!previewing) return;
+    let active = true;
+    void api<ProgramState>('/api/eventos/' + event.id + '/programacao')
+      .then(({ activities }) => {
+        if (active) setProgram(activities.filter((activity) => activity.visible));
+      })
+      .catch(() => {
+        if (active) setProgram([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [event.id, previewing]);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [conflict, setConflict] = useState(false);
@@ -126,7 +143,7 @@ export default function EventShowcaseEditor({
       {mode !== 'edit' ? (
         <div className={'showcase-preview ' + (mode === 'mobile' ? 'is-mobile' : '')}>
           <EventShowcaseView
-            event={{ ...event, registration_state: registrationState(event) }}
+            event={{ ...event, registration_state: registrationState(event), program }}
             page={{
               ...draft,
               cover,

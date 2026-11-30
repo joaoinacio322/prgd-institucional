@@ -592,3 +592,13 @@ Build e tipos, 373 testes em PostgreSQL 18 e roteiro Chromium aprovados. O naveg
 Depois de conferir a revisão anterior, João pediu retirar o botão de **Sobre o evento** e o texto de status da página pública. O único botão fica abaixo do local, com mais espaço, e aparece durante as inscrições abertas. Nesse período, quem já se inscreveu vê **Ver minha inscrição**.
 
 Build e tipos, 373 testes em PostgreSQL 18 e roteiro Chromium aprovados. O navegador conferiu o botão único e o espaçamento em 1440 px e 390 px, completou o fluxo de inscrição e verificou que a ação desaparece após o encerramento do prazo, inclusive para quem já tinha inscrição confirmada. O PR #71 segue para conferência no VS Code.
+
+## Área do Organizador de Eventos — Lote 3 — 30/11/2026
+
+João conferiu e aprovou o Lote 2 no commit `ad4c1f5` e autorizou o Lote 3 na mesma branch e no mesmo PR #71. O escopo inclui programação por dia, inscrições no contexto do evento e comprovante pessoal. O credenciamento individual fica para o Lote 4 após o aceite deste lote.
+
+Admin e GRGD gerenciam a programação. Cada atividade tem dia, início, fim e campos opcionais de palestrantes e sala. O servidor verifica o horário do evento e a revisão da programação. A divulgação exibe as atividades liberadas. O painel de inscrições inclui busca, filtros, exportação com o mesmo recorte e acompanhamento de vagas e cotas. O participante baixa seu próprio comprovante em **Minhas inscrições**.
+
+A migração 039 cria a programação e a fila de comprovantes. A confirmação e o PDF ficam disponíveis mesmo se o envio falhar. O SMTP usa a configuração existente e é habilitado pelo `EVENT_RECEIPT_EMAIL`. O processamento e as solicitações de reenvio são auditados. A entrega real depende de homologação com SMTP e destinatários institucionais autorizados. [Roteiro local](eventos-area-do-organizador.md#roteiro-local-do-lote-3).
+
+Build e tipos aprovados. Os 374 testes passaram em PostgreSQL 18.6, incluindo programação em dois dias, alterações concorrentes, filtros e escopo por órgão, PDF pessoal, falha simulada de SMTP e reenvio auditado. O Chromium confirmou o cadastro e a divulgação de uma atividade, os filtros no painel, a inscrição e o download do PDF no celular. O Lote 3 está em revisão para conferência no VS Code.

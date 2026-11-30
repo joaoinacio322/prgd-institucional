@@ -8,6 +8,8 @@ import { readConfig } from '../apps/api/src/config.js';
 import { migrate } from '../apps/api/src/db/migrate.js';
 import { ids, seedDevelopment } from '../apps/api/src/db/seed.js';
 import { createTestPools } from './pglite-pool.js';
+import { deliverNextReceipt } from '../apps/api/src/modules/event-receipts.js';
+import { pdfText } from './pdf-text.js';
 
 const origin = 'http://localhost:5173';
 const uri = 'data:image/webp;base64,';
@@ -53,6 +55,9 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       AUTH_MODE: 'development',
       APP_ORIGIN: origin,
       DATABASE_URL: 'postgresql://unused@localhost/prgd_test',
+      EVENT_RECEIPT_EMAIL: 'true',
+      SMTP_HOST: 'smtp.example.test',
+      SMTP_FROM: 'prgd@example.test',
     }),
     runtime,
   );
@@ -178,8 +183,119 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       event_format: 'presencial',
       registration_state: 'open',
       registration_opens_at: data.registration_opens_at,
+      program: [],
     });
   });
+  await t.test(
+    'Programação valida dois dias, oculta atividades internas e preserva a revisão',
+    async () => {
+      const dates = [2, 4].map((days) =>
+        new Date(Date.now() + days * 86400000).toISOString().slice(0, 10),
+      );
+      const at = (day: number, time: string) =>
+        new Date(`${dates[day]}T${time}:00-03:00`).toISOString();
+      const daySchedule = [
+        { startsAt: at(0, '09:00'), endsAt: at(0, '12:00') },
+        { startsAt: at(1, '14:00'), endsAt: at(1, '17:00') },
+      ];
+      const data = {
+        title: 'Evento com programação fictícia',
+        description: 'Planejamento interno',
+        startsAt: daySchedule[0].startsAt,
+        daySchedule,
+        registrationOpensAt: new Date(Date.now() - 3600000).toISOString(),
+        registrationClosesAt: new Date(Date.now() + 3600000).toISOString(),
+        location: 'Auditório de ensaio',
+        capacity: null,
+        audience: 'all',
+        responsibleId: ids.staff,
+      };
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/eventos/publicar',
+        headers: staff,
+        payload: { ...data, showcase: { draft: { ...page, useCardCover: false }, publish: true } },
+      });
+      assert.equal(created.statusCode, 200, created.body);
+      const eventId = created.json().id;
+      const programUrl = '/api/eventos/' + eventId + '/programacao';
+      assert.equal((await app.inject({ url: programUrl, headers: manager })).statusCode, 403);
+      assert.deepEqual((await app.inject({ url: programUrl, headers: admin })).json(), {
+        revision: 0,
+        days: daySchedule,
+        activities: [],
+      });
+      const first = {
+        id: randomUUID(),
+        title: 'Abertura',
+        startsAt: at(0, '10:00'),
+        endsAt: at(0, '11:00'),
+        room: 'Sala 1',
+        speakers: '',
+        visible: true,
+      };
+      const second = {
+        ...first,
+        id: randomUUID(),
+        title: 'Mesa de debate',
+        startsAt: at(1, '14:30'),
+        endsAt: at(1, '15:00'),
+        speakers: 'Palestrante de exemplo',
+      };
+      const hidden = {
+        ...first,
+        id: randomUUID(),
+        title: 'Documento interno de apoio',
+        visible: false,
+      };
+      const save = (activities: (typeof first)[], headers = staff) =>
+        app.inject({
+          method: 'POST',
+          url: programUrl,
+          headers,
+          payload: { expectedRevision: 0, activities },
+        });
+      assert.equal((await save([first], participant)).statusCode, 403);
+      assert.equal(
+        (await save([{ ...second, endsAt: at(1, '17:01') }])).json().code,
+        'PROGRAM_OUTSIDE_EVENT',
+      );
+      const outcomes = await Promise.all([
+        save([second, hidden, first]),
+        save([second, hidden, first], admin),
+      ]);
+      assert.deepEqual(outcomes.map((response) => response.statusCode).sort(), [200, 409]);
+      const publicState = (
+        await app.inject({ url: '/api/eventos/' + eventId + '/divulgacao', headers: staff })
+      ).json();
+      const publicProgram = (
+        await app.inject({ url: '/api/divulgacao/eventos/' + publicState.slug })
+      ).json().program;
+      assert.deepEqual(
+        publicProgram.map((activity: { title: string }) => activity.title),
+        ['Abertura', 'Mesa de debate'],
+      );
+      assert.equal(publicProgram[1].speakers, 'Palestrante de exemplo');
+      assert.equal(Object.hasOwn(publicProgram[0], 'visible'), false);
+      const editing = (
+        await app.inject({ url: '/api/eventos/' + eventId + '/edicao', headers: staff })
+      ).json();
+      const shorten = await app.inject({
+        method: 'POST',
+        url: '/api/eventos/' + eventId + '/editar',
+        headers: staff,
+        payload: {
+          expectedVersion: editing.version,
+          reason: 'Reduzir a duração do evento',
+          data: {
+            ...data,
+            daySchedule: [{ ...daySchedule[0], endsAt: at(0, '09:30') }, daySchedule[1]],
+          },
+        },
+      });
+      assert.equal(shorten.json().code, 'PROGRAM_OUTSIDE_EVENT');
+    },
+  );
   await t.test('Criação salva página e endereço de catálogo na mesma transação', async () => {
     const venueId = randomUUID();
     await owner.query(
@@ -543,12 +659,100 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
         payload: { requestKey: randomUUID() },
       });
       assert.equal(registration.statusCode, 200, registration.body);
+      const registrationId = registration.json().id;
+      const pdfUrl = '/api/minhas-inscricoes/' + registrationId + '/comprovante';
+      assert.equal((await app.inject({ url: pdfUrl })).statusCode, 401);
+      assert.equal((await app.inject({ url: pdfUrl, headers: admin })).statusCode, 404);
+      const pdf = await app.inject({ url: pdfUrl, headers: participant });
+      assert.equal(pdf.statusCode, 200, pdf.body);
+      assert.equal(pdf.headers['cache-control'], 'private, no-store');
+      const pages = (await pdfText(pdf.rawPayload)).join(' ');
+      assert.match(pages, /Participante Fictícia/);
+      assert.match(pages, /Encontro renomeado/);
+      assert.ok(pages.includes(registrationId));
+
+      const filters = {
+        eventId: id,
+        organizationId: ids.aurora,
+        q: 'Participante Fictícia',
+        status: 'confirmed',
+      };
+      const filtered = '/api/inscricoes?' + new URLSearchParams(filters);
+      const staffList = await app.inject({ url: filtered, headers: staff });
+      assert.deepEqual(
+        staffList.json().items.map((row: { id: string }) => row.id),
+        [registrationId],
+      );
+      assert.deepEqual(
+        (await app.inject({ url: filtered, headers: await login(ids.managerB) })).json().items,
+        [],
+      );
+      const csv = await app.inject({
+        method: 'POST',
+        url: '/api/inscricoes/exportar',
+        headers: manager,
+        payload: filters,
+      });
+      assert.equal(csv.statusCode, 200, csv.body);
+      assert.equal(csv.body.trim().split('\n').length, 2);
+      assert.match(csv.body, /Participante Fictícia/);
+
+      await owner.query(
+        "UPDATE identities SET institutional_email='pessoa-verificada@example.test' WHERE person_id=$1",
+        [participantId],
+      );
+      assert.equal(
+        await deliverNextReceipt(runtime, async ({ to }) => {
+          assert.equal(to, 'pessoa-verificada@example.test');
+          throw new Error('Falha fictícia no SMTP');
+        }),
+        true,
+      );
+      const delivery = async () =>
+        (
+          await owner.query(
+            'SELECT status,attempts FROM event_receipt_deliveries WHERE registration_id=$1',
+            [registrationId],
+          )
+        ).rows[0];
+      assert.deepEqual(await delivery(), { status: 'failed', attempts: 1 });
+      assert.equal((await app.inject({ url: pdfUrl, headers: participant })).statusCode, 200);
+      await owner.query(
+        "UPDATE event_receipt_deliveries SET updated_at=now()-interval '2 minutes' WHERE registration_id=$1",
+        [registrationId],
+      );
+      const resend = () =>
+        app.inject({ method: 'POST', url: pdfUrl + '/reenviar', headers: participant });
+      assert.deepEqual((await resend()).json(), { status: 'pending' });
+      assert.equal((await resend()).statusCode, 409);
+      let mailedTo: string | undefined;
+      assert.equal(
+        await deliverNextReceipt(runtime, async ({ to, pdf }) => {
+          mailedTo = to;
+          assert.equal(pdf.subarray(0, 4).toString(), '%PDF');
+        }),
+        true,
+      );
+      assert.equal(mailedTo, 'pessoa-verificada@example.test');
+      assert.deepEqual(await delivery(), { status: 'sent', attempts: 2 });
+      const auditRecord = await owner.query(
+        "SELECT actor_id FROM audit_events WHERE resource_id=$1 AND action='registration.receipt_resend_requested'",
+        [registrationId],
+      );
+      assert.deepEqual(auditRecord.rows, [{ actor_id: participantId }]);
       assert.equal((await anonymous()).json().registration_state, 'full');
       await owner.query(
         "UPDATE events SET registration_closes_at=now()-interval '1 minute' WHERE id=$1",
         [id],
       );
       assert.equal((await anonymous()).json().registration_state, 'closed');
+      const cancellation = await app.inject({
+        method: 'POST',
+        url: '/api/minhas-inscricoes/' + registrationId + '/cancelar',
+        headers: participant,
+      });
+      assert.equal(cancellation.statusCode, 200, cancellation.body);
+      assert.equal((await app.inject({ url: pdfUrl, headers: participant })).statusCode, 404);
     },
   );
   await t.test(

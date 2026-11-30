@@ -7,11 +7,12 @@ import { assertAttendanceCancellation } from './attendance-rules.js';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
-import { isGrgd, assertScope } from '../auth/access.js';
+import { isGrgd, assertScope, type AccessContext } from '../auth/access.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
 import { current, mutate, pagination, page } from './catalogs.js';
 import { managerAudience, participantAudience, lockParticipantAccess } from './event-audience.js';
+import { enqueueReceipt } from './event-receipts.js';
 async function eligible(client: PoolClient, eventId: string, participantId: string) {
   return Boolean(
     (
@@ -25,12 +26,27 @@ async function eligible(client: PoolClient, eventId: string, participantId: stri
 const registrationBody = z
   .object({ participantId: z.string().uuid(), requestKey: z.string().uuid() })
   .strict();
+const registrationFilters = pagination.pick({ q: true }).extend({
+  eventId: z.uuid().optional(),
+  organizationId: z.uuid().optional(),
+  status: z.enum(['confirmed', 'cancelled']).optional(),
+});
+const registrationScope = `($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))
+  AND ($4::uuid IS NULL OR r.event_id=$4) AND ($5::text IS NULL OR r.status=$5)
+  AND (p.full_name ILIKE $6 OR t.work_email ILIKE $6 OR ($4::uuid IS NULL AND e.title ILIKE $6))
+  AND ($7::uuid IS NULL OR r.organization_id=$7) AND ${historicalRows('$1', '$8')}`;
+function registrationFilterValues(ctx: AccessContext, filters: z.infer<typeof registrationFilters>) {
+  return [
+    isGrgd(ctx), ctx.organizationId, ctx.sectorId, filters.eventId ?? null, filters.status ?? null,
+    '%' + filters.q.trim() + '%', filters.organizationId ?? null, ctx.personId,
+  ];
+}
 export function csvCell(value: unknown) {
   const raw = String(value ?? '');
   const safe = /^[\s]*[=+\-@]/.test(raw) || /^[\t\r]/.test(raw) ? "'" + raw : raw;
   return '"' + safe.replaceAll('"', '""') + '"';
 }
-export async function eventRoutes(app: FastifyInstance, db: Pool) {
+export async function eventRoutes(app: FastifyInstance, db: Pool, receiptEmailEnabled: boolean) {
   app.get('/api/eventos', async (req) => {
     const ctx = await current(db, req),
       p = pagination
@@ -269,35 +285,36 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
         organizationId: participant.organization_id,
         reservationSectorId,
       });
+      if (receiptEmailEnabled) await enqueueReceipt(client, id);
       return { id, status: 'confirmed', replayed: false };
     });
   });
   app.get('/api/inscricoes', async (req) => {
     const ctx = await current(db, req),
-      p = pagination
-        .extend({
-          eventId: z.string().uuid().optional(),
-          status: z.enum(['confirmed', 'cancelled']).optional(),
-        })
+      p = registrationFilters
+        .extend(pagination.pick({ limit: true, offset: true }).shape)
         .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT r.id,r.event_id,r.participant_id,r.organization_id,r.sector_id,r.status,r.created_at,r.cancelled_at,p.id AS person_id,p.full_name AS participant_name,t.work_email,o.name AS organization_name,s.name AS sector_name,e.title AS event_title,actor.full_name AS operator_name,a.confirmed_at AS attended_at,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed
+        `SELECT r.id,r.event_id,r.participant_id,r.organization_id,r.sector_id,r.status,r.created_at,r.cancelled_at,p.id AS person_id,p.full_name AS participant_name,t.work_email,o.name AS organization_name,s.name AS sector_name,e.title AS event_title,actor.full_name AS operator_name,a.confirmed_at AS attended_at,d.status AS receipt_email_status,e.status AS event_status,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed
  FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id JOIN people actor ON actor.id=r.created_by LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
- WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))AND($4::uuid IS NULL OR r.event_id=$4)AND($5::text IS NULL OR r.status=$5)AND ${historicalRows('$1', '$9')} AND(p.full_name ILIKE $6 OR e.title ILIKE $6)ORDER BY r.created_at DESC,r.id DESC LIMIT $7 OFFSET $8`,
-        [
-          isGrgd(ctx),
-          ctx.organizationId,
-          ctx.sectorId,
-          p.eventId ?? null,
-          p.status ?? null,
-          '%' + p.q + '%',
-          p.limit + 1,
-          p.offset,
-          ctx.personId,
-        ],
+ LEFT JOIN event_receipt_deliveries d ON d.registration_id=r.id
+ WHERE ${registrationScope} ORDER BY r.created_at DESC,r.id DESC LIMIT $9 OFFSET $10`,
+        [...registrationFilterValues(ctx, p), p.limit + 1, p.offset],
       )
     ).rows;
+    return { ...page(rows, p.limit, p.offset), receiptEmailEnabled };
+  });
+  app.get('/api/inscricoes/orgaos', async (req) => {
+    const ctx = await current(db, req);
+    const p = pagination.extend({ eventId: z.uuid().optional() }).parse(req.query);
+    const { rows } = await db.query(
+      `SELECT DISTINCT o.id,o.name,o.code FROM registrations r JOIN participants t ON t.id=r.participant_id
+       JOIN people p ON p.id=t.person_id JOIN events e ON e.id=r.event_id JOIN organizations o ON o.id=r.organization_id
+       WHERE ${registrationScope} AND (o.name ILIKE $9 OR o.code ILIKE $9)
+       ORDER BY o.name,o.id LIMIT $10 OFFSET $11`,
+      [...registrationFilterValues(ctx, { ...p, q: '' }), '%' + p.q.trim() + '%', p.limit + 1, p.offset],
+    );
     return page(rows, p.limit, p.offset);
   });
   app.post('/api/inscricoes/:id/cancelar', async (req) => {
@@ -327,32 +344,22 @@ export async function eventRoutes(app: FastifyInstance, db: Pool) {
     });
   });
   app.post('/api/inscricoes/exportar', async (req, reply) => {
-    const body = z
-      .object({
-        eventId: z.string().uuid().optional(),
-        status: z.enum(['confirmed', 'cancelled']).optional(),
-      })
-      .strict()
-      .parse(req.body);
+    const body = registrationFilters.strict().parse(req.body);
     const csv = await mutate(db, req, async (client, ctx) => {
       const rows = (
         await client.query(
           `SELECT e.title,p.full_name,t.work_email,o.name AS organization_name,s.name AS sector_name,r.status,actor.full_name AS operator_name,r.created_at
  FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id JOIN people actor ON actor.id=r.created_by
- WHERE($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))AND($4::uuid IS NULL OR r.event_id=$4)AND($5::text IS NULL OR r.status=$5) AND ${historicalRows('$1', '$6')} ORDER BY e.title,p.full_name LIMIT 5001`,
-          [
-            isGrgd(ctx),
-            ctx.organizationId,
-            ctx.sectorId,
-            body.eventId ?? null,
-            body.status ?? null,
-            ctx.personId,
-          ],
+ WHERE ${registrationScope} ORDER BY e.title,p.full_name,r.id LIMIT 5001`,
+          registrationFilterValues(ctx, body),
         )
       ).rows;
       ensure(rows.length <= 5000, 422, 'A exportação supera 5.000 registros. Selecione um evento.');
       await audit(client, ctx, 'registrations.exported', 'export', randomUUID(), {
         eventId: body.eventId ?? null,
+        organizationId: body.organizationId ?? null,
+        status: body.status ?? null,
+        searched: Boolean(body.q.trim()),
         rows: rows.length,
       });
       return (

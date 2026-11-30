@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Event } from '../types';
 import BrandLogo from './BrandLogo';
 import EventSchedule from './EventSchedule';
+import EventProgramView from './EventProgramView';
+import type { ProgramItem } from './event-program';
 import { eventMapEmbed, type EventPin } from './event-map';
 import { api } from '../api';
 import './event-showcase.css';
@@ -34,6 +36,7 @@ export type ShowcaseEvent = Pick<
   'id' | 'title' | 'starts_at' | 'day_schedule' | 'additional_days' | 'event_format'
 > & {
   registration_state: 'upcoming' | 'open' | 'closed' | 'full';
+  program?: ProgramItem[];
 };
 
 const formats = { presencial: 'Presencial', online: 'Online', hibrido: 'Híbrido' };
@@ -167,6 +170,7 @@ export default function EventShowcaseView({
           <p>{page.description}</p>
         </section>
       )}
+      <EventProgramView activities={event.program ?? []} preview={preview} />
       {event.event_format !== 'online' && (
         <ShowcaseMap
           key={publicSlug ?? 'previa'}

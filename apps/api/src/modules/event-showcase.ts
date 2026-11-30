@@ -9,6 +9,7 @@ import { catalogWrite } from './catalog-write.js';
 import { eventImage } from './event-image.js';
 import { eventUpcomingSql } from './event-visibility.js';
 import { eventPinSchema, resolveEventMap } from './event-map-geocoding.js';
+import type { Activity } from './event-program.js';
 
 const editorMapSchema = z.strictObject({
   location: z.string().trim().min(1).max(200),
@@ -265,7 +266,7 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocod
     const {
       rows: [row],
     } = await db.query(
-      `SELECT e.id,e.title,e.starts_at,e.additional_days,e.day_schedule,e.event_format,s.published,
+      `SELECT e.id,e.title,e.starts_at,e.additional_days,e.day_schedule,e.event_format,s.published,p.activities,
         CASE WHEN e.registration_opens_at>now() THEN 'upcoming'
           WHEN e.registration_closes_at<=now() THEN 'closed'
           WHEN e.capacity IS NOT NULL AND e.capacity <= (
@@ -273,6 +274,7 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocod
           ) THEN 'full' ELSE 'open' END AS registration_state,
         e.registration_opens_at
        FROM event_showcases s JOIN events e ON e.id=s.event_id
+       LEFT JOIN event_programs p ON p.event_id=e.id
        WHERE s.slug=$1 AND s.published IS NOT NULL AND ${publiclyEligible}`,
       [slug],
     );
@@ -297,6 +299,10 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocod
       event_format: row.event_format,
       registration_state: row.registration_state,
       registration_opens_at: row.registration_opens_at,
+      program: ((row.activities ?? []) as Activity[]).flatMap(
+        ({ id, title, startsAt, endsAt, speakers, room, visible }) =>
+          visible ? [{ id, title, startsAt, endsAt, speakers, room }] : [],
+      ),
       description,
       location,
       address,

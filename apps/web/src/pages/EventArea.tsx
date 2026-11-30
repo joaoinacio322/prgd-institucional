@@ -3,11 +3,12 @@ import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ArrowRight, MapPin, Clock } from 'lucide-react';
 import { api, ApiError } from '../api';
-import type { Session, Event } from '../types';
+import type { Session, Event, ReceiptEmailStatus } from '../types';
 import { ErrorNotice, Success, Empty, Modal, formatDate, roleLabel } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
 import EventSchedule from '../components/EventSchedule';
+import RegistrationReceiptActions from '../components/RegistrationReceiptActions';
 import { participantEventState } from '../components/participant-event-state';
 type MyRegistration = {
   attended_at: string | null;
@@ -23,6 +24,7 @@ type MyRegistration = {
   organization_name: string;
   sector_name: string;
   status: 'confirmed' | 'cancelled';
+  receipt_email_status: ReceiptEmailStatus | null;
 };
 type Details = {
   event: Event;
@@ -66,7 +68,7 @@ export default function EventArea({
         encodeURIComponent(tab === 'events' ? search : ''),
       revision,
     ),
-    mine = usePagedSearch<MyRegistration>(
+    mine = usePagedSearch<MyRegistration, { receiptEmailEnabled: boolean }>(
       '/api/minhas-inscricoes?period=' +
         period +
         '&q=' +
@@ -333,6 +335,15 @@ export default function EventArea({
                 <button className="secondary" onClick={() => open(r.event_id)}>
                   Detalhes do evento
                 </button>
+                {r.status === 'confirmed' && r.event_status !== 'cancelled' && (
+                  <RegistrationReceiptActions
+                    id={r.id}
+                    scope="mine"
+                    status={r.receipt_email_status}
+                    emailEnabled={Boolean(mine.meta?.receiptEmailEnabled)}
+                    onQueued={() => setRevision((value) => value + 1)}
+                  />
+                )}
                 {r.status === 'confirmed' &&
                   !r.attended_at &&
                   !r.attendance_closed &&

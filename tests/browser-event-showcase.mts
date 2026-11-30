@@ -112,6 +112,7 @@ const app = await buildApp(
     PORT: '3978',
     APP_ORIGIN: base,
     AUTH_MODE: 'development',
+    TRUST_PROXY: 'loopback',
     DATABASE_URL: 'postgresql://unused@localhost/prgd_browser_test',
   }),
   pools.runtime,
@@ -130,6 +131,16 @@ const visitor = await browser.newPage({
   hasTouch: true,
 });
 const jsErrors: string[] = [];
+for (const [page, address] of [
+  [admin, '192.0.2.10'],
+  [visitor, '192.0.2.20'],
+]) {
+  await page.route(base + '/**', (route: any) =>
+    route.continue({
+      headers: { ...route.request().headers(), 'x-forwarded-for': address },
+    }),
+  );
+}
 const tile = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XIoAAAAASUVORK5CYII=',
   'base64',
@@ -194,6 +205,29 @@ try {
   await visitor.getByTitle('Mapa com o local do evento marcado').waitFor();
   assert.equal(geocoderRequests, 1);
   await visitor.locator('.showcase-organizer').getByAltText(/GRGD/).waitFor();
+  await admin
+    .getByRole('navigation', { name: 'Menu do evento' })
+    .getByRole('button', { name: 'Programação' })
+    .click();
+  const programEditor = admin.getByRole('region', { name: 'Editar programação' });
+  await programEditor.getByRole('button', { name: 'Nova atividade' }).click();
+  await programEditor.getByLabel('Título da atividade').fill('Mesa de abertura fictícia');
+  await programEditor.getByLabel('Início', { exact: true }).fill('10:30');
+  await programEditor.getByLabel('Fim', { exact: true }).fill('11:00');
+  await programEditor.getByLabel('Palestrantes').fill('Palestrante de ensaio');
+  await programEditor.getByLabel('Sala ou espaço').fill('Sala de ensaio');
+  await programEditor.getByLabel('Divulgar na página do evento').check();
+  await programEditor.getByRole('button', { name: 'Salvar programação' }).click();
+  await programEditor.getByText('Programação salva.', { exact: true }).waitFor();
+  await admin.reload();
+  assert.equal(
+    await programEditor.getByLabel('Título da atividade').inputValue(),
+    'Mesa de abertura fictícia',
+  );
+  await visitor.reload();
+  const publicProgram = visitor.getByRole('region', { name: 'Programação' });
+  await publicProgram.getByText('Mesa de abertura fictícia').waitFor();
+  await publicProgram.getByText('Palestrante de ensaio · Sala de ensaio').waitFor();
   await admin.getByRole('button', { name: 'Voltar à Agenda' }).click();
   const title = 'Encontro de Governo Digital';
   await admin.locator('.event-card').filter({ hasText: title }).click();
@@ -361,6 +395,17 @@ try {
   await visitor.getByRole('dialog').getByRole('heading', { name: title }).waitFor();
   await visitor.getByRole('button', { name: 'Confirmar minha inscrição' }).click();
   await visitor.getByText('Sua inscrição foi confirmada. Consulte Minhas inscrições.').waitFor();
+  const openMenu = visitor.getByRole('button', { name: 'Abrir menu', exact: true });
+  if (await openMenu.isVisible()) await openMenu.click();
+  await visitor
+    .locator('.workspace-navigation')
+    .getByRole('button', { name: 'Minhas inscrições', exact: true })
+    .click();
+  const receipt = visitor.getByRole('link', { name: 'Baixar comprovante' });
+  await receipt.waitFor();
+  const pdf = await visitor.request.get(new URL((await receipt.getAttribute('href'))!, base).href);
+  assert.equal(pdf.status(), 200);
+  assert.equal((await pdf.body()).subarray(0, 4).toString(), '%PDF');
   await visitor.goto(url.href);
   const myRegistration = visitor.getByRole('link', { name: 'Ver minha inscrição' });
   await myRegistration.waitFor();
@@ -400,6 +445,11 @@ try {
   await navigation.getByRole('button', { name: 'Inscrições', exact: true }).click();
   await admin.locator('tbody').getByText('pessoa@aurora.example', { exact: true }).waitFor();
   assert.equal(await admin.locator('tbody tr').count(), 1);
+  await admin.getByLabel('Buscar inscrição').fill('sem correspondência');
+  await admin.getByText('Nenhuma inscrição encontrada.', { exact: true }).waitFor();
+  await admin.getByLabel('Buscar inscrição').fill('pessoa@aurora.example');
+  await admin.getByLabel('Selecionar órgão').selectOption(ids.aurora);
+  await admin.locator('tbody').getByText('pessoa@aurora.example', { exact: true }).waitFor();
   await navigation.getByRole('button', { name: 'Visão geral', exact: true }).click();
   await admin.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
   assert.equal(await admin.getByRole('button', { name: 'Gerenciar presença' }).count(), 0);
@@ -442,7 +492,7 @@ try {
   );
   assert.deepEqual(jsErrors, []);
   console.log(
-    'Criação integrada, mapa, divulgação, lista de inscritos e projeção com QR ativo verificados.',
+    'Criação, mapa, programação, filtros de inscrições, comprovante e QR ativo verificados.',
   );
   console.log(output);
 } finally {

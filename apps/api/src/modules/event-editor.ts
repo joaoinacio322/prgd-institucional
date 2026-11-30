@@ -12,6 +12,7 @@ import { dayScheduleSchema, eventSchedule } from './event-schedule.js';
 import { eventEndSql } from './event-visibility.js';
 import { eventLifecycle } from './event-lifecycle.js';
 import { eventImage } from './event-image.js';
+import { ensureProgramFits, programFor } from './event-program.js';
 import { saveInitialShowcase, showcaseDraftSchema, withdrawEventShowcase } from './event-showcase.js';
 const eventData = z
   .object({
@@ -63,7 +64,9 @@ async function recordFor(db: Pool | PoolClient, id: string) {
     ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,
     ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,
     ARRAY(SELECT organization_id FROM event_organizations WHERE event_id=e.id ORDER BY organization_id) AS organization_ids,
-    COALESCE((SELECT json_agg(json_build_object('organizationId',organization_id,'capacity',capacity) ORDER BY organization_id) FROM event_organization_quotas WHERE event_id=e.id),'[]'::json) AS organization_quotas,
+    COALESCE((SELECT json_agg(json_build_object('organizationId',q.organization_id,'organizationName',o.name,'capacity',q.capacity,
+      'occupied',(SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.organization_id=q.organization_id AND r.status='confirmed')) ORDER BY o.name)
+      FROM event_organization_quotas q JOIN organizations o ON o.id=q.organization_id WHERE q.event_id=e.id),'[]'::json) AS organization_quotas,
     ARRAY(SELECT sector_id FROM event_sectors WHERE event_id=e.id ORDER BY sector_id) AS sector_ids,
     ARRAY(SELECT job_title FROM event_job_titles WHERE event_id=e.id ORDER BY job_title) AS job_titles,
     ARRAY(SELECT job_title FROM event_job_titles WHERE event_id=e.id ORDER BY job_title) AS audience_job_titles,
@@ -230,6 +233,15 @@ async function save(
       'Os setores precisam estar ativos e pertencer aos órgãos selecionados.',
     );
   const { days, endsAt, schedule, changed } = eventSchedule(data, before);
+  if (before && (changed || Date.parse(data.startsAt) !== new Date(before.starts_at).getTime())) {
+    const program = await programFor(client, id);
+    ensureProgramFits(program.activities, {
+      starts_at: data.startsAt,
+      ends_at: endsAt,
+      additional_days: days,
+      day_schedule: schedule,
+    });
+  }
 
   const eventFormat = data.eventFormat ?? before?.event_format ?? null;
   const venueId = eventFormat === 'online' ? null :

@@ -3,6 +3,7 @@ import { api } from '../api';
 import {
   ArrowLeft,
   CalendarDays,
+  ListOrdered,
   Copy,
   ExternalLink,
   Globe,
@@ -17,18 +18,20 @@ import {
 } from 'lucide-react';
 import EventEditor from '../components/EventEditor';
 import EventShowcaseEditor from './EventShowcaseEditor';
+import EventProgramEditor from './EventProgramEditor';
 import Registrations from './Registrations';
 import type { ShowcaseState } from '../components/EventShowcaseView';
 import EventSchedule from '../components/EventSchedule';
 import { Empty, ErrorNotice, Success, formatDate } from '../components/Interface';
 import type { Context, Event } from '../types';
 
-type Section = 'visao-geral' | 'configuracao' | 'pagina' | 'inscricoes';
+type Section = 'visao-geral' | 'configuracao' | 'programacao' | 'pagina' | 'inscricoes';
 export function eventOrganizerRoute() {
   if (location.hash === '#eventos/criar') return 'criar' as const;
-  const route = /^#eventos\/([0-9a-f-]{36})\/(visao-geral|configuracao|pagina|inscricoes)$/i.exec(
-    location.hash,
-  );
+  const route =
+    /^#eventos\/([0-9a-f-]{36})\/(visao-geral|configuracao|programacao|pagina|inscricoes)$/i.exec(
+      location.hash,
+    );
   return route ? { id: route[1], section: route[2] as Section } : null;
 }
 
@@ -97,6 +100,7 @@ export default function EventOrganizer({
   const [present, setPresent] = useState<number>();
   const [menuExpanded, setMenuExpanded] = useState(true);
   const [error, setError] = useState('');
+  const [statsRevision, setStatsRevision] = useState(0);
   const [overview, setOverview] = useState<'planejamento' | 'acompanhamento'>();
   useEffect(() => {
     let active = true;
@@ -118,7 +122,7 @@ export default function EventOrganizer({
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, registrationsRevision, statsRevision]);
   const activeOverview =
     overview ?? (event?.status === 'draft' ? 'planejamento' : 'acompanhamento');
   const status =
@@ -159,6 +163,13 @@ export default function EventOrganizer({
               onClick={() => onSection('configuracao')}
             >
               <Settings2 size={19} aria-hidden="true" /> Configuração
+            </button>
+            <button
+              type="button"
+              aria-current={section === 'programacao' ? 'page' : undefined}
+              onClick={() => onSection('programacao')}
+            >
+              <ListOrdered size={19} aria-hidden="true" /> Programação
             </button>
             <button
               type="button"
@@ -232,13 +243,16 @@ export default function EventOrganizer({
               <section className="event-organizer-overview">
                 <Registrations
                   ctx={ctx}
-                  fixedEventId={id}
+                  fixedEvent={event}
                   key={registrationsRevision}
+                  onChanged={() => setStatsRevision((value) => value + 1)}
                   onAddParticipant={
                     canAddParticipant(event) ? () => onAddParticipant(event) : undefined
                   }
                 />
               </section>
+            ) : section === 'programacao' ? (
+              <EventProgramEditor key={id} eventId={id} isPublic={event.audience === 'all'} />
             ) : section === 'pagina' ? (
               showcase ? (
                 <EventShowcaseEditor
