@@ -125,7 +125,9 @@ function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) =>
 export default function App() {
   const [registrationTarget, setRegistrationTarget] = useState(eventRegistrationDestination);
   const [personalEvents, setPersonalEvents] = useState(!!registrationTarget);
-  const [attendanceTarget, setAttendanceTarget] = useState(attendanceDestination);
+  const [attendanceTarget, setAttendanceTarget] = useState(() =>
+    registrationTarget ? null : attendanceDestination(),
+  );
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
     [view, setView] = useState(() =>

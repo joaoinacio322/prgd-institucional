@@ -112,7 +112,7 @@ export default function EventOrganizer({
       ? 'Não publicado'
       : event?.lifecycle === 'cancelled'
         ? 'Cancelado'
-        : event?.lifecycle === 'finished'
+        : event?.status === 'closed' || event?.lifecycle === 'finished'
           ? 'Encerrado'
           : 'Publicado';
   return (

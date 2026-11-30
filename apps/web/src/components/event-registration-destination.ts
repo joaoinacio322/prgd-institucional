@@ -2,7 +2,9 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const key = 'prgd:event-registration';
 
 export function eventRegistrationDestination() {
-  const query = new URLSearchParams(location.search).get('evento');
+  const params = new URLSearchParams(location.search);
+  const query = params.get('evento');
+  if (query === null && (params.has('presenca') || params.has('projetarPresenca'))) return;
   try {
     if (query !== null) {
       if (uuid.test(query)) sessionStorage.setItem(key, query);

@@ -147,6 +147,12 @@ try {
   await admin.getByText('Rascunho salvo.').waitFor();
   await visitor.reload();
   await visitor.getByText(description, { exact: true }).waitFor();
+  await visitor.evaluate((eventId: string) => {
+    sessionStorage.setItem(
+      'prgd-attendance-destination',
+      JSON.stringify({ mode: 'participant', eventId }),
+    );
+  }, ids.restrictedEvent);
   await visitor.getByRole('link', { name: 'Fazer inscrição' }).click();
   await visitor.getByLabel('Conta de desenvolvimento').waitFor();
   // Simula o retorno do provedor à raiz sem a query original.

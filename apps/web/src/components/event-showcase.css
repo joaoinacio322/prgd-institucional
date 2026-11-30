@@ -155,7 +155,8 @@
 }
 
 .showcase-content .showcase-about,
-.showcase-content .showcase-contact {
+.showcase-content .showcase-contact,
+.showcase-content:not(:has(.showcase-location)) .showcase-date {
   grid-column: 1 / -1;
 }
 .showcase-about p,
