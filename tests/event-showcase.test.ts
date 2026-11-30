@@ -316,6 +316,26 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
           assert.equal(options.redirect, 'error');
           assert.match(new Headers(options.headers).get('user-agent') ?? '', /PRGD-Eventos/);
           const query = input.searchParams.get('q') ?? '';
+          if (query.startsWith('Auditório ICSAU,')) return Response.json([]);
+          if (query === 'ICSAU, Recife, Brasil') {
+            const { house_number, ...unNumbered } = exactAddress;
+            const institution = {
+              lat: '-8.068',
+              lon: '-34.906',
+              name: 'Instituto Comunitário de Saúde (ICSAU)',
+              category: 'amenity',
+              address: unNumbered,
+            };
+            return Response.json([
+              {
+                ...institution,
+                lat: '-8.061',
+                address: { ...unNumbered, road: 'Rua Diferente' },
+              },
+              { ...institution, lat: '-8.062', name: 'Instituto ICSAU2' },
+              institution,
+            ]);
+          }
           if (query.includes('Biblioteca Fictícia')) {
             assert.match(query, /^Biblioteca Fictícia, Rua de Validação, Bairro Exemplo, Recife/);
             assert.equal(input.searchParams.get('namedetails'), '1');
@@ -426,6 +446,14 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       const omittedNumber = await fixture('', 'presencial', 'Biblioteca Fictícia');
       assert.deepEqual((await app.inject({ url: omittedNumber.url })).json(), venuePin);
       assert.equal(lookup.mock.callCount(), 4);
+
+      await owner.query("UPDATE event_map_cache SET requested_at=now()-interval '10 seconds'");
+      const auditorium = await fixture('S/N', 'presencial', 'Auditório ICSAU');
+      assert.deepEqual((await app.inject({ url: auditorium.url })).json(), {
+        status: 'ready',
+        pin: { latitude: -8.068, longitude: -34.906 },
+      });
+      assert.equal(lookup.mock.callCount(), 6);
     },
   );
   await t.test('Endereço permanece estável e atualizações exigem revisão vigente', async () => {

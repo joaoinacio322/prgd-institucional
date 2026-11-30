@@ -57,10 +57,12 @@ globalThis.fetch = async (input, options) => {
   if (url.hostname !== 'nominatim.openstreetmap.org') return internetFetch(input, options);
   geocoderRequests++;
   if (url.searchParams.get('namedetails') === '1') {
-    assert.match(url.searchParams.get('q') ?? '', /Biblioteca Fictícia, Rua do Cadastro Corrigido/);
+    const query = url.searchParams.get('q') ?? '';
+    if (query.startsWith('Auditório ICSAU, Rua do Cadastro Corrigido')) return Response.json([]);
+    assert.equal(query, 'ICSAU, Recife, Brasil');
     return Response.json([
       {
-        name: 'Biblioteca Fictícia',
+        name: 'Instituto Comunitário de Saúde (ICSAU)',
         category: 'amenity',
         lat: '-8.07',
         lon: '-34.89',
@@ -330,7 +332,7 @@ try {
   await admin.getByRole('button', { name: 'Voltar ao sistema' }).click();
   await navigation.getByRole('button', { name: 'Inscrições', exact: true }).waitFor();
   await pools.owner.query(
-    "UPDATE event_venues SET address='Rua do Cadastro Corrigido',address_number='s/n' WHERE id=$1",
+    "UPDATE event_venues SET name='Auditório ICSAU',address='Rua do Cadastro Corrigido',address_number='s/n' WHERE id=$1",
     [venue],
   );
   await pools.owner.query("UPDATE event_map_cache SET requested_at=now()-interval '10 seconds'");

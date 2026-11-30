@@ -568,3 +568,9 @@ Build e tipos aprovados. A suíte em PostgreSQL 18 passou com 373 testes. O cen�
 O teste local mostrou que um evento recém-criado com endereço corrigido ainda exibia o aviso de mapa. O filtro anterior exigia número antes da busca. A revisão do PR #71 também consulta endereços com `s/n` ou campo de número vazio. Para esses endereços, o marcador depende da identificação do próprio local em rua e município compatíveis. A configuração do evento permite reaproveitar o endereço atualizado em **Locais** antes de revisar e publicar a página novamente. As migrações existentes são suficientes para a revisão.
 
 Build e tipos aprovados. Os 373 testes passaram em PostgreSQL 18. O Chromium confirmou a atualização do endereço de um evento existente, a republicação no mesmo link e o mapa incorporado com `s/n`, usando respostas simuladas do OpenStreetMap. O ponto real do PROCAPE permanece para conferência no ambiente de João.
+
+### Lote 2 — nome do local com prefixo de espaço — 30/11/2026
+
+João confirmou que a página publicada ainda mostrava o aviso com um endereço sem número. A revisão do PR #71 aceita um resultado com o nome da instituição quando o cadastro o antecede com “Auditório”, “Anfiteatro” ou “Salão de eventos”. A segunda consulta usa o nome reduzido. A busca mantém a validação do endereço e refaz a consulta para locais sem número que já estavam no cache. Usa as migrações existentes.
+
+Build e tipos aprovados. Os 373 testes em PostgreSQL 18 passaram, incluindo a busca pela sigla associada à rua correta e a rejeição de resultado com sigla semelhante ou outra rua. O Chromium exibiu o mapa do local sem número com resposta simulada. A rede deste ambiente segue bloqueando a consulta real. A conferência do ponto do PROCAPE permanece pendente no VS Code.

@@ -80,16 +80,27 @@ const venueCategories = new Set([
   'tourism',
 ]);
 
+function venueWithoutSpacePrefix(venue: string) {
+  return venue.replace(
+    /^(?:audit[oó]rio|anfiteatro|sal[aã]o de eventos)\s+(?:(?:de|da|do|das|dos)\s+)?/iu,
+    '',
+  );
+}
+
 function matchesVenue(candidate: Candidate, venue: string) {
   const name = fold(venue);
   if (!name || !candidate.category || !venueCategories.has(candidate.category)) return false;
+  const institution = venueWithoutSpacePrefix(venue);
+  const institutionName = fold(institution);
   const aliases = Object.entries(candidate.namedetails ?? {})
     .filter(([tag]) => /^(?:name|alt_name|short_name|official_name)(?::|$)/.test(tag))
     .flatMap(([, value]) => value.split(';'));
   const names = [candidate.name ?? '', ...aliases].map(fold);
   return (
     names.includes(name) ||
-    (/^[A-Z0-9]{5,}$/.test(venue) && names.some((value) => value.split(' ').includes(name)))
+    (institutionName.length >= 5 && names.includes(institutionName)) ||
+    (/^[A-Z0-9]{5,}$/.test(institution) &&
+      names.some((value) => value.split(' ').includes(institutionName)))
   );
 }
 
@@ -173,9 +184,10 @@ async function getPin(endpoint: string, name: string, address: Address): Promise
   if (!pin) {
     // A política do Nominatim exige um intervalo mínimo entre as consultas.
     await sleep(1100);
+    const searchName = address.number ? venue : venueWithoutSpacePrefix(venue);
     const fallback: Record<string, string> =
-      venue && fold(venue) !== fold(address.street)
-        ? { q: [venue, address.city, 'Brasil'].join(', ') }
+      searchName && fold(searchName) !== fold(address.street)
+        ? { q: [searchName, address.city, 'Brasil'].join(', ') }
         : { street, city: address.city };
     pin = await lookup(endpoint, fallback, address, venue);
   }
@@ -204,9 +216,10 @@ export async function resolvePublishedMap(
   const address = snapshot && readAddress(snapshot);
   if (!address || (!address.number && fold(location) === fold(address.street)))
     return { status: 'not_found' };
-  const key = createHash('sha256')
-    .update(JSON.stringify([endpoint, fold(location), address]))
-    .digest('hex');
+  // Os endereços sem número precisam repetir a busca com a nova regra de nome.
+  const keyParts = [endpoint, fold(location), address];
+  if (!address.number) keyParts.push('nome-do-local-v2');
+  const key = createHash('sha256').update(JSON.stringify(keyParts)).digest('hex');
   const hit = await cached(db, key);
   if (hit) return hit;
   const reservation = await transaction(db, async (client) => {
