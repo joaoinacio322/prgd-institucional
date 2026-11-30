@@ -147,6 +147,7 @@ export default function EventEditor({
   const [manualLocation, setManualLocation] = useState('');
   const [manualAddress, setManualAddress] = useState('');
   const [showcase, setShowcase] = useState(emptyShowcase);
+  const [showcaseOpen, setShowcaseOpen] = useState(false);
   const [publishShowcase, setPublishShowcase] = useState(false);
   const [uploadingShowcase, setUploadingShowcase] = useState(false);
   const [eventFormat, setEventFormat] = useState<NonNullable<Event['event_format']> | ''>(
@@ -1171,12 +1172,14 @@ export default function EventEditor({
             </details>
             {!id && audience === 'all' && (
               <details className="event-editor-options" id="event-form-showcase" tabIndex={-1}
+                onToggle={(event) => setShowcaseOpen(event.currentTarget.open)}
                 onInvalidCapture={revealInvalidSection}>
                 <summary><span><Globe size={20} aria-hidden="true" /> Página do evento</span>
                   <ChevronDown size={19} aria-hidden="true" /></summary>
                 <div className="showcase-fields">
                   <EventShowcaseFields draft={showcase} onChange={setShowcase} location={publicLocation}
                     address={publicAddress} online={eventFormat === 'online'} cardCover={cover}
+                    mapVisible={showcaseOpen} autoLocate={Boolean(venueId)}
                     setError={setError} setUploading={setUploadingShowcase} />
                   <label className="showcase-check">
                     <input type="checkbox" checked={publishShowcase}

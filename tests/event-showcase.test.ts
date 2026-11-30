@@ -316,6 +316,17 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
           assert.equal(options.redirect, 'error');
           assert.match(new Headers(options.headers).get('user-agent') ?? '', /PRGD-Eventos/);
           const query = input.searchParams.get('q') ?? '';
+          if (query === 'Rua de Validação, Bairro Exemplo, Recife, PE, Brasil') {
+            return Response.json([
+              {
+                lat: '-8.069',
+                lon: '-34.907',
+                name: 'Rua de Validação',
+                category: 'highway',
+                address: { country_code: 'br', city: 'Recife' },
+              },
+            ]);
+          }
           if (query.startsWith('Auditório ICSAU,')) return Response.json([]);
           if (query === 'ICSAU, Recife, Brasil') {
             const { house_number, ...unNumbered } = exactAddress;
@@ -454,6 +465,31 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
         pin: { latitude: -8.068, longitude: -34.906 },
       });
       assert.equal(lookup.mock.callCount(), 6);
+
+      const previewRequest = {
+        method: 'POST' as const,
+        url: '/api/eventos/mapa/posicao',
+        payload: {
+          location: 'Espaço de Ensaio',
+          address:
+            'Rua de Validação, s/n · Bairro Exemplo · Recife - PE · 50000-000 · Referência interna',
+        },
+      };
+      assert.equal((await app.inject({ ...previewRequest, headers: { origin } })).statusCode, 401);
+      assert.equal((await app.inject({ ...previewRequest, headers: participant })).statusCode, 403);
+      assert.equal(lookup.mock.callCount(), 6);
+      await owner.query("UPDATE event_map_cache SET requested_at=now()-interval '10 seconds'");
+      const center = { status: 'ready', pin: { latitude: -8.069, longitude: -34.907 } };
+      assert.deepEqual((await app.inject({ ...previewRequest, headers: staff })).json(), center);
+      assert.deepEqual((await app.inject({ ...previewRequest, headers: staff })).json(), center);
+      assert.equal(lookup.mock.callCount(), 7);
+
+      await owner.query("UPDATE event_map_cache SET requested_at=now()-interval '10 seconds'");
+      const unconfirmed = await fixture('s/n', 'presencial', previewRequest.payload.location);
+      assert.deepEqual((await app.inject({ url: unconfirmed.url })).json(), {
+        status: 'not_found',
+      });
+      assert.equal(lookup.mock.callCount(), 9);
     },
   );
   await t.test('Endereço permanece estável e atualizações exigem revisão vigente', async () => {

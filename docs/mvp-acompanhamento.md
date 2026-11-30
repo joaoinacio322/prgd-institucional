@@ -574,3 +574,9 @@ Build e tipos aprovados. Os 373 testes passaram em PostgreSQL 18. O Chromium con
 João confirmou que a página publicada ainda mostrava o aviso com um endereço sem número. A revisão do PR #71 aceita um resultado com o nome da instituição quando o cadastro o antecede com “Auditório”, “Anfiteatro” ou “Salão de eventos”. A segunda consulta usa o nome reduzido. A busca mantém a validação do endereço e refaz a consulta para locais sem número que já estavam no cache. Usa as migrações existentes.
 
 Build e tipos aprovados. Os 373 testes em PostgreSQL 18 passaram, incluindo a busca pela sigla associada à rua correta e a rejeição de resultado com sigla semelhante ou outra rua. O Chromium exibiu o mapa do local sem número com resposta simulada. A rede deste ambiente segue bloqueando a consulta real. A conferência do ponto do PROCAPE permanece pendente no VS Code.
+
+### Lote 2 — escolher o marcador direto no mapa — 30/11/2026
+
+João pediu retirar o campo de link e ajustar o ponto no próprio PRGD. A revisão do PR #71 abre o mapa junto ao endereço durante a configuração da divulgação e centraliza pelo local selecionado quando encontra uma posição. Admin e GRGD podem clicar no ponto ou marcar o centro pelo teclado. A posição sugerida serve para navegação até ser confirmada. O ponto escolhido é salvo no rascunho e passa a aparecer em **Como chegar** após a publicação. Usa as migrações existentes.
+
+Build e tipos, 373 testes em PostgreSQL 18 e roteiro Chromium aprovados. Os testes conferiram as permissões da busca, a separação entre a posição sugerida e o marcador publicado, e o caminho completo de clicar, salvar e exibir o mesmo ponto ao visitante. A rede deste ambiente bloqueou o acesso ao OpenStreetMap. O roteiro usou imagens e respostas simuladas. A conferência com o mapa real segue para o VS Code. [Roteiro local](eventos-area-do-organizador.md#conferência-da-revisão-do-lote-2).

@@ -146,6 +146,7 @@ export default function EventShowcaseEditor({
               location={event.location}
               address={event.venue_address ?? null}
               online={event.event_format === 'online'}
+              autoLocate={event.audience === 'all'}
               cardCover={event.cover_image ?? null}
               setError={setError}
               setUploading={setUploading}

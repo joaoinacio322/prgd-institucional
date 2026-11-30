@@ -1,7 +1,7 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { prepareEventCover } from './event-cover';
-import { eventMapLink, eventMapSearch, readEventMapPin } from './event-map';
+import EventMapField from './EventMapField';
 import type { ShowcaseDraft } from './EventShowcaseView';
 import './event-showcase.css';
 
@@ -70,6 +70,8 @@ export default function EventShowcaseFields({
   location,
   address,
   online,
+  mapVisible = true,
+  autoLocate = true,
   cardCover,
   setError,
   setUploading,
@@ -79,12 +81,12 @@ export default function EventShowcaseFields({
   location: string;
   address: string | null;
   online: boolean;
+  mapVisible?: boolean;
+  autoLocate?: boolean;
   cardCover: string | null;
   setError: (value: string) => void;
   setUploading: (value: boolean) => void;
 }) {
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
   const cover = draft.useCardCover ? cardCover : draft.cover;
   function field<K extends keyof ShowcaseDraft>(name: K, value: ShowcaseDraft[K]) {
     onChange((previous) => ({ ...previous, [name]: value }));
@@ -170,76 +172,15 @@ export default function EventShowcaseFields({
         <strong>Local do evento</strong>
         <p>{location || 'Selecione o local em Formato e local.'}</p>
         {address && <p>{address}</p>}
-        {!online && location && (
-          <>
-            <p className="field-help">O PRGD localiza o endereço quando a página é publicada.</p>
-            <details className="showcase-identity">
-              <summary>
-                Ajustar marcador manualmente <ChevronDown size={18} aria-hidden="true" />
-              </summary>
-              <a
-                className="text-button"
-                href={eventMapSearch(location, address)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Buscar endereço no OpenStreetMap
-              </a>
-              <p className="field-help">
-                No mapa, escolha Compartilhar, marque Incluir marcador e cole o link aqui.
-              </p>
-              <div className="showcase-pin-entry">
-                <label>
-                  Link do marcador ou coordenadas
-                  <input
-                    type="text"
-                    placeholder="Link do mapa ou latitude, longitude"
-                    maxLength={900}
-                    value={pinInput}
-                    onChange={(e) => setPinInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') e.preventDefault();
-                    }}
-                  />
-                </label>
-                <button
-                  className="secondary"
-                  type="button"
-                  disabled={!pinInput.trim()}
-                  onClick={() => {
-                    const pin = readEventMapPin(pinInput);
-                    setPinError(
-                      pin
-                        ? ''
-                        : 'Use um link do OpenStreetMap com marcador ou coordenadas válidas.',
-                    );
-                    if (pin) {
-                      field('map', pin);
-                      setPinInput('');
-                    }
-                  }}
-                >
-                  Usar marcador
-                </button>
-              </div>
-              {pinError && <p role="alert">{pinError}</p>}
-              {draft.map && (
-                <div className="showcase-pin-entry">
-                  <a
-                    href={eventMapLink(draft.map)}
-                    className="text-button"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Conferir marcador selecionado
-                  </a>
-                  <button className="text-button" type="button" onClick={() => field('map', null)}>
-                    Remover marcador
-                  </button>
-                </div>
-              )}
-            </details>
-          </>
+        {!online && location && mapVisible && (
+          <EventMapField
+            key={autoLocate ? JSON.stringify([location, address]) : 'manual'}
+            location={location}
+            address={address}
+            autoLocate={autoLocate}
+            pin={draft.map}
+            onChange={(pin) => field('map', pin)}
+          />
         )}
       </section>
     </>

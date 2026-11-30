@@ -194,15 +194,51 @@
   border-top: 1px solid var(--line);
   padding-top: 0.75rem;
 }
-.showcase-pin-entry {
-  display: flex;
-  align-items: end;
-  gap: 0.55rem;
-  flex-wrap: wrap;
+.showcase-map-settings {
   width: 100%;
+  display: grid;
+  gap: 0.65rem;
+  justify-items: start;
 }
-.showcase-pin-entry label {
-  flex: 1 1 15rem;
+.showcase-map-picker {
+  display: grid;
+  gap: 0.65rem;
+  justify-items: start;
+}
+.showcase-map-canvas {
+  width: 100%;
+  height: clamp(15rem, 38vw, 22rem);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  isolation: isolate;
+  cursor: crosshair;
+}
+.showcase-map-canvas .leaflet-tile {
+  max-width: none;
+}
+.showcase-map-canvas::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid #126a5c;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px white;
+  z-index: 600;
+  pointer-events: none;
+}
+fieldset:disabled .showcase-map-canvas {
+  pointer-events: none;
+}
+.showcase-map-pin {
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #126a5c;
+  box-shadow:
+    0 0 0 2px #126a5c,
+    0 2px 6px #0005;
 }
 
 .showcase-unavailable {

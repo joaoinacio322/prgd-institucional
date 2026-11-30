@@ -8,7 +8,12 @@ import { audit } from '../shared/audit.js';
 import { catalogWrite } from './catalog-write.js';
 import { eventImage } from './event-image.js';
 import { eventUpcomingSql } from './event-visibility.js';
-import { eventPinSchema, resolvePublishedMap } from './event-map-geocoding.js';
+import { eventPinSchema, resolveEventMap } from './event-map-geocoding.js';
+
+const editorMapSchema = z.strictObject({
+  location: z.string().trim().min(1).max(200),
+  address: z.string().trim().min(1).max(800),
+});
 
 export const showcaseDraftSchema = z
   .object({
@@ -186,6 +191,12 @@ export async function saveInitialShowcase(
 }
 
 export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocoder: string) {
+  app.post('/api/eventos/mapa/posicao', async (req) => {
+    await staffContext(db, req);
+    const { location, address } = editorMapSchema.parse(req.body);
+    return resolveEventMap(db, geocoder, location, address, 'editor');
+  });
+
   app.get<{ Params: { id: string } }>('/api/eventos/:id/divulgacao', async (req) => {
     await staffContext(db, req);
     return editorResponse(await pageFor(db, z.uuid().parse(req.params.id)));
@@ -244,7 +255,7 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocod
     const { map, location, address } = row.published;
     return map
       ? { status: 'ready', pin: map }
-      : resolvePublishedMap(db, geocoder, location, address ?? null);
+      : resolveEventMap(db, geocoder, location, address ?? null, 'published');
   });
 
   app.get<{ Params: { slug: string } }>('/api/divulgacao/eventos/:slug', async (req) => {

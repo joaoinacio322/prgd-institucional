@@ -104,31 +104,47 @@ function matchesVenue(candidate: Candidate, venue: string) {
   );
 }
 
+function inMunicipality(found: Candidate['address'], address: Address) {
+  const state = found['ISO3166-2-lvl4'];
+  return (
+    found.country_code === 'br' &&
+    (!state || state === 'BR-' + address.state) &&
+    [found.city, found.town, found.village, found.municipality].some(
+      (city) => city && fold(city) === fold(address.city),
+    )
+  );
+}
+
+const candidateStreet = (found: Candidate['address']) =>
+  found.road ?? found.pedestrian ?? found.residential ?? found.square;
+
+function candidatePin({ lat, lon }: Candidate) {
+  if (!lat.trim() || !lon.trim()) return null;
+  const pin = eventPinSchema.safeParse({ latitude: Number(lat), longitude: Number(lon) });
+  return pin.success ? pin.data : null;
+}
+
 function exactPin(result: Candidate[], address: Address, venue: string): Pin | null {
   const pins: Pin[] = [];
   for (const candidate of result) {
-    const { lat, lon, address: found } = candidate;
-    const street = found.road ?? found.pedestrian ?? found.residential ?? found.square;
+    const { address: found } = candidate;
+    const street = candidateStreet(found);
     const state = found['ISO3166-2-lvl4'];
     const postcodeMatches =
       address.cep && found.postcode && postalDigits(address.cep) === postalDigits(found.postcode);
     if (
-      found.country_code !== 'br' ||
+      !inMunicipality(found, address) ||
       !street ||
       roadName(street) !== roadName(address.street) ||
       (address.number
         ? !found.house_number || fold(found.house_number) !== fold(address.number)
         : !matchesVenue(candidate, venue)) ||
-      ![found.city, found.town, found.village, found.municipality].some(
-        (city) => city && fold(city) === fold(address.city),
-      ) ||
-      (state && state !== 'BR-' + address.state) ||
       (address.cep && found.postcode && !postcodeMatches) ||
       (!state && !postcodeMatches)
     )
       continue;
-    const pin = eventPinSchema.safeParse({ latitude: Number(lat), longitude: Number(lon) });
-    if (lat.trim() && lon.trim() && pin.success) pins.push(pin.data);
+    const pin = candidatePin(candidate);
+    if (pin) pins.push(pin);
   }
   const first = pins[0];
   return first &&
@@ -139,12 +155,21 @@ function exactPin(result: Candidate[], address: Address, venue: string): Pin | n
     : null;
 }
 
-async function lookup(
-  endpoint: string,
-  terms: Record<string, string>,
-  address: Address,
-  venue: string,
-) {
+function nearbyCenter(result: Candidate[], address: Address, venue: string): Pin | null {
+  for (const candidate of result) {
+    if (!inMunicipality(candidate.address, address)) continue;
+    const street =
+      candidateStreet(candidate.address) ??
+      (candidate.category === 'highway' ? candidate.name : '');
+    if (roadName(street ?? '') !== roadName(address.street) && !matchesVenue(candidate, venue))
+      continue;
+    const pin = candidatePin(candidate);
+    if (pin) return pin;
+  }
+  return null;
+}
+
+async function lookup(endpoint: string, terms: Record<string, string>, address: Address) {
   const url = new URL(endpoint);
   for (const [key, value] of Object.entries({
     addressdetails: '1',
@@ -164,23 +189,30 @@ async function lookup(
     },
   });
   if (!response.ok) throw new Error('Serviço de localização indisponível.');
-  return exactPin(candidatesSchema.parse(await response.json()), address, venue);
+  return candidatesSchema.parse(await response.json());
 }
 
-async function getPin(endpoint: string, name: string, address: Address): Promise<ResolvedMap> {
+async function getPin(
+  endpoint: string,
+  name: string,
+  address: Address,
+  preview: boolean,
+): Promise<ResolvedMap> {
   const venue = name.split(' — ')[0]?.trim() ?? '';
   const street = address.number ? address.number + ' ' + address.street : address.street;
   const query = [
-    address.number ? '' : venue,
+    address.number || preview ? '' : venue,
     street,
     address.neighborhood,
     address.city,
-    address.cep,
+    preview ? address.state : address.cep,
     'Brasil',
   ]
     .filter(Boolean)
     .join(', ');
-  let pin = await lookup(endpoint, { q: query }, address, venue);
+  const first = await lookup(endpoint, { q: query }, address);
+  let pin =
+    exactPin(first, address, venue) ?? (preview ? nearbyCenter(first, address, venue) : null);
   if (!pin) {
     // A política do Nominatim exige um intervalo mínimo entre as consultas.
     await sleep(1100);
@@ -189,7 +221,9 @@ async function getPin(endpoint: string, name: string, address: Address): Promise
       searchName && fold(searchName) !== fold(address.street)
         ? { q: [searchName, address.city, 'Brasil'].join(', ') }
         : { street, city: address.city };
-    pin = await lookup(endpoint, fallback, address, venue);
+    const second = await lookup(endpoint, fallback, address);
+    pin =
+      exactPin(second, address, venue) ?? (preview ? nearbyCenter(second, address, venue) : null);
   }
   return pin ? { status: 'ready', pin } : { status: 'not_found' };
 }
@@ -207,18 +241,23 @@ async function cached(db: Pool | PoolClient, key: string): Promise<MapResult | u
     : { status: record.status === 'ready' ? 'unavailable' : record.status };
 }
 
-export async function resolvePublishedMap(
+export async function resolveEventMap(
   db: Pool,
   endpoint: string,
   location: string,
   snapshot: string | null,
+  mode: 'published' | 'editor',
 ): Promise<MapResult> {
   const address = snapshot && readAddress(snapshot);
-  if (!address || (!address.number && fold(location) === fold(address.street)))
+  if (
+    !address ||
+    (mode === 'published' && !address.number && fold(location) === fold(address.street))
+  )
     return { status: 'not_found' };
   // Os endereços sem número precisam repetir a busca com a nova regra de nome.
   const keyParts = [endpoint, fold(location), address];
   if (!address.number) keyParts.push('nome-do-local-v2');
+  if (mode === 'editor') keyParts.push('centro-do-editor');
   const key = createHash('sha256').update(JSON.stringify(keyParts)).digest('hex');
   const hit = await cached(db, key);
   if (hit) return hit;
@@ -239,7 +278,7 @@ export async function resolvePublishedMap(
   if (reservation) return reservation;
   let result: ResolvedMap;
   try {
-    result = await getPin(endpoint, location, address);
+    result = await getPin(endpoint, location, address, mode === 'editor');
   } catch {
     result = { status: 'unavailable' };
   }

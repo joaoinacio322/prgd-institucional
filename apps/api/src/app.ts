@@ -72,7 +72,7 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:'],
+        imgSrc: ["'self'", 'data:', 'https://tile.openstreetmap.org'],
         connectSrc: ["'self'"],
         frameSrc: ['https://www.openstreetmap.org'],
         frameAncestors: ["'none'"],

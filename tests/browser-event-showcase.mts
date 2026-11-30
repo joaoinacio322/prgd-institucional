@@ -55,9 +55,23 @@ let geocoderRequests = 0;
 globalThis.fetch = async (input, options) => {
   const url = new URL(input instanceof Request ? input.url : input);
   if (url.hostname !== 'nominatim.openstreetmap.org') return internetFetch(input, options);
+  const query = url.searchParams.get('q') ?? '';
+  if (query.endsWith('Recife, PE, Brasil')) {
+    const street = query.includes('Cadastro Corrigido')
+      ? 'Rua do Cadastro Corrigido'
+      : 'Rua de Ensaio';
+    return Response.json([
+      {
+        name: street,
+        category: 'highway',
+        lat: '-8.06',
+        lon: '-34.88',
+        address: { country_code: 'br', city: 'Recife', road: street },
+      },
+    ]);
+  }
   geocoderRequests++;
   if (url.searchParams.get('namedetails') === '1') {
-    const query = url.searchParams.get('q') ?? '';
     if (query.startsWith('Auditório ICSAU, Rua do Cadastro Corrigido')) return Response.json([]);
     assert.equal(query, 'ICSAU, Recife, Brasil');
     return Response.json([
@@ -116,6 +130,13 @@ const visitor = await browser.newPage({
   hasTouch: true,
 });
 const jsErrors: string[] = [];
+const tile = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XIoAAAAASUVORK5CYII=',
+  'base64',
+);
+await admin.route('https://tile.openstreetmap.org/**', (route: any) =>
+  route.fulfill({ contentType: 'image/png', body: tile }),
+);
 for (const page of [admin, visitor]) {
   await page.route('https://www.openstreetmap.org/export/embed.html?*', (route: any) =>
     route.fulfill({ contentType: 'text/html', body: '<p>Mapa de teste</p>' }),
@@ -152,6 +173,9 @@ try {
   await pageForm.getByLabel('Apresentação').fill('Página preenchida antes de salvar.');
   await pageForm.getByLabel('Organizador').fill('Organizador fictício');
   await pageForm.getByText(address).waitFor();
+  await pageForm.getByText(/Mapa centralizado na região do endereço/).waitFor();
+  assert.equal(await pageForm.locator('.showcase-map-pin').count(), 0);
+  await pools.owner.query("UPDATE event_map_cache SET requested_at=now()-interval '10 seconds'");
   await pageForm.getByLabel('Publicar a página junto com o evento').check();
   await creating.getByRole('button', { name: 'Publicar evento', exact: true }).click();
   const createdLink = admin.getByRole('link', { name: 'Abrir página' });
@@ -180,12 +204,14 @@ try {
   await admin.getByLabel('Apresentação').fill(description);
   await admin.getByText(address, { exact: true }).waitFor();
   await admin.getByLabel('Organizador').fill('Organizador fictício');
-  await admin.getByText('Ajustar marcador manualmente', { exact: true }).click();
-  await admin
-    .getByLabel('Link do marcador ou coordenadas')
-    .fill('https://www.openstreetmap.org/?mlat=-8.06&mlon=-34.88#map=17/-8.06/-34.88');
-  await admin.getByRole('button', { name: 'Usar marcador' }).click();
-  await admin.getByRole('link', { name: 'Conferir marcador selecionado' }).waitFor();
+  await admin.getByText(/Mapa centralizado na região do endereço/).waitFor();
+  const picker = admin.getByRole('region', { name: 'Mapa para marcar o local' });
+  assert.equal(await admin.getByLabel('Link do marcador ou coordenadas').count(), 0);
+  await picker.locator('img.leaflet-tile-loaded').first().waitFor();
+  await admin.getByRole('button', { name: 'Marcar centro do mapa' }).click();
+  await picker.locator('.showcase-map-pin').waitFor();
+  await picker.click({ position: { x: 170, y: 100 } });
+  await admin.getByText(/Marcador selecionado/).waitFor();
   await admin.getByLabel('E-mail institucional').fill('eventos@aurora.example');
   await admin.getByText('Identidade visual', { exact: true }).click();
   const cover = await admin.evaluate(() => {
@@ -225,7 +251,17 @@ try {
   const preview = await admin.locator('.showcase-preview').boundingBox();
   assert.ok(preview && preview.width <= 400);
   await admin.getByRole('button', { name: 'Editar', exact: true }).click();
+  const savingMarker = admin.waitForResponse(
+    (response: any) =>
+      response.request().method() === 'POST' && response.url().endsWith('/divulgacao'),
+  );
   await admin.getByRole('button', { name: 'Salvar rascunho' }).click();
+  const {
+    draft: { map: savedPin },
+  } = await (await savingMarker).json();
+  assert.ok(Math.abs(savedPin.latitude + 8.06) < 0.01);
+  assert.ok(Math.abs(savedPin.longitude + 34.88) < 0.01);
+  assert.notDeepEqual(savedPin, { latitude: -8.06, longitude: -34.88 });
   await admin.getByText('Rascunho salvo.').waitFor();
   assert.equal(await admin.getByRole('link', { name: 'Abrir página' }).count(), 0);
   await admin.getByRole('button', { name: 'Publicar página' }).click();
@@ -274,7 +310,7 @@ try {
   await map.scrollIntoViewIfNeeded();
   const src = new URL((await map.getAttribute('src'))!);
   assert.equal(src.origin, 'https://www.openstreetmap.org');
-  assert.equal(src.searchParams.get('marker'), '-8.06,-34.88');
+  assert.equal(src.searchParams.get('marker'), `${savedPin.latitude},${savedPin.longitude}`);
   await visitor.locator('.showcase-organizer').getByText('Organizador fictício').waitFor();
   const organizer = visitor.locator('.showcase-organizer');
   await organizer.getByAltText('Logomarca do organizador').waitFor();
@@ -347,6 +383,9 @@ try {
   await admin.getByText(/Evento atualizado/).waitFor();
   await navigation.getByRole('button', { name: 'Página do evento', exact: true }).click();
   await admin.getByText(corrected, { exact: true }).waitFor();
+  await admin.getByText(/Mapa centralizado na região do endereço/).waitFor();
+  assert.equal(await admin.locator('.showcase-map-pin').count(), 0);
+  await pools.owner.query("UPDATE event_map_cache SET requested_at=now()-interval '10 seconds'");
   await admin.getByRole('button', { name: 'Publicar página', exact: true }).click();
   await admin.getByText('Página do evento publicada.', { exact: true }).waitFor();
   await visitor.goto(url.href);
