@@ -19,17 +19,18 @@ import {
 import EventEditor from '../components/EventEditor';
 import EventShowcaseEditor from './EventShowcaseEditor';
 import EventProgramEditor from './EventProgramEditor';
+import EventCredentialing from './EventCredentialing';
 import Registrations from './Registrations';
 import type { ShowcaseState } from '../components/EventShowcaseView';
 import EventSchedule from '../components/EventSchedule';
 import { Empty, ErrorNotice, Success, formatDate } from '../components/Interface';
 import type { Context, Event } from '../types';
 
-type Section = 'visao-geral' | 'configuracao' | 'programacao' | 'pagina' | 'inscricoes';
+type Section = 'visao-geral' | 'configuracao' | 'programacao' | 'pagina' | 'inscricoes' | 'credenciamento';
 export function eventOrganizerRoute() {
   if (location.hash === '#eventos/criar') return 'criar' as const;
   const route =
-    /^#eventos\/([0-9a-f-]{36})\/(visao-geral|configuracao|programacao|pagina|inscricoes)$/i.exec(
+    /^#eventos\/([0-9a-f-]{36})\/(visao-geral|configuracao|programacao|pagina|inscricoes|credenciamento)$/i.exec(
       location.hash,
     );
   return route ? { id: route[1], section: route[2] as Section } : null;
@@ -65,19 +66,6 @@ export default function EventOrganizer({
   const [showcaseError, setShowcaseError] = useState('');
   const [showcaseReload, setShowcaseReload] = useState(0);
   const [copyState, setCopyState] = useState('');
-  const [startingQr, setStartingQr] = useState(false);
-  const [qrError, setQrError] = useState('');
-  async function startQr() {
-    setQrError('');
-    setStartingQr(true);
-    try {
-      await api('/api/eventos/' + id + '/presenca/iniciar-projecao', {});
-      window.location.assign('/?projetarPresenca=' + id + '#eventos/' + id + '/visao-geral');
-    } catch (error) {
-      setQrError((error as Error).message);
-      setStartingQr(false);
-    }
-  }
   const showcasePath = '/api/eventos/' + id + '/divulgacao';
   useEffect(() => {
     let active = true;
@@ -185,6 +173,13 @@ export default function EventOrganizer({
             >
               <Ticket size={19} aria-hidden="true" /> Inscrições
             </button>
+            <button
+              type="button"
+              aria-current={section === 'credenciamento' ? 'page' : undefined}
+              onClick={() => onSection('credenciamento')}
+            >
+              <ScanLine size={19} aria-hidden="true" /> Credenciamento
+            </button>
           </nav>
         </div>
       </aside>
@@ -251,6 +246,8 @@ export default function EventOrganizer({
                   }
                 />
               </section>
+            ) : section === 'credenciamento' ? (
+              <EventCredentialing key={id} event={event} onConfigure={() => onSection('configuracao')} />
             ) : section === 'programacao' ? (
               <EventProgramEditor key={id} eventId={id} isPublic={event.audience === 'all'} />
             ) : section === 'pagina' ? (
@@ -342,27 +339,8 @@ export default function EventOrganizer({
                         </div>
                       )}
                     </div>
-                    {event.status === 'draft' ? (
+                    {event.status === 'draft' && (
                       <Empty>Publique o evento para receber inscrições.</Empty>
-                    ) : (
-                      <div>
-                        <ErrorNotice message={qrError} />
-                        <div className="event-organizer-actions">
-                          <button
-                            className="primary"
-                            type="button"
-                            disabled={
-                              startingQr ||
-                              event.status !== 'open' ||
-                              event.lifecycle === 'finished'
-                            }
-                            onClick={() => void startQr()}
-                          >
-                            <ScanLine size={17} aria-hidden="true" />
-                            {startingQr ? 'Gerando QR…' : 'Gerar QR de presença'}
-                          </button>
-                        </div>
-                      </div>
                     )}
                   </>
                 )}

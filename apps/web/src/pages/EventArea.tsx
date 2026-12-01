@@ -13,6 +13,7 @@ import { participantEventState } from '../components/participant-event-state';
 type MyRegistration = {
   attended_at: string | null;
   attendance_closed: boolean;
+  rotating_attendance_enabled?: boolean;
   id: string;
   event_id: string;
   event_title: string;
@@ -29,7 +30,7 @@ type MyRegistration = {
 type Details = {
   event: Event;
   registration:
-    | (Pick<MyRegistration, 'id' | 'status' | 'attended_at' | 'attendance_closed'> & {
+    | (Pick<MyRegistration, 'id' | 'status' | 'attended_at' | 'attendance_closed' | 'rotating_attendance_enabled'> & {
         created_at: string;
       })
     | null;
@@ -163,11 +164,12 @@ export default function EventArea({
     }
   }
   function presence(
-    r: Pick<MyRegistration, 'id' | 'status' | 'attended_at' | 'attendance_closed'>,
+    r: Pick<MyRegistration, 'id' | 'status' | 'attended_at' | 'attendance_closed' | 'rotating_attendance_enabled'>,
   ) {
     if (r.status !== 'confirmed') return null;
     if (r.attended_at)
       return <p className="notice success">Presença registrada em {formatDate(r.attended_at)}.</p>;
+    if (r.rotating_attendance_enabled === false) return null;
     if (r.attendance_closed)
       return (
         <p className="field-help">
@@ -407,6 +409,7 @@ export default function EventArea({
                 {own?.status === 'confirmed' ? (
                   <>
                     <p className="notice success">Sua inscrição está confirmada neste evento.</p>
+                    {e.status !== 'cancelled' && <RegistrationReceiptActions id={own.id} scope="mine" />}
                     {presence(own)}
                   </>
                 ) : (

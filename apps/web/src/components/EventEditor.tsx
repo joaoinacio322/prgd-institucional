@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Lock,
   MapPin,
+  ScanLine,
   Ticket,
   Users,
 } from 'lucide-react';
@@ -153,6 +154,8 @@ export default function EventEditor({
   const [eventFormat, setEventFormat] = useState<NonNullable<Event['event_format']> | ''>(
     'presencial',
   );
+  const [ticketCheckInEnabled, setTicketCheckInEnabled] = useState(false);
+  const [rotatingAttendanceEnabled, setRotatingAttendanceEnabled] = useState(false);
   const [choosing, setChoosing] = useState(!id);
   const choiceHeading = useRef<HTMLHeadingElement>(null);
   const formHeading = useRef<HTMLHeadingElement>(null);
@@ -218,6 +221,8 @@ export default function EventEditor({
         setManualLocation(savedEvent?.venue_id ? '' : savedEvent?.location ?? '');
         setManualAddress(savedEvent?.venue_id ? '' : savedEvent?.venue_address ?? '');
         setEventFormat(savedEvent ? (savedEvent.event_format ?? '') : 'presencial');
+        setTicketCheckInEnabled(savedEvent?.ticket_check_in_enabled ?? false);
+        setRotatingAttendanceEnabled(savedEvent ? savedEvent.rotating_attendance_enabled ?? true : false);
         setAdditionalDays(extraDaysFor(savedEvent));
         setCover(savedEvent?.cover_image ?? null);
         if (savedEvent) setAudience(savedEvent.audience);
@@ -344,6 +349,8 @@ export default function EventEditor({
         venueId: eventFormat === 'online' ? null : venueId || null,
         refreshVenueAddress: eventFormat !== 'online' && sameVenue && refreshVenueAddress || undefined,
         eventFormat: eventFormat || undefined,
+        ticketCheckInEnabled,
+        rotatingAttendanceEnabled,
         registrationOpensAt: dateSetting(
           'opensAt',
           new Date().toISOString(),
@@ -466,6 +473,7 @@ export default function EventEditor({
     ['location', 'Formato e local', MapPin],
     ['schedule', 'Data e horário', CalendarDays],
     ['registration', 'Inscrições', Ticket],
+    ['credentialing', 'Credenciamento', ScanLine],
     ['organization', 'Organização e divulgação', ImageIcon],
   ] as const;
   const formSections = !id && audience === 'all'
@@ -1113,6 +1121,33 @@ export default function EventEditor({
                 </label>
               </div>
               <p className="field-help">Horário de Recife.</p>
+            </details>
+            <details className="event-editor-options" id="event-form-credentialing" tabIndex={-1}>
+              <summary>
+                <span>
+                  <ScanLine size={20} aria-hidden="true" />
+                  Credenciamento
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
+              </summary>
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={ticketCheckInEnabled}
+                  onChange={(e) => setTicketCheckInEnabled(e.target.checked)}
+                />
+                Credenciamento individual por ingresso
+              </label>
+              <p className="field-help">O ingresso de cada participante ganha um QR Code para a organização conferir a inscrição.</p>
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={rotatingAttendanceEnabled}
+                  onChange={(e) => setRotatingAttendanceEnabled(e.target.checked)}
+                />
+                Confirmação de presença por QR Code rotativo
+              </label>
+              <p className="field-help">A organização projeta o QR Code e o código numérico muda a cada 30 segundos.</p>
             </details>
             <details className="event-editor-options" id="event-form-organization" tabIndex={-1}>
               <summary>

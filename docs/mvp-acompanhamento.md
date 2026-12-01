@@ -602,3 +602,9 @@ Admin e GRGD gerenciam a programação. Cada atividade tem dia, início, fim e c
 A migração 039 cria a programação e a fila de comprovantes. A confirmação e o PDF ficam disponíveis mesmo se o envio falhar. O SMTP usa a configuração existente e é habilitado pelo `EVENT_RECEIPT_EMAIL`. O processamento e as solicitações de reenvio são auditados. A entrega real depende de homologação com SMTP e destinatários institucionais autorizados. [Roteiro local](eventos-area-do-organizador.md#roteiro-local-do-lote-3).
 
 Build e tipos aprovados. Os 374 testes passaram em PostgreSQL 18.6, incluindo programação em dois dias, alterações concorrentes, filtros e escopo por órgão, PDF pessoal, falha simulada de SMTP e reenvio auditado. O Chromium confirmou o cadastro e a divulgação de uma atividade, os filtros no painel, a inscrição e o download do PDF no celular. O Lote 3 está em revisão para conferência no VS Code.
+
+### Ingresso digital e preparação do credenciamento — 01/12/2026
+
+Após conferir o Lote 3, João pediu o comprovante em formato de ingresso digital. O participante abre **Comprovante de inscrição** e pode exportar o PDF. Na criação e na edição, as opções de ingresso individual e de presença por QR rotativo são independentes. A migração 040 preserva a confirmação por código dos eventos existentes. Na Agenda, o menu **Credenciamento** concentra a conferência de inscrições para Admin e GRGD e a projeção do código coletivo de 30 segundos.
+
+Estado em revisão na branch `feat/eventos-area-do-organizador`. As verificações ficam no PR e o ensaio funcional no VS Code segue com dados fictícios. O registro de entrada por dia e os relatórios são o próximo recorte do Lote 4. [PR #71](https://github.com/joaoinacio322/prgd-institucional/pull/71) · [Roteiro local](eventos-area-do-organizador.md#ingresso-digital-e-credenciamento).

@@ -53,6 +53,8 @@ export type Participant = {
 };
 export type Event = {
   event_format?: 'presencial' | 'online' | 'hibrido' | null;
+  ticket_check_in_enabled?: boolean;
+  rotating_attendance_enabled?: boolean;
   additional_days?: string[];
   day_schedule?: { startsAt: string; endsAt: string | null }[] | null;
   venue_id?: string | null;
@@ -94,6 +96,7 @@ export type Event = {
 };
 export type Registration = {
   person_id: string;
+  rotating_attendance_enabled?: boolean;
   attended_at: string | null;
   attendance_closed: boolean;
   id: string;

@@ -33,6 +33,7 @@ import { catalogChangeRoutes } from './modules/catalog-changes.js';
 import { eventShowcaseRoutes } from './modules/event-showcase.js';
 import { eventProgramRoutes } from './modules/event-program.js';
 import { eventReceiptRoutes } from './modules/event-receipts.js';
+import { eventCredentialingRoutes } from './modules/event-credentialing.js';
 import { eventEditorRoutes } from './modules/event-editor.js';
 import { attendanceRoutes } from './modules/attendance.js';
 import { eventRoutes } from './modules/events.js';
@@ -179,6 +180,7 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
   await eventShowcaseRoutes(app, db, config.EVENT_MAP_GEOCODER_URL);
   await eventProgramRoutes(app, db);
   await eventReceiptRoutes(app, db, config);
+  await eventCredentialingRoutes(app, db);
   await attendanceRoutes(app, db, config);
   await registrationRequestRoutes(app, db);
   await selfEventRoutes(app, db, config.EVENT_RECEIPT_EMAIL);

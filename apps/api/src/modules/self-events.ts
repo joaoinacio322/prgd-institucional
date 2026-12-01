@@ -142,7 +142,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool, receiptEma
     const registration =
       (
         await db.query(
-          `SELECT r.id,r.status,r.created_at,a.confirmed_at AS attended_at,
+          `SELECT r.id,r.status,r.created_at,a.confirmed_at AS attended_at,e.rotating_attendance_enabled,
         (ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed
         FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN events e ON e.id=r.event_id
         LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
@@ -220,7 +220,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool, receiptEma
         .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT r.id,r.event_id,r.status,r.created_at,r.source,a.confirmed_at AS attended_at,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed,e.title AS event_title,e.starts_at,e.ends_at,${eventEndSql} AS effective_ends_at,e.status AS event_status,e.audience,e.location,
+        `SELECT r.id,r.event_id,r.status,r.created_at,r.source,a.confirmed_at AS attended_at,e.rotating_attendance_enabled,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed,e.title AS event_title,e.starts_at,e.ends_at,${eventEndSql} AS effective_ends_at,e.status AS event_status,e.audience,e.location,
       o.name AS organization_name,s.name AS sector_name,d.status AS receipt_email_status FROM registrations r JOIN participants t ON t.id=r.participant_id
       JOIN events e ON e.id=r.event_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
       LEFT JOIN event_receipt_deliveries d ON d.registration_id=r.id

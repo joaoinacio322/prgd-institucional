@@ -267,7 +267,7 @@ export default function Registrations({
                       </span>
                     </td>
                     <td>
-                      {r.status === 'confirmed' && r.person_id === ctx.personId ? (
+                      {r.status === 'confirmed' && r.person_id === ctx.personId && r.rotating_attendance_enabled !== false ? (
                         <AttendanceConfirmation registrationId={r.id} onConfirmed={refresh} />
                       ) : (
                         r.attended_at && <span className="badge green">Presente</span>

@@ -156,6 +156,45 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
     );
   });
   let version = 0;
+  await t.test('Eventos persistem as quatro combinações de credenciamento', async () => {
+    const startsAt = new Date(Date.now() + 172800000).toISOString();
+    const data = {
+      title: 'Ensaio de credenciamento',
+      description: 'Configuração de controle de acesso.',
+      startsAt,
+      registrationOpensAt: new Date(Date.now() - 3600000).toISOString(),
+      registrationClosesAt: startsAt,
+      location: 'Auditório fictício',
+      capacity: null,
+      audience: 'all',
+      responsibleId: ids.staff,
+    };
+    for (const ticketCheckInEnabled of [false, true]) {
+      for (const rotatingAttendanceEnabled of [false, true]) {
+        const created = await app.inject({
+          method: 'POST',
+          url: '/api/eventos/publicar',
+          headers: staff,
+          payload: { ...data, ticketCheckInEnabled, rotatingAttendanceEnabled },
+        });
+        assert.equal(created.statusCode, 200, created.body);
+        const eventUrl = '/api/eventos/' + created.json().id;
+        const event = (await app.inject({ url: eventUrl + '/edicao', headers: staff })).json();
+        assert.equal(event.ticket_check_in_enabled, ticketCheckInEnabled);
+        assert.equal(event.rotating_attendance_enabled, rotatingAttendanceEnabled);
+        if (!rotatingAttendanceEnabled) {
+          const projection = await app.inject({
+            method: 'POST',
+            url: eventUrl + '/presenca/iniciar-projecao',
+            headers: staff,
+            payload: {},
+          });
+          assert.equal(projection.statusCode, 409, projection.body);
+          assert.equal(projection.json().code, 'ATTENDANCE_DISABLED');
+        }
+      }
+    }
+  });
   await t.test('Rascunho e imagem do cartão ficam reservados até publicar', async () => {
     await expectUnavailable();
     const saved = await post('save', version);
@@ -661,6 +700,57 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       assert.equal(registration.statusCode, 200, registration.body);
       const registrationId = registration.json().id;
       const pdfUrl = '/api/minhas-inscricoes/' + registrationId + '/comprovante';
+      const dataUrl = pdfUrl + '/dados';
+      const readTicket = (headers = participant) => app.inject({ url: dataUrl, headers });
+      assert.equal((await readTicket()).json().credential, null);
+      await owner.query(
+        'UPDATE events SET ticket_check_in_enabled=true,rotating_attendance_enabled=false WHERE id=$1',
+        [id],
+      );
+      const ticket = await readTicket();
+      assert.equal(ticket.statusCode, 200, ticket.body);
+      assert.equal(ticket.headers['cache-control'], 'private, no-store');
+      assert.equal(ticket.json().name, 'Participante Fictícia');
+      assert.equal((await readTicket(admin)).statusCode, 404);
+      assert.equal((await app.inject({ url: dataUrl })).statusCode, 401);
+      const { code, qr } = ticket.json().credential;
+      assert.match(code, /^PRGD1:[0-9a-f-]{36}$/);
+      assert.notEqual(code.slice(6), registrationId);
+      assert.match(qr, /^data:image\/png;base64,/);
+      const verify = (headers: Record<string, string> = staff, event = id) =>
+        app.inject({
+          method: 'POST',
+          url: '/api/eventos/' + event + '/credenciamento/verificar',
+          headers,
+          payload: { code },
+        });
+      assert.equal((await verify({ origin })).statusCode, 401);
+      assert.equal((await verify(manager)).statusCode, 403);
+      assert.equal((await verify({ ...staff, 'x-csrf-token': 'invalid' })).json().code, 'CSRF_DENIED');
+      const verified = await verify();
+      assert.equal(verified.statusCode, 200, verified.body);
+      assert.equal(verified.headers['cache-control'], 'private, no-store');
+      assert.deepEqual(verified.json(), {
+        status: 'confirmed',
+        participant: 'Participante Fictícia',
+        registrationId,
+        eventTitle: 'Encontro renomeado',
+      });
+      const otherEvent = randomUUID();
+      await owner.query(
+        `INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,status,audience,responsible_id,created_by,ticket_check_in_enabled)
+         SELECT $2,'Outro evento fictício',description,starts_at,registration_opens_at,registration_closes_at,location,status,audience,responsible_id,created_by,true FROM events WHERE id=$1`,
+        [id, otherEvent],
+      );
+      assert.equal((await verify(staff, otherEvent)).json().code, 'TICKET_NOT_CONFIRMED');
+      const attendanceUrl = '/api/minhas-inscricoes/' + registrationId + '/presenca';
+      assert.equal((await app.inject({ url: attendanceUrl, headers: participant })).json().state, 'unavailable');
+      assert.equal((await app.inject({
+        method: 'POST', url: attendanceUrl, headers: participant, payload: { code: '123456' },
+      })).statusCode, 409);
+      assert.equal((await owner.query(
+        'SELECT 1 FROM event_attendances WHERE registration_id=$1', [registrationId],
+      )).rowCount, 0);
       assert.equal((await app.inject({ url: pdfUrl })).statusCode, 401);
       assert.equal((await app.inject({ url: pdfUrl, headers: admin })).statusCode, 404);
       const pdf = await app.inject({ url: pdfUrl, headers: participant });
@@ -670,6 +760,8 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       assert.match(pages, /Participante Fictícia/);
       assert.match(pages, /Encontro renomeado/);
       assert.ok(pages.includes(registrationId));
+      assert.match(pages, /Ingresso digital/);
+      assert.ok(pages.includes(code));
 
       const filters = {
         eventId: id,
@@ -753,6 +845,8 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       });
       assert.equal(cancellation.statusCode, 200, cancellation.body);
       assert.equal((await app.inject({ url: pdfUrl, headers: participant })).statusCode, 404);
+      assert.equal((await readTicket()).statusCode, 404);
+      assert.equal((await verify()).json().code, 'TICKET_NOT_CONFIRMED');
     },
   );
   await t.test(

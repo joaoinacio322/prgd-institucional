@@ -26,6 +26,7 @@ export type DocumentMeta = {
   emittedBy: string;
   emittedAt?: Date;
   filters?: string[];
+  layout?: 'portrait' | 'landscape';
 };
 /** Renderer comum, com fontes incorporadas, marcas locais e paginação independente do navegador. */
 export class InstitutionalDocument {
@@ -33,7 +34,7 @@ export class InstitutionalDocument {
   constructor(public meta: DocumentMeta) {
     this.doc = new PDFDocument({
       size: 'A4',
-      layout: 'landscape',
+      layout: meta.layout ?? 'landscape',
       bufferPages: true,
       margins: { top: 112, bottom: 52, left: 36, right: 36 },
       info: {

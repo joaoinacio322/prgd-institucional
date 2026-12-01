@@ -17,6 +17,7 @@ import EventEditor from '../components/EventEditor';
 import EventSchedule from '../components/EventSchedule';
 import SectorDistribution from '../components/SectorDistribution';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
+import RegistrationReceiptActions from '../components/RegistrationReceiptActions';
 import { participantEventState } from '../components/participant-event-state';
 import { profileLabels } from '../components/AccessProfiles';
 import { api } from '../api';
@@ -597,7 +598,12 @@ export default function Events({ ctx }: { ctx: Context }) {
                 ) : personal.registration?.status === 'confirmed' ? (
                   <>
                     <p className="notice success">Sua inscrição está confirmada neste evento.</p>
-                    <AttendanceConfirmation registrationId={personal.registration.id} />
+                    {selected.status !== 'cancelled' && (
+                      <RegistrationReceiptActions id={personal.registration.id} scope="mine" />
+                    )}
+                    {selected.rotating_attendance_enabled !== false && (
+                      <AttendanceConfirmation registrationId={personal.registration.id} />
+                    )}
                   </>
                 ) : (
                   <>

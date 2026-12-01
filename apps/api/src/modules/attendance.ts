@@ -90,7 +90,8 @@ async function ownRegistration(
   }
   const r = (
     await client.query(
-      `SELECT r.*,e.title,e.status AS event_status,${eventEndSql} AS ends_at,e.audience,a.confirmed_at
+      `SELECT r.id,r.event_id,r.organization_id,r.sector_id,r.status,e.title,e.status AS event_status,
+       ${eventEndSql} AS ends_at,e.audience,e.rotating_attendance_enabled,a.confirmed_at
      FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN events e ON e.id=r.event_id
      LEFT JOIN event_attendances a ON a.registration_id=r.id
      WHERE r.id=$1 AND t.person_id=$2 ${lock ? 'FOR UPDATE OF r' : ''}`,
@@ -120,7 +121,7 @@ function ownState(r: any, s: any) {
   const now = Date.now();
   const state = r.confirmed_at
     ? 'present'
-    : r.status !== 'confirmed' || ['cancelled', 'draft'].includes(r.event_status)
+    : r.status !== 'confirmed' || !r.rotating_attendance_enabled || ['cancelled', 'draft'].includes(r.event_status)
       ? 'unavailable'
       : r.ends_at && new Date(r.ends_at).getTime() <= now
         ? 'closed'
@@ -173,7 +174,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
     );
     const id = idOf(req.params);
     const event = (
-      await db.query('SELECT id,title,starts_at,ends_at,status FROM events WHERE id=$1', [id])
+      await db.query('SELECT id,title,starts_at,ends_at,status,rotating_attendance_enabled FROM events WHERE id=$1', [id])
     ).rows[0];
     ensure(event, 404, 'Evento não encontrado.');
     const settings =
@@ -207,6 +208,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       async (client, ctx) => {
         const e = (await client.query('SELECT * FROM events WHERE id=$1', [id])).rows[0];
         ensure(e, 404, 'Evento não encontrado.');
+        ensure(e.rotating_attendance_enabled, 409, 'Ative a confirmação de presença na configuração do evento.', 'ATTENDANCE_DISABLED');
         ensure(
           !['draft', 'cancelled'].includes(e.status),
           409,
@@ -248,10 +250,11 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
     const id = idOf(req.params);
     z.strictObject({}).parse(req.body);
     return catalogWrite(db, req, async (client, ctx) => {
-      const { rows: [event] } = await client.query<{ status: string; ends_at: Date }>(
-        `SELECT e.status,${eventEndSql} AS ends_at FROM events e WHERE e.id=$1`, [id],
+      const { rows: [event] } = await client.query<{ status: string; ends_at: Date; rotating_attendance_enabled: boolean }>(
+        `SELECT e.status,${eventEndSql} AS ends_at,e.rotating_attendance_enabled FROM events e WHERE e.id=$1`, [id],
       );
       ensure(event, 404, 'Evento não encontrado.');
+      ensure(event.rotating_attendance_enabled, 409, 'Ative a confirmação de presença na configuração do evento.', 'ATTENDANCE_DISABLED');
       ensure(event.status === 'open', 409,
         'Publique um evento válido antes de gerar o QR de presença.');
       const { rows: [previous] } = await client.query<{
@@ -275,7 +278,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
     const id = idOf(req.params);
     const e = (
       await db.query(
-        `SELECT e.id,e.title,e.status,${eventEndSql} AS ends_at FROM events e WHERE e.id=$1`,
+        `SELECT e.id,e.title,e.status,${eventEndSql} AS ends_at,e.rotating_attendance_enabled FROM events e WHERE e.id=$1`,
         [id],
       )
     ).rows[0];
@@ -284,7 +287,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       .rows[0];
     const serverNow = Date.now();
     const state = ownState(
-      { status: 'confirmed', event_status: e.status, ends_at: e.ends_at },
+      { status: 'confirmed', event_status: e.status, ends_at: e.ends_at, rotating_attendance_enabled: e.rotating_attendance_enabled },
       s,
     ).state;
     const active = state === 'available' && s?.code_mode === 'rotating';
@@ -332,6 +335,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
       'Você não possui inscrição neste evento. Confira a conta utilizada para entrar.',
     );
     const { r } = await ownRegistration(db, req.cookies[SESSION_COOKIE], row.id);
+    ensure(r.rotating_attendance_enabled, 409, 'Este evento não usa confirmação de presença por código.', 'ATTENDANCE_DISABLED');
     return { registrationId: r.id, title: r.title, status: r.status };
   });
   app.post('/api/eventos/:id/presenca/encerrar', async (req) => {

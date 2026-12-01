@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { Ticket } from 'lucide-react';
 import { api } from '../api';
 import { ErrorNotice } from './Interface';
 import type { ReceiptEmailStatus } from '../types';
+import RegistrationTicket from './RegistrationTicket';
 
 const emailLabels: Record<ReceiptEmailStatus, string> = {
   pending: 'E-mail na fila',
@@ -15,18 +16,19 @@ const emailLabels: Record<ReceiptEmailStatus, string> = {
 export default function RegistrationReceiptActions({
   id,
   scope,
-  emailEnabled,
-  status,
+  emailEnabled = false,
+  status = null,
   onQueued,
 }: {
   id: string;
   scope: 'mine' | 'management';
-  emailEnabled: boolean;
-  status: ReceiptEmailStatus | null;
-  onQueued: () => void;
+  emailEnabled?: boolean;
+  status?: ReceiptEmailStatus | null;
+  onQueued?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showTicket, setShowTicket] = useState(false);
   const path =
     (scope === 'mine' ? '/api/minhas-inscricoes/' : '/api/inscricoes/') + id + '/comprovante';
   async function resend() {
@@ -34,7 +36,7 @@ export default function RegistrationReceiptActions({
     setError('');
     try {
       await api(path + '/reenviar', {});
-      onQueued();
+      onQueued?.();
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -44,10 +46,11 @@ export default function RegistrationReceiptActions({
   return (
     <>
       {scope === 'mine' && (
-        <a className="secondary" href={path}>
-          <Download size={16} aria-hidden="true" /> Baixar comprovante
-        </a>
+        <button className="secondary" type="button" onClick={() => setShowTicket(true)}>
+          <Ticket size={16} aria-hidden="true" /> Comprovante de inscrição
+        </button>
       )}
+      {showTicket && <RegistrationTicket path={path} onClose={() => setShowTicket(false)} />}
       {emailEnabled && (
         <div className="registration-receipt-email">
           {status && <small role="status">{emailLabels[status]}</small>}

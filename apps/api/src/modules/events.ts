@@ -296,7 +296,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool, receiptEmailEn
         .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT r.id,r.event_id,r.participant_id,r.organization_id,r.sector_id,r.status,r.created_at,r.cancelled_at,p.id AS person_id,p.full_name AS participant_name,t.work_email,o.name AS organization_name,s.name AS sector_name,e.title AS event_title,actor.full_name AS operator_name,a.confirmed_at AS attended_at,d.status AS receipt_email_status,e.status AS event_status,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed
+        `SELECT r.id,r.event_id,r.participant_id,r.organization_id,r.sector_id,r.status,r.created_at,r.cancelled_at,p.id AS person_id,p.full_name AS participant_name,t.work_email,o.name AS organization_name,s.name AS sector_name,e.title AS event_title,actor.full_name AS operator_name,a.confirmed_at AS attended_at,d.status AS receipt_email_status,e.status AS event_status,e.rotating_attendance_enabled,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed
  FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id JOIN people actor ON actor.id=r.created_by LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
  LEFT JOIN event_receipt_deliveries d ON d.registration_id=r.id
  WHERE ${registrationScope} ORDER BY r.created_at DESC,r.id DESC LIMIT $9 OFFSET $10`,

@@ -31,7 +31,7 @@ await pools.owner.query(
    VALUES($1,'Biblioteca Fictícia','Auditório','estadual','ativo','{}','Rua de Ensaio','20','Bairro Exemplo','Recife','PE','50000000',$2,$2,$3)`,
   [venue, ids.admin, 'venue-' + venue],
 );
-await pools.owner.query('UPDATE events SET venue_id=$1,venue_address=$2,location=$3 WHERE id=$4', [
+await pools.owner.query('UPDATE events SET venue_id=$1,venue_address=$2,location=$3,ticket_check_in_enabled=true WHERE id=$4', [
   venue,
   address,
   'Biblioteca Fictícia — Auditório',
@@ -179,6 +179,13 @@ try {
   const nextDay = new Date(Date.now() + 86_400_000 * 3).toISOString().slice(0, 10);
   await creating.getByLabel('Data do evento', { exact: true }).fill(nextDay);
   await creating.getByLabel('Hora inicial', { exact: true }).fill('10:00');
+  const credentialing = creating.locator('#event-form-credentialing');
+  await credentialing.locator(':scope > summary').click();
+  const individualMode = credentialing.getByRole('checkbox', { name: 'Credenciamento individual por ingresso' });
+  const rotatingMode = credentialing.getByRole('checkbox', { name: 'Confirmação de presença por QR Code rotativo' });
+  assert.equal(await individualMode.isChecked(), false);
+  assert.equal(await rotatingMode.isChecked(), false);
+  await individualMode.check();
   const pageForm = creating.locator('#event-form-showcase');
   await pageForm.locator(':scope > summary').click();
   await pageForm.getByLabel('Apresentação').fill('Página preenchida antes de salvar.');
@@ -191,6 +198,9 @@ try {
   await creating.getByRole('button', { name: 'Publicar evento', exact: true }).click();
   const createdLink = admin.getByRole('link', { name: 'Abrir página' });
   await createdLink.waitFor();
+  await admin.getByRole('navigation', { name: 'Menu do evento' }).getByRole('button', { name: 'Credenciamento' }).click();
+  await admin.getByLabel('Código do ingresso').waitFor();
+  assert.equal(await admin.getByRole('button', { name: 'Gerar QR de presença' }).count(), 0);
   await visitor.goto((await createdLink.getAttribute('href'))!);
   const automaticMap = visitor.getByTitle('Mapa com o local do evento marcado');
   await automaticMap.scrollIntoViewIfNeeded();
@@ -401,11 +411,27 @@ try {
     .locator('.workspace-navigation')
     .getByRole('button', { name: 'Minhas inscrições', exact: true })
     .click();
-  const receipt = visitor.getByRole('link', { name: 'Baixar comprovante' });
-  await receipt.waitFor();
+  await visitor.getByRole('button', { name: 'Comprovante de inscrição' }).click();
+  const ticket = visitor.getByRole('dialog', { name: 'Comprovante de inscrição' });
+  await ticket.getByRole('img', { name: 'QR Code do ingresso' }).waitFor();
+  const holder = 'Pessoa sem vínculo aprovado';
+  await ticket.getByText(holder, { exact: true }).waitFor();
+  assert.ok(await ticket.evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1));
+  await visitor.screenshot({ path: resolve(output, 'ingresso-celular.png') });
+  const credential = await ticket.locator('code').innerText();
+  assert.match(credential, /^PRGD1:[0-9a-f-]{36}$/);
+  const receipt = ticket.getByRole('link', { name: 'Exportar PDF' });
+  assert.ok(await receipt.evaluate((el: HTMLElement) => {
+    const bounds = el.getBoundingClientRect();
+    const dialog = el.closest('dialog')!.getBoundingClientRect();
+    return bounds.top >= dialog.top && bounds.bottom <= dialog.bottom;
+  }));
   const pdf = await visitor.request.get(new URL((await receipt.getAttribute('href'))!, base).href);
   assert.equal(pdf.status(), 200);
   assert.equal((await pdf.body()).subarray(0, 4).toString(), '%PDF');
+  const [download] = await Promise.all([visitor.waitForEvent('download'), receipt.click()]);
+  assert.match(download.suggestedFilename(), /^comprovante-inscricao-.*\.pdf$/);
+  await ticket.getByRole('button', { name: 'Fechar', exact: true }).click();
   await visitor.goto(url.href);
   const myRegistration = visitor.getByRole('link', { name: 'Ver minha inscrição' });
   await myRegistration.waitFor();
@@ -453,6 +479,13 @@ try {
   await navigation.getByRole('button', { name: 'Visão geral', exact: true }).click();
   await admin.getByRole('button', { name: 'Acompanhamento', exact: true }).click();
   assert.equal(await admin.getByRole('button', { name: 'Gerenciar presença' }).count(), 0);
+  assert.equal(await admin.getByRole('button', { name: 'Gerar QR de presença' }).count(), 0);
+  await navigation.getByRole('button', { name: 'Credenciamento', exact: true }).click();
+  await admin.getByLabel('Código do ingresso').fill(credential);
+  await admin.getByLabel('Código do ingresso').press('Enter');
+  await admin.getByText('Inscrição confirmada', { exact: true }).waitFor();
+  await admin.getByText(holder + ' · ' + title, { exact: true }).waitFor();
+  await admin.screenshot({ path: resolve(output, 'credenciamento-organizador.png') });
   await admin.getByRole('button', { name: 'Gerar QR de presença' }).click();
   await admin.getByAltText('QR Code para acessar a presença deste evento').waitFor();
   await admin
@@ -460,6 +493,7 @@ try {
     .getByText(/^\d{6}$/)
     .waitFor();
   await admin.getByRole('button', { name: 'Voltar ao sistema' }).click();
+  await admin.waitForURL('**/#eventos/' + ids.event + '/credenciamento');
   await navigation.getByRole('button', { name: 'Inscrições', exact: true }).waitFor();
   await pools.owner.query(
     "UPDATE event_venues SET name='Auditório ICSAU',address='Rua do Cadastro Corrigido',address_number='s/n' WHERE id=$1",

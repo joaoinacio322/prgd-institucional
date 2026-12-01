@@ -24,6 +24,8 @@ const eventData = z
     venueId: z.uuid().nullable().optional(),
     refreshVenueAddress: z.boolean().optional(),
     eventFormat: z.enum(['presencial', 'online', 'hibrido']).optional(),
+    ticketCheckInEnabled: z.boolean().optional(),
+    rotatingAttendanceEnabled: z.boolean().optional(),
     coverImage: eventImage.nullable().optional(),
     endsAt: z.string().datetime().nullable().optional(),
     registrationOpensAt: z.string().datetime(),
@@ -244,6 +246,8 @@ async function save(
   }
 
   const eventFormat = data.eventFormat ?? before?.event_format ?? null;
+  const ticketCheckInEnabled = data.ticketCheckInEnabled ?? before?.ticket_check_in_enabled ?? false;
+  const rotatingAttendanceEnabled = data.rotatingAttendanceEnabled ?? before?.rotating_attendance_enabled ?? true;
   const venueId = eventFormat === 'online' ? null :
     data.venueId === undefined ? (before?.venue_id ?? null) : data.venueId;
   let location = eventFormat === 'online' ? 'Evento online' : data.location;
@@ -373,8 +377,10 @@ async function save(
     );
   }
   await client.query(
-    'UPDATE events SET ends_at=$2,additional_days=$3,venue_id=$4,venue_address=$5,cover_image=$6,day_schedule=$7,event_format=$8 WHERE id=$1',
-    [id, endsAt, days, venueId, venueAddress, coverImage, schedule && JSON.stringify(schedule), eventFormat],
+    `UPDATE events SET ends_at=$2,additional_days=$3,venue_id=$4,venue_address=$5,cover_image=$6,
+      day_schedule=$7,event_format=$8,ticket_check_in_enabled=$9,rotating_attendance_enabled=$10 WHERE id=$1`,
+    [id, endsAt, days, venueId, venueAddress, coverImage, schedule && JSON.stringify(schedule),
+      eventFormat, ticketCheckInEnabled, rotatingAttendanceEnabled],
   );
   for (const org of organizations)
     await client.query('INSERT INTO event_organizations(event_id,organization_id)VALUES($1,$2)', [
@@ -415,6 +421,8 @@ async function save(
       ...(before ? { reason: why, before: auditRecord(before), after: auditRecord(await recordFor(client, id)) } : {}),
       audience: data.audience,
       capacity: data.capacity,
+      ticketCheckInEnabled,
+      rotatingAttendanceEnabled,
       organizationQuotas: data.organizationQuotas,
       organizationIds: organizations,
       sectorIds: sectors,

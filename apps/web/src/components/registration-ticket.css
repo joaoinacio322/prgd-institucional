@@ -1,0 +1,124 @@
+.registration-ticket-dialog {
+  width: min(620px, calc(100% - 2rem));
+}
+
+.registration-ticket-actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  background: var(--panel);
+}
+
+.registration-ticket {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.registration-ticket-cover {
+  display: block;
+  width: 100%;
+  max-height: 13rem;
+  object-fit: contain;
+  background: var(--soft);
+}
+
+.registration-ticket-heading {
+  padding: 1.25rem 1.4rem;
+  color: #fff;
+  background: linear-gradient(120deg, #0c3d66, #10665e);
+}
+
+.registration-ticket-heading p {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.45rem;
+  color: #e0f7f2;
+  font-weight: 600;
+}
+
+.registration-ticket-heading h3 {
+  font-size: 1.45rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.registration-ticket-details,
+.registration-ticket-holder {
+  display: grid;
+  justify-items: start;
+  gap: 0.9rem;
+  padding: 1.15rem 1.4rem;
+}
+
+.registration-ticket-details > div {
+  display: flex;
+  gap: 0.6rem;
+  line-height: 1.5;
+}
+
+.registration-ticket-details svg {
+  flex: none;
+  margin-top: 0.16rem;
+  color: var(--accent);
+}
+
+.registration-ticket-details ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.registration-ticket-details small,
+.registration-ticket-holder dt {
+  color: var(--muted);
+}
+
+.registration-ticket-holder {
+  border-top: 1px dashed var(--line);
+  background: var(--soft);
+}
+
+.registration-ticket-holder dl {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.registration-ticket-holder dd {
+  margin: 0.15rem 0 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.registration-ticket-credential {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.registration-ticket-credential img {
+  flex: none;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.registration-ticket-credential p {
+  margin: 0.35rem 0;
+}
+
+.registration-ticket-credential code {
+  display: block;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 450px) {
+  .registration-ticket-credential {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
