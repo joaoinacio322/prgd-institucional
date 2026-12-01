@@ -207,6 +207,12 @@ void test('Presença por código, encerramento e relatório com escopo', async (
         assert.equal(r.statusCode, 200, r.body);
         assert.equal(r.json().totals.pending, 1);
         assert.equal(r.json().totals.absent, 0);
+        await owner.query(
+          "UPDATE events SET starts_at=now()-interval '2 days',registration_opens_at=now()-interval '4 days',registration_closes_at=now()-interval '3 days',ends_at=NULL WHERE id=$1",
+          [e.id],
+        );
+        const organizerReport = (await call(staff, '/api/eventos/' + e.id + '/relatorios')).json();
+        assert.equal(organizerReport.totals.absent, 1);
       },
     );
     await t.test(
@@ -264,6 +270,10 @@ void test('Presença por código, encerramento e relatório com escopo', async (
         assert.equal((await state(u, registration)).json().state, 'available');
         assert.equal((await confirm(u, registration)).statusCode, 200);
         assert.equal((await state(u, registration)).json().state, 'present');
+        const organizerReport = (await call(staff, '/api/eventos/' + e.id + '/relatorios')).json();
+        assert.equal(organizerReport.totals.registered, 1);
+        assert.equal(organizerReport.totals.present, 1);
+        assert.equal(organizerReport.organizations[0].present, 1);
         const changes = await owner.query(
           "SELECT details->>'enabled' AS enabled FROM audit_events WHERE resource_id=$1 AND action='attendance.button_changed' ORDER BY created_at,id",
           [e.id],

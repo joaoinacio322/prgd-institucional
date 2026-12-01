@@ -909,36 +909,6 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       });
     },
   );
-  await t.test('Relatório por evento separa presentes, ausentes e cancelados', async () => {
-    const reportEvent = randomUUID();
-    const presentRegistration = randomUUID();
-    await owner.query(
-      `INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by)
-       SELECT $2,'Relatório fictício',description,starts_at,registration_opens_at,registration_closes_at,location,10,'closed',audience,responsible_id,created_by
-       FROM events WHERE id=$1`,
-      [id, reportEvent],
-    );
-    await owner.query(
-      `INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,status,created_by,membership_id,request_key,source)
-       SELECT $2,$3,participant_id,organization_id,sector_id,'confirmed',created_by,membership_id,$4,source
-       FROM registrations WHERE event_id=$1 LIMIT 1`,
-      [id, presentRegistration, reportEvent, randomUUID()],
-    );
-    await owner.query(
-      'INSERT INTO event_attendances(registration_id,event_id,confirmed_by,code_version) VALUES($1,$2,$3,1)',
-      [presentRegistration, reportEvent, ids.staff],
-    );
-    const url = '/api/eventos/' + reportEvent + '/relatorios';
-    const report = (await app.inject({ url, headers: admin })).json();
-    assert.deepEqual(report.totals, { registered: 1, present: 1, absent: 0, cancelled: 0 });
-    assert.equal(report.organizations[0].present, 1);
-    await owner.query(
-      "UPDATE events SET status='open',starts_at=now()-interval '2 days',registration_opens_at=now()-interval '4 days',registration_closes_at=now()-interval '3 days',ends_at=NULL WHERE id=$1",
-      [reportEvent],
-    );
-    assert.equal((await app.inject({ url, headers: staff })).json().totals.absent, 0);
-    assert.equal((await app.inject({ url, headers: participant })).statusCode, 403);
-  });
   await t.test(
     'Privado, rascunho, encerrado, cancelado, terminado e retirada têm o mesmo 404',
     async () => {
