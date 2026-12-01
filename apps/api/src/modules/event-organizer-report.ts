@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { staffContext } from '../auth/administration.js';
 import { ensure } from '../shared/errors.js';
+import { eventEndSql } from './event-visibility.js';
 
 /** Acompanhamento por evento com o registro de presença atualmente consolidado. */
 export async function eventOrganizerReportRoutes(app: FastifyInstance, db: Pool) {
@@ -11,7 +12,10 @@ export async function eventOrganizerReportRoutes(app: FastifyInstance, db: Pool)
     const id = z.uuid().parse(req.params.id);
     const {
       rows: [event],
-    } = await db.query('SELECT id,title,status,starts_at,ends_at FROM events WHERE id=$1', [id]);
+    } = await db.query(
+      `SELECT e.id,e.title,e.status,${eventEndSql} AS effective_ends_at FROM events e WHERE e.id=$1`,
+      [id],
+    );
     ensure(event, 404, 'Evento não encontrado.');
     const { rows } = await db.query<{
       organization_id: string;
@@ -32,8 +36,7 @@ export async function eventOrganizerReportRoutes(app: FastifyInstance, db: Pool)
     const registered = rows.reduce((sum, row) => sum + row.registered, 0);
     const present = rows.reduce((sum, row) => sum + row.present, 0);
     const closed =
-      event.status === 'closed' ||
-      (event.ends_at && new Date(event.ends_at).getTime() <= Date.now());
+      event.status === 'closed' || new Date(event.effective_ends_at).getTime() <= Date.now();
     reply.header('Cache-Control', 'private, no-store');
     return {
       event: { id: event.id, title: event.title },

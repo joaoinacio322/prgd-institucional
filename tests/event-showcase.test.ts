@@ -932,6 +932,11 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
     const report = (await app.inject({ url, headers: admin })).json();
     assert.deepEqual(report.totals, { registered: 1, present: 1, absent: 0, cancelled: 0 });
     assert.equal(report.organizations[0].present, 1);
+    await owner.query(
+      "UPDATE events SET status='open',starts_at=now()-interval '2 days',registration_opens_at=now()-interval '4 days',registration_closes_at=now()-interval '3 days',ends_at=NULL WHERE id=$1",
+      [reportEvent],
+    );
+    assert.equal((await app.inject({ url, headers: staff })).json().totals.absent, 0);
     assert.equal((await app.inject({ url, headers: participant })).statusCode, 403);
   });
   await t.test(
