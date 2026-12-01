@@ -42,7 +42,8 @@ const browser = await chromium.launch({
     : {}),
 });
 // Os testes de horários locais usam UTC como fuso do navegador.
-const page = await browser.newPage({ timezoneId: 'UTC', viewport: { width: 1440, height: 1000 } });
+const adminContext = await browser.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 1000 } });
+const page = await adminContext.newPage();
 const jsErrors: string[] = [];
 page.on('pageerror', (e: Error) => jsErrors.push(e.message));
 async function rows(n: number) {
@@ -109,6 +110,13 @@ async function navigateEvents(p: any, name = 'Agenda de eventos') {
   const toggle = sidebar.getByRole('button', { name: 'Eventos', exact: true });
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
   await sidebar.getByRole('button', { name, exact: true }).click();
+}
+async function projectAttendance(p: any, eventId: string) {
+  await p.goto(base + '/#eventos/' + eventId + '/credenciamento');
+  await p.getByRole('button', { name: 'Gerar QR de presença', exact: true }).click();
+  await p.waitForFunction(() =>
+    /^\d{6}$/.test(document.querySelector('.projection-code')?.textContent ?? ''),
+  );
 }
 async function navigateParticipant(p: any, name: string) {
   const menu = p.locator('.workspace-navigation');
@@ -558,7 +566,8 @@ try {
   await audienceDialog.screenshot({ path: output + '/publico-evento-restrito.png' });
   await audienceDialog.getByRole('button', { name: 'Publicar evento', exact: true }).click();
   await page.getByText('Evento publicado para o público definido.', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Ver inscrições do evento', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Menu do evento' }).getByRole('button', { name: 'Inscrições', exact: true }).click();
+  await page.getByRole('button', { name: 'Inscrever colaborador', exact: true }).click();
   audienceDialog = page.getByRole('dialog');
   await audienceDialog
     .getByLabel('Colaborador', { exact: true })
@@ -1783,6 +1792,9 @@ try {
     1,
   );
   await eventEditor.getByRole('checkbox', { name: 'Gestor de TIC', exact: true }).check();
+  const eventCredentialing = eventEditor.locator('#event-form-credentialing');
+  await eventCredentialing.locator(':scope > summary').click();
+  await eventCredentialing.getByRole('checkbox', { name: 'Confirmação de presença por QR Code rotativo' }).check();
   await eventEditor.screenshot({ path: output + '/evento-orgaos-setores-perfis.png' });
   await eventEditor.getByRole('button', { name: 'Criar evento', exact: true }).click();
   await eventEditor.waitFor({ state: 'hidden' });
@@ -1938,41 +1950,13 @@ try {
       ],
     );
     await pools.owner.query(
-      "UPDATE events SET starts_at=now()-interval '1 hour',registration_closes_at=now()-interval '2 hours',registration_opens_at=now()-interval '3 hours',status='closed' WHERE id=$1",
+      "UPDATE events SET starts_at=now()-interval '1 hour',ends_at=now()+interval '2 hours',day_schedule=NULL,registration_closes_at=now()-interval '2 hours',registration_opens_at=now()-interval '3 hours' WHERE id=$1",
       [profileEvent.id],
     );
-    await navigateEvents(page);
-    if (!await page.getByRole('region', { name: 'Gerenciar evento' }).count()) {
-      await page.locator('.event-card').filter({ hasText: 'Encontro NSI revisado QA' }).getByRole('button', { name: 'Gerenciar evento', exact: true }).click();
-    }
-    await page.getByRole('button', { name: 'Gerenciar presença', exact: true }).click();
-    const presenceManager = page.getByRole('dialog');
-    await presenceManager
-      .getByLabel('Abertura da presença', { exact: true })
-      .fill(new Date(Date.now() + 1800000).toISOString().slice(0, 16));
-    await presenceManager
-      .getByLabel('Encerramento da presença', { exact: true })
-      .fill(new Date(Date.now() + 7200000).toISOString().slice(0, 16));
-    await presenceManager
-      .getByLabel('Motivo da configuração', { exact: true })
-      .fill('Credenciamento do encontro de gestores NSI');
-    await presenceManager
-      .getByRole('button', { name: 'Liberar presença agora', exact: true })
-      .click();
-    await presenceManager
-      .getByRole('button', { name: 'Confirmar liberação imediata', exact: true })
-      .click();
-    await presenceManager.getByText('Código rotativo gerado.', { exact: false }).waitFor();
-    const projectorPopup = page.waitForEvent('popup');
-    await presenceManager
-      .getByRole('link', { name: 'Abrir tela de projeção', exact: true })
-      .click();
-    const projector = await projectorPopup;
+    const projector = await adminContext.newPage();
     projector.on('pageerror', (e: Error) => jsErrors.push(e.message));
     await projector.setViewportSize({ width: 1920, height: 1080 });
-    await projector.waitForFunction(() =>
-      /^\d{6}$/.test(document.querySelector('.projection-code')?.textContent ?? ''),
-    );
+    await projectAttendance(projector, profileEvent.id);
     const projectedPin = (
       await projector.getByLabel('Código atual de presença', { exact: true }).innerText()
     ).trim();
@@ -1987,8 +1971,6 @@ try {
       await projector.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     );
 
-    await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
     await attendeePage.getByRole('button', { name: 'Confirmar presença', exact: true }).click();
     await attendeePage
       .getByLabel('Código de presença', { exact: true })
@@ -2045,23 +2027,21 @@ try {
       fullPage: true,
     });
     await projector.close();
-    if (!await page.getByRole('region', { name: 'Gerenciar evento' }).count()) {
-      await page.locator('.event-card').filter({ hasText: 'Encontro NSI revisado QA' }).getByRole('button', { name: 'Gerenciar evento', exact: true }).click();
-    }
-    await page.getByRole('button', { name: 'Gerenciar presença', exact: true }).click();
-    await presenceManager
-      .getByRole('button', { name: 'Encerrar presença antecipadamente', exact: true })
-      .click();
-    await presenceManager
-      .getByLabel('Motivo do encerramento', { exact: true })
-      .fill('Encontro finalizado, consolidar presença');
-    await presenceManager
-      .getByRole('button', { name: 'Encerrar e consolidar relatório', exact: true })
-      .click();
-    await presenceManager.getByText('Período de presença encerrado.', { exact: false }).waitFor();
-    await presenceManager.getByRole('button', { name: 'Fechar', exact: true }).click();
-    if (await page.getByRole('alertdialog').count())
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
+    const finalized = await page.evaluate(async (eventId: string) => {
+      const path = '/api/eventos/' + eventId + '/presenca';
+      const session = await (await fetch('/api/session')).json();
+      const { settings } = await (await fetch(path)).json();
+      const response = await fetch(path + '/encerrar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken },
+        body: JSON.stringify({
+          expectedVersion: settings.version,
+          reason: 'Encontro finalizado, consolidar presença',
+        }),
+      });
+      return { status: response.status, body: await response.json() };
+    }, profileEvent.id);
+    assert.deepEqual(finalized, { status: 200, body: { ok: true, replayed: false } });
     await navigateEvents(page, 'Inscrições');
     await navigateEvents(page, 'Relatórios');
     await page.getByRole('region', { name: 'Participação por evento', exact: true }).waitFor();
@@ -2132,8 +2112,8 @@ try {
   const publicPresenceId = randomUUID(),
     publicParticipant = randomUUID();
   await pools.owner.query(
-    `INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by)
-    SELECT $1,$2,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,'closed','all',responsible_id,created_by FROM events WHERE id=$3`,
+    `INSERT INTO events(id,title,description,starts_at,ends_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by)
+    SELECT $1,$2,description,starts_at,ends_at,registration_opens_at,registration_closes_at,location,capacity,'open','all',responsible_id,created_by FROM events WHERE id=$3`,
     [publicPresenceId, 'Encontro público presença QA', profileEvent.id],
   );
   await pools.owner.query(
@@ -2154,30 +2134,14 @@ try {
     ],
   );
   await navigateEvents(page);
-  if (!await page.getByRole('region', { name: 'Gerenciar evento' }).count()) {
-    await page.locator('.event-card').filter({ hasText: 'Encontro público presença QA' }).getByRole('button', { name: 'Gerenciar evento', exact: true }).click();
-  }
-  await page.getByRole('button', { name: 'Gerenciar presença', exact: true }).click();
-  const publicManager = page.getByRole('dialog');
-  await publicManager
-    .getByLabel('Abertura da presença', { exact: true })
-    .fill(new Date(Date.now() - 1800000).toISOString().slice(0, 16));
-  await publicManager
-    .getByLabel('Encerramento da presença', { exact: true })
-    .fill(new Date(Date.now() + 7200000).toISOString().slice(0, 16));
-  await publicManager
-    .getByLabel('Motivo da configuração', { exact: true })
-    .fill('Presença do encontro público de QA');
-  await publicManager.getByRole('button', { name: 'Gerar código do evento', exact: true }).click();
-  await publicManager.getByText('Código rotativo gerado.', { exact: false }).waitFor();
+  await projectAttendance(page, publicPresenceId);
   const publicPinResult = await page.evaluate(
     async (eventId: string) =>
       (await fetch('/api/eventos/' + eventId + '/presenca/projecao')).json(),
     publicPresenceId,
   );
   assert.match(publicPinResult.code, /^\d{6}$/);
-  await publicManager.getByRole('button', { name: 'Fechar', exact: true }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Sim, fechar' }).click();
+  await page.getByRole('button', { name: 'Voltar ao sistema', exact: true }).click();
   const publicPresenceContext = await browser.newContext({
     timezoneId: 'UTC',
     viewport: { width: 390, height: 844 },
