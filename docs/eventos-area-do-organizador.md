@@ -88,6 +88,10 @@ Lista de espera, certificados verificáveis, lembretes e inscrição por ativida
 4. Ao terminar cada lote, registrar escopo, data, commit, testes efetivamente executados, link do CI, pendências e aceite no acompanhamento. Entregar o roteiro de Windows PowerShell/VS Code correspondente à revisão para João.
 5. A `main` do GitHub recebe a evolução após os cinco lotes e a revisão integrada, mediante autorização de João. GitLab, Render e homologação em VM seguem etapas próprias.
 
+### Conferência local do recorte de Relatórios
+
+No VS Code, atualizar a branch `feat/eventos-area-do-organizador` do PR #71, manter a API e a Web locais com banco de teste e entrar como Admin PRGD ou equipe GRGD. Em **Agenda → cartão do evento → Relatórios**, conferir os quatro totais e a tabela por órgão. Uma inscrição confirmada aumenta **Inscritos**; a confirmação pelo fluxo de presença atual aumenta **Presentes**; uma inscrição cancelada aparece apenas em **Cancelados**. **Ausentes** fica pendente até o evento terminar. Conferir **Exportar CSV** e **Imprimir / PDF detalhado**. Um perfil Gestor de TIC não deve abrir a API `/api/eventos/:id/relatorios`.
+
 ## Pendências para os lotes seguintes
 
 | Decisão ou dependência | Quando | Responsável pela confirmação |
