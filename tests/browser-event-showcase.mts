@@ -506,6 +506,11 @@ try {
   await admin.getByText('Inscrição confirmada', { exact: true }).waitFor();
   await admin.getByText(holder + ' · ' + title, { exact: true }).waitFor();
   await admin.screenshot({ path: resolve(output, 'credenciamento-organizador.png') });
+  await navigation.getByRole('button', { name: 'Relatórios', exact: true }).click();
+  await admin.getByRole('heading', { name: 'Relatórios', exact: true }).waitFor();
+  await admin.getByRole('columnheader', { name: 'Inscritos' }).waitFor();
+  await admin.getByRole('button', { name: 'Exportar CSV' }).waitFor();
+  await navigation.getByRole('button', { name: 'Credenciamento', exact: true }).click();
   await admin.getByRole('button', { name: 'Gerar QR de presença' }).click();
   await admin.getByAltText('QR Code para acessar a presença deste evento').waitFor();
   await admin

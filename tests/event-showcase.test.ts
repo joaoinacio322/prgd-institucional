@@ -751,6 +751,18 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
         registrationId,
         eventTitle: 'Encontro renomeado',
       });
+      const reportUrl = '/api/eventos/' + id + '/relatorios';
+      assert.equal((await app.inject({ url: reportUrl })).statusCode, 401);
+      assert.equal((await app.inject({ url: reportUrl, headers: manager })).statusCode, 403);
+      const beforePresence = (await app.inject({ url: reportUrl, headers: staff })).json();
+      assert.equal(beforePresence.totals.registered, 1);
+      assert.equal(beforePresence.totals.present, 0);
+      assert.equal(beforePresence.totals.absent, null);
+      assert.equal(beforePresence.organizations.length, 1);
+      assert.doesNotMatch(
+        JSON.stringify(beforePresence),
+        /pessoa-verificada|ticket_credential|work_email/,
+      );
       const otherEvent = randomUUID();
       await owner.query(
         `INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,status,audience,responsible_id,created_by,ticket_check_in_enabled)
@@ -888,8 +900,40 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       assert.equal((await app.inject({ url: pdfUrl, headers: participant })).statusCode, 404);
       assert.equal((await readTicket()).statusCode, 404);
       assert.equal((await verify()).json().code, 'TICKET_NOT_CONFIRMED');
+      const afterCancellation = (await app.inject({ url: reportUrl, headers: staff })).json();
+      assert.deepEqual(afterCancellation.totals, {
+        registered: 0,
+        present: 0,
+        absent: null,
+        cancelled: 1,
+      });
     },
   );
+  await t.test('Relatório por evento separa presentes, ausentes e cancelados', async () => {
+    const reportEvent = randomUUID();
+    const presentRegistration = randomUUID();
+    await owner.query(
+      `INSERT INTO events(id,title,description,starts_at,registration_opens_at,registration_closes_at,location,capacity,status,audience,responsible_id,created_by)
+       SELECT $2,'Relatório fictício',description,starts_at,registration_opens_at,registration_closes_at,location,10,'closed',audience,responsible_id,created_by
+       FROM events WHERE id=$1`,
+      [id, reportEvent],
+    );
+    await owner.query(
+      `INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,status,created_by,membership_id,request_key,source)
+       SELECT $2,$3,participant_id,organization_id,sector_id,'confirmed',created_by,membership_id,$4,source
+       FROM registrations WHERE event_id=$1 LIMIT 1`,
+      [id, presentRegistration, reportEvent, randomUUID()],
+    );
+    await owner.query(
+      'INSERT INTO event_attendances(registration_id,event_id,confirmed_by,code_version) VALUES($1,$2,$3,1)',
+      [presentRegistration, reportEvent, ids.staff],
+    );
+    const url = '/api/eventos/' + reportEvent + '/relatorios';
+    const report = (await app.inject({ url, headers: admin })).json();
+    assert.deepEqual(report.totals, { registered: 1, present: 1, absent: 0, cancelled: 0 });
+    assert.equal(report.organizations[0].present, 1);
+    assert.equal((await app.inject({ url, headers: participant })).statusCode, 403);
+  });
   await t.test(
     'Privado, rascunho, encerrado, cancelado, terminado e retirada têm o mesmo 404',
     async () => {

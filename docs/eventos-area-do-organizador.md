@@ -64,6 +64,8 @@ A migração 036 registra o formato do evento. Cadastros antigos permanecem leg�
 
 ### Lote 4 — Credenciamento e relatórios por evento
 
+**Ajuste de escopo aprovado por João em 01/12/2026:** entregar primeiro **Relatórios** por evento, usando as inscrições e presenças já existentes. O painel de validação de ingresso, a entrada por dia, a busca manual operacional e os testes de postos concorrentes ficam para um módulo próprio em lote posterior. As metas de leitura e o plano de contingência abaixo se aplicam a esse módulo futuro. A conferência atual do ingresso permanece disponível sem registrar entrada.
+
 - Acrescentar um QR individual ao comprovante. O QR contém um identificador opaco da inscrição. Cancelamento invalida a credencial. Para vários dias, usar a mesma credencial e registrar presença por dia dentro da janela autorizada.
 - Disponibilizar leitura USB em navegador e busca manual com operador identificado. Mostrar entrada liberada, presença já registrada, ingresso inválido ou evento incorreto, com retorno de foco ao leitor. Preservar o fluxo coletivo de presença e integrar os registros onde se aplicarem à mesma regra. Permissão de operadores de apoio, se necessária, deve ser limitada ao evento e aprovada pela GRGD.
 - Abrir **Relatórios** no contexto do evento, com inscritos, presentes, ausentes conforme a regra, participação por órgão e exportação no modelo institucional.

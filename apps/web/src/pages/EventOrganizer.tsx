@@ -12,6 +12,7 @@ import {
   Link2,
   MapPin,
   ScanLine,
+  ChartNoAxesCombined,
   Settings2,
   Ticket,
   Users,
@@ -20,6 +21,7 @@ import EventEditor from '../components/EventEditor';
 import EventShowcaseEditor from './EventShowcaseEditor';
 import EventProgramEditor from './EventProgramEditor';
 import EventCredentialing from './EventCredentialing';
+import EventOrganizerReport from './EventOrganizerReport';
 import Registrations from './Registrations';
 import type { ShowcaseState } from '../components/EventShowcaseView';
 import EventSchedule from '../components/EventSchedule';
@@ -32,11 +34,12 @@ type Section =
   | 'programacao'
   | 'pagina'
   | 'inscricoes'
-  | 'credenciamento';
+  | 'credenciamento'
+  | 'relatorios';
 export function eventOrganizerRoute() {
   if (location.hash === '#eventos/criar') return 'criar' as const;
   const route =
-    /^#eventos\/([0-9a-f-]{36})\/(visao-geral|configuracao|programacao|pagina|inscricoes|credenciamento)$/i.exec(
+    /^#eventos\/([0-9a-f-]{36})\/(visao-geral|configuracao|programacao|pagina|inscricoes|credenciamento|relatorios)$/i.exec(
       location.hash,
     );
   return route ? { id: route[1], section: route[2] as Section } : null;
@@ -186,6 +189,13 @@ export default function EventOrganizer({
             >
               <ScanLine size={19} aria-hidden="true" /> Credenciamento
             </button>
+            <button
+              type="button"
+              aria-current={section === 'relatorios' ? 'page' : undefined}
+              onClick={() => onSection('relatorios')}
+            >
+              <ChartNoAxesCombined size={19} aria-hidden="true" /> Relatórios
+            </button>
           </nav>
         </div>
       </aside>
@@ -252,6 +262,8 @@ export default function EventOrganizer({
                   }
                 />
               </section>
+            ) : section === 'relatorios' ? (
+              <EventOrganizerReport eventId={id} />
             ) : section === 'credenciamento' ? (
               <EventCredentialing
                 key={id}
