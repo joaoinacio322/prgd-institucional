@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { Pool } from 'pg';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { buildApp } from '../apps/api/src/app.js';
 import { readConfig } from '../apps/api/src/config.js';
 import { migrate } from '../apps/api/src/db/migrate.js';
@@ -702,7 +703,17 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       const pdfUrl = '/api/minhas-inscricoes/' + registrationId + '/comprovante';
       const dataUrl = pdfUrl + '/dados';
       const readTicket = (headers = participant) => app.inject({ url: dataUrl, headers });
-      assert.equal((await readTicket()).json().credential, null);
+      const originalTicket = await readTicket();
+      assert.equal(originalTicket.statusCode, 200, originalTicket.body);
+      assert.match(originalTicket.json().credential.code, /^PRGD1:[0-9a-f-]{36}$/);
+      const originalPdf = await app.inject({ url: pdfUrl, headers: participant });
+      assert.equal(originalPdf.statusCode, 200, originalPdf.body);
+      assert.ok(
+        (await pdfText(originalPdf.rawPayload))
+          .join(' ')
+          .replace(/\s/g, '')
+          .includes(originalTicket.json().credential.code),
+      );
       await owner.query(
         'UPDATE events SET ticket_check_in_enabled=true,rotating_attendance_enabled=false WHERE id=$1',
         [id],
@@ -717,6 +728,7 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       assert.match(code, /^PRGD1:[0-9a-f-]{36}$/);
       assert.notEqual(code.slice(6), registrationId);
       assert.match(qr, /^data:image\/png;base64,/);
+      assert.equal(code, originalTicket.json().credential.code);
       const verify = (headers: Record<string, string> = staff, event = id) =>
         app.inject({
           method: 'POST',
@@ -726,7 +738,10 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
         });
       assert.equal((await verify({ origin })).statusCode, 401);
       assert.equal((await verify(manager)).statusCode, 403);
-      assert.equal((await verify({ ...staff, 'x-csrf-token': 'invalid' })).json().code, 'CSRF_DENIED');
+      assert.equal(
+        (await verify({ ...staff, 'x-csrf-token': 'invalid' })).json().code,
+        'CSRF_DENIED',
+      );
       const verified = await verify();
       assert.equal(verified.statusCode, 200, verified.body);
       assert.equal(verified.headers['cache-control'], 'private, no-store');
@@ -744,24 +759,50 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
       );
       assert.equal((await verify(staff, otherEvent)).json().code, 'TICKET_NOT_CONFIRMED');
       const attendanceUrl = '/api/minhas-inscricoes/' + registrationId + '/presenca';
-      assert.equal((await app.inject({ url: attendanceUrl, headers: participant })).json().state, 'unavailable');
-      assert.equal((await app.inject({
-        method: 'POST', url: attendanceUrl, headers: participant, payload: { code: '123456' },
-      })).statusCode, 409);
-      assert.equal((await owner.query(
-        'SELECT 1 FROM event_attendances WHERE registration_id=$1', [registrationId],
-      )).rowCount, 0);
+      assert.equal(
+        (await app.inject({ url: attendanceUrl, headers: participant })).json().state,
+        'unavailable',
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url: attendanceUrl,
+            headers: participant,
+            payload: { code: '123456' },
+          })
+        ).statusCode,
+        409,
+      );
+      assert.equal(
+        (
+          await owner.query('SELECT 1 FROM event_attendances WHERE registration_id=$1', [
+            registrationId,
+          ])
+        ).rowCount,
+        0,
+      );
       assert.equal((await app.inject({ url: pdfUrl })).statusCode, 401);
       assert.equal((await app.inject({ url: pdfUrl, headers: admin })).statusCode, 404);
       const pdf = await app.inject({ url: pdfUrl, headers: participant });
       assert.equal(pdf.statusCode, 200, pdf.body);
+      const pdfTask = getDocument({ data: new Uint8Array(pdf.rawPayload) });
+      const ticketPdf = await pdfTask.promise;
+      try {
+        assert.equal(ticketPdf.numPages, 1);
+        assert.ok((await ticketPdf.getPage(1)).view[2] < 500);
+        const operators = await (await ticketPdf.getPage(1)).getOperatorList();
+        assert.ok(operators.fnArray.filter((op) => op === OPS.paintImageXObject).length >= 2);
+      } finally {
+        await pdfTask.destroy();
+      }
       assert.equal(pdf.headers['cache-control'], 'private, no-store');
       const pages = (await pdfText(pdf.rawPayload)).join(' ');
       assert.match(pages, /Participante Fictícia/);
       assert.match(pages, /Encontro renomeado/);
-      assert.ok(pages.includes(registrationId));
-      assert.match(pages, /Ingresso digital/);
-      assert.ok(pages.includes(code));
+      assert.ok(pages.replace(/\s/g, '').includes(registrationId));
+      assert.match(pages, /Ingresso digital/i);
+      assert.ok(pages.replace(/\s/g, '').includes(code));
 
       const filters = {
         eventId: id,

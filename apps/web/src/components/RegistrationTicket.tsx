@@ -13,7 +13,7 @@ type TicketData = {
   address: string | null;
   cover: string | null;
   days: { startsAt: string; endsAt: string | null }[];
-  credential: { code: string; qr: string } | null;
+  credential: { code: string; qr: string };
 };
 
 const dateLabel = new Intl.DateTimeFormat('pt-BR', {
@@ -94,32 +94,25 @@ export default function RegistrationTicket({
               )}
             </div>
             <div className="registration-ticket-holder">
-              <dl>
+              <div className="registration-ticket-person">
+                <span className="registration-ticket-label">Titular</span>
+                <strong>{ticket.name}</strong>
+                <span className="registration-ticket-confirmed">Inscrição confirmada</span>
+              </div>
+              <div className="registration-ticket-credential">
+                <img
+                  src={ticket.credential.qr}
+                  alt="QR Code do ingresso"
+                  width="168"
+                  height="168"
+                />
                 <div>
-                  <dt>Participante</dt>
-                  <dd>{ticket.name}</dd>
+                  <span className="registration-ticket-label">Nº da inscrição</span>
+                  <span className="registration-ticket-id">{ticket.id}</span>
+                  <span className="registration-ticket-label">Código do ingresso</span>
+                  <code>{ticket.credential.code}</code>
                 </div>
-                <div>
-                  <dt>Número da inscrição</dt>
-                  <dd>{ticket.id}</dd>
-                </div>
-              </dl>
-              <span className="badge green">Inscrição confirmada</span>
-              {ticket.credential && (
-                <div className="registration-ticket-credential">
-                  <img
-                    src={ticket.credential.qr}
-                    alt="QR Code do ingresso"
-                    width="132"
-                    height="132"
-                  />
-                  <div>
-                    <strong>Credencial individual</strong>
-                    <p>Apresente o QR Code à organização do evento.</p>
-                    <code>{ticket.credential.code}</code>
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
           </article>
           <div className="form-actions registration-ticket-actions">

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
@@ -10,11 +9,11 @@ import { signedIn } from '../auth/signed-in.js';
 import { transaction } from '../db/database.js';
 import { audit } from '../shared/audit.js';
 import { ensure } from '../shared/errors.js';
-import { InstitutionalDocument, documentDate } from '../shared/institutional-document.js';
 import { smtpTransport } from '../shared/smtp.js';
 import { mutate } from './catalogs.js';
 import { scheduledDays, type EventScheduleRecord } from './event-schedule.js';
 import { ticketCode } from './event-credentialing.js';
+import { renderTicketPdf } from './event-ticket-pdf.js';
 
 export async function enqueueReceipt(client: PoolClient, registrationId: string) {
   await client.query(
@@ -33,7 +32,7 @@ type Receipt = EventScheduleRecord & {
   location: string;
   venue_address: string | null;
   cover_image: string | null;
-  ticket_credential: string | null;
+  ticket_credential: string;
   full_name: string;
   created_at: Date;
   email: string | null;
@@ -44,7 +43,7 @@ async function receiptFor(db: Pool | PoolClient, id: string, owner?: string) {
   } = await db.query<Receipt>(
     `SELECT r.id,r.event_id,r.organization_id,r.sector_id,r.created_at,t.person_id,p.full_name,
       e.title,e.location,e.venue_address,e.starts_at,e.ends_at,e.day_schedule,e.additional_days,e.cover_image,
-      CASE WHEN e.ticket_check_in_enabled THEN r.ticket_credential END AS ticket_credential,
+      r.ticket_credential,
       (SELECT COALESCE(g.verified_email,i.institutional_email,w.email)
        FROM identities i JOIN access_accounts a ON a.person_id=i.person_id AND a.status='active'
        LEFT JOIN google_profiles g ON g.identity_id=i.id
@@ -60,49 +59,16 @@ async function receiptFor(db: Pool | PoolClient, id: string, owner?: string) {
 }
 
 async function renderReceipt(receipt: Receipt) {
-  const pdf = new InstitutionalDocument({
-    title: 'Comprovante de inscrição · Ingresso digital',
-    emissionId: randomUUID(),
-    emittedBy: 'Plataforma PRGD',
-    layout: 'portrait',
+  return renderTicketPdf({
+    title: receipt.title,
+    name: receipt.full_name,
+    id: receipt.id,
+    location: receipt.location,
+    address: receipt.venue_address,
+    cover: receipt.cover_image,
+    days: scheduledDays(receipt),
+    code: ticketCode(receipt.ticket_credential),
   });
-  const doc = pdf.doc;
-  const width = doc.page.width - 72;
-  doc.rect(36, doc.y, width, 5).fill('#0d665c');
-  doc.y += 18;
-  doc.font('Bold').fontSize(20).fillColor('#133349').text(receipt.title, 36, doc.y, { width });
-  doc.moveDown(0.6);
-  pdf.paragraph('Inscrição confirmada para ' + receipt.full_name);
-  pdf.paragraph('Identificação da inscrição: ' + receipt.id);
-  pdf.paragraph('Inscrição realizada em ' + documentDate(receipt.created_at) + ' (Recife)');
-  if (receipt.location) pdf.paragraph('Local: ' + receipt.location);
-  if (receipt.venue_address) pdf.paragraph(receipt.venue_address);
-  pdf.heading('Datas e horários de Recife');
-  for (const day of scheduledDays(receipt)) {
-    const end = day.endsAt
-      ? new Date(day.endsAt).toLocaleTimeString('pt-BR', {
-          timeZone: 'America/Recife',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : '';
-    pdf.paragraph(documentDate(day.startsAt) + (end ? ' até ' + end : ''));
-  }
-  if (receipt.ticket_credential) {
-    const code = ticketCode(receipt.ticket_credential);
-    const image = await QRCode.toBuffer(code, { width: 384, margin: 4 });
-    pdf.ensure(182);
-    doc.save().strokeColor('#a2b8ba').dash(4).moveTo(36, doc.y).lineTo(36 + width, doc.y).stroke().restore();
-    doc.y += 12;
-    const top = doc.y;
-    doc.image(image, 36, top, { width: 126 });
-    doc.font('Bold').fontSize(12).fillColor('#0d665c').text('Credencial individual', 178, top + 17, { width: width - 142 });
-    doc.font('Regular').fontSize(9).fillColor('#233449').text('Apresente o QR Code à organização do evento.', { width: width - 142 });
-    doc.moveDown(0.5);
-    doc.text(code, { width: width - 142 });
-    doc.y = top + 132;
-  }
-  return pdf.finish();
 }
 
 export type ReceiptMailer = (message: {
@@ -178,23 +144,26 @@ function receiptMailer(config: Config): ReceiptMailer {
 }
 
 export async function eventReceiptRoutes(app: FastifyInstance, db: Pool, config: Config) {
-  app.get<{ Params: { id: string } }>('/api/minhas-inscricoes/:id/comprovante/dados', async (req, reply) => {
-    const viewer = await signedIn(db, req.cookies[SESSION_COOKIE]);
-    const receipt = await receiptFor(db, z.uuid().parse(req.params.id), viewer.personId);
-    ensure(receipt, 404, 'Comprovante não encontrado.');
-    const code = receipt.ticket_credential ? ticketCode(receipt.ticket_credential) : null;
-    reply.header('Cache-Control', 'private, no-store');
-    return {
-      title: receipt.title,
-      name: receipt.full_name,
-      id: receipt.id,
-      location: receipt.location,
-      address: receipt.venue_address,
-      cover: receipt.cover_image,
-      days: scheduledDays(receipt),
-      credential: code ? { code, qr: await QRCode.toDataURL(code, { width: 384, margin: 4 }) } : null,
-    };
-  });
+  app.get<{ Params: { id: string } }>(
+    '/api/minhas-inscricoes/:id/comprovante/dados',
+    async (req, reply) => {
+      const viewer = await signedIn(db, req.cookies[SESSION_COOKIE]);
+      const receipt = await receiptFor(db, z.uuid().parse(req.params.id), viewer.personId);
+      ensure(receipt, 404, 'Comprovante não encontrado.');
+      const code = ticketCode(receipt.ticket_credential);
+      reply.header('Cache-Control', 'private, no-store');
+      return {
+        title: receipt.title,
+        name: receipt.full_name,
+        id: receipt.id,
+        location: receipt.location,
+        address: receipt.venue_address,
+        cover: receipt.cover_image,
+        days: scheduledDays(receipt),
+        credential: { code, qr: await QRCode.toDataURL(code, { width: 384, margin: 4 }) },
+      };
+    },
+  );
   app.get<{ Params: { id: string } }>(
     '/api/minhas-inscricoes/:id/comprovante',
     async (req, reply) => {
