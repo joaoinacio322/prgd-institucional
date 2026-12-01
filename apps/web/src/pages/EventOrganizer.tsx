@@ -26,7 +26,13 @@ import EventSchedule from '../components/EventSchedule';
 import { Empty, ErrorNotice, Success, formatDate } from '../components/Interface';
 import type { Context, Event } from '../types';
 
-type Section = 'visao-geral' | 'configuracao' | 'programacao' | 'pagina' | 'inscricoes' | 'credenciamento';
+type Section =
+  | 'visao-geral'
+  | 'configuracao'
+  | 'programacao'
+  | 'pagina'
+  | 'inscricoes'
+  | 'credenciamento';
 export function eventOrganizerRoute() {
   if (location.hash === '#eventos/criar') return 'criar' as const;
   const route =
@@ -247,7 +253,16 @@ export default function EventOrganizer({
                 />
               </section>
             ) : section === 'credenciamento' ? (
-              <EventCredentialing key={id} event={event} onConfigure={() => onSection('configuracao')} />
+              <EventCredentialing
+                key={id}
+                event={event}
+                onConfigure={() => onSection('configuracao')}
+                onPresenceButtonChange={(enabled) =>
+                  setEvent((value) =>
+                    value ? { ...value, presence_button_enabled: enabled } : value,
+                  )
+                }
+              />
             ) : section === 'programacao' ? (
               <EventProgramEditor key={id} eventId={id} isPublic={event.audience === 'all'} />
             ) : section === 'pagina' ? (

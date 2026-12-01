@@ -7,9 +7,11 @@ import type { Event } from '../types';
 export default function EventCredentialing({
   event,
   onConfigure,
+  onPresenceButtonChange,
 }: {
   event: Event;
   onConfigure: () => void;
+  onPresenceButtonChange: (enabled: boolean) => void;
 }) {
   const path = '/api/eventos/' + event.id;
   const enabled = event.status === 'open' && event.lifecycle !== 'finished';
@@ -22,6 +24,9 @@ export default function EventCredentialing({
   const [ticketError, setTicketError] = useState('');
   const [starting, setStarting] = useState(false);
   const [qrError, setQrError] = useState('');
+  const [presenceButton, setPresenceButton] = useState(event.presence_button_enabled !== false);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState('');
 
   async function verify(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -37,6 +42,23 @@ export default function EventCredentialing({
       setCode('');
       setChecking(false);
       input.current?.focus();
+    }
+  }
+
+  async function togglePresenceButton() {
+    if (switching) return;
+    setSwitching(true);
+    setSwitchError('');
+    try {
+      const result = await api<{ enabled: boolean }>(path + '/presenca/botao', {
+        enabled: !presenceButton,
+      });
+      setPresenceButton(result.enabled);
+      onPresenceButtonChange(result.enabled);
+    } catch (cause) {
+      setSwitchError((cause as Error).message);
+    } finally {
+      setSwitching(false);
     }
   }
 
@@ -114,6 +136,31 @@ export default function EventCredentialing({
               <ScanLine size={19} aria-hidden="true" /> Confirmação de presença
             </h3>
             <p>Projete o QR Code do evento. O código numérico muda a cada 30 segundos.</p>
+            <div className="event-presence-switch-row">
+              <div>
+                <strong>Habilitar botão de confirmar presença</strong>
+                <p>
+                  O botão aparece para participantes inscritos somente no dia do evento, no horário
+                  de Recife.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                className="event-presence-switch"
+                aria-label="Habilitar botão de confirmar presença"
+                aria-checked={presenceButton}
+                disabled={switching}
+                onClick={() => void togglePresenceButton()}
+              >
+                <span aria-hidden="true" />
+              </button>
+            </div>
+            <ErrorNotice message={switchError} />
+            <p className="field-help" role="status">
+              {presenceButton ? 'Botão ligado' : 'Botão desligado'} · A equipe pode alterar esta
+              opção a qualquer momento.
+            </p>
             <button
               className="primary"
               type="button"

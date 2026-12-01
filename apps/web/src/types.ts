@@ -55,6 +55,7 @@ export type Event = {
   event_format?: 'presencial' | 'online' | 'hibrido' | null;
   ticket_check_in_enabled?: boolean;
   rotating_attendance_enabled?: boolean;
+  presence_button_enabled?: boolean;
   additional_days?: string[];
   day_schedule?: { startsAt: string; endsAt: string | null }[] | null;
   venue_id?: string | null;

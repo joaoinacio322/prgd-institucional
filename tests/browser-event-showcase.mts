@@ -31,12 +31,10 @@ await pools.owner.query(
    VALUES($1,'Biblioteca Fictícia','Auditório','estadual','ativo','{}','Rua de Ensaio','20','Bairro Exemplo','Recife','PE','50000000',$2,$2,$3)`,
   [venue, ids.admin, 'venue-' + venue],
 );
-await pools.owner.query('UPDATE events SET venue_id=$1,venue_address=$2,location=$3,ticket_check_in_enabled=true WHERE id=$4', [
-  venue,
-  address,
-  'Biblioteca Fictícia — Auditório',
-  ids.event,
-]);
+await pools.owner.query(
+  'UPDATE events SET venue_id=$1,venue_address=$2,location=$3,ticket_check_in_enabled=true WHERE id=$4',
+  [venue, address, 'Biblioteca Fictícia — Auditório', ids.event],
+);
 await pools.owner.query(
   'INSERT INTO registrations(id,event_id,participant_id,organization_id,sector_id,created_by,membership_id,request_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
   [
@@ -181,8 +179,12 @@ try {
   await creating.getByLabel('Hora inicial', { exact: true }).fill('10:00');
   const credentialing = creating.locator('#event-form-credentialing');
   await credentialing.locator(':scope > summary').click();
-  const individualMode = credentialing.getByRole('checkbox', { name: 'Credenciamento individual por ingresso' });
-  const rotatingMode = credentialing.getByRole('checkbox', { name: 'Confirmação de presença por QR Code rotativo' });
+  const individualMode = credentialing.getByRole('checkbox', {
+    name: 'Credenciamento individual por ingresso',
+  });
+  const rotatingMode = credentialing.getByRole('checkbox', {
+    name: 'Confirmação de presença por QR Code rotativo',
+  });
   assert.equal(await individualMode.isChecked(), false);
   assert.equal(await rotatingMode.isChecked(), false);
   await individualMode.check();
@@ -198,7 +200,10 @@ try {
   await creating.getByRole('button', { name: 'Publicar evento', exact: true }).click();
   const createdLink = admin.getByRole('link', { name: 'Abrir página' });
   await createdLink.waitFor();
-  await admin.getByRole('navigation', { name: 'Menu do evento' }).getByRole('button', { name: 'Credenciamento' }).click();
+  await admin
+    .getByRole('navigation', { name: 'Menu do evento' })
+    .getByRole('button', { name: 'Credenciamento' })
+    .click();
   await admin.getByLabel('Código do ingresso').waitFor();
   assert.equal(await admin.getByRole('button', { name: 'Gerar QR de presença' }).count(), 0);
   await visitor.goto((await createdLink.getAttribute('href'))!);
@@ -421,11 +426,13 @@ try {
   const credential = await ticket.locator('code').innerText();
   assert.match(credential, /^PRGD1:[0-9a-f-]{36}$/);
   const receipt = ticket.getByRole('link', { name: 'Exportar PDF' });
-  assert.ok(await receipt.evaluate((el: HTMLElement) => {
-    const bounds = el.getBoundingClientRect();
-    const dialog = el.closest('dialog')!.getBoundingClientRect();
-    return bounds.top >= dialog.top && bounds.bottom <= dialog.bottom;
-  }));
+  assert.ok(
+    await receipt.evaluate((el: HTMLElement) => {
+      const bounds = el.getBoundingClientRect();
+      const dialog = el.closest('dialog')!.getBoundingClientRect();
+      return bounds.top >= dialog.top && bounds.bottom <= dialog.bottom;
+    }),
+  );
   const pdf = await visitor.request.get(new URL((await receipt.getAttribute('href'))!, base).href);
   assert.equal(pdf.status(), 200);
   assert.equal((await pdf.body()).subarray(0, 4).toString(), '%PDF');
@@ -481,6 +488,19 @@ try {
   assert.equal(await admin.getByRole('button', { name: 'Gerenciar presença' }).count(), 0);
   assert.equal(await admin.getByRole('button', { name: 'Gerar QR de presença' }).count(), 0);
   await navigation.getByRole('button', { name: 'Credenciamento', exact: true }).click();
+  const presenceSwitch = admin.getByRole('switch', {
+    name: 'Habilitar botão de confirmar presença',
+  });
+  assert.equal(await presenceSwitch.getAttribute('aria-checked'), 'true');
+  await presenceSwitch.click();
+  await admin.locator('.event-presence-switch[aria-checked="false"]').waitFor();
+  assert.equal(await presenceSwitch.getAttribute('aria-checked'), 'false');
+  await navigation.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await navigation.getByRole('button', { name: 'Credenciamento', exact: true }).click();
+  assert.equal(await presenceSwitch.getAttribute('aria-checked'), 'false');
+  await presenceSwitch.click();
+  await admin.locator('.event-presence-switch[aria-checked="true"]').waitFor();
+  assert.equal(await presenceSwitch.getAttribute('aria-checked'), 'true');
   await admin.getByLabel('Código do ingresso').fill(credential);
   await admin.getByLabel('Código do ingresso').press('Enter');
   await admin.getByText('Inscrição confirmada', { exact: true }).waitFor();

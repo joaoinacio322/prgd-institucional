@@ -9,6 +9,7 @@ import { readConfig } from '../apps/api/src/config.js';
 import { migrate } from '../apps/api/src/db/migrate.js';
 import { seedDevelopment, ids } from '../apps/api/src/db/seed.js';
 import { createTestPools } from './pglite-pool.js';
+import { dateInRecife } from '../apps/api/src/modules/event-schedule.js';
 const origin = 'http://localhost:5173';
 // accounts.test.ts precisa executar primeiro: exercita a migração legada no banco nativo compartilhado.
 void test('Presença por código, encerramento e relatório com escopo', async (t) => {
@@ -153,27 +154,44 @@ void test('Presença por código, encerramento e relatório com escopo', async (
       reason: 'Evento e confirmação de presença encerrados',
     });
   try {
-    await t.test('QR direto libera apenas evento publicado e preserva versão em solicitações simultâneas', async () => {
-      const e = await event([], false, false);
-      const route = '/api/eventos/' + e.id + '/presenca/iniciar-projecao';
-      assert.equal((await call(common, route, {})).statusCode, 403);
-      assert.equal((await app.inject({ method: 'POST', url: route, headers: { origin, cookie: staff.cookie }, payload: {} })).statusCode, 403);
-      const released = await Promise.all([call(staff, route, {}), call(admin, route, {})]);
-      for (const result of released) assert.equal(result.statusCode, 200, result.body);
-      const history = await owner.query("SELECT details FROM audit_events WHERE resource_id=$1 AND action='attendance.configured'", [e.id]);
-      assert.equal(history.rows.length, 1);
-      assert.equal(history.rows[0].details.version, 1);
-      assert.match(await projectedCode(e.id), /^\d{6}$/);
-      const settings = await call(staff, '/api/eventos/' + e.id + '/presenca');
-      assert.equal(settings.json().settings.version, 1);
-      await owner.query(
-        "UPDATE events SET starts_at=now()-interval '1 hour',registration_opens_at=now()-interval '3 hours',registration_closes_at=now()-interval '2 hours',ends_at=now()+interval '2 hours' WHERE id=$1", [e.id],
-      );
-      assert.equal((await end(e.id)).statusCode, 200);
-      assert.equal((await call(staff, route, {})).statusCode, 409);
-      await owner.query("UPDATE events SET status='draft' WHERE id=$1", [e.id]);
-      assert.equal((await call(staff, route, {})).statusCode, 409);
-    });
+    await t.test(
+      'QR direto libera apenas evento publicado e preserva versão em solicitações simultâneas',
+      async () => {
+        const e = await event([], false, false);
+        const route = '/api/eventos/' + e.id + '/presenca/iniciar-projecao';
+        assert.equal((await call(common, route, {})).statusCode, 403);
+        assert.equal(
+          (
+            await app.inject({
+              method: 'POST',
+              url: route,
+              headers: { origin, cookie: staff.cookie },
+              payload: {},
+            })
+          ).statusCode,
+          403,
+        );
+        const released = await Promise.all([call(staff, route, {}), call(admin, route, {})]);
+        for (const result of released) assert.equal(result.statusCode, 200, result.body);
+        const history = await owner.query(
+          "SELECT details FROM audit_events WHERE resource_id=$1 AND action='attendance.configured'",
+          [e.id],
+        );
+        assert.equal(history.rows.length, 1);
+        assert.equal(history.rows[0].details.version, 1);
+        assert.match(await projectedCode(e.id), /^\d{6}$/);
+        const settings = await call(staff, '/api/eventos/' + e.id + '/presenca');
+        assert.equal(settings.json().settings.version, 1);
+        await owner.query(
+          "UPDATE events SET starts_at=now()-interval '1 hour',registration_opens_at=now()-interval '3 hours',registration_closes_at=now()-interval '2 hours',ends_at=now()+interval '2 hours' WHERE id=$1",
+          [e.id],
+        );
+        assert.equal((await end(e.id)).statusCode, 200);
+        assert.equal((await call(staff, route, {})).statusCode, 409);
+        await owner.query("UPDATE events SET status='draft' WHERE id=$1", [e.id]);
+        assert.equal((await call(staff, route, {})).statusCode, 409);
+      },
+    );
     await t.test(
       'migração aditiva é reaplicável e não transforma inscrição anterior em presença',
       async () => {
@@ -189,6 +207,68 @@ void test('Presença por código, encerramento e relatório com escopo', async (
         assert.equal(r.statusCode, 200, r.body);
         assert.equal(r.json().totals.pending, 1);
         assert.equal(r.json().totals.absent, 0);
+      },
+    );
+    await t.test(
+      'interruptor audita liga/desliga e presença só abre no dia do evento em Recife',
+      async () => {
+        const u = await user();
+        const e = await event([u]);
+        const route = '/api/eventos/' + e.id + '/presenca/botao';
+        const registration = e.registrations[0];
+        assert.equal(
+          (await call(staff, '/api/eventos/' + e.id + '/presenca')).json().event
+            .presence_button_enabled,
+          true,
+        );
+        for (const actor of [common, manager]) {
+          assert.equal((await call(actor, route, { enabled: false })).statusCode, 403);
+        }
+        assert.equal(
+          (
+            await app.inject({
+              method: 'POST',
+              url: route,
+              headers: { origin },
+              payload: { enabled: false },
+            })
+          ).statusCode,
+          401,
+        );
+        assert.equal((await call(staff, route, { enabled: 'não' })).statusCode, 400);
+        assert.equal((await configure(e.id)).statusCode, 200);
+        assert.equal((await state(u, registration)).json().state, 'available');
+        assert.deepEqual((await call(staff, route, { enabled: false })).json(), { enabled: false });
+        assert.equal((await state(u, registration)).json().state, 'paused');
+        assert.equal((await confirm(u, registration)).statusCode, 409);
+        assert.equal(
+          (
+            await owner.query('SELECT 1 FROM event_attendances WHERE registration_id=$1', [
+              registration,
+            ])
+          ).rowCount,
+          0,
+        );
+        assert.deepEqual((await call(admin, route, { enabled: true })).json(), { enabled: true });
+        assert.equal((await state(u, registration)).json().state, 'available');
+        await owner.query(
+          "UPDATE events SET starts_at=now()-interval '2 days', ends_at=now()+interval '1 day', registration_opens_at=now()-interval '3 days', registration_closes_at=now()-interval '2 days 1 hour', additional_days='{}' WHERE id=$1",
+          [e.id],
+        );
+        assert.equal((await state(u, registration)).json().state, 'outside_day');
+        assert.equal((await confirm(u, registration)).statusCode, 409);
+        await owner.query('UPDATE events SET additional_days=ARRAY[$2::text] WHERE id=$1', [
+          e.id,
+          dateInRecife(new Date()),
+        ]);
+        assert.equal((await state(u, registration)).json().state, 'available');
+        assert.equal((await confirm(u, registration)).statusCode, 200);
+        assert.equal((await state(u, registration)).json().state, 'present');
+        const changes = await owner.query(
+          "SELECT details->>'enabled' AS enabled FROM audit_events WHERE resource_id=$1 AND action='attendance.button_changed' ORDER BY created_at,id",
+          [e.id],
+        );
+        assert.deepEqual(changes.rows, [{ enabled: 'false' }, { enabled: 'true' }]);
       },
     );
     await t.test(

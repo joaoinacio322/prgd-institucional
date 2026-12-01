@@ -162,3 +162,11 @@ A migração 040 cria as opções de credenciamento e uma credencial opaca para 
 ### Ajuste do ingresso digital em 01/12/2026
 
 Toda inscrição confirmada, inclusive uma inscrição anterior à configuração do credenciamento, recebe o mesmo código opaco estável no ingresso do navegador, no PDF e no comprovante enviado por e-mail. O QR não cria entrada ou presença. A conferência pela equipe continua disponível somente nos eventos ativos com credenciamento individual habilitado. O PDF usa uma página vertical com capa do evento quando houver, título, datas de Recife, local, titular e QR legível; inscrições canceladas continuam sem comprovante.
+
+### Botão de confirmação de presença no dia do evento
+
+Em **Gerenciar evento → Credenciamento → Confirmação de presença**, Admin e GRGD podem ligar ou desligar **Habilitar botão de confirmar presença** a qualquer momento. O controle só aparece quando o evento usa confirmação por QR rotativo. O estado é salvo e auditado. Eventos já cadastrados conservam o controle ligado por padrão; a equipe pode desligá-lo no painel.
+
+O participante vê **Confirmar presença** somente em um dos dias programados, inclusive dias adicionais, conforme a data de Recife, com inscrição confirmada, janela de código aberta e controle ligado. Desligar o controle retira o botão e bloqueia a API de confirmação, inclusive se a tela já estiver aberta. O ingresso individual, o histórico de presença e a preparação do QR coletivo permanecem disponíveis conforme suas regras. Religar o controle restaura o botão quando as demais condições ainda valem. O período encerrado continua encerrado.
+
+Para conferir no VS Code com evento e contas fictícios, abra **Credenciamento**, desligue o interruptor e confira em **Minhas inscrições** que não há botão. Religue. Em data anterior ao evento, o botão continua oculto; no dia do evento e com QR de presença ativo, aparece. Teste um segundo dia da programação e uma confirmação válida. Só Admin/GRGD podem alterar o interruptor.
