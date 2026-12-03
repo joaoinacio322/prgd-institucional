@@ -30,6 +30,11 @@ import { stakeholderRoutes } from './modules/stakeholders.js';
 import { accessChangeRoutes } from './modules/access-changes.js';
 import { catalogRoutes } from './modules/catalogs.js';
 import { catalogChangeRoutes } from './modules/catalog-changes.js';
+import { eventShowcaseRoutes } from './modules/event-showcase.js';
+import { eventProgramRoutes } from './modules/event-program.js';
+import { eventReceiptRoutes } from './modules/event-receipts.js';
+import { eventCredentialingRoutes } from './modules/event-credentialing.js';
+import { eventOrganizerReportRoutes } from './modules/event-organizer-report.js';
 import { eventEditorRoutes } from './modules/event-editor.js';
 import { attendanceRoutes } from './modules/attendance.js';
 import { eventRoutes } from './modules/events.js';
@@ -71,8 +76,9 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:'],
+        imgSrc: ["'self'", 'data:', 'https://tile.openstreetmap.org'],
         connectSrc: ["'self'"],
+        frameSrc: ['https://www.openstreetmap.org'],
         frameAncestors: ["'none'"],
         formAction: ["'self'"],
         baseUri: ["'none'"],
@@ -168,13 +174,18 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
   await accessChangeRoutes(app, db);
   await sessionRoutes(app, db);
   await auditHistoryRoutes(app, db);
-  await eventRoutes(app, db);
+  await eventRoutes(app, db, config.EVENT_RECEIPT_EMAIL);
   await venueRoutes(app, db);
   await eventDistributionRoutes(app, db);
   await eventEditorRoutes(app, db);
+  await eventShowcaseRoutes(app, db, config.EVENT_MAP_GEOCODER_URL);
+  await eventProgramRoutes(app, db);
+  await eventReceiptRoutes(app, db, config);
+  await eventCredentialingRoutes(app, db);
+  await eventOrganizerReportRoutes(app, db);
   await attendanceRoutes(app, db, config);
   await registrationRequestRoutes(app, db);
-  await selfEventRoutes(app, db);
+  await selfEventRoutes(app, db, config.EVENT_RECEIPT_EMAIL);
   await nsiManagerRoutes(app, db);
   app.setErrorHandler((error, req, reply) => {
     if (error instanceof AppError) {

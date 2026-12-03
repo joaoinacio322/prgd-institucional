@@ -1,41 +1,78 @@
 import { PageFilters } from '../components/WorkspaceLayout';
-import { useEffect, useState } from 'react';
-import { Download, ClipboardList } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Download, ClipboardList, UserPlus } from 'lucide-react';
 import { api, exportRegistrations, catalogItems } from '../api';
-import type { Page, Event, Registration, Context } from '../types';
+import type { Event, Registration, Context, Organization } from '../types';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
 import { Modal, ErrorNotice, Success, Empty, formatDate } from '../components/Interface';
-export default function Registrations({ ctx }: { ctx: Context }) {
-  const [rows, setRows] = useState<Registration[]>([]),
-    [events, setEvents] = useState<Event[]>([]),
-    [eventId, setEventId] = useState(''),
+import SearchSelect from '../components/SearchSelect';
+import { usePagedSearch } from '../components/usePagedSearch';
+import RegistrationReceiptActions from '../components/RegistrationReceiptActions';
+function RegistrationFilters({ inline, children }: { inline: boolean; children: ReactNode }) {
+  return inline ? children : <PageFilters>{children}</PageFilters>;
+}
+
+export default function Registrations({
+  ctx,
+  fixedEvent,
+  onAddParticipant,
+  onChanged,
+}: {
+  ctx: Context;
+  fixedEvent?: Event;
+  onAddParticipant?: () => void;
+  onChanged?: () => void;
+}) {
+  const [events, setEvents] = useState<Event[]>([]),
+    [selectedEventId, setEventId] = useState(''),
+    [query, setQuery] = useState(''),
+    [organization, setOrganization] = useState<Organization | null>(null),
     [status, setStatus] = useState(''),
     [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
-    [next, setNext] = useState<number | null>(null),
+    [revision, setRevision] = useState(0),
     [cancel, setCancel] = useState<Registration | null>(null),
     [busy, setBusy] = useState(false);
-  async function load(offset = 0) {
-    setError('');
-    try {
-      const q = new URLSearchParams({ limit: '50', offset: String(offset) });
-      if (eventId) q.set('eventId', eventId);
-      if (status) q.set('status', status);
-      const d = await api<Page<Registration>>('/api/inscricoes?' + q);
-      setRows((old) => (offset ? [...old, ...d.items] : d.items));
-      setNext(d.nextOffset);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const fixedEventId = fixedEvent?.id;
+  const eventId = fixedEventId ?? selectedEventId;
+  const filters = {
+    ...(eventId ? { eventId } : {}),
+    ...(status ? { status } : {}),
+    ...(organization ? { organizationId: organization.id } : {}),
+    ...(query.trim() ? { q: query.trim() } : {}),
+  };
+  const registrations = usePagedSearch<Registration, { receiptEmailEnabled: boolean }>(
+    '/api/inscricoes?' + new URLSearchParams(filters),
+    revision,
+  );
+  const waitingForEmail =
+    registrations.meta?.receiptEmailEnabled &&
+    registrations.items.some(
+      (item) => item.receipt_email_status === 'pending' || item.receipt_email_status === 'sending',
+    );
+  useEffect(() => {
+    if (!waitingForEmail) return;
+    const timer = window.setTimeout(() => setRevision((value) => value + 1), 15000);
+    return () => window.clearTimeout(timer);
+  }, [waitingForEmail, revision]);
+  const selectedEvent = fixedEvent ?? events.find((event) => event.id === eventId);
+  const scopedQuota = ctx.role === 'manager';
+  const occupied = scopedQuota ? selectedEvent?.quota_occupied : selectedEvent?.occupied;
+  const capacity = scopedQuota ? selectedEvent?.quota_capacity : selectedEvent?.capacity;
+  function refresh() {
+    setRevision((value) => value + 1);
+    onChanged?.();
+    if (!fixedEventId)
+      void catalogItems<Event>('/api/eventos')
+        .then(setEvents)
+        .catch((cause: Error) => setError(cause.message));
   }
   useEffect(() => {
+    if (fixedEventId) return;
     catalogItems<Event>('/api/eventos')
       .then(setEvents)
       .catch((e) => setError(e.message));
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [eventId, status]);
+  }, [fixedEventId]);
   async function confirm() {
     if (!cancel) return;
     setBusy(true);
@@ -43,7 +80,7 @@ export default function Registrations({ ctx }: { ctx: Context }) {
       await api(`/api/inscricoes/${cancel.id}/cancelar`, {});
       setCancel(null);
       setSuccess('Inscrição cancelada. A vaga foi liberada e o histórico preservado.');
-      await load();
+      refresh();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -54,20 +91,28 @@ export default function Registrations({ ctx }: { ctx: Context }) {
     <>
       <div className="section-heading">
         <div>
-          <span className="eyebrow">PARTICIPAÇÃO DOS ÓRGÃOS</span>
-          <h1>Inscrições</h1>
+          {fixedEventId ? (
+            <h2>Inscrições</h2>
+          ) : (
+            <>
+              <span className="eyebrow">PARTICIPAÇÃO DOS ÓRGÃOS</span>
+              <h1>Inscrições</h1>
+            </>
+          )}
         </div>
-        {true && (
+        <div className="registration-list-actions">
+          {onAddParticipant && (
+            <button className="primary" type="button" onClick={onAddParticipant}>
+              <UserPlus size={16} aria-hidden="true" /> Inscrever colaborador
+            </button>
+          )}
           <button
             className="secondary"
             disabled={busy}
             onClick={async () => {
               setBusy(true);
               try {
-                await exportRegistrations({
-                  ...(eventId ? { eventId } : {}),
-                  ...(status ? { status } : {}),
-                });
+                await exportRegistrations(filters);
                 setSuccess('Lista exportada. A ação foi registrada no histórico.');
               } catch (e) {
                 setError((e as Error).message);
@@ -79,29 +124,101 @@ export default function Registrations({ ctx }: { ctx: Context }) {
             <Download size={16} />
             Exportar CSV
           </button>
-        )}
+        </div>
       </div>
+      {selectedEvent && occupied != null && (
+        <div className="event-organizer-metrics" aria-label="Totais de inscrições">
+          <div className="event-organizer-metric">
+            <strong>{occupied}</strong>
+            <span>
+              {scopedQuota ? 'Inscrições confirmadas no órgão' : 'Inscrições confirmadas'}
+            </span>
+          </div>
+          <div className="event-organizer-metric">
+            <strong>{capacity == null ? '—' : Math.max(0, capacity - occupied)}</strong>
+            <span>
+              {capacity == null
+                ? scopedQuota
+                  ? 'Sem cota definida'
+                  : 'Sem limite de vagas'
+                : 'Vagas disponíveis'}
+            </span>
+          </div>
+        </div>
+      )}
+      {!!fixedEvent?.organization_quotas?.length && (
+        <details className="showcase-identity registration-quotas">
+          <summary>Vagas por órgão</summary>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Órgão</th>
+                  <th>Cota</th>
+                  <th>Confirmadas</th>
+                  <th>Disponíveis</th>
+                </tr>
+              </thead>
+              <tbody>
+                {fixedEvent.organization_quotas.map((quota) => (
+                  <tr key={quota.organizationId}>
+                    <td>{quota.organizationName}</td>
+                    <td>{quota.capacity}</td>
+                    <td>{quota.occupied}</td>
+                    <td>{Math.max(0, quota.capacity - quota.occupied)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
       <>
         <Success message={success} />
         <ErrorNotice message={!cancel ? error : ''} />
+        <ErrorNotice message={registrations.error} />
         <div className="panel">
-          <PageFilters>
+          <RegistrationFilters inline={Boolean(fixedEventId)}>
             <div className="toolbar">
+              {!fixedEventId && (
+                <label>
+                  Evento
+                  <select
+                    aria-label="Filtrar por evento"
+                    value={eventId}
+                    onChange={(e) => {
+                      setEventId(e.target.value);
+                      setOrganization(null);
+                    }}
+                  >
+                    <option value="">Todos os eventos</option>
+                    {events.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
-                Evento
-                <select
-                  aria-label="Filtrar por evento"
-                  value={eventId}
-                  onChange={(e) => setEventId(e.target.value)}
-                >
-                  <option value="">Todos os eventos</option>
-                  {events.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.title}
-                    </option>
-                  ))}
-                </select>
+                Buscar inscrição
+                <input
+                  type="search"
+                  placeholder="Nome ou e-mail"
+                  value={query}
+                  maxLength={100}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
               </label>
+              {ctx.role !== 'manager' && (
+                <SearchSelect<Organization>
+                  label="Órgão"
+                  endpoint={'/api/inscricoes/orgaos' + (eventId ? '?eventId=' + eventId : '')}
+                  value={organization}
+                  onChange={setOrganization}
+                  getLabel={(value) => value.code + ' · ' + value.name}
+                />
+              )}
               <label>
                 Situação
                 <select
@@ -115,13 +232,13 @@ export default function Registrations({ ctx }: { ctx: Context }) {
                 </select>
               </label>
             </div>
-          </PageFilters>
+          </RegistrationFilters>
           <div className="table-scroll">
             <table>
               <thead>
                 <tr>
                   <th>Participante</th>
-                  <th>Evento</th>
+                  {!fixedEventId && <th>Evento</th>}
                   <th>Órgão e setor</th>
                   <th>Inscrito por</th>
                   <th>Situação</th>
@@ -129,13 +246,13 @@ export default function Registrations({ ctx }: { ctx: Context }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {registrations.items.map((r) => (
                   <tr key={r.id}>
                     <td>
                       <strong>{r.participant_name}</strong>
                       <small>{r.work_email}</small>
                     </td>
-                    <td>{r.event_title}</td>
+                    {!fixedEventId && <td>{r.event_title}</td>}
                     <td>
                       {r.organization_name}
                       <small>{r.sector_name}</small>
@@ -150,14 +267,22 @@ export default function Registrations({ ctx }: { ctx: Context }) {
                       </span>
                     </td>
                     <td>
-                      {r.status === 'confirmed' && r.person_id === ctx.personId ? (
-                        <AttendanceConfirmation
-                          registrationId={r.id}
-                          onConfirmed={() => void load()}
-                        />
+                      {r.status === 'confirmed' && r.person_id === ctx.personId && r.rotating_attendance_enabled !== false ? (
+                        <AttendanceConfirmation registrationId={r.id} onConfirmed={refresh} />
                       ) : (
                         r.attended_at && <span className="badge green">Presente</span>
                       )}
+                      {r.status === 'confirmed' &&
+                        r.event_status !== 'cancelled' &&
+                        registrations.meta?.receiptEmailEnabled && (
+                          <RegistrationReceiptActions
+                            id={r.id}
+                            scope="management"
+                            status={r.receipt_email_status}
+                            emailEnabled
+                            onQueued={() => setRevision((value) => value + 1)}
+                          />
+                        )}
                       {r.status === 'confirmed' && !r.attended_at && !r.attendance_closed && (
                         <button
                           className="text-button danger"
@@ -175,14 +300,19 @@ export default function Registrations({ ctx }: { ctx: Context }) {
               </tbody>
             </table>
           </div>
-          {!rows.length && (
+          {registrations.loading && <p role="status">Carregando inscrições…</p>}
+          {!registrations.loading && !registrations.error && !registrations.items.length && (
             <Empty>
               <ClipboardList size={28} />
               <p>Nenhuma inscrição encontrada.</p>
             </Empty>
           )}
-          {next !== null && (
-            <button className="secondary more" onClick={() => load(next)}>
+          {registrations.nextOffset !== null && (
+            <button
+              className="secondary more"
+              disabled={registrations.loading}
+              onClick={registrations.loadMore}
+            >
               Carregar mais
             </button>
           )}

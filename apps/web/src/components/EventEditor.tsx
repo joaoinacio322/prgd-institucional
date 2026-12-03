@@ -1,11 +1,25 @@
 import { DateInput } from './LocalizedInputs';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ChevronDown, Globe, Lock } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  ChevronDown,
+  FileText,
+  Globe,
+  Image as ImageIcon,
+  Lock,
+  MapPin,
+  ScanLine,
+  Ticket,
+  Users,
+} from 'lucide-react';
 import { api, catalogItems } from '../api';
 import type { Context, Organization, Sector, Event, AccessProfile } from '../types';
-import { ProtectedModal, Modal, Form, inputValue, ErrorNotice } from './Interface';
+import { Modal, Form, inputValue, ErrorNotice } from './Interface';
 import { profileLabels } from './AccessProfiles';
 import { prepareEventCover } from './event-cover';
+import EventShowcaseFields, { emptyShowcase } from './EventShowcaseFields';
 import { sectorOptions } from './event-sector-options';
 type Record = Event & {
   version: number;
@@ -109,7 +123,7 @@ export default function EventEditor({
   id?: string;
   ctx: Context;
   onClose: () => void;
-  onSaved: (message: string) => void;
+  onSaved: (message: string, eventId: string) => void;
 }) {
   const [record, setRecord] = useState<Record | null>(null),
     [organizations, setOrganizations] = useState<Organization[]>([]),
@@ -130,6 +144,18 @@ export default function EventEditor({
     [error, setError] = useState('');
   const [venues, setVenues] = useState<VenueOption[]>([]);
   const [venueId, setVenueId] = useState('');
+  const [refreshVenueAddress, setRefreshVenueAddress] = useState(false);
+  const [manualLocation, setManualLocation] = useState('');
+  const [manualAddress, setManualAddress] = useState('');
+  const [showcase, setShowcase] = useState(emptyShowcase);
+  const [showcaseOpen, setShowcaseOpen] = useState(false);
+  const [publishShowcase, setPublishShowcase] = useState(false);
+  const [uploadingShowcase, setUploadingShowcase] = useState(false);
+  const [eventFormat, setEventFormat] = useState<NonNullable<Event['event_format']> | ''>(
+    'presencial',
+  );
+  const [ticketCheckInEnabled, setTicketCheckInEnabled] = useState(false);
+  const [rotatingAttendanceEnabled, setRotatingAttendanceEnabled] = useState(false);
   const [choosing, setChoosing] = useState(!id);
   const choiceHeading = useRef<HTMLHeadingElement>(null);
   const formHeading = useRef<HTMLHeadingElement>(null);
@@ -148,25 +174,29 @@ export default function EventEditor({
   const audienceProfiles: AccessProfile[] = ['nsi_manager', 'grgd', 'admin'];
   if (record?.eligible_profiles?.includes('sector_manager'))
     audienceProfiles.push('sector_manager');
-  const chosenVenue = venues.find((venue) => venue.id === venueId);
+  const chosenVenue =
+    eventFormat === 'online' ? undefined : venues.find((venue) => venue.id === venueId);
   const exceedsVenue =
     chosenVenue?.capacity != null && capacity !== '' && Number(capacity) > chosenVenue.capacity;
   const quotaTotal = orgIds.reduce((sum, org) => sum + Number(quotaByOrg[org] || 0), 0);
   const validQuotaForAll = /^[1-9]\d*$/.test(quotaForAll) && Number(quotaForAll) <= 10000;
-  const displayedAddress =
-    chosenVenue && venueId !== record?.venue_id
-      ? [
-          [chosenVenue.address, chosenVenue.address_number].filter(Boolean).join(', '),
-          chosenVenue.neighborhood,
-          [chosenVenue.municipality, chosenVenue.state].filter(Boolean).join(' - '),
-          chosenVenue.postal_code?.replace(/^(\d{5})(\d{3})$/, '$1-$2'),
-          chosenVenue.address_reference,
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : venueId
-        ? record?.venue_address
-        : null;
+  const catalogAddress = chosenVenue
+    ? [
+        [chosenVenue.address, chosenVenue.address_number].filter(Boolean).join(', '),
+        chosenVenue.neighborhood,
+        [chosenVenue.municipality, chosenVenue.state].filter(Boolean).join(' - '),
+        chosenVenue.postal_code?.replace(/^(\d{5})(\d{3})$/, '$1-$2'),
+        chosenVenue.address_reference,
+      ].filter(Boolean).join(' · ') || null
+    : null;
+  const sameVenue = Boolean(venueId && venueId === record?.venue_id);
+  const catalogAddressChanged = sameVenue && chosenVenue && catalogAddress !== (record?.venue_address ?? null);
+  const displayedAddress = sameVenue && !refreshVenueAddress ? record?.venue_address : catalogAddress;
+  const publicLocation = eventFormat === 'online' ? 'Evento online' :
+    chosenVenue ? (chosenVenue.name === chosenVenue.space ? chosenVenue.name :
+      chosenVenue.name + ' — ' + chosenVenue.space) : venueId ? record?.location ?? '' : manualLocation.trim();
+  const publicAddress = eventFormat === 'online' ? null : venueId ? displayedAddress ?? null : manualAddress.trim() || null;
+  const clearMarker = () => setShowcase((previous) => previous.map ? { ...previous, map: null } : previous);
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -187,6 +217,12 @@ export default function EventEditor({
         setRecord(savedEvent);
         setVenues(v);
         setVenueId(savedEvent?.venue_id ?? '');
+        setRefreshVenueAddress(false);
+        setManualLocation(savedEvent?.venue_id ? '' : savedEvent?.location ?? '');
+        setManualAddress(savedEvent?.venue_id ? '' : savedEvent?.venue_address ?? '');
+        setEventFormat(savedEvent ? (savedEvent.event_format ?? '') : 'presencial');
+        setTicketCheckInEnabled(savedEvent?.ticket_check_in_enabled ?? false);
+        setRotatingAttendanceEnabled(savedEvent ? savedEvent.rotating_attendance_enabled ?? true : false);
         setAdditionalDays(extraDaysFor(savedEvent));
         setCover(savedEvent?.cover_image ?? null);
         if (savedEvent) setAudience(savedEvent.audience);
@@ -212,7 +248,8 @@ export default function EventEditor({
     };
   }, [id]);
   useEffect(() => {
-    if (!id && audience) (choosing ? choiceHeading : formHeading).current?.focus();
+    if (!id && audience)
+      (choosing ? choiceHeading : formHeading).current?.focus({ preventScroll: true });
   }, [id, audience, choosing, loading]);
   function chooseAudience(value: string) {
     setAudience(value);
@@ -230,7 +267,8 @@ export default function EventEditor({
     );
   }
   function correctCapacity() {
-    if (eventDetails.current) eventDetails.current.open = true;
+    const locationSection = capacityInput.current?.closest('details');
+    if (locationSection) locationSection.open = true;
     setConfirmCapacity(null);
     requestAnimationFrame(() => capacityInput.current?.focus());
   }
@@ -308,7 +346,11 @@ export default function EventEditor({
         startsAt,
         daySchedule,
         coverImage: cover,
-        venueId: venueId || null,
+        venueId: eventFormat === 'online' ? null : venueId || null,
+        refreshVenueAddress: eventFormat !== 'online' && sameVenue && refreshVenueAddress || undefined,
+        eventFormat: eventFormat || undefined,
+        ticketCheckInEnabled,
+        rotatingAttendanceEnabled,
         registrationOpensAt: dateSetting(
           'opensAt',
           new Date().toISOString(),
@@ -316,6 +358,10 @@ export default function EventEditor({
         ),
         registrationClosesAt: dateSetting('closesAt', startsAt, record?.registration_closes_at),
         location: inputValue(form, 'location'),
+        venueAddress: publicAddress,
+        ...(!id && audience === 'all' && (showcase !== emptyShowcase || publishShowcase) ? {
+          showcase: { draft: showcase, publish: publish && publishShowcase },
+        } : {}),
         capacity: inputValue(form, 'capacity') === '' ? null : Number(inputValue(form, 'capacity')),
         organizationQuotaEnabled: quotaEnabled,
         organizationQuotas: quotaEnabled
@@ -344,6 +390,7 @@ export default function EventEditor({
             : [],
       };
       const { status: _status, ...publication } = data;
+      let savedId = id;
       if (id && record?.status === 'draft') {
         await api(
           '/api/eventos/' + id + (publish ? '/publicar' : '/editar'),
@@ -362,8 +409,14 @@ export default function EventEditor({
           data,
         });
       } else {
-        await api(publish ? '/api/eventos/publicar' : '/api/eventos', publish ? publication : data);
+        savedId = (
+          await api<{ id: string }>(
+            publish ? '/api/eventos/publicar' : '/api/eventos',
+            publish ? publication : data,
+          )
+        ).id;
       }
+      setDirty(false);
       onSaved(
         publish
           ? 'Evento publicado para o público definido.'
@@ -372,6 +425,7 @@ export default function EventEditor({
             : id
               ? 'Evento atualizado, ainda não publicado.'
               : 'Evento criado, ainda não publicado.',
+        savedId!,
       );
     } catch (e) {
       setError((e as Error).message);
@@ -379,12 +433,96 @@ export default function EventEditor({
       setBusy(false);
     }
   }
+  const [dirty, setDirty] = useState(false);
+  const [activeSection, setActiveSection] = useState('basics');
+  useEffect(() => {
+    if (!dirty && !busy) return;
+    const editingUrl = location.pathname + location.search + location.hash;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const confirmHistory = (event: PopStateEvent) => {
+      if (location.pathname + location.search + location.hash === editingUrl) return;
+      if (!busy && window.confirm('Sair e descartar as alterações?')) return;
+      history.pushState(null, '', editingUrl);
+      event.stopImmediatePropagation();
+    };
+    const confirmNavigation = (event: MouseEvent) => {
+      const target = event.target;
+      if (
+        !(target instanceof Element) ||
+        !target.closest(
+          '.workspace-navigation button:not(.nav-group-toggle), .workspace-brand, .event-organizer-menu nav button:not([aria-current="page"]), .event-organizer-back',
+        )
+      )
+        return;
+      if (!busy && window.confirm('Sair e descartar as alterações?')) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    window.addEventListener('beforeunload', warn);
+    window.addEventListener('popstate', confirmHistory, true);
+    document.addEventListener('click', confirmNavigation, true);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      window.removeEventListener('popstate', confirmHistory, true);
+      document.removeEventListener('click', confirmNavigation, true);
+    };
+  }, [dirty, busy]);
+  const sections = [
+    ['basics', 'Informações básicas', FileText],
+    ['audience', 'Público', Users],
+    ['location', 'Formato e local', MapPin],
+    ['schedule', 'Data e horário', CalendarDays],
+    ['registration', 'Inscrições', Ticket],
+    ['credentialing', 'Credenciamento', ScanLine],
+    ['organization', 'Organização e divulgação', ImageIcon],
+  ] as const;
+  const formSections = !id && audience === 'all'
+    ? [...sections, ['showcase', 'Página do evento', Globe] as const] : sections;
   const options = sectorOptions(organizations, sectors, orgIds);
   return (
-    <ProtectedModal title={id ? 'Editar evento' : 'Criar evento'} busy={busy} onClose={onClose}>
+    <section
+      className={
+        'event-editor-page ' + (id ? 'is-editing' : choosing ? 'is-choosing' : 'is-creating')
+      }
+      aria-label={id ? 'Editar evento' : 'Criar evento'}
+      onChangeCapture={() => setDirty(true)}
+    >
+      <header className="event-editor-title">
+        {id ? <h2>Editar evento</h2> : <h1>Criar evento</h1>}
+        <button
+          className="secondary"
+          disabled={busy}
+          onClick={() => {
+            if (!dirty || window.confirm('Sair e descartar as alterações?')) onClose();
+          }}
+        >
+          <ArrowLeft size={17} aria-hidden="true" /> Voltar
+        </button>
+      </header>
+      {!choosing && audience && (
+        <nav className="event-editor-navigation" aria-label="Seções do formulário">
+          {formSections.map(([key, label, Icon]) => (
+            <button
+              key={key}
+              type="button"
+              className="text-button"
+              aria-current={activeSection === key ? 'location' : undefined}
+              onClick={() => {
+                setActiveSection(key);
+                const section = document.getElementById('event-form-' + key);
+                if (section instanceof HTMLDetailsElement) section.open = true;
+                section?.focus();
+                section?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              <Icon size={17} aria-hidden="true" /> {label}
+            </button>
+          ))}
+        </nav>
+      )}
       <ErrorNotice message={error} />
       {choosing && (
-        <div className="event-choice">
+        <div className="event-choice organizer-event-choice">
           <h3 ref={choiceHeading} tabIndex={-1}>
             Qual é o tipo de evento?
           </h3>
@@ -401,6 +539,7 @@ export default function EventEditor({
               <strong>Público</strong>
               <small>Para todos os usuários autenticados</small>
             </span>
+            <ArrowRight size={18} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -415,6 +554,7 @@ export default function EventEditor({
               <strong>Privado</strong>
               <small>Para o público selecionado</small>
             </span>
+            <ArrowRight size={18} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -423,7 +563,7 @@ export default function EventEditor({
           <button
             type="button"
             className="text-button"
-            disabled={busy || preparingCover}
+            disabled={busy || preparingCover || uploadingShowcase}
             onClick={() => {
               setError('');
               setChoosing(true);
@@ -445,20 +585,25 @@ export default function EventEditor({
           <Form
             key={record?.version || 'new'}
             hidden={choosing}
-            busy={busy || preparingCover}
+            busy={busy || preparingCover || uploadingShowcase}
             onSubmit={save}
             submitLabel={id ? 'Salvar alterações' : 'Criar evento'}
             hideSubmit={!id || record?.status === 'draft'}
           >
             <details
               className="event-editor-options"
+              id="event-form-basics"
+              tabIndex={-1}
               ref={eventDetails}
               open
               onInvalidCapture={revealInvalidSection}
             >
               <summary>
-                Dados do evento
-                <ChevronDown size={20} aria-hidden="true" />
+                <span>
+                  <FileText size={20} aria-hidden="true" />
+                  Dados do evento
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
               </summary>
               <label>
                 Título
@@ -474,6 +619,390 @@ export default function EventEditor({
                   defaultValue={record?.description || ''}
                 />
               </label>
+            </details>
+            <section id="event-form-audience" tabIndex={-1} className="event-editor-options">
+              <h3>
+                <Users size={20} aria-hidden="true" /> Público
+              </h3>
+              {!id && (
+                <p>
+                  {audience === 'all'
+                    ? 'Para usuários autenticados no PRGD.'
+                    : 'Escolha os órgãos que poderão participar.'}
+                </p>
+              )}
+              {id && (
+                <label>
+                  Público
+                  <select
+                    aria-label="Público"
+                    value={audience}
+                    onChange={(e) => chooseAudience(e.target.value)}
+                  >
+                    <option value="all">Público — usuários autenticados</option>
+                    <option value="restricted">Privado — por órgão, setor, cargo ou perfil</option>
+                  </select>
+                </label>
+              )}
+              {audience === 'restricted' && (
+                <>
+                  <details className="event-editor-options" ref={organizationDetails}>
+                    <summary>
+                      <span>Órgãos elegíveis{orgIds.length > 0 && ` (${orgIds.length})`}</span>
+                      <ChevronDown size={20} aria-hidden="true" />
+                    </summary>
+                    <input
+                      type="search"
+                      aria-label="Buscar órgãos do público"
+                      placeholder="Buscar por sigla ou nome"
+                      value={orgSearch}
+                      onChange={(e) => setOrgSearch(e.target.value)}
+                    />
+                    <div className="membership-actions">
+                      <button
+                        type="button"
+                        className="text-button"
+                        data-form-change
+                        onClick={() => chooseOrganizations(organizations.map((o) => o.id))}
+                      >
+                        Marcar todos os órgãos
+                      </button>
+                      <button
+                        type="button"
+                        className="text-button"
+                        data-form-change
+                        onClick={() => chooseOrganizations([])}
+                      >
+                        Desmarcar todos os órgãos
+                      </button>
+                    </div>
+                    <p className="field-help">
+                      As ações abrangem todos os órgãos ativos, inclusive os que estão fora da
+                      busca.
+                    </p>
+                    <div className="audience-options">
+                      {organizations
+                        .filter((o) =>
+                          (o.code + ' ' + o.name)
+                            .toLocaleLowerCase()
+                            .includes(orgSearch.toLocaleLowerCase()),
+                        )
+                        .map((o) => (
+                          <label key={o.id}>
+                            <input
+                              type="checkbox"
+                              checked={orgIds.includes(o.id)}
+                              onChange={(e) =>
+                                chooseOrganizations(
+                                  e.target.checked
+                                    ? [...orgIds, o.id]
+                                    : orgIds.filter((id) => id !== o.id),
+                                )
+                              }
+                            />
+                            <span>
+                              <strong>{o.code}</strong> · {o.name}
+                            </span>
+                          </label>
+                        ))}
+                    </div>
+                    <small>{orgIds.length} órgão(s) selecionado(s). Selecione ao menos um.</small>
+                  </details>
+                  <details
+                    className="event-editor-options"
+                    ref={quotaDetails}
+                    onInvalidCapture={revealInvalidSection}
+                  >
+                    <summary>
+                      Limitar vagas por órgão
+                      <ChevronDown size={20} aria-hidden="true" />
+                    </summary>
+                    <label className="checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={quotaEnabled}
+                        onChange={(e) => setQuotaEnabled(e.target.checked)}
+                      />
+                      Ativar limite de vagas por órgão
+                    </label>
+                    {quotaEnabled && (
+                      <fieldset className="lookup-field">
+                        <legend>Vagas destinadas aos órgãos</legend>
+                        <p className="field-help">
+                          Defina as vagas dos órgãos selecionados. Cada gestor de TIC libera as
+                          vagas do seu órgão para os setores.
+                        </p>
+                        <div className="quota-fill-all">
+                          <label>
+                            Vagas por órgão
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={5}
+                              value={quotaForAll}
+                              onChange={(e) => setQuotaForAll(e.target.value)}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            className="secondary"
+                            data-form-change
+                            disabled={!orgIds.length || !validQuotaForAll}
+                            onClick={() =>
+                              setQuotaByOrg((previous) => ({
+                                ...previous,
+                                ...Object.fromEntries(orgIds.map((org) => [org, quotaForAll])),
+                              }))
+                            }
+                          >
+                            Aplicar aos selecionados
+                          </button>
+                        </div>
+                        <div className="quota-list">
+                          {organizations
+                            .filter((o) => orgIds.includes(o.id))
+                            .map((o) => (
+                              <label key={o.id}>
+                                {o.code} · {o.name}
+                                <input
+                                  type="number"
+                                  aria-label={'Vagas para ' + o.code}
+                                  min={1}
+                                  max={10000}
+                                  required
+                                  value={quotaByOrg[o.id] || ''}
+                                  onChange={(e) =>
+                                    setQuotaByOrg((previous) => ({
+                                      ...previous,
+                                      [o.id]: e.target.value,
+                                    }))
+                                  }
+                                />
+                              </label>
+                            ))}
+                        </div>
+                        <small>
+                          {quotaTotal}
+                          {capacity !== '' && ` de ${capacity}`} vagas distribuídas.
+                        </small>
+                      </fieldset>
+                    )}
+                  </details>
+                  <details className="event-editor-options">
+                    <summary>
+                      Setores, perfis e cargos (opcional)
+                      <ChevronDown size={20} aria-hidden="true" />
+                    </summary>
+                    <fieldset className="lookup-field">
+                      <legend>Setores elegíveis (opcional)</legend>
+                      <p className="field-help">
+                        Sem seleção, permite todos os setores dos órgãos escolhidos. Setores
+                        presentes em todos os órgãos ativos aparecem uma vez; a seleção mantém os
+                        cadastros próprios de cada órgão.
+                      </p>
+                      <input
+                        type="search"
+                        aria-label="Buscar setores do público"
+                        placeholder="Buscar setor ou órgão"
+                        value={sectorSearch}
+                        onChange={(e) => setSectorSearch(e.target.value)}
+                      />
+                      <div className="audience-options">
+                        {options
+                          .filter((o) =>
+                            o.name.toLocaleLowerCase().includes(sectorSearch.toLocaleLowerCase()),
+                          )
+                          .map((o) => (
+                            <SectorCheckbox
+                              key={o.key}
+                              name={o.name}
+                              ids={o.ids}
+                              selected={sectorIds}
+                              onChange={(checked) =>
+                                setSectorIds((old) =>
+                                  checked
+                                    ? [...new Set([...old, ...o.ids])]
+                                    : old.filter((id) => !o.ids.includes(id)),
+                                )
+                              }
+                            />
+                          ))}
+                        {!options.length && (
+                          <p className="field-help">
+                            Selecione os órgãos. Os setores precisam estar cadastrados.
+                          </p>
+                        )}
+                      </div>
+                      <small>{sectorIds.length} cadastro(s) de setor selecionado(s).</small>
+                    </fieldset>
+                    <fieldset className="lookup-field">
+                      <legend>Perfis elegíveis (opcional)</legend>
+                      <p className="field-help">
+                        Sem seleção, permite os colaboradores elegíveis por órgão, setor e cargo. Ao
+                        selecionar perfis, somente pessoas com o acesso aprovado e válido escolhido
+                        poderão participar. Usuários comuns continuam na área de eventos públicos.
+                      </p>
+                      <div className="audience-options">
+                        {audienceProfiles.map((p) => (
+                          <label key={p}>
+                            <input
+                              type="checkbox"
+                              checked={profiles.includes(p)}
+                              onChange={(e) =>
+                                setProfiles((old) =>
+                                  e.target.checked ? [...old, p] : old.filter((v) => v !== p),
+                                )
+                              }
+                            />
+                            <span>{profileLabels[p]}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    <label>
+                      Cargos elegíveis (opcional)
+                      <textarea
+                        aria-label="Cargos elegíveis (opcional)"
+                        value={jobs}
+                        onChange={(e) => setJobs(e.target.value)}
+                        placeholder={'Um cargo por linha. Ex.: Analista de TIC'}
+                        maxLength={6050}
+                      />
+                    </label>
+                    <p className="field-help">
+                      Os critérios se acumulam: órgão, setor, cargo e perfil selecionados. Cargo não
+                      concede permissão de acesso.
+                    </p>
+                  </details>
+                </>
+              )}
+            </section>
+            <details
+              className="event-editor-options"
+              id="event-form-location"
+              tabIndex={-1}
+              open
+              onInvalidCapture={revealInvalidSection}
+            >
+              <summary>
+                <span>
+                  <MapPin size={20} aria-hidden="true" />
+                  Formato e local
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
+              </summary>
+              <label>
+                Formato do evento
+                <select
+                  aria-label="Formato do evento"
+                  value={eventFormat}
+                  onChange={(e) => { setEventFormat(e.target.value as typeof eventFormat); clearMarker(); }}
+                >
+                  {eventFormat === '' && <option value="">Formato não informado</option>}
+                  <option value="presencial">Presencial</option>
+                  <option value="online">Online</option>
+                  <option value="hibrido">Híbrido</option>
+                </select>
+              </label>
+              {eventFormat === 'online' && (
+                <p className="field-help">Evento online, sem local físico.</p>
+              )}
+              <fieldset
+                className="event-format-location"
+                hidden={eventFormat === 'online'}
+                disabled={eventFormat === 'online'}
+              >
+                <label>
+                  Local cadastrado
+                  <select
+                    aria-label="Local cadastrado"
+                    value={venueId}
+                    onChange={(e) => {
+                      setVenueId(e.target.value);
+                      setRefreshVenueAddress(false);
+                      clearMarker();
+                    }}
+                  >
+                    <option value="">Outro local ou evento online</option>
+                    {record?.venue_id && !venues.some((v) => v.id === record.venue_id) && (
+                      <option value={record.venue_id}>{record.location} (local do evento)</option>
+                    )}
+                    {venues.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name === v.space ? v.name : `${v.name} — ${v.space}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {venueId && (
+                  <p className="field-help">
+                    {displayedAddress || 'Endereço não informado.'}
+                    {chosenVenue?.capacity != null &&
+                      ` · Capacidade do local: ${chosenVenue.capacity}`}
+                  </p>
+                )}
+                {catalogAddressChanged && (
+                  <label className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={refreshVenueAddress}
+                      onChange={(e) => setRefreshVenueAddress(e.target.checked)}
+                    />
+                    Atualizar endereço pelo cadastro de Locais
+                  </label>
+                )}
+                <label hidden={Boolean(venueId)}>
+                  Local ou modalidade
+                  <input
+                    name="location"
+                    minLength={3}
+                    maxLength={200}
+                    required={!venueId && eventFormat !== 'online'}
+                    disabled={Boolean(venueId)}
+                    value={manualLocation}
+                    onChange={(e) => { setManualLocation(e.target.value); clearMarker(); }}
+                  />
+                </label>
+                {!venueId && <label>
+                  Endereço completo
+                  <input name="venueAddress" maxLength={1100} placeholder="Rua, número, bairro, cidade, UF e CEP"
+                    value={manualAddress} onChange={(e) => { setManualAddress(e.target.value); clearMarker(); }} />
+                </label>}
+              </fieldset>
+              <label>
+                Vagas
+                <input
+                  ref={capacityInput}
+                  type="number"
+                  name="capacity"
+                  min={Math.max(1, record?.occupied || 0)}
+                  max={10000}
+                  value={capacity}
+                  aria-describedby="event-capacity-help"
+                  onChange={(e) => setCapacity(e.target.value)}
+                />
+              </label>
+              <p id="event-capacity-help" className="field-help">
+                Em branco, o evento fica sem limite total de vagas.
+              </p>
+              {exceedsVenue && (
+                <p className="notice">O número de vagas supera a capacidade cadastrada do local.</p>
+              )}
+            </details>
+            <details
+              className="event-editor-options"
+              id="event-form-schedule"
+              tabIndex={-1}
+              open
+              onInvalidCapture={revealInvalidSection}
+            >
+              <summary>
+                <span>
+                  <CalendarDays size={20} aria-hidden="true" />
+                  Data e horário
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
+              </summary>
               <div className="event-day-fields">
                 <label>
                   Data do evento
@@ -555,100 +1084,19 @@ export default function EventEditor({
                   Adicionar dia
                 </button>
               )}
-              <label>
-                Local cadastrado
-                <select
-                  aria-label="Local cadastrado"
-                  value={venueId}
-                  onChange={(e) => setVenueId(e.target.value)}
-                >
-                  <option value="">Outro local ou evento online</option>
-                  {record?.venue_id && !venues.some((v) => v.id === record.venue_id) && (
-                    <option value={record.venue_id}>{record.location} (local do evento)</option>
-                  )}
-                  {venues.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name === v.space ? v.name : `${v.name} — ${v.space}`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {venueId ? (
-                <p className="field-help">
-                  {displayedAddress || 'Endereço não informado.'}
-                  {chosenVenue?.capacity != null &&
-                    ` · Capacidade do local: ${chosenVenue.capacity}`}
-                </p>
-              ) : (
-                <label>
-                  Local ou modalidade
-                  <input
-                    name="location"
-                    minLength={3}
-                    maxLength={200}
-                    required
-                    defaultValue={record?.venue_id ? '' : record?.location || ''}
-                  />
-                </label>
-              )}
-              <label>
-                Vagas
-                <input
-                  ref={capacityInput}
-                  type="number"
-                  name="capacity"
-                  min={Math.max(1, record?.occupied || 0)}
-                  max={10000}
-                  value={capacity}
-                  aria-describedby="event-capacity-help"
-                  onChange={(e) => setCapacity(e.target.value)}
-                />
-              </label>
-              <p id="event-capacity-help" className="field-help">
-                Em branco, o evento fica sem limite total de vagas.
-              </p>
-              {exceedsVenue && (
-                <p className="notice">O número de vagas supera a capacidade cadastrada do local.</p>
-              )}
             </details>
-            <details className="event-editor-options">
+            <details
+              className="event-editor-options"
+              id="event-form-registration"
+              tabIndex={-1}
+              onInvalidCapture={revealInvalidSection}
+            >
               <summary>
-                Imagem do cartão (opcional)
-                <ChevronDown size={20} aria-hidden="true" />
-              </summary>
-              {cover && <img className="event-cover-preview" src={cover} alt="Prévia do cartão" />}
-              <label>
-                Arquivo de imagem
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  disabled={preparingCover}
-                  onChange={async (e) => {
-                    const file = e.currentTarget.files?.[0];
-                    e.currentTarget.value = '';
-                    if (!file) return;
-                    setPreparingCover(true);
-                    setError('');
-                    try {
-                      setCover(await prepareEventCover(file));
-                    } catch (error) {
-                      setError((error as Error).message || 'Não foi possível abrir a imagem.');
-                    } finally {
-                      setPreparingCover(false);
-                    }
-                  }}
-                />
-              </label>
-              {cover && (
-                <button type="button" className="text-button" onClick={() => setCover(null)}>
-                  Remover imagem
-                </button>
-              )}
-            </details>
-            <details className="event-editor-options" onInvalidCapture={revealInvalidSection}>
-              <summary>
-                Inscrições e responsável
-                <ChevronDown size={20} aria-hidden="true" />
+                <span>
+                  <Ticket size={20} aria-hidden="true" />
+                  Período de inscrições
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
               </summary>
               <p className="field-help">
                 Por padrão, abre agora e encerra no início do evento. Ao editar, as datas já
@@ -673,6 +1121,74 @@ export default function EventEditor({
                 </label>
               </div>
               <p className="field-help">Horário de Recife.</p>
+            </details>
+            <details className="event-editor-options" id="event-form-credentialing" tabIndex={-1}>
+              <summary>
+                <span>
+                  <ScanLine size={20} aria-hidden="true" />
+                  Credenciamento
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
+              </summary>
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={ticketCheckInEnabled}
+                  onChange={(e) => setTicketCheckInEnabled(e.target.checked)}
+                />
+                Credenciamento individual por ingresso
+              </label>
+              <p className="field-help">O ingresso de cada participante ganha um QR Code para a organização conferir a inscrição.</p>
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={rotatingAttendanceEnabled}
+                  onChange={(e) => setRotatingAttendanceEnabled(e.target.checked)}
+                />
+                Confirmação de presença por QR Code rotativo
+              </label>
+              <p className="field-help">A organização projeta o QR Code e o código numérico muda a cada 30 segundos.</p>
+            </details>
+            <details className="event-editor-options" id="event-form-organization" tabIndex={-1}>
+              <summary>
+                <span>
+                  <ImageIcon size={20} aria-hidden="true" />
+                  Organização e divulgação
+                </span>
+                <ChevronDown size={19} aria-hidden="true" />
+              </summary>
+              <p className="field-help">A imagem é opcional e aparece no cartão da Agenda.</p>
+              {cover && <img className="event-cover-preview" src={cover} alt="Prévia do cartão" />}
+              <label>
+                Arquivo de imagem
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={preparingCover}
+                  onChange={async (e) => {
+                    const file = e.currentTarget.files?.[0];
+                    e.currentTarget.value = '';
+                    if (!file) return;
+                    setPreparingCover(true);
+                    setError('');
+                    try {
+                      setCover(await prepareEventCover(file));
+                    } catch (error) {
+                      setError((error as Error).message || 'Não foi possível abrir a imagem.');
+                    } finally {
+                      setPreparingCover(false);
+                    }
+                  }}
+                />
+              </label>
+              {cover && (
+                <button type="button" className="text-button" onClick={() => {
+                  setCover(null);
+                  setShowcase((previous) => previous.useCardCover ? { ...previous, useCardCover: false } : previous);
+                }}>
+                  Remover imagem
+                </button>
+              )}
               <label>
                 Responsável GRGD
                 <select
@@ -689,6 +1205,25 @@ export default function EventEditor({
                 </select>
               </label>
             </details>
+            {!id && audience === 'all' && (
+              <details className="event-editor-options" id="event-form-showcase" tabIndex={-1}
+                onToggle={(event) => setShowcaseOpen(event.currentTarget.open)}
+                onInvalidCapture={revealInvalidSection}>
+                <summary><span><Globe size={20} aria-hidden="true" /> Página do evento</span>
+                  <ChevronDown size={19} aria-hidden="true" /></summary>
+                <div className="showcase-fields">
+                  <EventShowcaseFields draft={showcase} onChange={setShowcase} location={publicLocation}
+                    address={publicAddress} online={eventFormat === 'online'} cardCover={cover}
+                    mapVisible={showcaseOpen} autoLocate={Boolean(venueId)}
+                    setError={setError} setUploading={setUploadingShowcase} />
+                  <label className="showcase-check">
+                    <input type="checkbox" checked={publishShowcase}
+                      onChange={(e) => setPublishShowcase(e.target.checked)} />
+                    Publicar a página junto com o evento
+                  </label>
+                </div>
+              </details>
+            )}
             {id && record?.status !== 'draft' && (
               <label>
                 Situação do evento
@@ -704,250 +1239,6 @@ export default function EventEditor({
                 Não publicado: este evento ainda não aparece para os participantes.
               </p>
             )}
-            {id && (
-              <label>
-                Público
-                <select
-                  aria-label="Público"
-                  value={audience}
-                  onChange={(e) => chooseAudience(e.target.value)}
-                >
-                  <option value="all">Público — usuários autenticados</option>
-                  <option value="restricted">Privado — por órgão, setor, cargo ou perfil</option>
-                </select>
-              </label>
-            )}
-            {audience === 'restricted' && (
-              <>
-                <details className="event-editor-options" ref={organizationDetails}>
-                  <summary>
-                    <span>Órgãos elegíveis{orgIds.length > 0 && ` (${orgIds.length})`}</span>
-                    <ChevronDown size={20} aria-hidden="true" />
-                  </summary>
-                  <input
-                    type="search"
-                    aria-label="Buscar órgãos do público"
-                    placeholder="Buscar por sigla ou nome"
-                    value={orgSearch}
-                    onChange={(e) => setOrgSearch(e.target.value)}
-                  />
-                  <div className="membership-actions">
-                    <button
-                      type="button"
-                      className="text-button"
-                      data-form-change
-                      onClick={() => chooseOrganizations(organizations.map((o) => o.id))}
-                    >
-                      Marcar todos os órgãos
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      data-form-change
-                      onClick={() => chooseOrganizations([])}
-                    >
-                      Desmarcar todos os órgãos
-                    </button>
-                  </div>
-                  <p className="field-help">
-                    As ações abrangem todos os órgãos ativos, inclusive os que estão fora da busca.
-                  </p>
-                  <div className="audience-options">
-                    {organizations
-                      .filter((o) =>
-                        (o.code + ' ' + o.name)
-                          .toLocaleLowerCase()
-                          .includes(orgSearch.toLocaleLowerCase()),
-                      )
-                      .map((o) => (
-                        <label key={o.id}>
-                          <input
-                            type="checkbox"
-                            checked={orgIds.includes(o.id)}
-                            onChange={(e) =>
-                              chooseOrganizations(
-                                e.target.checked
-                                  ? [...orgIds, o.id]
-                                  : orgIds.filter((id) => id !== o.id),
-                              )
-                            }
-                          />
-                          <span>
-                            <strong>{o.code}</strong> · {o.name}
-                          </span>
-                        </label>
-                      ))}
-                  </div>
-                  <small>{orgIds.length} órgão(s) selecionado(s). Selecione ao menos um.</small>
-                </details>
-                <details
-                  className="event-editor-options"
-                  ref={quotaDetails}
-                  onInvalidCapture={revealInvalidSection}
-                >
-                  <summary>
-                    Limitar vagas por órgão
-                    <ChevronDown size={20} aria-hidden="true" />
-                  </summary>
-                  <label className="checkbox-row">
-                    <input
-                      type="checkbox"
-                      checked={quotaEnabled}
-                      onChange={(e) => setQuotaEnabled(e.target.checked)}
-                    />
-                    Ativar limite de vagas por órgão
-                  </label>
-                  {quotaEnabled && (
-                    <fieldset className="lookup-field">
-                      <legend>Vagas destinadas aos órgãos</legend>
-                      <p className="field-help">
-                        Defina as vagas dos órgãos selecionados. Cada gestor de TIC libera as vagas
-                        do seu órgão para os setores.
-                      </p>
-                      <div className="quota-fill-all">
-                        <label>
-                          Vagas por órgão
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={5}
-                            value={quotaForAll}
-                            onChange={(e) => setQuotaForAll(e.target.value)}
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          className="secondary"
-                          data-form-change
-                          disabled={!orgIds.length || !validQuotaForAll}
-                          onClick={() =>
-                            setQuotaByOrg((previous) => ({
-                              ...previous,
-                              ...Object.fromEntries(orgIds.map((org) => [org, quotaForAll])),
-                            }))
-                          }
-                        >
-                          Aplicar aos selecionados
-                        </button>
-                      </div>
-                      <div className="quota-list">
-                        {organizations
-                          .filter((o) => orgIds.includes(o.id))
-                          .map((o) => (
-                            <label key={o.id}>
-                              {o.code} · {o.name}
-                              <input
-                                type="number"
-                                aria-label={'Vagas para ' + o.code}
-                                min={1}
-                                max={10000}
-                                required
-                                value={quotaByOrg[o.id] || ''}
-                                onChange={(e) =>
-                                  setQuotaByOrg((previous) => ({
-                                    ...previous,
-                                    [o.id]: e.target.value,
-                                  }))
-                                }
-                              />
-                            </label>
-                          ))}
-                      </div>
-                      <small>
-                        {quotaTotal}
-                        {capacity !== '' && ` de ${capacity}`} vagas distribuídas.
-                      </small>
-                    </fieldset>
-                  )}
-                </details>
-                <details className="event-editor-options">
-                  <summary>
-                    Setores, perfis e cargos (opcional)
-                    <ChevronDown size={20} aria-hidden="true" />
-                  </summary>
-                  <fieldset className="lookup-field">
-                    <legend>Setores elegíveis (opcional)</legend>
-                    <p className="field-help">
-                      Sem seleção, permite todos os setores dos órgãos escolhidos. Setores presentes
-                      em todos os órgãos ativos aparecem uma vez; a seleção mantém os cadastros
-                      próprios de cada órgão.
-                    </p>
-                    <input
-                      type="search"
-                      aria-label="Buscar setores do público"
-                      placeholder="Buscar setor ou órgão"
-                      value={sectorSearch}
-                      onChange={(e) => setSectorSearch(e.target.value)}
-                    />
-                    <div className="audience-options">
-                      {options
-                        .filter((o) =>
-                          o.name.toLocaleLowerCase().includes(sectorSearch.toLocaleLowerCase()),
-                        )
-                        .map((o) => (
-                          <SectorCheckbox
-                            key={o.key}
-                            name={o.name}
-                            ids={o.ids}
-                            selected={sectorIds}
-                            onChange={(checked) =>
-                              setSectorIds((old) =>
-                                checked
-                                  ? [...new Set([...old, ...o.ids])]
-                                  : old.filter((id) => !o.ids.includes(id)),
-                              )
-                            }
-                          />
-                        ))}
-                      {!options.length && (
-                        <p className="field-help">
-                          Selecione os órgãos. Os setores precisam estar cadastrados.
-                        </p>
-                      )}
-                    </div>
-                    <small>{sectorIds.length} cadastro(s) de setor selecionado(s).</small>
-                  </fieldset>
-                  <fieldset className="lookup-field">
-                    <legend>Perfis elegíveis (opcional)</legend>
-                    <p className="field-help">
-                      Sem seleção, permite os colaboradores elegíveis por órgão, setor e cargo. Ao
-                      selecionar perfis, somente pessoas com o acesso aprovado e válido escolhido
-                      poderão participar. Usuários comuns continuam na área de eventos públicos.
-                    </p>
-                    <div className="audience-options">
-                      {audienceProfiles.map((p) => (
-                        <label key={p}>
-                          <input
-                            type="checkbox"
-                            checked={profiles.includes(p)}
-                            onChange={(e) =>
-                              setProfiles((old) =>
-                                e.target.checked ? [...old, p] : old.filter((v) => v !== p),
-                              )
-                            }
-                          />
-                          <span>{profileLabels[p]}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                  <label>
-                    Cargos elegíveis (opcional)
-                    <textarea
-                      aria-label="Cargos elegíveis (opcional)"
-                      value={jobs}
-                      onChange={(e) => setJobs(e.target.value)}
-                      placeholder={'Um cargo por linha. Ex.: Analista de TIC'}
-                      maxLength={6050}
-                    />
-                  </label>
-                  <p className="field-help">
-                    Os critérios se acumulam: órgão, setor, cargo e perfil selecionados. Cargo não
-                    concede permissão de acesso.
-                  </p>
-                </details>
-              </>
-            )}
             {id && record?.status !== 'draft' && (
               <>
                 <label>
@@ -958,13 +1249,13 @@ export default function EventEditor({
             )}
             {(!id || record?.status === 'draft') && (
               <div className="form-actions">
-                <button className="secondary" type="submit" disabled={busy || preparingCover}>
+                <button className="secondary" type="submit" disabled={busy || preparingCover || uploadingShowcase}>
                   {id ? 'Salvar alterações' : 'Criar evento'}
                 </button>
                 <button
                   className="primary"
                   type="button"
-                  disabled={busy || preparingCover}
+                  disabled={busy || preparingCover || uploadingShowcase}
                   onClick={(e) => {
                     const form = e.currentTarget.form;
                     if (!form) return;
@@ -1009,6 +1300,6 @@ export default function EventEditor({
           </div>
         </Modal>
       )}
-    </ProtectedModal>
+    </section>
   );
 }
