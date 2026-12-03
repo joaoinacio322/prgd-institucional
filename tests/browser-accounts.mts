@@ -428,7 +428,9 @@ try {
   await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
   await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
   await page.getByRole('button', { name: 'Voltar à Agenda', exact: true }).click();
-  const shortEvent = page.locator('.event-card').filter({hasText:'L02'});
+  const shortEvent = page.locator('.event-card').filter({
+    has: page.getByRole('heading', { name: 'L02', exact: true }),
+  });
   await shortEvent.locator('.event-cover img').waitFor();
   assert.equal(await shortEvent.locator('.event-cover img').evaluate(async (img: HTMLImageElement) => { await img.decode(); return img.naturalWidth > 0; }), true);
   const storedSchedule = (await pools.owner.query(
