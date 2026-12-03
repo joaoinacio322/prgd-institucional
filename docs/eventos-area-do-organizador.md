@@ -92,6 +92,27 @@ Lista de espera, certificados verificáveis, lembretes e inscrição por ativida
 
 No VS Code, atualizar a branch `feat/eventos-area-do-organizador` do PR #71, manter a API e a Web locais com banco de teste e entrar como Admin PRGD ou equipe GRGD. Em **Agenda → cartão do evento → Relatórios**, conferir os quatro totais e a tabela por órgão. Uma inscrição confirmada aumenta **Inscritos**; a confirmação pelo fluxo de presença atual aumenta **Presentes**; uma inscrição cancelada aparece apenas em **Cancelados**. **Ausentes** fica pendente até o evento terminar. Conferir **Exportar CSV** e **Imprimir / PDF detalhado**. Um perfil Gestor de TIC não deve abrir a API `/api/eventos/:id/relatorios`.
 
+### Roteiro de aceite local do Lote 5
+
+Usar a branch `feat/eventos-area-do-organizador` do PR #71, Node 24 e **um PostgreSQL de teste separado**, sem apontar `DATABASE_URL` ou `MIGRATION_DATABASE_URL` para o Neon ou outro banco em uso. No terminal PowerShell do VS Code, conferir os dois endereços de banco antes de migrar e executar:
+
+```powershell
+git fetch origin feat/eventos-area-do-organizador
+git switch feat/eventos-area-do-organizador
+git pull --ff-only origin feat/eventos-area-do-organizador
+npm.cmd ci
+npm.cmd run db:migrate
+npm.cmd run dev
+```
+
+1. Como Admin/GRGD, criar um evento fictício público com página, capa, local e três vagas. Abrir o link público em janela anônima, conferir apresentação, endereço, mapa e ausência de notas internas. Navegar por teclado e repetir em largura de celular. Fazer login e voltar à inscrição.
+2. Inscrever três pessoas fictícias; tentar uma quarta e conferir a regra de última vaga. Como participante, abrir **Minhas inscrições → Comprovante de inscrição** e baixar o ingresso PDF com QR. Cancelar uma inscrição e conferir que o ingresso cancelado não fica disponível.
+3. Usar um evento com presença por QR rotativo. Conferir a projeção em **Credenciamento** e a opção de confirmar presença somente no dia do evento, com o interruptor ligado. Desligar e religar para conferir o bloqueio e a retomada. O QR individual apenas identifica a inscrição; a validação operacional de entrada fica para o módulo posterior.
+4. Em **Relatórios**, conferir inscritos, presentes, cancelados e ausentes antes e depois do encerramento formal da presença. Exportar o CSV, conferir o órgão e abrir em largura de celular. Um Gestor de TIC não deve conseguir abrir esse relatório administrativo.
+5. Retirar a divulgação e confirmar que o link público fica indisponível. Repetir a leitura da Agenda para garantir que os outros eventos continuam visíveis.
+
+O teste automatizado `tests/zzz-event-journey.test.ts` percorre criação, publicação, inscrição, ingresso/PDF, falha simulada de SMTP, confirmação de presença, cancelamento, encerramento e relatório com dados fictícios. O ensaio de navegador cobre também o CSV e a largura móvel. A entrega real por SMTP, OIDC/LDAP, endereço público, backup/restauração e permissões institucionais dependem do roteiro da ATI/GRGD; não são demonstrados pelo ensaio local.
+
 ## Pendências para os lotes seguintes
 
 | Decisão ou dependência | Quando | Responsável pela confirmação |

@@ -509,7 +509,19 @@ try {
   await navigation.getByRole('button', { name: 'Relatórios', exact: true }).click();
   await admin.getByRole('heading', { name: 'Relatórios', exact: true }).waitFor();
   await admin.getByRole('columnheader', { name: 'Inscritos' }).waitFor();
-  await admin.getByRole('button', { name: 'Exportar CSV' }).waitFor();
+  const [reportCsv] = await Promise.all([
+    admin.waitForEvent('download'),
+    admin.getByRole('button', { name: 'Exportar CSV' }).click(),
+  ]);
+  assert.match(await readFile(await reportCsv.path(), 'utf8'), /Órgão;|"Órgão";/);
+  await admin.setViewportSize({ width: 390, height: 844 });
+  await admin.getByRole('heading', { name: 'Relatórios', exact: true }).waitFor();
+  assert.equal(
+    await admin.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    true,
+  );
+  await admin.screenshot({ path: resolve(output, 'relatorios-evento-mobile.png') });
+  await admin.setViewportSize({ width: 1440, height: 960 });
   await navigation.getByRole('button', { name: 'Credenciamento', exact: true }).click();
   await admin.getByRole('button', { name: 'Gerar QR de presença' }).click();
   await admin.getByAltText('QR Code para acessar a presença deste evento').waitFor();

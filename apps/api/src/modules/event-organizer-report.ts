@@ -13,7 +13,9 @@ export async function eventOrganizerReportRoutes(app: FastifyInstance, db: Pool)
     const {
       rows: [event],
     } = await db.query(
-      `SELECT e.id,e.title,e.status,${eventEndSql} AS effective_ends_at FROM events e WHERE e.id=$1`,
+      `SELECT e.id,e.title,e.status,${eventEndSql} AS effective_ends_at,
+        ats.finalized_at AS attendance_finalized_at,ats.closes_at AS attendance_closes_at
+       FROM events e LEFT JOIN event_attendance_settings ats ON ats.event_id=e.id WHERE e.id=$1`,
       [id],
     );
     ensure(event, 404, 'Evento não encontrado.');
@@ -36,7 +38,11 @@ export async function eventOrganizerReportRoutes(app: FastifyInstance, db: Pool)
     const registered = rows.reduce((sum, row) => sum + row.registered, 0);
     const present = rows.reduce((sum, row) => sum + row.present, 0);
     const closed =
-      event.status === 'closed' || new Date(event.effective_ends_at).getTime() <= Date.now();
+      event.status === 'closed' ||
+      Boolean(event.attendance_finalized_at) ||
+      (event.attendance_closes_at &&
+        new Date(event.attendance_closes_at).getTime() <= Date.now()) ||
+      new Date(event.effective_ends_at).getTime() <= Date.now();
     reply.header('Cache-Control', 'private, no-store');
     return {
       event: { id: event.id, title: event.title },
