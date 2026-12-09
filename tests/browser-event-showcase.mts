@@ -398,7 +398,9 @@ try {
     });
   });
   assert.equal(centered, true);
-  assert.equal(await visitor.locator('.showcase-map a[href^="https://www.openstreetmap.org/"]').count(), 1);
+  const googleMapLink = visitor.locator('.showcase-map a[href^="https://www.google.com/maps/search/"]');
+  assert.equal(await googleMapLink.count(), 1);
+  assert.match((await googleMapLink.getAttribute('href')) || '', /\?api=1&query=-?\d+(?:\.\d+)?%2C-?\d+(?:\.\d+)?$/);
   await visitor.screenshot({ path: output + '/divulgacao-publica-celular.png', fullPage: true });
 
   await admin.getByLabel('Apresentação').fill('Novo rascunho de demonstração');

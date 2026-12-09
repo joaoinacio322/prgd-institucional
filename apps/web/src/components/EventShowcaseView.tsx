@@ -81,7 +81,7 @@ function ShowcaseMap({
   if (!manualPin && !address) return null;
   const pin = manualPin ?? (result.status === 'ready' ? result.pin : null);
   const Heading = slug ? 'h2' : 'h4';
-  const mapUrl = pin ? `https://www.openstreetmap.org/?mlat=${pin.latitude}&mlon=${pin.longitude}#map=17/${pin.latitude}/${pin.longitude}` : null;
+  const mapUrl = pin ? `https://www.google.com/maps/search/?api=1&query=${pin.latitude}%2C${pin.longitude}` : null;
   return (
     <section className="showcase-map">
       <div className="showcase-map-header">
