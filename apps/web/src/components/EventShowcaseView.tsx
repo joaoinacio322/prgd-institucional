@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Mail, MapPin } from 'lucide-react';
+import { ArrowRight, CalendarDays, Mail, MapPin, Share2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Event } from '../types';
 import BrandLogo from './BrandLogo';
@@ -129,32 +129,36 @@ export default function EventShowcaseView({
   const Title = preview ? 'h3' : 'h1';
   const Heading = preview ? 'h4' : 'h2';
   const registrationLabel = registered ? 'Ver minha inscrição' : 'Fazer inscrição';
+  async function shareEvent() {
+    if (preview || typeof window === 'undefined') return;
+    if (navigator.share) {
+      try { await navigator.share({ title: event.title, url: window.location.href }); } catch { /* Compartilhamento cancelado. */ }
+    } else if (navigator.clipboard) {
+      await navigator.clipboard.writeText(window.location.href);
+    }
+  }
   return (
     <div className="event-showcase" ref={surface}>
       <div className="showcase-brand">
-        <BrandLogo />
-        <span>Plataforma de Relacionamento do Governo Digital</span>
+        <div className="showcase-brand-identity"><BrandLogo /><span>Plataforma de Relacionamento do Governo Digital</span></div>
+        {!preview && <button type="button" className="showcase-share" onClick={() => void shareEvent()} aria-label="Compartilhar evento"><Share2 size={18} aria-hidden="true" /><span>Compartilhar</span></button>}
       </div>
       {page.cover && <img className="showcase-cover" src={page.cover} alt="" />}
       <section className="showcase-summary">
         {event.event_format && <p className="showcase-format">{formats[event.event_format]}</p>}
         <Title>{event.title}</Title>
-        <div className="showcase-detail-line">
-          <CalendarDays size={19} aria-hidden="true" />
-          <div>
-            <EventSchedule event={event} />
-            <small>Horário de Recife</small>
-          </div>
-        </div>
-        {(page.location || page.address) && (
+        <div className="showcase-details">
           <div className="showcase-detail-line">
-            <MapPin size={19} aria-hidden="true" />
-            <div>
-              {page.location && <strong>{page.location}</strong>}
-              {page.address && <p>{page.address}</p>}
-            </div>
+            <span className="showcase-detail-icon"><CalendarDays size={21} aria-hidden="true" /></span>
+            <div><span className="showcase-detail-label">Datas e horários</span><EventSchedule event={event} /><small>Horário de Recife</small></div>
           </div>
-        )}
+          {(page.location || page.address) && (
+            <div className="showcase-detail-line">
+              <span className="showcase-detail-icon"><MapPin size={21} aria-hidden="true" /></span>
+              <div><span className="showcase-detail-label">Local</span>{page.location && <strong>{page.location}</strong>}{page.address && <p>{page.address}</p>}</div>
+            </div>
+          )}
+        </div>
         {event.registration_state === 'open' &&
           (preview ? (
             <span className="primary showcase-register-button">

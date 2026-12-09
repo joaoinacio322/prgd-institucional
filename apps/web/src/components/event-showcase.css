@@ -1,26 +1,30 @@
 .public-event-page {
-  padding: clamp(0.85rem, 3.3vw, 3.1rem);
-  background: linear-gradient(170deg, var(--soft), var(--bg) 65%);
+  padding: clamp(1rem, 3.3vw, 3rem);
+  background-color: #f5f7fb;
 }
 
 .event-showcase {
   --showcase-accent: #2563eb;
   container-type: inline-size;
   display: grid;
-  gap: clamp(0.75rem, 2vw, 1.3rem);
-  max-width: 71rem;
+  gap: clamp(1rem, 2.2vw, 1.5rem);
+  max-width: 68rem;
   margin-inline: auto;
-  color: var(--ink);
+  color: #191b24;
 }
 
 .showcase-brand {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  justify-content: space-between;
   gap: 0.5rem 1rem;
   font-size: 0.875rem;
   font-weight: 650;
 }
+.showcase-brand-identity { display: flex; align-items: center; gap: 0.85rem; min-width: 0; }
+.showcase-share { display: inline-flex; align-items: center; gap: 0.5rem; border: 1px solid #d5dae6; border-radius: 0.7rem; background: #fff; color: #0a2558; padding: 0.65rem 0.85rem; cursor: pointer; font: inherit; }
+.showcase-share:hover { border-color: #0047c1; }
+.showcase-share:focus-visible { outline: 3px solid #0891b2; outline-offset: 2px; }
 
 .showcase-brand .grgd-logo {
   width: 6.75rem;
@@ -36,10 +40,11 @@
 .showcase-program,
 .showcase-map,
 .showcase-organizer {
-  border-radius: 1.1rem;
-  border: 1px solid var(--line);
-  background: var(--panel);
+  border-radius: 1.25rem;
+  border: 1px solid #d5dae6;
+  background: #fff;
   overflow-wrap: anywhere;
+  box-shadow: 0 8px 25px rgb(10 37 88 / 5%);
 }
 
 .showcase-cover {
@@ -47,45 +52,47 @@
   width: 100%;
   max-height: 34rem;
   object-fit: contain;
-  background: var(--soft);
+  background: #fff;
 }
 
 .showcase-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  border-inline-start: 0.35rem solid var(--showcase-accent);
-  gap: 0.65rem;
-  padding: clamp(1.1rem, 3.6cqi, 2.7rem);
+  border-inline-start: 0.25rem solid var(--showcase-accent);
+  gap: 0.85rem;
+  padding: clamp(1.25rem, 3.5cqi, 2.5rem);
 }
 
 .showcase-format {
-  padding: 0.25rem 0.65rem;
-  color: var(--ink);
-  background: var(--soft);
-  border-radius: 0.55rem;
+  padding: 0.3rem 0.75rem;
+  color: #0a2558;
+  background: #eff2fa;
+  border-radius: 999px;
   font-weight: 700;
+  font-size: 0.8rem;
 }
 
 .showcase-summary :is(h1, h3) {
-  font-size: clamp(1.65rem, 4cqi, 2.8rem);
+  font-size: clamp(1.8rem, 4cqi, 2.8rem);
   line-height: 1.12;
   letter-spacing: -0.025em;
   font-weight: 750;
+  color: #0a2558;
 }
+.showcase-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem; width: 100%; margin-top: 0.65rem; padding-top: 1.4rem; border-top: 1px solid #d5dae6; }
+.showcase-detail-label { display: block; font-size: 0.76rem; font-weight: 750; letter-spacing: 0.055em; text-transform: uppercase; color: #475c9a; margin-bottom: 0.35rem; }
+.showcase-detail-icon { display: grid; place-items: center; flex: none; width: 2.65rem; height: 2.65rem; border-radius: 0.7rem; background: #eff2fa; color: #0047c1; }
 
 .showcase-detail-line {
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
+  gap: 0.8rem;
   line-height: 1.45;
 }
 
-.showcase-detail-line svg {
-  flex: none;
-  margin-top: 0.08rem;
-  color: var(--accent);
-}
+.showcase-detail-line > div { min-width: 0; }
+.showcase-detail-line strong { display: block; color: #0a2558; }
 .showcase-detail-line small {
   color: var(--muted);
   margin-top: 0.2rem;
@@ -95,10 +102,12 @@
 }
 
 .showcase-register-button {
-  margin-block-start: 2rem;
+  margin-block-start: 1.4rem;
   gap: 0.65rem;
   min-height: 2.75rem;
   font-weight: 700;
+  border-radius: 0.7rem;
+  background: #0047c1;
 }
 
 .showcase-about,
@@ -109,15 +118,17 @@
   line-height: 1.65;
   font-size: 1rem;
 }
+.showcase-about { line-height: 1.7; }
 .showcase-about p {
   white-space: pre-wrap;
   max-width: 76ch;
 }
 
 .event-showcase :is(h2, h4) {
-  font-size: 1.3rem;
+  font-size: 1.4rem;
   margin: 0;
   font-weight: 720;
+  color: #0a2558;
 }
 .showcase-map {
   overflow: hidden;
@@ -139,6 +150,11 @@
   width: 100%;
   height: clamp(15rem, 38cqi, 26rem);
   border: 0;
+}
+@container (max-width: 620px) {
+  .showcase-details { grid-template-columns: minmax(0, 1fr); }
+  .showcase-brand-identity span { font-size: 0.76rem; }
+  .showcase-share span { display: none; }
 }
 
 .showcase-organizer {
