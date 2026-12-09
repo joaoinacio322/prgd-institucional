@@ -9,6 +9,7 @@ import EventShowcaseView, {
 import { ErrorNotice, Success } from '../components/Interface';
 import type { Event } from '../types';
 import type { ProgramItem, ProgramState } from '../components/event-program';
+import { showcaseBackgroundStyle } from '../components/ShowcaseBackgroundField';
 
 function registrationState(event: Event): ShowcaseEvent['registration_state'] {
   const now = Date.now();
@@ -141,7 +142,10 @@ export default function EventShowcaseEditor({
         </p>
       )}
       {mode !== 'edit' ? (
-        <div className={'showcase-preview ' + (mode === 'mobile' ? 'is-mobile' : '')}>
+        <div
+          className={'showcase-preview ' + (mode === 'mobile' ? 'is-mobile' : '')}
+          style={showcaseBackgroundStyle(draft.backgroundColor, draft.backgroundImage)}
+        >
           <EventShowcaseView
             event={{ ...event, registration_state: registrationState(event), program }}
             page={{

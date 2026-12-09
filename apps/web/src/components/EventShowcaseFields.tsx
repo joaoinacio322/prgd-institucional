@@ -4,6 +4,7 @@ import { prepareEventCover } from './event-cover';
 import EventMapField from './EventMapField';
 import type { ShowcaseDraft } from './EventShowcaseView';
 import './event-showcase.css';
+import ShowcaseBackgroundField from './ShowcaseBackgroundField';
 
 function ImageField({
   label,
@@ -58,6 +59,8 @@ export const emptyShowcase: ShowcaseDraft = {
   organizer: '',
   contact: '',
   accent: '#2563eb',
+  backgroundColor: '',
+  backgroundImage: null,
   cover: null,
   logo: null,
   useCardCover: false,
@@ -170,6 +173,20 @@ export default function EventShowcaseFields({
               onChange={(e) => field('accent', e.target.value)}
             />
           </label>
+          <ShowcaseBackgroundField
+            value={draft.backgroundColor}
+            image={draft.backgroundImage}
+            onColorChange={(color) =>
+              onChange((previous) => ({
+                ...previous,
+                backgroundColor: color,
+                backgroundImage: null,
+              }))
+            }
+            onImageChange={(image) => field('backgroundImage', image)}
+            setError={setError}
+            setUploading={setUploading}
+          />
         </details>
       )}
       <section className="showcase-map-fields" aria-label="Local e marcador da página">

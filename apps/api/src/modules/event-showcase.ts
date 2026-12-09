@@ -24,6 +24,8 @@ export const showcaseDraftSchema = z
     map: eventPinSchema.nullable().default(null),
     contact: z.union([z.literal(''), z.email().max(254)]),
     accent: z.string().regex(/^#[0-9a-f]{6}$/i),
+    backgroundColor: z.union([z.literal(''), z.string().regex(/^#[0-9a-f]{6}$/i)]).default(''),
+    backgroundImage: eventImage.nullable().default(null),
     cover: eventImage.nullable(),
     logo: eventImage.nullable(),
     useCardCover: z.boolean(),
@@ -38,6 +40,8 @@ const emptyDraft: Draft = {
   map: null,
   contact: '',
   accent: '#2563eb',
+  backgroundColor: '',
+  backgroundImage: null,
   cover: null,
   logo: null,
   useCardCover: false,
@@ -204,7 +208,7 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocod
   });
   app.post<{ Params: { id: string } }>(
     '/api/eventos/:id/divulgacao',
-    { bodyLimit: 262144 },
+    { bodyLimit: 393216 },
     async (req) => {
       const id = z.uuid().parse(req.params.id);
       const edit = editSchema.parse(req.body);
@@ -285,6 +289,8 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocod
       address = null,
       contact,
       accent,
+      backgroundColor = '',
+      backgroundImage = null,
       cover,
       logo,
       organizer = '',
@@ -310,6 +316,8 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocod
       map,
       contact,
       accent,
+      backgroundColor,
+      backgroundImage,
       cover,
       logo,
     };

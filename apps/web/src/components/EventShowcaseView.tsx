@@ -14,6 +14,8 @@ export type ShowcaseDraft = {
   organizer: string;
   contact: string;
   accent: string;
+  backgroundColor: string;
+  backgroundImage: string | null;
   cover: string | null;
   logo: string | null;
   useCardCover: boolean;

@@ -94,6 +94,8 @@ No VS Code, atualizar a branch `feat/eventos-area-do-organizador` do PR #71, man
 
 ### Roteiro de aceite local do Lote 5
 
+**Identidade visual:** ao criar um evento público, abra **Identidade visual**. Escolha uma capa única para o cartão da Agenda e a página pública. Em **Plano de fundo da página**, teste uma cor e a opção **Enviar imagem de fundo** com uma imagem fictícia. Abra **Página do evento → Prévia desktop/celular** e confira o fundo ao redor dos cartões. Salve um rascunho e confirme que o link público conserva o fundo anterior; use **Publicar alterações** para atualizar o link. **Organização e divulgação** e o campo de seleção **Responsável GRGD** não devem aparecer na criação. As imagens predefinidas serão acrescentadas quando os arquivos forem fornecidos.
+
 Usar a branch `feat/eventos-area-do-organizador` do PR #71, Node 24 e **um PostgreSQL de teste separado**, sem apontar `DATABASE_URL` ou `MIGRATION_DATABASE_URL` para o Neon ou outro banco em uso. No terminal PowerShell do VS Code, conferir os dois endereços de banco antes de migrar e executar:
 
 ```powershell

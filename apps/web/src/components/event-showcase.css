@@ -336,6 +336,68 @@ fieldset:disabled .showcase-map-canvas {
   resize: vertical;
 }
 
+.showcase-background-field {
+  margin-top: 1rem;
+  padding: 0;
+  border: 0;
+}
+.showcase-background-field legend {
+  font-weight: 700;
+}
+.showcase-background-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+.showcase-background-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: auto;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  cursor: pointer;
+}
+.showcase-background-options label:has(input[type='radio']:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.showcase-background-options input[type='radio'] {
+  width: auto;
+  min-width: auto;
+}
+.showcase-background-options input[type='color'] {
+  width: 2.5rem;
+  height: 2rem;
+  padding: 0.1rem;
+}
+.showcase-background-swatch {
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: linear-gradient(170deg, var(--soft), var(--bg) 65%);
+}
+.showcase-background-upload {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+}
+.showcase-background-upload-preview {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+}
+.showcase-background-upload-preview img {
+  width: min(100%, 20rem);
+  max-height: 8rem;
+  object-fit: cover;
+  border-radius: 0.6rem;
+}
+
 .showcase-fields-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

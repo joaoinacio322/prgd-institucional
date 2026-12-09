@@ -25,6 +25,8 @@ const page = {
   map: { latitude: -8.06, longitude: -34.88 },
   contact: 'eventos@aurora.example',
   accent: '#ffe801',
+  backgroundColor: '#91d4c1',
+  backgroundImage: null as string | null,
   cover: null,
   logo,
   useCardCover: true,
@@ -121,6 +123,7 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
     });
   const state = () => app.inject({ url: path, headers: admin });
   const start = (await state()).json();
+  assert.equal(start.draft.backgroundColor, '');
   assert.match(start.slug, /^encontro-de-inovacao-/);
   const publicUrl = '/api/divulgacao/eventos/' + start.slug;
   const anonymous = () => app.inject({ url: publicUrl });
@@ -148,11 +151,20 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
     );
     assert.equal((await post('save', 0, { ...page, contact: 'invalid' })).statusCode, 400);
     assert.equal(
+      (await post('save', 0, { ...page, backgroundColor: 'url(evil)' })).statusCode,
+      400,
+    );
+    assert.equal(
+      (await post('save', 0, { ...page, backgroundImage: 'https://example.test/a.png' }))
+        .statusCode,
+      400,
+    );
+    assert.equal(
       (await post('save', 0, { ...page, logo: 'data:image/svg+xml;base64,AAAA' })).statusCode,
       400,
     );
     assert.equal(
-      (await post('save', 0, { ...page, description: 'a'.repeat(263000) })).statusCode,
+      (await post('save', 0, { ...page, description: 'a'.repeat(400000) })).statusCode,
       413,
     );
   });
@@ -209,6 +221,7 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
     assert.equal(response.statusCode, 200, response.body);
     assert.equal(response.headers['cache-control'], 'no-store');
     const data = response.json();
+    assert.equal(data.backgroundColor, '#91d4c1');
     const { useCardCover, location: _legacy, ...fields } = page;
     assert.deepEqual(data, {
       ...fields,

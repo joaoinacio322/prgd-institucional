@@ -293,8 +293,13 @@ try {
   });
   await admin.getByRole('button', { name: 'Remover logomarca' }).waitFor();
   await admin.getByLabel('Cor de destaque').fill('#35a98d');
+  await admin.getByRole('radio', { name: 'Verde' }).check();
   await admin.getByRole('button', { name: 'Prévia desktop' }).click();
   await admin.getByText(description, { exact: true }).waitFor();
+  assert.match(
+    (await admin.locator('.showcase-preview').getAttribute('style')) || '',
+    /rgb\(145, 212, 193\)/,
+  );
   assert.equal(await admin.locator('.showcase-preview .showcase-register-button').count(), 1);
   assert.equal(await admin.getByRole('link', { name: 'Fazer inscrição' }).count(), 0);
   await admin.screenshot({ path: output + '/divulgacao-previa-desktop.png', fullPage: true });
@@ -329,6 +334,10 @@ try {
   await visitor.goto(url.href);
   await visitor.reload();
   await visitor.getByRole('heading', { name: title }).waitFor();
+  assert.match(
+    (await visitor.locator('.public-event-page').getAttribute('style')) || '',
+    /rgb\(145, 212, 193\)/,
+  );
   assert.equal(
     await visitor.locator('.showcase-cover').evaluate((img: HTMLImageElement) => img.naturalWidth),
     700,
@@ -392,10 +401,31 @@ try {
   await visitor.screenshot({ path: output + '/divulgacao-publica-celular.png', fullPage: true });
 
   await admin.getByLabel('Apresentação').fill('Novo rascunho de demonstração');
+  const identitySection = admin.locator('details.showcase-identity');
+  if (!(await identitySection.evaluate((section: HTMLDetailsElement) => section.open)))
+    await identitySection.locator('summary').click();
+  await admin.getByLabel('Enviar imagem de fundo').setInputFiles({
+    name: 'fundo-ficticio.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(cover, 'base64'),
+  });
+  await admin.getByAltText('Prévia do plano de fundo').waitFor();
   await admin.getByRole('button', { name: 'Salvar rascunho' }).click();
   await admin.getByText('Rascunho salvo.').waitFor();
   await visitor.reload();
   await visitor.getByText(description, { exact: true }).waitFor();
+  assert.match(
+    (await visitor.locator('.public-event-page').getAttribute('style')) || '',
+    /rgb\(145, 212, 193\)/,
+  );
+  await admin.getByRole('button', { name: 'Publicar alterações' }).click();
+  await admin.getByText('Página do evento publicada.').waitFor();
+  await visitor.reload();
+  await visitor.getByRole('heading', { name: title }).waitFor();
+  assert.match(
+    (await visitor.locator('.public-event-page').getAttribute('style')) || '',
+    /data:image\/webp;base64/,
+  );
   await visitor.evaluate((eventId: string) => {
     sessionStorage.setItem(
       'prgd-attendance-destination',

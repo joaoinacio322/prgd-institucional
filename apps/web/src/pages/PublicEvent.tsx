@@ -6,6 +6,7 @@ import EventShowcaseView, {
 } from '../components/EventShowcaseView';
 import { GovernmentBar } from '../components/Interface';
 import type { Session } from '../types';
+import { showcaseBackgroundStyle } from '../components/ShowcaseBackgroundField';
 
 type Publication = ShowcaseEvent & ShowcasePage;
 
@@ -44,7 +45,10 @@ export default function PublicEvent({ slug }: { slug: string }) {
   return (
     <>
       <GovernmentBar />
-      <main className="public-event-page">
+      <main
+        className="public-event-page"
+        style={showcaseBackgroundStyle(page?.backgroundColor, page?.backgroundImage)}
+      >
         {page ? (
           <EventShowcaseView event={page} page={page} registered={registered} publicSlug={slug} />
         ) : error ? (

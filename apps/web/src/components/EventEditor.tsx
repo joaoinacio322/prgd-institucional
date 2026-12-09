@@ -20,6 +20,7 @@ import { Modal, Form, inputValue, ErrorNotice } from './Interface';
 import { profileLabels } from './AccessProfiles';
 import { prepareEventCover } from './event-cover';
 import EventShowcaseFields, { emptyShowcase } from './EventShowcaseFields';
+import ShowcaseBackgroundField from './ShowcaseBackgroundField';
 import { sectorOptions } from './event-sector-options';
 type Record = Event & {
   version: number;
@@ -1293,6 +1294,22 @@ export default function EventEditor({
                       }
                     />
                   </label>
+                  <ShowcaseBackgroundField
+                    value={showcase.backgroundColor}
+                    image={showcase.backgroundImage}
+                    onColorChange={(color) =>
+                      setShowcase((previous) => ({
+                        ...previous,
+                        backgroundColor: color,
+                        backgroundImage: null,
+                      }))
+                    }
+                    onImageChange={(image) =>
+                      setShowcase((previous) => ({ ...previous, backgroundImage: image }))
+                    }
+                    setError={setError}
+                    setUploading={setUploadingShowcase}
+                  />
                 </>
               )}
             </details>

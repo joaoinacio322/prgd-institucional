@@ -424,6 +424,7 @@ try {
     name: 'capa.png', mimeType: 'image/png', buffer: Buffer.from(cover, 'base64'),
   });
   await eventDialog.getByAltText('Prévia do cartão').waitFor();
+  await eventDialog.getByRole('radio', { name: 'Azul' }).check();
   assert.equal(await eventDialog.getByText('Organização e divulgação', { exact: true }).count(), 0);
   assert.equal(await eventDialog.getByLabel('Responsável GRGD', { exact: true }).count(), 0);
   assert.equal(await eventDialog.getByLabel('Capa do evento', { exact: true }).count(), 1);
@@ -443,6 +444,7 @@ try {
   assert.match(visualIdentity.cover_image, /^data:image\/webp;base64,/);
   assert.equal(visualIdentity.draft.useCardCover, true);
   assert.equal(visualIdentity.draft.cover, null);
+  assert.equal(visualIdentity.draft.backgroundColor, '#87b9e8');
   const storedSchedule = (await pools.owner.query(
     'SELECT starts_at,ends_at,additional_days,day_schedule,venue_id,venue_address,capacity FROM events WHERE title=$1',
     ['L02'],
