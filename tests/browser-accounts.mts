@@ -433,10 +433,11 @@ try {
   await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
   await page.getByRole('button', { name: 'Voltar à Agenda', exact: true }).click();
   const shortEvent = page.locator('.event-card').filter({
-    has: page.getByRole('heading', { name: 'L02', exact: true }),
+    has: page.getByText('L02', { exact: true }),
   });
-  await shortEvent.locator('.event-cover img').waitFor();
-  assert.equal(await shortEvent.locator('.event-cover img').evaluate(async (img: HTMLImageElement) => { await img.decode(); return img.naturalWidth > 0; }), true);
+  await shortEvent.getByRole('button', { name: 'Selecionar L02' }).click();
+  await page.locator('.agenda-inspector-cover img').waitFor();
+  assert.equal(await page.locator('.agenda-inspector-cover img').evaluate(async (img: HTMLImageElement) => { await img.decode(); return img.naturalWidth > 0; }), true);
   const visualIdentity = (await pools.owner.query(
     `SELECT e.cover_image,s.draft FROM events e JOIN event_showcases s ON s.event_id=e.id WHERE e.title=$1`,
     ['L02'],
@@ -1757,7 +1758,7 @@ try {
   }
   // Evento editável: seleção em lote, setor comum com IDs por órgão e participação por perfil.
   await navigateEvents(page);
-  await page.getByRole('heading', { name: 'Agenda de eventos', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Painel de eventos', exact: true }).waitFor();
   const eventsNav = page.locator('.workspace-navigation');
   await eventsNav.getByRole('button', { name: 'Eventos', exact: true }).click();
   assert.equal(await eventsNav.getByRole('button', { name: 'Inscrições', exact: true }).count(), 1);
@@ -2257,6 +2258,9 @@ try {
   await page.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
   await page.locator('.event-card').first().waitFor();
   assert.ok((await page.locator('.event-audience-label').count()) > 0);
+  await page.getByRole('button', { name: 'Visibilidade: Todas' }).click();
+  await page.getByRole('button', { name: 'Visibilidade: Público' }).click();
+  await page.getByRole('button', { name: 'Visibilidade: Privado' }).click();
   await page.getByLabel('Inscrições', { exact: true }).selectOption('open');
   await page.getByLabel('Período', { exact: true }).selectOption('upcoming');
   await page.getByLabel('Ordenar por', { exact: true }).selectOption('title');

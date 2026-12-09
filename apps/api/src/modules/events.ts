@@ -83,7 +83,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool, receiptEmailEn
       JOIN event_sector_reservations v ON v.event_id=rel.event_id AND v.organization_id=rel.organization_id AND v.sector_id=$6
       WHERE rel.event_id=e.id AND rel.organization_id=$2 AND rel.mode='sector'
         AND (SELECT count(*) FROM registrations r WHERE r.event_id=e.id AND r.registration_quota_sector_id=$6 AND r.status='confirmed')>=v.capacity))))) AS full
- FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND ($1::boolean OR ${eventUpcomingSql}) AND e.title ILIKE $3 AND($8='all' OR($8='published' AND e.status<>'draft') OR($8='unpublished' AND e.status='draft')) ) e WHERE ${agendaWhere(p)} ORDER BY ${agendaOrder(p)} LIMIT $4 OFFSET $5`,
+ FROM events e JOIN people p ON p.id=e.responsible_id WHERE($1::boolean OR ${managerAudience('$2', '$6', '$7')})AND ($1::boolean OR ${eventUpcomingSql}) AND (e.title ILIKE $3 OR e.location ILIKE $3) AND($8='all' OR($8='published' AND e.status<>'draft') OR($8='unpublished' AND e.status='draft')) ) e WHERE ${agendaWhere(p)} ORDER BY ${agendaOrder(p)} LIMIT $4 OFFSET $5`,
         [
           isGrgd(ctx),
           ctx.organizationId,
