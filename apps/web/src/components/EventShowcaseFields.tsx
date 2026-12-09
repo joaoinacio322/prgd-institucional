@@ -73,6 +73,7 @@ export default function EventShowcaseFields({
   mapVisible = true,
   autoLocate = true,
   cardCover,
+  showIdentity = true,
   setError,
   setUploading,
 }: {
@@ -84,6 +85,7 @@ export default function EventShowcaseFields({
   mapVisible?: boolean;
   autoLocate?: boolean;
   cardCover: string | null;
+  showIdentity?: boolean;
   setError: (value: string) => void;
   setUploading: (value: boolean) => void;
 }) {
@@ -122,52 +124,54 @@ export default function EventShowcaseFields({
           />
         </label>
       </div>
-      <details className="showcase-identity">
-        <summary>
-          Identidade visual <ChevronDown size={18} aria-hidden="true" />
-        </summary>
-        <div className="showcase-fields-row">
-          <div>
+      {showIdentity && (
+        <details className="showcase-identity">
+          <summary>
+            Identidade visual <ChevronDown size={18} aria-hidden="true" />
+          </summary>
+          <div className="showcase-fields-row">
+            <div>
+              <ImageField
+                label="Capa"
+                image={cover}
+                setError={setError}
+                setBusy={setUploading}
+                onSelect={(image) =>
+                  onChange((previous) => ({ ...previous, cover: image, useCardCover: false }))
+                }
+              />
+              {cardCover && (
+                <label className="showcase-check">
+                  <input
+                    type="checkbox"
+                    checked={draft.useCardCover}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      onChange((previous) => ({ ...previous, useCardCover: checked, cover: null }));
+                    }}
+                  />
+                  Usar imagem do cartão
+                </label>
+              )}
+            </div>
             <ImageField
-              label="Capa"
-              image={cover}
+              label="Logomarca"
+              image={draft.logo}
               setError={setError}
               setBusy={setUploading}
-              onSelect={(image) =>
-                onChange((previous) => ({ ...previous, cover: image, useCardCover: false }))
-              }
+              onSelect={(image) => field('logo', image)}
             />
-            {cardCover && (
-              <label className="showcase-check">
-                <input
-                  type="checkbox"
-                  checked={draft.useCardCover}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    onChange((previous) => ({ ...previous, useCardCover: checked, cover: null }));
-                  }}
-                />
-                Usar imagem do cartão
-              </label>
-            )}
           </div>
-          <ImageField
-            label="Logomarca"
-            image={draft.logo}
-            setError={setError}
-            setBusy={setUploading}
-            onSelect={(image) => field('logo', image)}
-          />
-        </div>
-        <label className="showcase-accent">
-          Cor de destaque
-          <input
-            type="color"
-            value={draft.accent}
-            onChange={(e) => field('accent', e.target.value)}
-          />
-        </label>
-      </details>
+          <label className="showcase-accent">
+            Cor de destaque
+            <input
+              type="color"
+              value={draft.accent}
+              onChange={(e) => field('accent', e.target.value)}
+            />
+          </label>
+        </details>
+      )}
       <section className="showcase-map-fields" aria-label="Local e marcador da página">
         <strong>Local do evento</strong>
         <p>{location || 'Selecione o local em Formato e local.'}</p>

@@ -411,7 +411,7 @@ try {
   assert.equal(await eventDialog.evaluate((dialog: HTMLElement) => dialog.scrollWidth <= dialog.clientWidth), true);
   await eventDialog.screenshot({ path: output + '/evento-horarios-mobile.png' });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await eventDialog.locator('#event-form-organization > summary').click();
+  await eventDialog.locator('#event-form-identity > summary').click();
   const cover = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 64; canvas.height = 32;
@@ -420,10 +420,13 @@ try {
     context.fillRect(0, 0, 64, 32);
     return canvas.toDataURL('image/png').split(',')[1];
   });
-  await eventDialog.getByLabel('Arquivo de imagem', { exact: true }).setInputFiles({
+  await eventDialog.getByLabel('Capa do evento', { exact: true }).setInputFiles({
     name: 'capa.png', mimeType: 'image/png', buffer: Buffer.from(cover, 'base64'),
   });
   await eventDialog.getByAltText('Prévia do cartão').waitFor();
+  assert.equal(await eventDialog.getByText('Organização e divulgação', { exact: true }).count(), 0);
+  assert.equal(await eventDialog.getByLabel('Responsável GRGD', { exact: true }).count(), 0);
+  assert.equal(await eventDialog.getByLabel('Capa do evento', { exact: true }).count(), 1);
   await eventDialog.getByText('Período de inscrições', { exact: true }).click();
   await eventDialog.getByRole('button',{name:'Criar evento',exact:true}).click();
   await page.getByText('Evento criado, ainda não publicado.',{exact:true}).waitFor();
@@ -433,6 +436,13 @@ try {
   });
   await shortEvent.locator('.event-cover img').waitFor();
   assert.equal(await shortEvent.locator('.event-cover img').evaluate(async (img: HTMLImageElement) => { await img.decode(); return img.naturalWidth > 0; }), true);
+  const visualIdentity = (await pools.owner.query(
+    `SELECT e.cover_image,s.draft FROM events e JOIN event_showcases s ON s.event_id=e.id WHERE e.title=$1`,
+    ['L02'],
+  )).rows[0];
+  assert.match(visualIdentity.cover_image, /^data:image\/webp;base64,/);
+  assert.equal(visualIdentity.draft.useCardCover, true);
+  assert.equal(visualIdentity.draft.cover, null);
   const storedSchedule = (await pools.owner.query(
     'SELECT starts_at,ends_at,additional_days,day_schedule,venue_id,venue_address,capacity FROM events WHERE title=$1',
     ['L02'],

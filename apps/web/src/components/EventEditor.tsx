@@ -128,7 +128,6 @@ export default function EventEditor({
   const [record, setRecord] = useState<Record | null>(null),
     [organizations, setOrganizations] = useState<Organization[]>([]),
     [sectors, setSectors] = useState<Sector[]>([]),
-    [responsibles, setResponsibles] = useState<{ id: string; full_name: string }[]>([]),
     [audience, setAudience] = useState<string | null>(null),
     [orgIds, setOrgIds] = useState<string[]>([]),
     [quotaEnabled, setQuotaEnabled] = useState(false),
@@ -187,16 +186,33 @@ export default function EventEditor({
         [chosenVenue.municipality, chosenVenue.state].filter(Boolean).join(' - '),
         chosenVenue.postal_code?.replace(/^(\d{5})(\d{3})$/, '$1-$2'),
         chosenVenue.address_reference,
-      ].filter(Boolean).join(' · ') || null
+      ]
+        .filter(Boolean)
+        .join(' · ') || null
     : null;
   const sameVenue = Boolean(venueId && venueId === record?.venue_id);
-  const catalogAddressChanged = sameVenue && chosenVenue && catalogAddress !== (record?.venue_address ?? null);
-  const displayedAddress = sameVenue && !refreshVenueAddress ? record?.venue_address : catalogAddress;
-  const publicLocation = eventFormat === 'online' ? 'Evento online' :
-    chosenVenue ? (chosenVenue.name === chosenVenue.space ? chosenVenue.name :
-      chosenVenue.name + ' — ' + chosenVenue.space) : venueId ? record?.location ?? '' : manualLocation.trim();
-  const publicAddress = eventFormat === 'online' ? null : venueId ? displayedAddress ?? null : manualAddress.trim() || null;
-  const clearMarker = () => setShowcase((previous) => previous.map ? { ...previous, map: null } : previous);
+  const catalogAddressChanged =
+    sameVenue && chosenVenue && catalogAddress !== (record?.venue_address ?? null);
+  const displayedAddress =
+    sameVenue && !refreshVenueAddress ? record?.venue_address : catalogAddress;
+  const publicLocation =
+    eventFormat === 'online'
+      ? 'Evento online'
+      : chosenVenue
+        ? chosenVenue.name === chosenVenue.space
+          ? chosenVenue.name
+          : chosenVenue.name + ' — ' + chosenVenue.space
+        : venueId
+          ? (record?.location ?? '')
+          : manualLocation.trim();
+  const publicAddress =
+    eventFormat === 'online'
+      ? null
+      : venueId
+        ? (displayedAddress ?? null)
+        : manualAddress.trim() || null;
+  const clearMarker = () =>
+    setShowcase((previous) => (previous.map ? { ...previous, map: null } : previous));
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -205,24 +221,24 @@ export default function EventEditor({
       catalogItems<Organization>('/api/orgaos'),
       catalogItems<Sector>('/api/setores'),
       catalogItems<VenueOption>('/api/locais'),
-      api<{ items: { id: string; full_name: string }[] }>('/api/responsaveis'),
       id ? api<Record>('/api/eventos/' + id + '/edicao') : Promise.resolve(null),
     ])
-      .then(([o, s, v, r, e]) => {
+      .then(([o, s, v, e]) => {
         if (!active) return;
         setOrganizations(o);
         setSectors(s);
-        setResponsibles(r.items);
         const savedEvent = id ? (e as Record | null) : null;
         setRecord(savedEvent);
         setVenues(v);
         setVenueId(savedEvent?.venue_id ?? '');
         setRefreshVenueAddress(false);
-        setManualLocation(savedEvent?.venue_id ? '' : savedEvent?.location ?? '');
-        setManualAddress(savedEvent?.venue_id ? '' : savedEvent?.venue_address ?? '');
+        setManualLocation(savedEvent?.venue_id ? '' : (savedEvent?.location ?? ''));
+        setManualAddress(savedEvent?.venue_id ? '' : (savedEvent?.venue_address ?? ''));
         setEventFormat(savedEvent ? (savedEvent.event_format ?? '') : 'presencial');
         setTicketCheckInEnabled(savedEvent?.ticket_check_in_enabled ?? false);
-        setRotatingAttendanceEnabled(savedEvent ? savedEvent.rotating_attendance_enabled ?? true : false);
+        setRotatingAttendanceEnabled(
+          savedEvent ? (savedEvent.rotating_attendance_enabled ?? true) : false,
+        );
         setAdditionalDays(extraDaysFor(savedEvent));
         setCover(savedEvent?.cover_image ?? null);
         if (savedEvent) setAudience(savedEvent.audience);
@@ -347,7 +363,8 @@ export default function EventEditor({
         daySchedule,
         coverImage: cover,
         venueId: eventFormat === 'online' ? null : venueId || null,
-        refreshVenueAddress: eventFormat !== 'online' && sameVenue && refreshVenueAddress || undefined,
+        refreshVenueAddress:
+          (eventFormat !== 'online' && sameVenue && refreshVenueAddress) || undefined,
         eventFormat: eventFormat || undefined,
         ticketCheckInEnabled,
         rotatingAttendanceEnabled,
@@ -359,9 +376,11 @@ export default function EventEditor({
         registrationClosesAt: dateSetting('closesAt', startsAt, record?.registration_closes_at),
         location: inputValue(form, 'location'),
         venueAddress: publicAddress,
-        ...(!id && audience === 'all' && (showcase !== emptyShowcase || publishShowcase) ? {
-          showcase: { draft: showcase, publish: publish && publishShowcase },
-        } : {}),
+        ...(!id && audience === 'all' && (showcase !== emptyShowcase || publishShowcase)
+          ? {
+              showcase: { draft: showcase, publish: publish && publishShowcase },
+            }
+          : {}),
         capacity: inputValue(form, 'capacity') === '' ? null : Number(inputValue(form, 'capacity')),
         organizationQuotaEnabled: quotaEnabled,
         organizationQuotas: quotaEnabled
@@ -370,7 +389,7 @@ export default function EventEditor({
               capacity: Number(quotaByOrg[organizationId]),
             }))
           : [],
-        responsibleId: inputValue(form, 'responsibleId'),
+        responsibleId: record?.responsible_id || ctx.personId,
         status:
           id && record?.status !== 'draft'
             ? inputValue(form, 'status')
@@ -474,10 +493,12 @@ export default function EventEditor({
     ['schedule', 'Data e horário', CalendarDays],
     ['registration', 'Inscrições', Ticket],
     ['credentialing', 'Credenciamento', ScanLine],
-    ['organization', 'Organização e divulgação', ImageIcon],
+    ['identity', 'Identidade visual', ImageIcon],
   ] as const;
-  const formSections = !id && audience === 'all'
-    ? [...sections, ['showcase', 'Página do evento', Globe] as const] : sections;
+  const formSections =
+    !id && audience === 'all'
+      ? [...sections, ['showcase', 'Página do evento', Globe] as const]
+      : sections;
   const options = sectorOptions(organizations, sectors, orgIds);
   return (
     <section
@@ -896,7 +917,10 @@ export default function EventEditor({
                 <select
                   aria-label="Formato do evento"
                   value={eventFormat}
-                  onChange={(e) => { setEventFormat(e.target.value as typeof eventFormat); clearMarker(); }}
+                  onChange={(e) => {
+                    setEventFormat(e.target.value as typeof eventFormat);
+                    clearMarker();
+                  }}
                 >
                   {eventFormat === '' && <option value="">Formato não informado</option>}
                   <option value="presencial">Presencial</option>
@@ -960,14 +984,27 @@ export default function EventEditor({
                     required={!venueId && eventFormat !== 'online'}
                     disabled={Boolean(venueId)}
                     value={manualLocation}
-                    onChange={(e) => { setManualLocation(e.target.value); clearMarker(); }}
+                    onChange={(e) => {
+                      setManualLocation(e.target.value);
+                      clearMarker();
+                    }}
                   />
                 </label>
-                {!venueId && <label>
-                  Endereço completo
-                  <input name="venueAddress" maxLength={1100} placeholder="Rua, número, bairro, cidade, UF e CEP"
-                    value={manualAddress} onChange={(e) => { setManualAddress(e.target.value); clearMarker(); }} />
-                </label>}
+                {!venueId && (
+                  <label>
+                    Endereço completo
+                    <input
+                      name="venueAddress"
+                      maxLength={1100}
+                      placeholder="Rua, número, bairro, cidade, UF e CEP"
+                      value={manualAddress}
+                      onChange={(e) => {
+                        setManualAddress(e.target.value);
+                        clearMarker();
+                      }}
+                    />
+                  </label>
+                )}
               </fieldset>
               <label>
                 Vagas
@@ -1138,7 +1175,10 @@ export default function EventEditor({
                 />
                 Credenciamento individual por ingresso
               </label>
-              <p className="field-help">O ingresso de cada participante ganha um QR Code para a organização conferir a inscrição.</p>
+              <p className="field-help">
+                O ingresso de cada participante ganha um QR Code para a organização conferir a
+                inscrição.
+              </p>
               <label className="checkbox-row">
                 <input
                   type="checkbox"
@@ -1147,20 +1187,26 @@ export default function EventEditor({
                 />
                 Confirmação de presença por QR Code rotativo
               </label>
-              <p className="field-help">A organização projeta o QR Code e o código numérico muda a cada 30 segundos.</p>
+              <p className="field-help">
+                A organização projeta o QR Code e o código numérico muda a cada 30 segundos.
+              </p>
             </details>
-            <details className="event-editor-options" id="event-form-organization" tabIndex={-1}>
+            <details className="event-editor-options" id="event-form-identity" tabIndex={-1}>
               <summary>
                 <span>
                   <ImageIcon size={20} aria-hidden="true" />
-                  Organização e divulgação
+                  Identidade visual
                 </span>
                 <ChevronDown size={19} aria-hidden="true" />
               </summary>
-              <p className="field-help">A imagem é opcional e aparece no cartão da Agenda.</p>
+              <p className="field-help">
+                {audience === 'all'
+                  ? 'Uma única capa para o cartão da Agenda e a página pública do evento.'
+                  : 'A capa aparece no cartão da Agenda.'}
+              </p>
               {cover && <img className="event-cover-preview" src={cover} alt="Prévia do cartão" />}
               <label>
-                Arquivo de imagem
+                Capa do evento
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -1173,6 +1219,7 @@ export default function EventEditor({
                     setError('');
                     try {
                       setCover(await prepareEventCover(file));
+                      setShowcase((previous) => ({ ...previous, cover: null, useCardCover: true }));
                     } catch (error) {
                       setError((error as Error).message || 'Não foi possível abrir a imagem.');
                     } finally {
@@ -1182,43 +1229,107 @@ export default function EventEditor({
                 />
               </label>
               {cover && (
-                <button type="button" className="text-button" onClick={() => {
-                  setCover(null);
-                  setShowcase((previous) => previous.useCardCover ? { ...previous, useCardCover: false } : previous);
-                }}>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    setCover(null);
+                    setShowcase((previous) => ({ ...previous, cover: null, useCardCover: false }));
+                  }}
+                >
                   Remover imagem
                 </button>
               )}
-              <label>
-                Responsável GRGD
-                <select
-                  aria-label="Responsável GRGD"
-                  name="responsibleId"
-                  required
-                  defaultValue={record?.responsible_id || ctx.personId}
-                >
-                  {responsibles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.full_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {!id && audience === 'all' && (
+                <>
+                  <label>
+                    Logomarca do organizador
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={uploadingShowcase}
+                      onChange={async (e) => {
+                        const file = e.currentTarget.files?.[0];
+                        e.currentTarget.value = '';
+                        if (!file) return;
+                        setUploadingShowcase(true);
+                        setError('');
+                        try {
+                          const logo = await prepareEventCover(file);
+                          setShowcase((previous) => ({ ...previous, logo }));
+                        } catch (error) {
+                          setError(
+                            (error as Error).message || 'Não foi possível abrir a logomarca.',
+                          );
+                        } finally {
+                          setUploadingShowcase(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  {showcase.logo && (
+                    <div>
+                      <img
+                        className="event-cover-preview"
+                        src={showcase.logo}
+                        alt="Prévia da logomarca"
+                      />
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => setShowcase((previous) => ({ ...previous, logo: null }))}
+                      >
+                        Remover logomarca
+                      </button>
+                    </div>
+                  )}
+                  <label>
+                    Cor de destaque
+                    <input
+                      type="color"
+                      value={showcase.accent}
+                      onChange={(e) =>
+                        setShowcase((previous) => ({ ...previous, accent: e.target.value }))
+                      }
+                    />
+                  </label>
+                </>
+              )}
             </details>
             {!id && audience === 'all' && (
-              <details className="event-editor-options" id="event-form-showcase" tabIndex={-1}
+              <details
+                className="event-editor-options"
+                id="event-form-showcase"
+                tabIndex={-1}
                 onToggle={(event) => setShowcaseOpen(event.currentTarget.open)}
-                onInvalidCapture={revealInvalidSection}>
-                <summary><span><Globe size={20} aria-hidden="true" /> Página do evento</span>
-                  <ChevronDown size={19} aria-hidden="true" /></summary>
+                onInvalidCapture={revealInvalidSection}
+              >
+                <summary>
+                  <span>
+                    <Globe size={20} aria-hidden="true" /> Página do evento
+                  </span>
+                  <ChevronDown size={19} aria-hidden="true" />
+                </summary>
                 <div className="showcase-fields">
-                  <EventShowcaseFields draft={showcase} onChange={setShowcase} location={publicLocation}
-                    address={publicAddress} online={eventFormat === 'online'} cardCover={cover}
-                    mapVisible={showcaseOpen} autoLocate={Boolean(venueId)}
-                    setError={setError} setUploading={setUploadingShowcase} />
+                  <EventShowcaseFields
+                    draft={showcase}
+                    onChange={setShowcase}
+                    location={publicLocation}
+                    address={publicAddress}
+                    online={eventFormat === 'online'}
+                    cardCover={cover}
+                    showIdentity={false}
+                    mapVisible={showcaseOpen}
+                    autoLocate={Boolean(venueId)}
+                    setError={setError}
+                    setUploading={setUploadingShowcase}
+                  />
                   <label className="showcase-check">
-                    <input type="checkbox" checked={publishShowcase}
-                      onChange={(e) => setPublishShowcase(e.target.checked)} />
+                    <input
+                      type="checkbox"
+                      checked={publishShowcase}
+                      onChange={(e) => setPublishShowcase(e.target.checked)}
+                    />
                     Publicar a página junto com o evento
                   </label>
                 </div>
@@ -1249,7 +1360,11 @@ export default function EventEditor({
             )}
             {(!id || record?.status === 'draft') && (
               <div className="form-actions">
-                <button className="secondary" type="submit" disabled={busy || preparingCover || uploadingShowcase}>
+                <button
+                  className="secondary"
+                  type="submit"
+                  disabled={busy || preparingCover || uploadingShowcase}
+                >
                   {id ? 'Salvar alterações' : 'Criar evento'}
                 </button>
                 <button
