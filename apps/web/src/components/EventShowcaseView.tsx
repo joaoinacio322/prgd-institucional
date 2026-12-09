@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Mail, MapPin, Share2 } from 'lucide-react';
+import { ArrowRight, CalendarDays, Copy, ExternalLink, Mail, MapPin, Share2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Event } from '../types';
 import BrandLogo from './BrandLogo';
@@ -81,10 +81,11 @@ function ShowcaseMap({
   if (!manualPin && !address) return null;
   const pin = manualPin ?? (result.status === 'ready' ? result.pin : null);
   const Heading = slug ? 'h2' : 'h4';
+  const mapUrl = pin ? `https://www.openstreetmap.org/?mlat=${pin.latitude}&mlon=${pin.longitude}#map=17/${pin.latitude}/${pin.longitude}` : null;
   return (
     <section className="showcase-map">
       <div className="showcase-map-header">
-        <Heading>Como chegar</Heading>
+        <div><Heading>Como chegar</Heading>{address && <p className="showcase-map-address">{address}</p>}</div>
       </div>
       {pin ? (
         <iframe
@@ -105,6 +106,10 @@ function ShowcaseMap({
                 : 'O mapa está temporariamente indisponível.'}
         </p>
       )}
+      <div className="showcase-map-actions">
+        {mapUrl && <a className="secondary" href={mapUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={17} aria-hidden="true" /> Abrir no mapa</a>}
+        {address && <button type="button" className="secondary" onClick={() => void navigator.clipboard?.writeText(address)}><Copy size={17} aria-hidden="true" /> Copiar endereço</button>}
+      </div>
     </section>
   );
 }
@@ -140,10 +145,10 @@ export default function EventShowcaseView({
   return (
     <div className="event-showcase" ref={surface}>
       <div className="showcase-brand">
-        <div className="showcase-brand-identity"><BrandLogo /><span>Plataforma de Relacionamento do Governo Digital</span></div>
+        <div className="showcase-brand-identity"><span className="showcase-government">Governo de Pernambuco</span><span className="showcase-brand-divider" aria-hidden="true" /><BrandLogo /><span>Plataforma de Relacionamento do Governo Digital</span></div>
         {!preview && <button type="button" className="showcase-share" onClick={() => void shareEvent()} aria-label="Compartilhar evento"><Share2 size={18} aria-hidden="true" /><span>Compartilhar</span></button>}
       </div>
-      {page.cover && <img className="showcase-cover" src={page.cover} alt="" />}
+      {page.cover && <div className="showcase-cover-frame"><img className="showcase-cover" src={page.cover} alt="" /></div>}
       <section className="showcase-summary">
         {event.event_format && <p className="showcase-format">{formats[event.event_format]}</p>}
         <Title>{event.title}</Title>
@@ -187,6 +192,7 @@ export default function EventShowcaseView({
       )}
       {(page.logo || page.organizer || page.contact) && (
         <footer className="showcase-organizer">
+          {page.organizer && <span className="showcase-organizer-eyebrow">Organizado por</span>}
           {page.logo ? (
             <img className="showcase-logo" src={page.logo} alt="Logomarca do organizador" />
           ) : (
@@ -194,8 +200,8 @@ export default function EventShowcaseView({
           )}
           {page.organizer && (
             <div>
-              <Heading>Organizado por</Heading>
-              <p>{page.organizer}</p>
+              <Heading>{page.organizer}</Heading>
+              <p>PRGD · Plataforma de Relacionamento do Governo Digital · Governo de Pernambuco</p>
             </div>
           )}
           {page.contact && (

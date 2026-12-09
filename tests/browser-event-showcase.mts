@@ -242,7 +242,8 @@ try {
   await visitor.reload();
   const publicProgram = visitor.getByRole('region', { name: 'Programação' });
   await publicProgram.getByText('Mesa de abertura fictícia').waitFor();
-  await publicProgram.getByText('Palestrante de ensaio · Sala de ensaio').waitFor();
+  await publicProgram.getByText('Palestrante de ensaio').waitFor();
+  await publicProgram.getByText('Sala de ensaio').waitFor();
   await admin.getByRole('button', { name: 'Voltar à Agenda' }).click();
   const title = 'Encontro de Governo Digital';
   await admin.locator('.event-card').filter({ hasText: title }).click();
@@ -359,13 +360,13 @@ try {
       .map((element) => element.className),
   );
   assert.deepEqual(blocks, [
-    'showcase-cover',
+    'showcase-cover-frame',
     'showcase-summary',
     'showcase-about',
     'showcase-map',
     'showcase-organizer',
   ]);
-  await visitor.getByText(address, { exact: true }).waitFor();
+  await visitor.locator('.showcase-summary').getByText(address, { exact: true }).waitFor();
   const summaryRegistration = visitor
     .locator('.showcase-summary')
     .getByRole('link', { name: 'Fazer inscrição' });
@@ -373,7 +374,7 @@ try {
   assert.equal(await visitor.getByText('Inscrições abertas', { exact: true }).count(), 0);
   for (const width of [1440, 390]) {
     await visitor.setViewportSize({ width, height: 844 });
-    const locationBox = await visitor.getByText(address, { exact: true }).boundingBox();
+    const locationBox = await visitor.locator('.showcase-summary').getByText(address, { exact: true }).boundingBox();
     const summaryButton = await summaryRegistration.boundingBox();
     assert.ok(
       locationBox && summaryButton && summaryButton.y >= locationBox.y + locationBox.height + 32,
@@ -397,7 +398,7 @@ try {
     });
   });
   assert.equal(centered, true);
-  assert.equal(await visitor.locator('.showcase-map a').count(), 0);
+  assert.equal(await visitor.locator('.showcase-map a[href^="https://www.openstreetmap.org/"]').count(), 1);
   await visitor.screenshot({ path: output + '/divulgacao-publica-celular.png', fullPage: true });
 
   await admin.getByLabel('Apresentação').fill('Novo rascunho de demonstração');
@@ -584,7 +585,7 @@ try {
   await admin.getByRole('button', { name: 'Publicar página', exact: true }).click();
   await admin.getByText('Página do evento publicada.', { exact: true }).waitFor();
   await visitor.goto(url.href);
-  await visitor.getByText(corrected, { exact: true }).waitFor();
+  await visitor.locator('.showcase-summary').getByText(corrected, { exact: true }).waitFor();
   const mapAfterEdit = visitor.getByTitle('Mapa com o local do evento marcado');
   await mapAfterEdit.waitFor();
   assert.equal(
