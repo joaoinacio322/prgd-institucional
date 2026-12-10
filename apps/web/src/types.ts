@@ -244,32 +244,3 @@ export type AccessSession = {
   role: Membership['role'] | null;
   is_current: boolean;
 };
-
-export type RegistrationKind = 'participant' | 'manager' | 'grgd';
-export type RegistrationScope = 'participant' | 'sector' | 'organization' | 'global';
-export type RegistrationRequest = {
-  id: string;
-  person_id: string;
-  full_name: string;
-  phone: string;
-  work_email: string;
-  registration_number: string;
-  organization_id: string;
-  organization_name: string;
-  sector_id: string;
-  sector_name: string;
-  google_email: string | null;
-  requested_kind: RegistrationKind;
-  justification: string;
-  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
-  created_at: string;
-  reviewed_at: string | null;
-  reviewer_name: string | null;
-  review_reason: string | null;
-  approved_kind: RegistrationKind | null;
-  approved_scope: RegistrationScope | null;
-  valid_until: string | null;
-  participant_id: string | null;
-  membership_id: string | null;
-  participant_email: string | null;
-};
