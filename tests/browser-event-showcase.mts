@@ -246,20 +246,7 @@ try {
   await publicProgram.getByText('Sala de ensaio').waitFor();
   await admin.getByRole('button', { name: 'Voltar à Agenda' }).click();
   const title = 'Encontro de Governo Digital';
-  await admin
-    .locator('.event-card')
-    .filter({ hasText: title })
-    .getByRole('button', { name: 'Selecionar ' + title })
-    .click();
-  await admin
-    .getByRole('complementary', { name: 'Inspetor rápido do evento' })
-    .getByRole('heading', { name: title })
-    .waitFor();
-  await admin
-    .locator('.event-card')
-    .filter({ hasText: title })
-    .getByRole('button', { name: 'Gerenciar evento' })
-    .click();
+  await admin.locator('.event-card').filter({ hasText: title }).click();
   const publicationNav = admin.getByRole('button', { name: 'Página do evento', exact: true });
   await publicationNav.focus();
   await admin.keyboard.press('Enter');
@@ -387,10 +374,7 @@ try {
   assert.equal(await visitor.getByText('Inscrições abertas', { exact: true }).count(), 0);
   for (const width of [1440, 390]) {
     await visitor.setViewportSize({ width, height: 844 });
-    const locationBox = await visitor
-      .locator('.showcase-summary')
-      .getByText(address, { exact: true })
-      .boundingBox();
+    const locationBox = await visitor.locator('.showcase-summary').getByText(address, { exact: true }).boundingBox();
     const summaryButton = await summaryRegistration.boundingBox();
     assert.ok(
       locationBox && summaryButton && summaryButton.y >= locationBox.y + locationBox.height + 32,
@@ -414,14 +398,9 @@ try {
     });
   });
   assert.equal(centered, true);
-  const googleMapLink = visitor.locator(
-    '.showcase-map a[href^="https://www.google.com/maps/search/"]',
-  );
+  const googleMapLink = visitor.locator('.showcase-map a[href^="https://www.google.com/maps/search/"]');
   assert.equal(await googleMapLink.count(), 1);
-  assert.match(
-    (await googleMapLink.getAttribute('href')) || '',
-    /\?api=1&query=-?\d+(?:\.\d+)?%2C-?\d+(?:\.\d+)?$/,
-  );
+  assert.match((await googleMapLink.getAttribute('href')) || '', /\?api=1&query=-?\d+(?:\.\d+)?%2C-?\d+(?:\.\d+)?$/);
   await visitor.screenshot({ path: output + '/divulgacao-publica-celular.png', fullPage: true });
 
   await admin.getByLabel('Apresentação').fill('Novo rascunho de demonstração');

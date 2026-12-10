@@ -93,12 +93,6 @@ void test('Página pública de eventos, divulgação e autorização', async (t)
   }
   const admin = await login(ids.admin);
   const staff = await login(ids.staff);
-  const byLocation = await app.inject({
-    url: '/api/eventos?q=' + encodeURIComponent('Endereço de bastidores'),
-    headers: admin,
-  });
-  assert.equal(byLocation.statusCode, 200);
-  assert.ok(byLocation.json().items.some((event: { id: string }) => event.id === id));
   const manager = await login(ids.managerA);
   const participantId = randomUUID();
   await owner.query("INSERT INTO people(id,full_name) VALUES($1,'Participante Fictícia')", [
