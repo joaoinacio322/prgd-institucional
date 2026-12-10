@@ -3,15 +3,17 @@ import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ArrowRight, MapPin, Clock } from 'lucide-react';
 import { api, ApiError } from '../api';
-import type { Session, Event } from '../types';
+import type { Session, Event, ReceiptEmailStatus } from '../types';
 import { ErrorNotice, Success, Empty, Modal, formatDate, roleLabel } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
 import EventSchedule from '../components/EventSchedule';
+import RegistrationReceiptActions from '../components/RegistrationReceiptActions';
 import { participantEventState } from '../components/participant-event-state';
 type MyRegistration = {
   attended_at: string | null;
   attendance_closed: boolean;
+  rotating_attendance_enabled?: boolean;
   id: string;
   event_id: string;
   event_title: string;
@@ -23,11 +25,12 @@ type MyRegistration = {
   organization_name: string;
   sector_name: string;
   status: 'confirmed' | 'cancelled';
+  receipt_email_status: ReceiptEmailStatus | null;
 };
 type Details = {
   event: Event;
   registration:
-    | (Pick<MyRegistration, 'id' | 'status' | 'attended_at' | 'attendance_closed'> & {
+    | (Pick<MyRegistration, 'id' | 'status' | 'attended_at' | 'attendance_closed' | 'rotating_attendance_enabled'> & {
         created_at: string;
       })
     | null;
@@ -37,12 +40,14 @@ export default function EventArea({
   onProfile,
   onChoose,
   tab,
+  initialEventId,
 }: {
   session: Session;
   onProfile: () => void;
   onSessions: () => void;
   onChoose: (id: string) => Promise<void>;
   tab: 'events' | 'mine';
+  initialEventId?: string;
   onLogout: () => Promise<void>;
 }) {
   const [revision, setRevision] = useState(0),
@@ -64,7 +69,7 @@ export default function EventArea({
         encodeURIComponent(tab === 'events' ? search : ''),
       revision,
     ),
-    mine = usePagedSearch<MyRegistration>(
+    mine = usePagedSearch<MyRegistration, { receiptEmailEnabled: boolean }>(
       '/api/minhas-inscricoes?period=' +
         period +
         '&q=' +
@@ -86,10 +91,10 @@ export default function EventArea({
   }, []);
   useEffect(() => {
     setSearch('');
-    setSelected(null);
+    setSelected(tab === 'events' ? initialEventId ?? null : null);
     setError('');
     setSuccess('');
-  }, [tab]);
+  }, [tab, initialEventId]);
   useEffect(() => {
     if (!selected) {
       setDetail(null);
@@ -159,11 +164,12 @@ export default function EventArea({
     }
   }
   function presence(
-    r: Pick<MyRegistration, 'id' | 'status' | 'attended_at' | 'attendance_closed'>,
+    r: Pick<MyRegistration, 'id' | 'status' | 'attended_at' | 'attendance_closed' | 'rotating_attendance_enabled'>,
   ) {
     if (r.status !== 'confirmed') return null;
     if (r.attended_at)
       return <p className="notice success">Presença registrada em {formatDate(r.attended_at)}.</p>;
+    if (r.rotating_attendance_enabled === false) return null;
     if (r.attendance_closed)
       return (
         <p className="field-help">
@@ -331,6 +337,15 @@ export default function EventArea({
                 <button className="secondary" onClick={() => open(r.event_id)}>
                   Detalhes do evento
                 </button>
+                {r.status === 'confirmed' && r.event_status !== 'cancelled' && (
+                  <RegistrationReceiptActions
+                    id={r.id}
+                    scope="mine"
+                    status={r.receipt_email_status}
+                    emailEnabled={Boolean(mine.meta?.receiptEmailEnabled)}
+                    onQueued={() => setRevision((value) => value + 1)}
+                  />
+                )}
                 {r.status === 'confirmed' &&
                   !r.attended_at &&
                   !r.attendance_closed &&
@@ -394,6 +409,7 @@ export default function EventArea({
                 {own?.status === 'confirmed' ? (
                   <>
                     <p className="notice success">Sua inscrição está confirmada neste evento.</p>
+                    {e.status !== 'cancelled' && <RegistrationReceiptActions id={own.id} scope="mine" />}
                     {presence(own)}
                   </>
                 ) : (

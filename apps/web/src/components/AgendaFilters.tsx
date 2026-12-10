@@ -5,9 +5,11 @@ export function agendaQuery(value: typeof defaultAgenda) {
 export default function AgendaFilters({
   value,
   onChange,
+  includeFinished = false,
 }: {
   value: typeof defaultAgenda;
   onChange: (value: typeof defaultAgenda) => void;
+  includeFinished?: boolean;
 }) {
   return (
     <>
@@ -20,6 +22,7 @@ export default function AgendaFilters({
         >
           <option value="all">Todos os eventos</option>
           <option value="upcoming">Próximos eventos</option>
+          {includeFinished && <option value="finished">Encerrados</option>}
         </select>
       </label>
       <label>

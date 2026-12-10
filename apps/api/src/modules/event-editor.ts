@@ -9,6 +9,11 @@ import { audit } from '../shared/audit.js';
 import { catalogWrite } from './catalog-write.js';
 import { eventProfiles } from './event-audience.js';
 import { dayScheduleSchema, eventSchedule } from './event-schedule.js';
+import { eventEndSql } from './event-visibility.js';
+import { eventLifecycle } from './event-lifecycle.js';
+import { eventImage } from './event-image.js';
+import { ensureProgramFits, programFor } from './event-program.js';
+import { saveInitialShowcase, showcaseDraftSchema, withdrawEventShowcase } from './event-showcase.js';
 const eventData = z
   .object({
     title: z.string().trim().min(1).max(180),
@@ -17,16 +22,16 @@ const eventData = z
     additionalDays: z.array(z.iso.date()).max(30).optional(),
     daySchedule: dayScheduleSchema.optional(),
     venueId: z.uuid().nullable().optional(),
-    coverImage: z.string().max(120000).refine((value) => {
-      if (!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
-      const image = Buffer.from(value.slice('data:image/webp;base64,'.length), 'base64');
-      return image.length >= 16 && image.toString('ascii', 0, 4) === 'RIFF' &&
-        image.toString('ascii', 8, 12) === 'WEBP' && image.readUInt32LE(4) + 8 === image.length;
-    }, 'Envie uma imagem WebP em tamanho compatível.').nullable().optional(),
+    refreshVenueAddress: z.boolean().optional(),
+    eventFormat: z.enum(['presencial', 'online', 'hibrido']).optional(),
+    ticketCheckInEnabled: z.boolean().optional(),
+    rotatingAttendanceEnabled: z.boolean().optional(),
+    coverImage: eventImage.nullable().optional(),
     endsAt: z.string().datetime().nullable().optional(),
     registrationOpensAt: z.string().datetime(),
     registrationClosesAt: z.string().datetime(),
     location: z.string().trim().max(200).default(''),
+    venueAddress: z.string().trim().max(1100).nullable().optional(),
     capacity: z.number().int().min(1).max(10000).nullable(),
     audience: z.enum(['all', 'restricted']),
     organizationIds: z.array(z.string().uuid()).max(1000).default([]),
@@ -51,14 +56,22 @@ const eventData = z
   .strict();
 type Data = z.infer<typeof eventData>;
 const publicationData = eventData.omit({ status: true }).strict();
+const initialShowcase = z.strictObject({ draft: showcaseDraftSchema, publish: z.boolean().default(false) }).optional();
+const eventCreationLimit = 393216;
 async function recordFor(db: Pool | PoolClient, id: string) {
   return (
     await db.query(
-      `SELECT e.*,
+      `SELECT e.*, ${eventEndSql} AS effective_ends_at,
+    (SELECT full_name FROM people WHERE id=e.responsible_id) AS responsible_name,
+    ARRAY(SELECT o.code FROM event_organizations a JOIN organizations o ON o.id=a.organization_id WHERE a.event_id=e.id ORDER BY o.code) AS audience_organizations,
+    ARRAY(SELECT s.name FROM event_sectors a JOIN sectors s ON s.id=a.sector_id WHERE a.event_id=e.id ORDER BY s.name) AS audience_sectors,
     ARRAY(SELECT organization_id FROM event_organizations WHERE event_id=e.id ORDER BY organization_id) AS organization_ids,
-    COALESCE((SELECT json_agg(json_build_object('organizationId',organization_id,'capacity',capacity) ORDER BY organization_id) FROM event_organization_quotas WHERE event_id=e.id),'[]'::json) AS organization_quotas,
+    COALESCE((SELECT json_agg(json_build_object('organizationId',q.organization_id,'organizationName',o.name,'capacity',q.capacity,
+      'occupied',(SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.organization_id=q.organization_id AND r.status='confirmed')) ORDER BY o.name)
+      FROM event_organization_quotas q JOIN organizations o ON o.id=q.organization_id WHERE q.event_id=e.id),'[]'::json) AS organization_quotas,
     ARRAY(SELECT sector_id FROM event_sectors WHERE event_id=e.id ORDER BY sector_id) AS sector_ids,
     ARRAY(SELECT job_title FROM event_job_titles WHERE event_id=e.id ORDER BY job_title) AS job_titles,
+    ARRAY(SELECT job_title FROM event_job_titles WHERE event_id=e.id ORDER BY job_title) AS audience_job_titles,
     ARRAY(SELECT profile FROM event_profiles WHERE event_id=e.id ORDER BY profile) AS eligible_profiles,
     (SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
     FROM events e WHERE e.id=$1`,
@@ -222,12 +235,27 @@ async function save(
       'Os setores precisam estar ativos e pertencer aos órgãos selecionados.',
     );
   const { days, endsAt, schedule, changed } = eventSchedule(data, before);
+  if (before && (changed || Date.parse(data.startsAt) !== new Date(before.starts_at).getTime())) {
+    const program = await programFor(client, id);
+    ensureProgramFits(program.activities, {
+      starts_at: data.startsAt,
+      ends_at: endsAt,
+      additional_days: days,
+      day_schedule: schedule,
+    });
+  }
 
-  const venueId = data.venueId === undefined ? (before?.venue_id ?? null) : data.venueId;
-  let location = data.location;
-  let venueAddress: string | null = null;
+  const eventFormat = data.eventFormat ?? before?.event_format ?? null;
+  const ticketCheckInEnabled = data.ticketCheckInEnabled ?? before?.ticket_check_in_enabled ?? false;
+  const rotatingAttendanceEnabled = data.rotatingAttendanceEnabled ?? before?.rotating_attendance_enabled ?? true;
+  const venueId = eventFormat === 'online' ? null :
+    data.venueId === undefined ? (before?.venue_id ?? null) : data.venueId;
+  let location = eventFormat === 'online' ? 'Evento online' : data.location;
+  let venueAddress: string | null = eventFormat === 'online'
+    ? null : data.venueAddress === undefined && !before?.venue_id
+      ? before?.venue_address ?? null : data.venueAddress || null;
   if (venueId) {
-    if (venueId === before?.venue_id) {
+    if (venueId === before?.venue_id && !data.refreshVenueAddress) {
       location = before.location;
       venueAddress = before.venue_address;
     } else {
@@ -315,6 +343,11 @@ async function save(
         data.organizationQuotaEnabled,
       ],
     );
+    if (
+      data.status !== 'open' || data.audience !== 'all' || data.organizationQuotaEnabled ||
+      new Date(before.effective_ends_at) <= new Date()
+    )
+      await withdrawEventShowcase(client, ctx, id);
     for (const table of [
       'event_sectors',
       'event_organization_quotas',
@@ -344,8 +377,10 @@ async function save(
     );
   }
   await client.query(
-    'UPDATE events SET ends_at=$2,additional_days=$3,venue_id=$4,venue_address=$5,cover_image=$6,day_schedule=$7 WHERE id=$1',
-    [id, endsAt, days, venueId, venueAddress, coverImage, schedule && JSON.stringify(schedule)],
+    `UPDATE events SET ends_at=$2,additional_days=$3,venue_id=$4,venue_address=$5,cover_image=$6,
+      day_schedule=$7,event_format=$8,ticket_check_in_enabled=$9,rotating_attendance_enabled=$10 WHERE id=$1`,
+    [id, endsAt, days, venueId, venueAddress, coverImage, schedule && JSON.stringify(schedule),
+      eventFormat, ticketCheckInEnabled, rotatingAttendanceEnabled],
   );
   for (const org of organizations)
     await client.query('INSERT INTO event_organizations(event_id,organization_id)VALUES($1,$2)', [
@@ -386,6 +421,8 @@ async function save(
       ...(before ? { reason: why, before: auditRecord(before), after: auditRecord(await recordFor(client, id)) } : {}),
       audience: data.audience,
       capacity: data.capacity,
+      ticketCheckInEnabled,
+      rotatingAttendanceEnabled,
       organizationQuotas: data.organizationQuotas,
       organizationIds: organizations,
       sectorIds: sectors,
@@ -397,15 +434,22 @@ async function save(
   return { id };
 }
 export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
-  app.post('/api/eventos', { bodyLimit: 262144 }, async (req) => {
-    const data = eventData.extend({ status: z.literal('draft').default('draft') }).parse(req.body);
-    return catalogWrite(db, req, (client, ctx) => save(client, ctx, data, randomUUID()));
+  async function create(client: PoolClient, ctx: AccessContext, data: Data, showcase?: z.infer<typeof initialShowcase>) {
+    ensure(!showcase || data.audience === 'all', 400, 'A página de divulgação está disponível para eventos públicos.');
+    ensure(!showcase?.publish || data.status === 'open', 400, 'Publique o evento para divulgar a página.');
+    const event = await save(client, ctx, data, randomUUID());
+    if (showcase) await saveInitialShowcase(client, ctx, event.id, showcase.draft, showcase.publish);
+    return event;
+  }
+  app.post('/api/eventos', { bodyLimit: eventCreationLimit }, async (req) => {
+    const { showcase, ...data } = eventData.extend({
+      status: z.literal('draft').default('draft'), showcase: initialShowcase,
+    }).parse(req.body);
+    return catalogWrite(db, req, (client, ctx) => create(client, ctx, data, showcase));
   });
-  app.post('/api/eventos/publicar', { bodyLimit: 262144 }, async (req) => {
-    const data = publicationData.parse(req.body);
-    return catalogWrite(db, req, (client, ctx) =>
-      save(client, ctx, { ...data, status: 'open' }, randomUUID()),
-    );
+  app.post('/api/eventos/publicar', { bodyLimit: eventCreationLimit }, async (req) => {
+    const { showcase, ...data } = publicationData.extend({ showcase: initialShowcase }).parse(req.body);
+    return catalogWrite(db, req, (client, ctx) => create(client, ctx, { ...data, status: 'open' }, showcase));
   });
   app.get('/api/eventos/:id/edicao', async (req) => {
     await staffContext(db, req);
@@ -415,7 +459,7 @@ export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
         .parse((req.params as { id: string }).id),
       record = await recordFor(db, id);
     ensure(record, 404, 'Evento não encontrado.');
-    return record;
+    return { ...record, lifecycle: eventLifecycle({ ...record, ends_at: record.effective_ends_at }) };
   });
   app.post('/api/eventos/:id/editar', { bodyLimit: 262144 }, async (req) => {
     const id = z

@@ -520,3 +520,138 @@ João autorizou a publicação após testar a versão conjunta `21f95c4`. Essa v
 - **Ajuste da prévia:** solicitado acesso direto pelo botão **Monitoramento DOE** do menu superior. O botão abre **Alertas DOE**, que reúne as abas **Lista de alertas** e **Histórico do DOE**. O acesso continua restrito a Admin/GRGD.
 - **Filtros:** o calendário do **Histórico do DOE** segue a coluna de filtros à esquerda no desktop e o layout adaptável existente no celular. A troca de aba alterna os controles da coluna e mantém o período selecionado.
 - **Aceite de João — 29/11/2026:** aprovada a versão local `2af3f25` com o acesso direto e os filtros à esquerda. João autorizou integrar o PR #69 à main e publicar na homologação Render. Build e Chromium passaram localmente nessa versão. [CI do código aprovado localmente](https://github.com/joaoinacio322/prgd-institucional/actions/runs/46292976676). SHA integrado no PR e versão publicada no histórico do serviço de homologação. Entrega institucional em etapa própria.
+
+## Eventos — nova área do organizador (29/11/2026)
+
+João autorizou registrar o plano completo depois de revisar as referências de Meus eventos, Área do Organizador e o PDF de configuração do Even3. Base reconferida em `f7c28e7`. A evolução segue inteira na branch `feat/eventos-area-do-organizador`, com um lote ativo por vez, checkpoints de teste e aceite local e revisão integrada antes da autorização para merge. O [PR #70](https://github.com/joaoinacio322/prgd-institucional/pull/70) foi fechado sem merge e permanece como histórico.
+
+Estado **Planejado**. Este registro é documental. Próximo passo: iniciar o Lote 1, que compreende Agenda em cartões, criação em página inteira e painel dedicado com Visão geral e Configuração. Os demais lotes, dependências e critérios de aceite estão no [plano da área do organizador](eventos-area-do-organizador.md). Render, GitLab e VMs seguem com suas autorizações de publicação próprias.
+
+## Área do Organizador de Eventos — Lote 1 — 29/11/2026
+
+- **Escopo:** Agenda em cartões, criação e edição em página inteira, painel com Visão geral e Configuração e endereço interno por seção. Base `849d332` sobre `f7c28e7`, branch única `feat/eventos-area-do-organizador`. O PR #70 foi descartado.
+- **Banco:** migração aditiva 036 para o formato. A 035 histórica já aplicada no banco local foi preservada. Página e link públicos, identidade visual de divulgação e prévia editorial ficam no Lote 2.
+- **Verificação e aceite:** [PR #71 em rascunho](https://github.com/joaoinacio322/prgd-institucional/pull/71), código `f7b7d65`. Build e tipos passaram no Windows. Os 60 testes focados de API/cotas/presença passaram em PostgreSQL via WASM. Os roteiros Chromium da Agenda e de contas passaram localmente, incluindo quatro perfis, criação e edição pública/privada, capacidade, cotas, teclado, desktop/celular, retorno à configuração após recarregar e recusa a gestor. [CI do código com PostgreSQL nativo e regressão completa](https://github.com/joaoinacio322/prgd-institucional/actions/runs/46339729294). [Roteiro de aceite no Windows](eventos-area-do-organizador.md). Aguarda aceite de João antes do Lote 2. Sem merge ou implantação.
+
+### Lote 1 — revisão visual após teste de João (29/11/2026)
+
+João pediu ajustar o PR #71 com base nas capturas de Meus eventos e Área do Organizador e no PDF de configuração. A Agenda de Admin/GRGD ganhou catálogo com pesquisa no cabeçalho, situações, filtros sob demanda e cartão inteiro clicável. O painel passou a usar navegação própria à esquerda, cabeçalho com estado da divulgação e abas de Planejamento e Acompanhamento. Criar evento usa índice lateral e blocos de formulário com títulos e campos hierarquizados. No celular, o menu do evento pode ser recolhido. A visão de participação e a migração 036 da base do PR foram preservadas.
+
+Estado **Em revisão**, na mesma branch e no mesmo PR. Build, tipos e roteiro Chromium da Agenda aprovados localmente com quatro perfis, incluindo abertura pelo cartão, abas e menu no celular. O resultado da regressão integrada, as capturas com dados fictícios e o roteiro de teste ficam no PR e no CI. A publicação do link público continua no Lote 2, após o aceite do Lote 1.
+
+## Área do Organizador de Eventos — Lote 2 — 30/11/2026
+
+- **Aceite anterior:** João aprovou localmente o Lote 1 na revisão `74918b1`. Os três jobs da [verificação da revisão](https://github.com/joaoinacio322/prgd-institucional/actions/runs/46341434427) passaram.
+- **Escopo:** página de divulgação com endereço estável, identidade visual, prévias e retorno à inscrição após login. Mantida na branch `feat/eventos-area-do-organizador` do [PR #71](https://github.com/joaoinacio322/prgd-institucional/pull/71). A migração aditiva 037 separa rascunho e conteúdo publicado. Apenas Admin e GRGD podem publicar e retirar. Conteúdo e imagens são entregues juntos pela API pública enquanto o evento é elegível e a divulgação está ativa.
+- **Estado:** em revisão. Aceite local de João, disponibilidade externa e verificação institucional seguem pendentes. O Lote 3 começa após o aceite desta versão. [Roteiro local do Lote 2](eventos-area-do-organizador.md#roteiro-local-do-lote-2).
+- **Verificações:** implementação em `db0e472`, com ajuste final do retorno à inscrição na mesma branch. Build e tipos aprovados. Os 370 testes em PostgreSQL 18 local passaram. Os sete roteiros de navegador passaram localmente, com a Agenda e a divulgação repetidas após o ajuste final. A conferência da divulgação usou dados fictícios e abrangeu prévias, cópia do endereço, recarga anônima, retorno à inscrição após login de desenvolvimento, preservação da versão publicada e retirada.
+- **Pendências de verificação:** a [execução do GitHub Actions](https://github.com/joaoinacio322/prgd-institucional/actions/runs/46414895900) foi bloqueada antes dos jobs por cobrança ou limite de gastos da conta. O piloto local de autenticação real ficou pendente por falta de espaço no ambiente de contêineres. O retorno após login foi verificado no Chromium com o login de desenvolvimento e o retorno do provedor simulado.
+
+### Lote 2 — ajustes após o aceite local de João — 30/11/2026
+
+João confirmou o ensaio local de `c8f6c73` e solicitou a revisão visual e operacional antes do Lote 3. O mesmo [PR #71](https://github.com/joaoinacio322/prgd-institucional/pull/71) passa a configurar a divulgação já na criação do evento público, com endereço proveniente do local escolhido e marcador confirmado no OpenStreetMap. A página apresenta capa, dados, descrição, mapa e organizador nessa ordem. O painel inclui lista de inscrições do evento na lateral e entrada direta na projeção com código ativo. O ajuste usa a migração 037 e as permissões existentes.
+
+[Roteiro da revisão](eventos-area-do-organizador.md#conferência-da-revisão-do-lote-2). A revisão permanece para teste local antes do Lote 3.
+
+Build e tipos aprovados. Os 372 testes passaram em PostgreSQL 18. Os roteiros da Agenda e da divulgação em Chromium confirmaram criação integrada, endereço completo, layout, URL do marcador, lista restrita ao evento e QR com código de seis dígitos. O navegador usou uma resposta de teste para o mapa. A rede do ambiente bloqueou o acesso ao OpenStreetMap, por isso os mapas reais ficam para a conferência no computador de João.
+
+### Lote 2 — mapa automático e organizador — 30/11/2026
+
+Após testar `661d4d4`, João solicitou que o endereço cadastrado alimente o mapa incorporado automaticamente. A revisão do PR #71 busca somente o endereço já publicado. A migração 038 mantém um cache compartilhado e aplica um intervalo entre consultas. O marcador manual continua disponível para endereços que a base não confirmar. A seção do organizador centraliza a logomarca e o nome definido no formulário. O botão **Entrar em contato** abre o e-mail institucional cadastrado.
+
+A rede do ambiente bloqueou a consulta real ao serviço externo. O roteiro Chromium verificou com dados simulados a busca automática, o cache, o mapa incorporado, o alinhamento e o destinatário do botão. A confirmação ao vivo permanece pendente no ambiente de João. [Roteiro da revisão](eventos-area-do-organizador.md#conferência-da-revisão-do-lote-2).
+
+Build e tipos aprovados. A suíte em PostgreSQL 18 passou com 373 testes. O cenário da página pública também passou com nove testes na suíte focada e com o navegador Chromium.
+
+### Lote 2 — endereços sem número e correção de local — 30/11/2026
+
+O teste local mostrou que um evento recém-criado com endereço corrigido ainda exibia o aviso de mapa. O filtro anterior exigia número antes da busca. A revisão do PR #71 também consulta endereços com `s/n` ou campo de número vazio. Para esses endereços, o marcador depende da identificação do próprio local em rua e município compatíveis. A configuração do evento permite reaproveitar o endereço atualizado em **Locais** antes de revisar e publicar a página novamente. As migrações existentes são suficientes para a revisão.
+
+Build e tipos aprovados. Os 373 testes passaram em PostgreSQL 18. O Chromium confirmou a atualização do endereço de um evento existente, a republicação no mesmo link e o mapa incorporado com `s/n`, usando respostas simuladas do OpenStreetMap. O ponto real do PROCAPE permanece para conferência no ambiente de João.
+
+### Lote 2 — nome do local com prefixo de espaço — 30/11/2026
+
+João confirmou que a página publicada ainda mostrava o aviso com um endereço sem número. A revisão do PR #71 aceita um resultado com o nome da instituição quando o cadastro o antecede com “Auditório”, “Anfiteatro” ou “Salão de eventos”. A segunda consulta usa o nome reduzido. A busca mantém a validação do endereço e refaz a consulta para locais sem número que já estavam no cache. Usa as migrações existentes.
+
+Build e tipos aprovados. Os 373 testes em PostgreSQL 18 passaram, incluindo a busca pela sigla associada à rua correta e a rejeição de resultado com sigla semelhante ou outra rua. O Chromium exibiu o mapa do local sem número com resposta simulada. A rede deste ambiente segue bloqueando a consulta real. A conferência do ponto do PROCAPE permanece pendente no VS Code.
+
+### Lote 2 — escolher o marcador direto no mapa — 30/11/2026
+
+João pediu retirar o campo de link e ajustar o ponto no próprio PRGD. A revisão do PR #71 abre o mapa junto ao endereço durante a configuração da divulgação e centraliza pelo local selecionado quando encontra uma posição. Admin e GRGD podem clicar no ponto ou marcar o centro pelo teclado. A posição sugerida serve para navegação até ser confirmada. O ponto escolhido é salvo no rascunho e passa a aparecer em **Como chegar** após a publicação. Usa as migrações existentes.
+
+Build e tipos, 373 testes em PostgreSQL 18 e roteiro Chromium aprovados. Os testes conferiram as permissões da busca, a separação entre a posição sugerida e o marcador publicado, e o caminho completo de clicar, salvar e exibir o mesmo ponto ao visitante. A rede deste ambiente bloqueou o acesso ao OpenStreetMap. O roteiro usou imagens e respostas simuladas. A conferência com o mapa real segue para o VS Code. [Roteiro local](eventos-area-do-organizador.md#conferência-da-revisão-do-lote-2).
+
+### Lote 2 — botões de inscrição na divulgação — 30/11/2026
+
+João aprovou a revisão anterior e pediu o ajuste final da página pública no PR #71. A ação de inscrição aparece abaixo do local e, quando há apresentação, também no fim de **Sobre o evento**. Os dois botões levam à mesma inscrição, e quem já se inscreveu vê **Ver minha inscrição**.
+
+Build e tipos, 373 testes em PostgreSQL 18 e roteiro Chromium aprovados. O navegador conferiu a posição dos botões em 1440 px e 390 px, o destino dos links e a inscrição completa iniciada pelo botão de **Sobre o evento**. A revisão segue para conferência de João antes do Lote 3. [Roteiro local](eventos-area-do-organizador.md#conferência-da-revisão-do-lote-2).
+
+### Lote 2 — ação única de inscrição na divulgação — 30/11/2026
+
+Depois de conferir a revisão anterior, João pediu retirar o botão de **Sobre o evento** e o texto de status da página pública. O único botão fica abaixo do local, com mais espaço, e aparece durante as inscrições abertas. Nesse período, quem já se inscreveu vê **Ver minha inscrição**.
+
+Build e tipos, 373 testes em PostgreSQL 18 e roteiro Chromium aprovados. O navegador conferiu o botão único e o espaçamento em 1440 px e 390 px, completou o fluxo de inscrição e verificou que a ação desaparece após o encerramento do prazo, inclusive para quem já tinha inscrição confirmada. O PR #71 segue para conferência no VS Code.
+
+## Área do Organizador de Eventos — Lote 3 — 30/11/2026
+
+João conferiu e aprovou o Lote 2 no commit `ad4c1f5` e autorizou o Lote 3 na mesma branch e no mesmo PR #71. O escopo inclui programação por dia, inscrições no contexto do evento e comprovante pessoal. O credenciamento individual fica para o Lote 4 após o aceite deste lote.
+
+Admin e GRGD gerenciam a programação. Cada atividade tem dia, início, fim e campos opcionais de palestrantes e sala. O servidor verifica o horário do evento e a revisão da programação. A divulgação exibe as atividades liberadas. O painel de inscrições inclui busca, filtros, exportação com o mesmo recorte e acompanhamento de vagas e cotas. O participante baixa seu próprio comprovante em **Minhas inscrições**.
+
+A migração 039 cria a programação e a fila de comprovantes. A confirmação e o PDF ficam disponíveis mesmo se o envio falhar. O SMTP usa a configuração existente e é habilitado pelo `EVENT_RECEIPT_EMAIL`. O processamento e as solicitações de reenvio são auditados. A entrega real depende de homologação com SMTP e destinatários institucionais autorizados. [Roteiro local](eventos-area-do-organizador.md#roteiro-local-do-lote-3).
+
+Build e tipos aprovados. Os 374 testes passaram em PostgreSQL 18.6, incluindo programação em dois dias, alterações concorrentes, filtros e escopo por órgão, PDF pessoal, falha simulada de SMTP e reenvio auditado. O Chromium confirmou o cadastro e a divulgação de uma atividade, os filtros no painel, a inscrição e o download do PDF no celular. O Lote 3 está em revisão para conferência no VS Code.
+
+### Ingresso digital e preparação do credenciamento — 01/12/2026
+
+Após conferir o Lote 3, João pediu o comprovante em formato de ingresso digital. O participante abre **Comprovante de inscrição** e pode exportar o PDF. Na criação e na edição, as opções de ingresso individual e de presença por QR rotativo são independentes. A migração 040 preserva a confirmação por código dos eventos existentes. Na Agenda, o menu **Credenciamento** concentra a conferência de inscrições para Admin e GRGD e a projeção do código coletivo de 30 segundos.
+
+Estado em revisão na branch `feat/eventos-area-do-organizador`. As verificações ficam no PR e o ensaio funcional no VS Code segue com dados fictícios. O registro de entrada por dia e os relatórios são o próximo recorte do Lote 4. [PR #71](https://github.com/joaoinacio322/prgd-institucional/pull/71) · [Roteiro local](eventos-area-do-organizador.md#ingresso-digital-e-credenciamento).
+
+### Revisão do ingresso digital do Lote 3 — 01/12/2026
+
+Após o ensaio no VS Code, João identificou que o ingresso e o PDF de uma inscrição antiga não exibiam QR. A causa era a emissão condicionada à opção de credenciamento individual. O comprovante agora inclui o mesmo código opaco de toda inscrição confirmada, independente dessa opção. A verificação operacional por Admin/GRGD continua subordinada à opção habilitada e ao evento ativo. O PDF passa a ter o formato de um ingresso vertical, com capa quando cadastrada, título, agenda, local, titular e QR legível. A mudança não altera dados existentes e não exige migração nova.
+
+Estado: em revisão na branch `feat/eventos-area-do-organizador`, no [PR #71](https://github.com/joaoinacio322/prgd-institucional/pull/71). Build e tipos aprovados. Testes de regras/API passaram com 375 testes no PostgreSQL nativo e 375 no ambiente WASM; o ensaio automatizado no navegador passou. O QR foi lido por decodificador na captura móvel e no PDF, inclusive com capa WebP convertida para o documento. Pendente: aceite de João no VS Code, CI em PostgreSQL nativo e integração institucional posterior. Próximo recorte: Lote 4, registro de entrada por dia e relatórios.
+
+### Janela do botão de presença e controle da equipe — 01/12/2026
+
+João aprovou o ingresso revisado e pediu um ajuste no mesmo lote: **Confirmar presença** deve aparecer só no dia do evento e Admin/GRGD precisam poder ligar ou desligar o botão em **Gerenciar evento → Credenciamento**. A migração 041 acrescenta o estado persistente, preservando o comportamento inicial dos eventos existentes. A API audita as mudanças e bloqueia confirmação quando o botão está desligado ou a data em Recife não é um dos dias programados. Dias adicionais mantêm horário próprio; a regra não altera o ingresso nem confirma presença automaticamente.
+
+Estado: em revisão na branch `feat/eventos-area-do-organizador`, [PR #71](https://github.com/joaoinacio322/prgd-institucional/pull/71). Build/tipos, teste específico em banco WASM e ensaio Chromium do interruptor e sua persistência aprovados localmente. CI da revisão `b64058f` aprovado nos três jobs: build/testes em PostgreSQL nativo, navegador e identidade ([execução 46717694961](https://github.com/joaoinacio322/prgd-institucional/actions/runs/46717694961)). Pendente: teste e aceite de João no VS Code. A entrega institucional continua separada. Próximo recorte: registro de entrada por dia e relatórios do Lote 4.
+
+### Lote 4 — relatórios por evento — 01/12/2026
+
+João aprovou a revisão do ingresso e do controle de presença. Durante a implementação do Lote 4, pediu separar o painel de validação para um módulo posterior. Este recorte entrega **Relatórios** no menu de cada evento: inscritos confirmados, presença consolidada existente, cancelamentos, ausentes após o fim do evento e participação por órgão. A exportação CSV usa os mesmos dados. O acesso fica restrito a Admin PRGD e equipe GRGD. Nenhum registro de entrada foi acrescentado neste recorte.
+
+Estado: em revisão na branch `feat/eventos-area-do-organizador`, [PR #71](https://github.com/joaoinacio322/prgd-institucional/pull/71). O código entrou em `a9e9ebc`, o fim implícito do evento foi coberto em `4c946f5` e o teste de presença foi isolado do banco compartilhado em `aa21559`; revisão funcional final `29ee4d5`. Build e tipos passaram; 39 testes focados de API/regras passaram em banco WASM, incluindo autorização, presença, cancelamento e ausentes após fim implícito; o ensaio Chromium passou navegando entre Credenciamento e Relatórios. A exportação CSV e a impressão detalhada usam o escopo do evento; a segunda reutiliza o relatório institucional de presença já existente. [CI da revisão final](https://github.com/joaoinacio322/prgd-institucional/actions/runs/46764671516) aprovado nos três jobs: PostgreSQL nativo, navegador e identidade real. Dependência do módulo futuro: definir com a GRGD os operadores de recepção, a janela de entrada e o plano de contingência. Pendente: teste e aceite deste recorte por João no VS Code. GitLab, Render e `main` permanecem fora deste recorte.
+
+### Lote 5 — ensaio integrado da área do organizador — 03/12/2026
+
+João autorizou avançar para o Lote 5 na branch `feat/eventos-area-do-organizador`, [PR #71](https://github.com/joaoinacio322/prgd-institucional/pull/71). O ensaio com dados fictícios percorre criação de evento público, publicação da página, três inscrições, ingresso e PDF, falha simulada de SMTP sem perda do comprovante, presença, cancelamento, encerramento, relatório e retirada da divulgação. Verifica que um Gestor de TIC não acessa o relatório administrativo. O teste de navegador confere a exportação CSV e a visualização móvel do relatório.
+
+O ensaio encontrou que **Ausentes** continuava indefinido após a finalização formal da presença, se o horário final do evento ainda não tinha passado. O relatório agora reconhece também a finalização ou o encerramento da janela de presença. Build e tipos passaram; 40 testes focados de API/regras passaram em banco WASM; o roteiro Chromium passou. A execução completa em PostgreSQL nativo no CI e a conferência de João no VS Code ainda são os próximos portões. [Roteiro local](eventos-area-do-organizador.md#roteiro-de-aceite-local-do-lote-5).
+
+O painel de validação de ingressos, registro de entrada por dia e operadores de recepção seguem como módulo separado, conforme decisão anterior. Para a entrega institucional ainda faltam as verificações com ATI/GRGD de URL pública/HTTPS, OIDC/LDAP, SMTP real, backup/restauração, imagens e operação na VM. `main`, GitLab e Render permanecem sem alteração.
+
+### Revisão do formulário de eventos no Lote 5 — 09/12/2026
+
+Durante o teste local, João identificou duas escolhas de imagem na criação do evento e pediu uma seção única de **Identidade visual**. A seção **Organização e divulgação** e o campo visível **Responsável GRGD** saem do formulário. A capa escolhida em Identidade visual serve ao cartão da Agenda e à página pública; logomarca e cor de destaque ficam no mesmo lugar para eventos públicos. O responsável interno é o criador em eventos novos e permanece o mesmo na edição. A página do evento continua com apresentação, organizador, contato e mapa. A revisão fica no mesmo [PR #71](https://github.com/joaoinacio322/prgd-institucional/pull/71), sem integração à `main` até a conferência de João. O commit `6509c3c` passou em build/tipos, ensaio Chromium do formulário (capa única e vínculo da página no banco fictício) e [CI com três jobs aprovados](https://github.com/joaoinacio322/prgd-institucional/actions/runs/48322360406): PostgreSQL nativo, navegador e identidade real. Pendente: aceite local de João no VS Code.
+
+### Plano de fundo da página do evento — 09/12/2026
+
+João pediu uma escolha de plano de fundo em **Identidade visual** e, durante a implementação, também o envio de uma imagem própria. O formulário oferece o fundo padrão do PRGD, cores suaves predefinidas, cor personalizada e imagem JPG/PNG/WebP convertida localmente para WebP, com prévia antes da publicação. A escolha é salva no rascunho e aparece no link público só após publicar. Páginas antigas conservam o fundo padrão; a API valida a cor e a imagem, com limite de tamanho. O commit `3f0e6ed` passou em build/tipos, 11 testes focados de API em banco WASM e [CI com três jobs aprovados](https://github.com/joaoinacio322/prgd-institucional/actions/runs/48325855796): PostgreSQL nativo, navegador e identidade real. O Chromium confirmou a cor na prévia e na página pública, a imagem própria em rascunho sem alterar a divulgação, e a publicação posterior da imagem. A incorporação de imagens predefinidas aguarda os arquivos que João enviará. O ajuste segue na branch e no PR #71; aceite visual local e eventual integração à `main` permanecem separados.
+
+### Encerramento do ajuste de identidade visual — 09/12/2026
+
+João autorizou concluir a última atualização de identidade visual. O commit `9aced4f` contém apenas o registro da validação; o PR #71 permaneceu aberto e em rascunho na branch `feat/eventos-area-do-organizador`, com os três jobs aprovados no commit atual. O ajuste de capa única e plano de fundo fica aceito como etapa do trabalho. A próxima etapa é redesenhar somente o front end da página pública do evento a partir do material produzido no Stitch, preservando os contratos, dados e regras do back end. A página redesenhada terá novo ensaio visual em desktop e celular antes do aceite integrado. As imagens predefinidas ainda dependem dos arquivos de João. Não houve merge na `main` nem atualização de GitLab ou Render.
+### Página pública de evento — referência Stitch — 09/12/2026
+
+João enviou o HTML e o projeto Stitch da página pública para aprimorar a apresentação no PR #71, mantendo o fluxo e a branch de eventos. A página passa a usar fundo suave, cartões claros, título destacado, informações de data e local em blocos, botão de compartilhar e hierarquia visual inspirada no desenho. Permanecem o botão único de inscrição abaixo do local, somente durante inscrições abertas, a capa sem corte, o mapa real e os dados publicados pela API. Nenhum dado fictício ou mapa estático do protótipo foi copiado para a aplicação. A prévia do editor usa o mesmo componente responsivo. Build/tipos e roteiro Chromium `tests/browser-event-showcase.mts` aprovados, incluindo a personalização da cor, página pública em celular, mapa, inscrição e comprovante. Esta revisão visual aguarda conferência de João no VS Code; não altera backend, esquema, GitLab ou implantação.
+
+João informou que a primeira versão ainda não correspondia ao desenho. Na revisão seguinte, a página pública retirou a barra fixa, adotou cabeçalho compacto, enquadramento horizontal da capa, programação em abas por dia, endereço e ações junto ao mapa real e rodapé com organizador. O componente mantém a mesma prévia no editor; a inscrição continua somente abaixo do local durante o período aberto. Build/tipos e roteiro Chromium `tests/browser-event-showcase.mts` aprovados após ajustar as expectativas do teste à nova composição. A referência HTML depende de estilos externos do Stitch; o PRGD implementa os elementos no CSS próprio. A validação visual de João continua pendente antes de integrar o PR #71.
+
+João pediu que **Abrir no mapa** use o Google Maps. O link agora envia as coordenadas do marcador publicado ao Google Maps; o mapa incorporado e a escolha do ponto continuam usando OpenStreetMap. A ação aparece apenas quando existe um marcador confirmado. Build/tipos e roteiro Chromium `tests/browser-event-showcase.mts` aprovados, com conferência do destino do link e do marcador incorporado. Alteração somente de interface na mesma branch e PR #71, ainda sem aceite visual ou integração à `main`.
+
+**Aceite funcional — 09/12/2026:** João testou no VS Code e aprovou esta revisão da página pública e o redirecionamento para o Google Maps (`d208acb`). O PR #71 continua na branch `feat/eventos-area-do-organizador`; integração à `main`, entrega GitLab e implantação não foram solicitadas nesta etapa. O próximo passo é retomar os demais lotes da Área do Organizador antes da integração final.

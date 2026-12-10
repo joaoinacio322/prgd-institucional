@@ -6,6 +6,7 @@ const schema = z.object({
   APP_ORIGIN: z.string().url().default('http://localhost:5173'),
   DATABASE_URL: z.string().min(1),
   DATABASE_SSL_CA: z.string().optional(),
+  EVENT_MAP_GEOCODER_URL: z.url({ protocol: /^https$/ }).default('https://nominatim.openstreetmap.org/search'),
   DOE_INTEGRACAO_TOKEN: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
@@ -36,6 +37,10 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.email().optional(),
+  EVENT_RECEIPT_EMAIL: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   TRUST_PROXY: z.enum(['false', 'loopback']).default('false'),
 });
 export type Config = z.infer<typeof schema>;
@@ -79,6 +84,9 @@ export function readConfig(input: NodeJS.ProcessEnv = process.env): Config {
       Boolean(c.SMTP_USER) !== Boolean(c.SMTP_PASSWORD))
   )
     throw Error('Configure a autenticação e o envio SMTP para habilitar o acesso por senha.');
+  if (c.EVENT_RECEIPT_EMAIL &&
+      (!c.SMTP_HOST || !c.SMTP_FROM || Boolean(c.SMTP_USER) !== Boolean(c.SMTP_PASSWORD)))
+    throw Error('Configure o SMTP antes de habilitar o envio de comprovantes de inscrição.');
   if (c.AUTH_MODE === 'google') {
     if (c.OIDC_LOCAL_PILOT) throw Error('Google não utiliza o piloto HTTP do Keycloak.');
     if (c.OIDC_ISSUER && c.OIDC_ISSUER !== 'https://accounts.google.com')

@@ -52,6 +52,10 @@ export type Participant = {
   sector_name: string;
 };
 export type Event = {
+  event_format?: 'presencial' | 'online' | 'hibrido' | null;
+  ticket_check_in_enabled?: boolean;
+  rotating_attendance_enabled?: boolean;
+  presence_button_enabled?: boolean;
   additional_days?: string[];
   day_schedule?: { startsAt: string; endsAt: string | null }[] | null;
   venue_id?: string | null;
@@ -72,6 +76,12 @@ export type Event = {
   location: string;
   capacity?: number | null;
   organization_quota_enabled?: boolean;
+  organization_quotas?: {
+    organizationId: string;
+    organizationName: string;
+    capacity: number;
+    occupied: number;
+  }[];
   release_mode?: 'shared' | 'sector' | null;
   quota_capacity?: number | null;
   quota_occupied?: number;
@@ -87,11 +97,14 @@ export type Event = {
 };
 export type Registration = {
   person_id: string;
+  rotating_attendance_enabled?: boolean;
   attended_at: string | null;
   attendance_closed: boolean;
   id: string;
   event_id: string;
   event_title: string;
+  event_status: string;
+  receipt_email_status: ReceiptEmailStatus | null;
   participant_id: string;
   participant_name: string;
   work_email: string;
@@ -101,6 +114,7 @@ export type Registration = {
   operator_name: string;
   created_at: string;
 };
+export type ReceiptEmailStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'unavailable';
 export type EffectiveStatus =
   | 'account_blocked'
   | 'active'

@@ -9,7 +9,7 @@ import {
 import { promisify } from 'node:util';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import nodemailer from 'nodemailer';
+import { smtpTransport } from '../shared/smtp.js';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { transaction } from '../db/database.js';
@@ -57,16 +57,7 @@ const invitation = z.discriminatedUnion('mode', [
 ]);
 export type SendInvitation = (email: string, code: string) => Promise<void>;
 function smtpSender(config: Config): SendInvitation {
-  const smtp = nodemailer.createTransport({
-    host: config.SMTP_HOST,
-    port: config.SMTP_PORT,
-    secure: config.SMTP_PORT === 465,
-    requireTLS: true,
-    connectionTimeout: 8000,
-    greetingTimeout: 8000,
-    socketTimeout: 12000,
-    auth: config.SMTP_USER ? { user: config.SMTP_USER, pass: config.SMTP_PASSWORD } : undefined,
-  });
+  const smtp = smtpTransport(config);
   return async (to, code) => {
     const result = await smtp.sendMail({
       from: config.SMTP_FROM,

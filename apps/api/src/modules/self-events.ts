@@ -22,6 +22,7 @@ import { transaction } from '../db/database.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
 import { pagination, page } from './catalogs.js';
+import { enqueueReceipt } from './event-receipts.js';
 
 // A liberação do órgão só vale para pessoas elegíveis no vínculo profissional ativo.
 function releasedForPerson(person: string) {
@@ -93,7 +94,7 @@ async function eventFor(
     );
   return e;
 }
-export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
+export async function selfEventRoutes(app: FastifyInstance, db: Pool, receiptEmailEnabled: boolean) {
   app.get('/api/area-eventos', async (req) => {
     const v = await signedIn(db, req.cookies[SESSION_COOKIE]),
       f = pagination.extend(agendaFields).parse(req.query);
@@ -141,7 +142,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
     const registration =
       (
         await db.query(
-          `SELECT r.id,r.status,r.created_at,a.confirmed_at AS attended_at,
+          `SELECT r.id,r.status,r.created_at,a.confirmed_at AS attended_at,e.rotating_attendance_enabled,
         (ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed
         FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN events e ON e.id=r.event_id
         LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
@@ -219,14 +220,15 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
         .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT r.id,r.event_id,r.status,r.created_at,r.source,a.confirmed_at AS attended_at,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed,e.title AS event_title,e.starts_at,e.ends_at,${eventEndSql} AS effective_ends_at,e.status AS event_status,e.audience,e.location,
-      o.name AS organization_name,s.name AS sector_name FROM registrations r JOIN participants t ON t.id=r.participant_id
+        `SELECT r.id,r.event_id,r.status,r.created_at,r.source,a.confirmed_at AS attended_at,e.rotating_attendance_enabled,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed,e.title AS event_title,e.starts_at,e.ends_at,${eventEndSql} AS effective_ends_at,e.status AS event_status,e.audience,e.location,
+      o.name AS organization_name,s.name AS sector_name,d.status AS receipt_email_status FROM registrations r JOIN participants t ON t.id=r.participant_id
       JOIN events e ON e.id=r.event_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
+      LEFT JOIN event_receipt_deliveries d ON d.registration_id=r.id
       WHERE t.person_id=$1 AND e.status<>'draft' AND e.title ILIKE $2 AND($5='all' OR ($5='upcoming' AND ${eventUpcomingSql}) OR ($5='past' AND NOT ${eventUpcomingSql})) ORDER BY r.created_at DESC,r.id DESC LIMIT $3 OFFSET $4`,
         [v.personId, '%' + f.q.trim() + '%', f.limit + 1, f.offset, f.period],
       )
     ).rows;
-    return page(
+    return { ...page(
       rows.map((e) => ({
         ...e,
         lifecycle: eventLifecycle({
@@ -237,7 +239,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
       })),
       f.limit,
       f.offset,
-    );
+    ), receiptEmailEnabled };
   });
   for (const [path, publicOnly] of [
     ['/api/area-eventos/:id/inscricao', true],
@@ -414,6 +416,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool) {
           registrationId,
           { eventId: id, participantId: participant.id, organizationId: profile.organization_id },
         );
+        if (receiptEmailEnabled) await enqueueReceipt(client, registrationId);
         return { id: registrationId, status: 'confirmed', replayed: false };
       });
     });

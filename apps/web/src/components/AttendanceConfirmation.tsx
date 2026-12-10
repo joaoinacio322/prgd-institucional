@@ -41,7 +41,7 @@ export default function AttendanceConfirmation({
       active = false;
     };
   }, [registrationId]);
-  const waiting = state?.state === 'waiting' || state?.state === 'unconfigured';
+  const waiting = ['waiting', 'unconfigured', 'paused', 'outside_day'].includes(state?.state ?? '');
   useEffect(() => {
     if (!waiting) return;
     let active = true;
@@ -157,13 +157,17 @@ export default function AttendanceConfirmation({
         state && (
           <>
             <p className="field-help">
-              {state.state === 'waiting'
-                ? 'Confirmação de presença a partir de ' + formatDate(state.opensAt!) + '.'
-                : state.state === 'closed'
-                  ? 'Presença não confirmada. O período de confirmação foi encerrado.'
-                  : state.state === 'unconfigured'
-                    ? 'A organização ainda não liberou a confirmação de presença.'
-                    : 'Confirmação de presença indisponível.'}
+              {state.state === 'outside_day'
+                ? 'O botão de confirmar presença aparece somente no dia do evento.'
+                : state.state === 'paused'
+                  ? 'A organização desativou temporariamente a confirmação de presença.'
+                  : state.state === 'waiting'
+                    ? 'Confirmação de presença a partir de ' + formatDate(state.opensAt!) + '.'
+                    : state.state === 'closed'
+                      ? 'Presença não confirmada. O período de confirmação foi encerrado.'
+                      : state.state === 'unconfigured'
+                        ? 'A organização ainda não liberou a confirmação de presença.'
+                        : 'Confirmação de presença indisponível.'}
             </p>
           </>
         )
