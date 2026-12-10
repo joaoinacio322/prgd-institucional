@@ -1,6 +1,10 @@
 # Situação atual do PRGD
 
-Referência da revisão: 23/11/2026 (America/Sao_Paulo). Este resumo indica o estado atual; o [acompanhamento do MVP](mvp-acompanhamento.md) preserva todo o histórico.
+Referência da revisão inicial: 23/11/2026 (America/Sao_Paulo). As seções abaixo registram o estado daquela revisão; não descrevem sozinhas a versão mais recente. Consulte o [acompanhamento do MVP](mvp-acompanhamento.md) para os lotes posteriores.
+
+## Atualização de eventos — 10/12/2026
+
+A evolução da Área do Organizador está no [PR #71](https://github.com/joaoinacio322/prgd-institucional/pull/71), branch `feat/eventos-area-do-organizador`, ainda fora da `main`. João aprovou localmente a página pública revisada e a abertura do marcador no Google Maps. Para redesenhar o front e realizar os ajustes de back necessários, o trabalho continua na branch `feat/eventos-front-stitch`, derivada dessa evolução. A limpeza inicial removeu uma tela sem rota ativa e um aviso histórico sem uso; os demais módulos, migrações, testes, manifestos e guias necessários permanecem. O novo desenho, a verificação integrada e a entrega institucional Web/API ainda não foram concluídos. A implantação na VM depende também das definições e validações com a ATI descritas em [infraestrutura institucional](infraestrutura-institucional.md) e [instalação na VM](instalacao-vm.md). Nenhuma dessas branches foi integrada à `main`.
 
 ## Lote ativo — Stakeholders e perfis de acesso
 
