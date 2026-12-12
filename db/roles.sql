@@ -58,3 +58,5 @@ GRANT SELECT,INSERT,UPDATE ON event_showcases TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON event_map_cache TO prgd_app;
 
 GRANT SELECT,INSERT,UPDATE ON event_programs,event_receipt_deliveries TO prgd_app;
+
+GRANT SELECT,INSERT,UPDATE,DELETE ON password_reset_tokens TO prgd_app;

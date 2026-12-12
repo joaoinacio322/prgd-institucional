@@ -14,7 +14,9 @@ export type Session = {
   mfaVerified: boolean;
   identityPilot: boolean;
   passwordLogin?: boolean;
-  authMode: 'disabled' | 'development' | 'oidc' | 'google';
+  ldapEnabled?: boolean;
+  emailConfigured?: boolean;
+  authMode: 'disabled' | 'development' | 'oidc' | 'google' | 'ldap';
   person: { id: string; name: string } | null;
   csrfToken?: string;
   memberships: Membership[];

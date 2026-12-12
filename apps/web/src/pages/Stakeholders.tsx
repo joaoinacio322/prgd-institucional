@@ -1,13 +1,13 @@
 import AccountInvitation from '../components/AccountInvitation';
 import PermissionChangeModal from '../components/PermissionChangeModal';
 import { useState } from 'react';
-import { ArrowLeft, Plus, UserRound, UserRoundPlus } from 'lucide-react';
+import { ArrowLeft, UserRound, UserRoundPlus } from 'lucide-react';
 import { api, ApiError } from '../api';
 import { Empty, ErrorNotice, Form, Modal, Success } from '../components/Interface';
 import Reauthentication from '../components/Reauthentication';
 import StakeholderLookup from '../components/StakeholderLookup';
 import { usePagedSearch } from '../components/usePagedSearch';
-import { PageFilters } from '../components/WorkspaceLayout';
+import OrganizationsSubNav from '../components/OrganizationsSubNav';
 import type { Context, Organization, Session } from '../types';
 
 type Stakeholder = {
@@ -35,11 +35,13 @@ export default function Stakeholders({
   ctx,
   authMode,
   onPeople,
+  onNavigate,
   passwordLogin,
 }: {
   ctx: Context;
   authMode: Session['authMode'];
   onPeople: () => void;
+  onNavigate?: (view: string) => void;
   passwordLogin?: boolean;
 }) {
   const [invite, setInvite] = useState<Stakeholder | null>(null);
@@ -90,44 +92,57 @@ export default function Stakeholders({
   }
   const grant = action?.kind === 'gestao';
   return (
-    <>
-      <div className="section-heading">
-        <div>
-          <h1>Stakeholders</h1>
-          <p>Lista de pessoas para acompanhamento no Diário Oficial.</p>
-        </div>
-        <button
-          className="primary"
-          onClick={() => {
-            clearNotice();
-            setOrganization(null);
-            setPerson(null);
-            setMode('choose');
-          }}
-        >
-          <Plus size={17} aria-hidden="true" /> Cadastrar stakeholder
-        </button>
-      </div>
-      <PageFilters>
-        <section className="panel">
-          <label>
-            Buscar stakeholder
+    <section className="v4-org-hub" aria-label="Stakeholders">
+      <OrganizationsSubNav
+        active="stakeholders"
+        role={ctx.role}
+        onNavigate={onNavigate}
+        subtitle="Lista de pessoas para acompanhamento no Diário Oficial e concessão de Gestor de TIC."
+        action={
+          <>
+            <button type="button" className="v4-btn-secondary" onClick={onPeople}>
+              <span className="material-symbols-outlined" aria-hidden="true">
+                groups
+              </span>
+              <span>Pessoas cadastradas para eventos</span>
+            </button>
+            <button
+              type="button"
+              className="v4-btn-primary"
+              onClick={() => {
+                clearNotice();
+                setOrganization(null);
+                setPerson(null);
+                setMode('choose');
+              }}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                add
+              </span>
+              <span>Cadastrar stakeholder</span>
+            </button>
+          </>
+        }
+        toolbarRight={
+          <div className="v4-agenda-search">
+            <span className="material-symbols-outlined v4-search-icon" aria-hidden="true">
+              search
+            </span>
             <input
               type="search"
+              className="v4-search-input"
+              aria-label="Buscar stakeholder"
               maxLength={100}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Nome ou órgão"
             />
-          </label>
-          <button className="text-button" onClick={onPeople}>
-            Pessoas cadastradas para eventos
-          </button>
-        </section>
-      </PageFilters>
+          </div>
+        }
+      />
       <ErrorNotice message={result.error || (!action && !mode ? error : '')} />
       <Success message={success} />
-      <div className="panel table-scroll" aria-busy={result.loading}>
+      <div className="v4-table-card table-scroll" aria-busy={result.loading}>
         {!!result.items.length && (
           <table className="stakeholder-table" role="table" aria-label="Stakeholders">
             <thead>
@@ -378,6 +393,6 @@ export default function Stakeholders({
           </Form>
         </Modal>
       )}
-    </>
+    </section>
   );
 }

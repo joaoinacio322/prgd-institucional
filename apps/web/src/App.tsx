@@ -1,18 +1,12 @@
 import DoeWorkspace from './pages/DoeWorkspace';
 import BrandLogo from './components/BrandLogo';
+import Overview from './pages/Overview';
+import atiLogo from './assets/ati-logo.png';
 import { lazy, Suspense, useEffect, useState } from 'react';
 const Venues = lazy(() => import('./pages/Venues'));
-import {
-  CalendarDays,
-  Users,
-  ClipboardList,
-  ShieldCheck,
-  LogOut,
-  ArrowRight,
-  Settings,
-} from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { api, setCsrf } from './api';
-import type { Session, Context, Page, Event } from './types';
+import type { Session, Context } from './types';
 import { GovernmentBar, ErrorNotice, roleLabel } from './components/Interface';
 import Access from './pages/Access';
 import Catalogs from './pages/Catalogs';
@@ -21,6 +15,7 @@ import Events from './pages/Events';
 import Registrations from './pages/Registrations';
 import AttendanceReport from './pages/AttendanceReport';
 import AuditHistory from './pages/AuditHistory';
+import AccessSecurityHubV4 from './pages/AccessSecurityHubV4';
 import Accounts from './pages/Accounts';
 import Collaborators from './pages/Collaborators';
 import Sessions from './pages/Sessions';
@@ -39,89 +34,7 @@ import {
 } from './components/attendance-destination';
 import Stakeholders from './pages/Stakeholders';
 import WorkspaceLayout from './components/WorkspaceLayout';
-import ManagerEventCards from './components/ManagerEventCards';
 import SidebarNavigation from './components/SidebarNavigation';
-function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) => void }) {
-  const [summary, setSummary] = useState<{
-      participants: number;
-      events: number;
-      registrations: number;
-    } | null>(null),
-    [error, setError] = useState('');
-  useEffect(() => {
-    api<{ participants: number; events: number; registrations: number }>('/api/resumo')
-      .then(setSummary)
-      .catch((e) => setError(e.message));
-  }, []);
-  return (
-    <>
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">RELACIONAMENTO DO GOVERNO DIGITAL</span>
-          <h1>Bem-vindo à PRGD</h1>
-        </div>
-        <button className="primary" onClick={() => navigate('eventos')}>
-          Explorar eventos
-          <ArrowRight size={17} />
-        </button>
-      </div>
-      <ErrorNotice message={error} />
-      <div className="metrics">
-        {[
-          { label: 'Eventos no seu escopo', value: summary?.events, icon: CalendarDays },
-          { label: 'Colaboradores ativos', value: summary?.participants, icon: Users },
-          { label: 'Inscrições confirmadas', value: summary?.registrations, icon: ClipboardList },
-        ].map((x) => (
-          <div className="metric" key={x.label}>
-            <span className="metric-label">
-              <x.icon size={21} />
-              {x.label}
-            </span>
-            <strong>{x.value ?? '—'}</strong>
-          </div>
-        ))}
-      </div>
-      {ctx.role === 'manager' && (
-        <ManagerEventCards ctx={ctx} onOpenEvents={() => navigate('eventos')} />
-      )}
-      <section className="welcome-panel">
-        <div>
-          <span className="eyebrow">SEU ESPAÇO INSTITUCIONAL</span>
-          <h2>{ctx.organizationName}</h2>
-          <p>
-            O vínculo aprovado determina quais informações você pode consultar e gerenciar. O
-            servidor confere essas permissões em cada operação.
-          </p>
-          <div className="badge green">
-            <ShieldCheck size={14} />
-            {roleLabel[ctx.role]}
-          </div>
-        </div>
-        <ol>
-          <li>
-            <b>1</b>
-            <span>
-              <strong>Organize os colaboradores</strong>Cadastre as pessoas e seus setores.
-            </span>
-          </li>
-          <li>
-            <b>2</b>
-            <span>
-              <strong>Escolha um evento</strong>Confira o público e o período de inscrição.
-            </span>
-          </li>
-          <li>
-            <b>3</b>
-            <span>
-              <strong>Acompanhe a participação</strong>Consulte os inscritos e o responsável pela
-              inscrição.
-            </span>
-          </li>
-        </ol>
-      </section>
-    </>
-  );
-}
 export default function App() {
   const [registrationTarget, setRegistrationTarget] = useState(eventRegistrationDestination);
   const [personalEvents, setPersonalEvents] = useState(!!registrationTarget);
@@ -202,8 +115,11 @@ export default function App() {
       setError((e as Error).message);
     }
   }
-  function navigate(value: string) {
-    if (location.hash.startsWith('#eventos/')) {
+  function navigate(value: string, eventHash?: string) {
+    if (value === 'eventos' && eventHash) {
+      history.replaceState(null, '', location.pathname + location.search + '#eventos/' + eventHash);
+      window.dispatchEvent(new Event('hashchange'));
+    } else if (location.hash.startsWith('#eventos/')) {
       history.replaceState(null, '', location.pathname + location.search);
       window.dispatchEvent(new Event('hashchange'));
     }
@@ -238,9 +154,15 @@ export default function App() {
       </main>
     );
   }
+  const isLoginScreen =
+    !loading &&
+    !!session &&
+    (!session.authenticated ||
+      ((session.passwordLogin || session.ldapEnabled) &&
+        new URLSearchParams(location.search).has('reconfirmar')));
   return (
     <>
-      <GovernmentBar />
+      {!isLoginScreen && <GovernmentBar />}
       {loading ? (
         <div className="loading">
           <BrandLogo />
@@ -253,16 +175,8 @@ export default function App() {
             Tentar novamente
           </button>
         </div>
-      ) : !session.authenticated ||
-        (session.passwordLogin && new URLSearchParams(location.search).has('reconfirmar')) ? (
-        <>
-          <Access session={session} reload={reload} />
-          {new URLSearchParams(location.search).has('loginError') && (
-            <div className="login-message">
-              <ErrorNotice message="Não foi possível concluir o login ou sua identidade ainda não está vinculada. Procure a administração da PRGD." />
-            </div>
-          )}
-        </>
+      ) : isLoginScreen ? (
+        <Access session={session} reload={reload} />
       ) : attendanceTarget?.mode === 'participant' ? (
         <AttendanceLanding
           eventId={attendanceTarget.eventId}
@@ -319,11 +233,11 @@ export default function App() {
             <SidebarNavigation role={ctx.role} view={view} onNavigate={go} />
           )}
           account={
-            <div className="user-menu">
-              <span>
+            <div className="v4-account-area">
+              <div className="v4-account-info">
                 <strong>{ctx.name}</strong>
                 <small>{roleLabel[ctx.role]}</small>
-              </span>
+              </div>
               {session.memberships.length > 1 && (
                 <details className="common-settings">
                   <summary aria-label="Alterar acesso" title="Alterar acesso">
@@ -347,8 +261,16 @@ export default function App() {
                   </nav>
                 </details>
               )}
-              <button className="icon" onClick={logout} aria-label="Sair do sistema">
-                <LogOut size={18} />
+              <button
+                type="button"
+                className="v4-icon-btn"
+                onClick={logout}
+                aria-label="Sair do sistema"
+                title="Sair do sistema"
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  logout
+                </span>
               </button>
             </div>
           }
@@ -372,13 +294,27 @@ export default function App() {
                 <ErrorNotice message="Acesso restrito à administração e GRGD." />
               )
             ) : view === 'eventos' ? (
-              <Events key={ctx.membershipId} ctx={ctx} />
+              <Events key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
             ) : view === 'revisoes' ? (
-              <CatalogRevisions key={ctx.membershipId} ctx={ctx} />
+              <CatalogRevisions key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
             ) : view === 'relatorios' ? (
               <AttendanceReport key={ctx.membershipId} />
             ) : view === 'inscricoes' ? (
               <Registrations key={ctx.membershipId} ctx={ctx} />
+            ) : (view === 'contas' ||
+                view === 'auditoria' ||
+                view === 'cadastro' ||
+                view === 'sessoes') &&
+              ctx.role !== 'manager' ? (
+              <AccessSecurityHubV4
+                key={ctx.membershipId}
+                ctx={ctx}
+                personId={ctx.personId}
+                authMode={session.authMode}
+                passwordLogin={session.passwordLogin}
+                initialSection={view}
+                onRefreshAccess={reload}
+              />
             ) : view === 'contas' ? (
               <Accounts
                 key={ctx.membershipId}
@@ -396,6 +332,7 @@ export default function App() {
                 authMode={session.authMode}
                 passwordLogin={session.passwordLogin}
                 onPeople={() => navigate('colaboradores')}
+                onNavigate={navigate}
               />
             ) : view === 'colaboradores' ? (
               <>
@@ -419,11 +356,24 @@ export default function App() {
                 key={view + ctx.membershipId}
                 kind={view as 'orgaos' | 'setores'}
                 ctx={ctx}
+                onNavigate={navigate}
               />
             )}
-            <footer className="page-footer">
-              <span>PRGD · Plataforma de Relacionamento do Governo Digital</span>
-              <span>ATI/PE · v0.1.0</span>
+            <footer className="v4-footer">
+              <div className="v4-footer-inner">
+                <span className="v4-footer-text">
+                  PRGD · Plataforma de Relacionamento do Governo Digital
+                </span>
+                <div className="v4-footer-right">
+                  <img
+                    src={atiLogo}
+                    width={191}
+                    height={222}
+                    alt="ATI — Agência Estadual de Tecnologia da Informação"
+                  />
+                  <span className="v4-footer-version">ATI/PE · v0.1.0</span>
+                </div>
+              </div>
             </footer>
           </main>
         </WorkspaceLayout>

@@ -49,7 +49,7 @@ try {
     const response = await route.fetch();
     await route.fulfill({
       response,
-      json: { ...(await response.json()), authMode: 'google', passwordLogin: false },
+      json: { ...(await response.json()), authMode: 'ldap', ldapEnabled: false, passwordLogin: false },
     });
   });
   await preview.goto(base);
@@ -60,18 +60,15 @@ try {
   const [ldapBox, standardBox] = await Promise.all([ldap.boundingBox(), standard.boundingBox()]);
   assert.ok(ldapBox && standardBox && ldapBox.y === standardBox.y && ldapBox.x < standardBox.x);
   assert.equal(await ldap.getAttribute('aria-selected'), 'true');
-  await preview.getByRole('link', { name: 'Entrar com Google', exact: true }).waitFor();
+  await preview.getByRole('button', { name: /Entrar com LDAP/ }).waitFor();
+  assert.ok(await preview.getByRole('button', { name: /Entrar com LDAP/ }).isDisabled());
   await ldap.focus();
   await ldap.press('ArrowRight');
   assert.equal(await standard.getAttribute('aria-selected'), 'true');
-  assert.equal(
-    await preview.getByRole('link', { name: 'Entrar com Google', exact: true }).count(),
-    0,
-  );
   assert.ok(await preview.getByRole('textbox', { name: 'E-mail', exact: true }).isDisabled());
-  assert.ok(await preview.getByRole('button', { name: 'Entrar', exact: true }).isDisabled());
+  assert.ok(await preview.getByRole('button', { name: /Entrar/ }).isDisabled());
   await ldap.click();
-  await preview.getByRole('link', { name: 'Entrar com Google', exact: true }).waitFor();
+  await preview.getByRole('button', { name: /Entrar com LDAP/ }).waitFor();
   assert.ok(
     await preview.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   );
@@ -130,7 +127,7 @@ try {
   await form.getByLabel('Nova senha', { exact: false }).fill('Senha fictícia para a demonstração');
   await form.getByLabel('Telefone').fill('81999990000');
   await form.getByLabel('Empresa ou órgão').fill('Órgão Aurora');
-  await form.getByRole('button', { name: 'Ativar minha conta' }).click();
+  await form.getByRole('button', { name: 'Validar código e definir senha' }).click();
   await guest.getByRole('heading', { name: 'Eventos públicos', exact: true }).waitFor();
   assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await stakeholder.getByRole('button', { name: 'Conceder Gestor de TIC' }).click();

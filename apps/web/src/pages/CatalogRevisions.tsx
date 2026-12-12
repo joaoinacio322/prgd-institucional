@@ -1,9 +1,9 @@
-import { PageFilters } from '../components/WorkspaceLayout';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { Context } from '../types';
 import { usePagedSearch } from '../components/usePagedSearch';
-import { Empty, ErrorNotice, Modal, Success, formatDate } from '../components/Interface';
+import { ErrorNotice, Modal, Success, formatDate } from '../components/Interface';
+import OrganizationsSubNav from '../components/OrganizationsSubNav';
 import { CatalogImpact } from '../components/InstitutionRecordModal';
 import { fieldLabels, sectorTypes } from '../components/InstitutionFields';
 type Change = {
@@ -44,7 +44,13 @@ function valueText(key: string, value: unknown) {
       ? sectorTypes[String(value)] || String(value)
       : String(value);
 }
-export default function CatalogRevisions({ ctx }: { ctx: Context }) {
+export default function CatalogRevisions({
+  ctx,
+  onNavigate,
+}: {
+  ctx: Context;
+  onNavigate?: (view: string) => void;
+}) {
   const [status, setStatus] = useState('pending'),
     [q, setQ] = useState(''),
     [success, setSuccess] = useState(''),
@@ -55,46 +61,59 @@ export default function CatalogRevisions({ ctx }: { ctx: Context }) {
       new URLSearchParams({ status, q, refresh: String(refresh) }).toString(),
   );
   return (
-    <>
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">GOVERNANÇA DOS CADASTROS</span>
-          <h1>Revisões cadastrais</h1>
-        </div>
-      </div>
-      <Success message={success} />
-      <ErrorNotice message={listing.error} />
-      <div className="panel">
-        <PageFilters>
-          <div className="toolbar">
-            <label>
-              Buscar revisão
+    <section className="v4-org-hub" aria-label="Revisões cadastrais">
+      <OrganizationsSubNav
+        active="revisoes"
+        role={ctx.role}
+        onNavigate={onNavigate}
+        subtitle="Acompanhe e decida solicitações de edição ou exclusão de órgãos e setores."
+        toolbarRight={
+          <>
+            <select
+              className="v4-select-inline"
+              aria-label="Situação das revisões"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
+              {Object.entries(statusLabels).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+              <option value="all">Todas</option>
+            </select>
+            <div className="v4-agenda-search">
+              <span className="material-symbols-outlined v4-search-icon" aria-hidden="true">
+                search
+              </span>
               <input
                 type="search"
+                className="v4-search-input"
                 aria-label="Buscar revisões cadastrais"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Nome do cadastro ou órgão"
               />
-            </label>
-            <label>
-              Situação
-              <select
-                aria-label="Situação das revisões"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-              >
-                {Object.entries(statusLabels).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-                <option value="all">Todas</option>
-              </select>
-            </label>
-          </div>
-        </PageFilters>
-        <div className="table-scroll">
+            </div>
+          </>
+        }
+      />
+      <Success message={success} />
+      <ErrorNotice message={listing.error} />
+      {!listing.items.length && !listing.loading ? (
+        <div className="v4-empty-card">
+          <span className="material-symbols-outlined" aria-hidden="true">
+            fact_check
+          </span>
+          <h2 className="v4-agenda-row-title">
+            {status === 'pending' ? 'Nenhuma revisão pendente' : 'Nenhuma revisão encontrada'}
+          </h2>
+          <p className="v4-event-meta">
+            Todos os cadastros de órgãos e setores estão atualizados para este filtro.
+          </p>
+        </div>
+      ) : (
+        <div className="v4-table-card table-scroll">
           <table>
             <thead>
               <tr>
@@ -137,15 +156,14 @@ export default function CatalogRevisions({ ctx }: { ctx: Context }) {
               ))}
             </tbody>
           </table>
+          {listing.loading && <p className="empty">Carregando revisões…</p>}
+          {listing.nextOffset !== null && (
+            <button className="secondary more" disabled={listing.loading} onClick={listing.loadMore}>
+              Carregar mais revisões
+            </button>
+          )}
         </div>
-        {!listing.items.length && !listing.loading && <Empty>Nenhuma revisão encontrada.</Empty>}
-        {listing.loading && <p className="empty">Carregando revisões…</p>}
-        {listing.nextOffset !== null && (
-          <button className="secondary more" disabled={listing.loading} onClick={listing.loadMore}>
-            Carregar mais revisões
-          </button>
-        )}
-      </div>
+      )}
       {selected && (
         <RevisionModal
           key={selected}
@@ -159,7 +177,7 @@ export default function CatalogRevisions({ ctx }: { ctx: Context }) {
           }}
         />
       )}
-    </>
+    </section>
   );
 }
 function RevisionModal({

@@ -1,4 +1,9 @@
-import { passwordRoutes, type SendInvitation } from './auth/password-routes.js';
+import {
+  passwordRoutes,
+  type SendInvitation,
+  type SendPasswordReset,
+} from './auth/password-routes.js';
+import type { LdapAuthenticator } from './auth/ldap.js';
 import { venueRoutes } from './modules/venues.js';
 import { doeMonitorPath } from './modules/doe-monitor-contract.js';
 import { doeMonitorReviewPath } from './modules/doe-monitor-review-contract.js';
@@ -42,7 +47,16 @@ import { eventDistributionRoutes } from './modules/event-distribution.js';
 import { registrationRequestRoutes } from './modules/registration-requests.js';
 import { selfEventRoutes } from './modules/self-events.js';
 import { nsiManagerRoutes } from './modules/nsi-managers.js';
-export async function buildApp(config: Config, db: Pool, sendInvitation?: SendInvitation) {
+export type BuildAppOptions = {
+  ldapAuth?: LdapAuthenticator;
+  sendReset?: SendPasswordReset;
+};
+export async function buildApp(
+  config: Config,
+  db: Pool,
+  sendInvitation?: SendInvitation,
+  options?: BuildAppOptions,
+) {
   if (config.NODE_ENV === 'production') {
     const demo = await db.query(
       "SELECT 1 FROM identities WHERE issuer='urn:prgd:development' LIMIT 1",
@@ -76,6 +90,7 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
+        fontSrc: ["'self'"],
         imgSrc: ["'self'", 'data:', 'https://tile.openstreetmap.org'],
         connectSrc: ["'self'"],
         frameSrc: ['https://www.openstreetmap.org'],
@@ -120,6 +135,9 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
         ((config.PASSWORD_LOGIN &&
           session.issuer === 'urn:prgd:password' &&
           session.assurance === 'local_password') ||
+          (config.LDAP_ENABLED &&
+            session.issuer === 'urn:prgd:ldap' &&
+            session.assurance === 'ldap') ||
           (config.AUTH_MODE === 'development'
             ? session.issuer === 'urn:prgd:development'
             : (config.AUTH_MODE === 'oidc' &&
@@ -141,9 +159,14 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
         'ORIGIN_DENIED',
       );
       if (
-        !['/auth/development', '/auth/senha', '/auth/primeiro-acesso'].includes(
-          req.routeOptions.url ?? '',
-        )
+        ![
+          '/auth/development',
+          '/auth/ldap',
+          '/auth/senha',
+          '/auth/primeiro-acesso',
+          '/auth/esqueci-senha',
+          '/auth/redefinir-senha',
+        ].includes(req.routeOptions.url ?? '')
       ) {
         const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
         ensure(viewer, 401, 'Sua sessão expirou. Entre novamente.', 'AUTH_REQUIRED');
@@ -164,8 +187,8 @@ export async function buildApp(config: Config, db: Pool, sendInvitation?: SendIn
   await doeMonitorRoutes(app, db);
   await doeHistoryRoutes(app, db);
   await doeMonitorReviewRoutes(app, db);
-  await authRoutes(app, db, config);
-  await passwordRoutes(app, db, config, sendInvitation);
+  await authRoutes(app, db, config, options?.ldapAuth);
+  await passwordRoutes(app, db, config, sendInvitation, options?.sendReset);
   await catalogRoutes(app, db);
   await catalogChangeRoutes(app, db);
   await membershipRoutes(app, db);

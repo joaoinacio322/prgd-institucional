@@ -6,7 +6,7 @@ export type Viewer = {
   personId: string;
   identityId: string;
   issuer: string;
-  assurance: 'legacy' | 'development' | 'pwd_otp' | 'google' | 'local_password';
+  assurance: 'legacy' | 'development' | 'pwd_otp' | 'google' | 'local_password' | 'ldap';
   name: string;
   membershipId: string | null;
   csrfToken: string;
@@ -34,6 +34,7 @@ export async function viewerFor(db: Pool | PoolClient, token?: string): Promise<
  WHERE s.token_hash=$1 AND s.expires_at>now() AND p.active AND i.active AND a.status='active'
  AND(i.issuer='urn:prgd:development' OR s.auth_assurance='pwd_otp'
  OR (i.issuer='urn:prgd:password' AND s.auth_assurance='local_password')
+ OR (i.issuer='urn:prgd:ldap' AND s.auth_assurance='ldap')
  OR (i.issuer='https://accounts.google.com' AND s.auth_assurance='google'))`,
     [hashToken(token)],
   );

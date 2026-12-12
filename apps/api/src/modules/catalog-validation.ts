@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { eventImage } from './event-image.js';
 
 export function validCnpj(value: string) {
   if (!/^[A-Z0-9]{12}\d{2}$/.test(value) || /^(.)\1{13}$/.test(value)) return false;
@@ -77,6 +78,25 @@ export const organizationData = z
     address: z.string().trim().max(300).default(''),
     latitude: z.number().finite().min(-90).max(90).nullable().default(null),
     longitude: z.number().finite().min(-180).max(180).nullable().default(null),
+    legal_nature: z.string().trim().max(80).default(''),
+    email: z
+      .union([z.literal(''), z.string().trim().email().max(200)])
+      .default('')
+      .transform((v) => v.toLowerCase()),
+    website: z.string().trim().max(200).default(''),
+    siafe_code: z.string().trim().max(30).default(''),
+    cep: z.string().trim().max(12).default(''),
+    street: z.string().trim().max(200).default(''),
+    neighborhood: z.string().trim().max(120).default(''),
+    city: z.string().trim().max(120).default(''),
+    state: z
+      .string()
+      .trim()
+      .max(2)
+      .default('')
+      .transform((v) => v.toUpperCase()),
+    reference_point: z.string().trim().max(200).default(''),
+    logo_image: eventImage.nullable().default(null),
   })
   .strict()
   .refine(

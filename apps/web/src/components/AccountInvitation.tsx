@@ -20,19 +20,20 @@ export default function AccountInvitation({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reauth, setReauth] = useState(false);
+
   async function submit(data: FormData) {
     setBusy(true);
     setError('');
     setReauth(false);
     try {
-      const email = inputValue(data, 'email');
+      const targetEmail = inputValue(data, 'email');
       await api(
         '/api/contas/convites',
         resend
           ? { mode: 'resend', personId: resend.id }
           : stakeholder
-            ? { mode: 'stakeholder', stakeholderId: stakeholder.id, email }
-            : { mode: 'new', name: inputValue(data, 'name'), email },
+            ? { mode: 'stakeholder', stakeholderId: stakeholder.id, email: targetEmail }
+            : { mode: 'new', name: inputValue(data, 'name'), email: targetEmail },
       );
       onSaved();
     } catch (e) {
@@ -56,7 +57,13 @@ export default function AccountInvitation({
       <Form
         busy={busy}
         onSubmit={submit}
-        submitLabel={resend ? 'Reenviar código' : 'Enviar convite'}
+        submitLabel={
+          resend
+            ? 'Reenviar código'
+            : stakeholder
+              ? 'Enviar convite'
+              : 'Criar conta e enviar código'
+        }
       >
         {!resend && !stakeholder && (
           <label>
@@ -68,13 +75,22 @@ export default function AccountInvitation({
           <p>Será enviado um novo código para {resend.email}.</p>
         ) : (
           <label>
-            E-mail
+            E-mail institucional
             <input name="email" type="email" required maxLength={254} />
           </label>
         )}
-        <small className="field-help">
-          O código provisório de oito dígitos é enviado por e-mail e vale por 24 horas.
-        </small>
+        <div className="v4-provisional-box">
+          <div className="v4-provisional-head">
+            <strong style={{ fontSize: '13px', color: 'var(--v4-on-surface)' }}>
+              Código provisório automático
+            </strong>
+            <span className="v4-provisional-pill">8 dígitos · uso único · 24h</span>
+          </div>
+          <span style={{ fontSize: '12.5px', color: 'var(--v4-on-surface-variant)' }}>
+            Gerado de forma segura no servidor e enviado automaticamente por e-mail para o usuário
+            definir sua senha no primeiro acesso.
+          </span>
+        </div>
       </Form>
     </ProtectedModal>
   );

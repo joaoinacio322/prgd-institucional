@@ -15,11 +15,12 @@ export async function createSession(
   authTime: Date | null,
   previousToken?: string,
   loginStartedAt = new Date(),
-  assurance: 'development' | 'pwd_otp' | 'google' | 'local_password' = 'development',
+  assurance: 'development' | 'pwd_otp' | 'google' | 'local_password' | 'ldap' = 'development',
   reauthentication = false,
 ) {
   ensure(
     (config.PASSWORD_LOGIN && assurance === 'local_password') ||
+      (config.LDAP_ENABLED && assurance === 'ldap') ||
       config.AUTH_MODE !== 'oidc' ||
       assurance === 'pwd_otp',
     403,
@@ -28,10 +29,19 @@ export async function createSession(
   );
   ensure(
     (config.PASSWORD_LOGIN && assurance === 'local_password') ||
+      (config.LDAP_ENABLED && assurance === 'ldap') ||
       config.AUTH_MODE !== 'google' ||
       assurance === 'google',
     403,
     'A sessão exige uma identidade confirmada pelo Google.',
+  );
+  ensure(
+    (config.PASSWORD_LOGIN && assurance === 'local_password') ||
+      config.AUTH_MODE !== 'ldap' ||
+      assurance === 'ldap',
+    403,
+    'A sessão exige autenticação via LDAP da ATI.',
+    'LDAP_REQUIRED',
   );
   const token = randomBytes(32).toString('base64url'),
     csrf = randomBytes(24).toString('base64url');

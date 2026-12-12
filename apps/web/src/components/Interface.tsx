@@ -20,29 +20,53 @@ export function GovernmentBar() {
     localStorage.setItem('prgd-theme', next ? 'dark' : 'light');
   }
   return (
-    <header className="government-bar">
-      <span>
-        <Sun size={16} />
-        Governo de Pernambuco
-      </span>
-      <div className="accessibility">
-        <button aria-label="Diminuir tamanho da fonte" onClick={() => font(-5)}>
-          <Minus size={12} />A
-        </button>
-        <button aria-label="Restaurar tamanho da fonte" onClick={() => font(0)}>
-          A
-        </button>
-        <button aria-label="Aumentar tamanho da fonte" onClick={() => font(5)}>
-          A<Plus size={12} />
-        </button>
-        <button
-          aria-label="Alternar tema"
-          aria-pressed={dark}
-          title={dark ? 'Ativar modo claro' : 'Ativar modo noturno'}
-          onClick={theme}
-        >
-          {dark ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
-        </button>
+    <header className="government-bar v4-govbar">
+      <div className="v4-govbar-inner">
+        <span className="v4-govbar-brand">
+          <span className="material-symbols-outlined" aria-hidden="true">
+            wb_sunny
+          </span>
+          Governo de Pernambuco
+        </span>
+        <div className="v4-govbar-controls" role="group" aria-label="Controles de acessibilidade">
+          <button
+            type="button"
+            className="v4-govbar-btn"
+            aria-label="Diminuir tamanho da fonte"
+            onClick={() => font(-5)}
+          >
+            -A
+          </button>
+          <button
+            type="button"
+            className="v4-govbar-btn"
+            aria-label="Restaurar tamanho da fonte"
+            onClick={() => font(0)}
+          >
+            A
+          </button>
+          <button
+            type="button"
+            className="v4-govbar-btn"
+            aria-label="Aumentar tamanho da fonte"
+            onClick={() => font(5)}
+          >
+            A+
+          </button>
+          <span className="v4-govbar-divider" aria-hidden="true" />
+          <button
+            type="button"
+            className="v4-govbar-btn v4-govbar-btn-icon"
+            aria-label="Alternar tema"
+            aria-pressed={dark}
+            title={dark ? 'Ativar modo claro' : 'Ativar modo noturno'}
+            onClick={theme}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              {dark ? 'light_mode' : 'dark_mode'}
+            </span>
+          </button>
+        </div>
       </div>
     </header>
   );

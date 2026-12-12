@@ -14,7 +14,26 @@ type Kind = 'organization' | 'sector';
 const reason = z.string().trim().min(3).max(300);
 const base = z.object({ expectedVersion: z.number().int().positive(), reason }).strict();
 const keys = {
-  organization: ['name', 'code', 'cnpj', 'phone', 'address', 'latitude', 'longitude'],
+  organization: [
+    'name',
+    'code',
+    'cnpj',
+    'phone',
+    'address',
+    'latitude',
+    'longitude',
+    'legal_nature',
+    'email',
+    'website',
+    'siafe_code',
+    'cep',
+    'street',
+    'neighborhood',
+    'city',
+    'state',
+    'reference_point',
+    'logo_image',
+  ],
   sector: ['name', 'code', 'phone', 'email', 'type'],
 } as const;
 function snapshot(record: Record<string, unknown>, kind: Kind) {
@@ -119,7 +138,7 @@ async function apply(
     await uniqueFields(client, kind, record, data);
     if (kind === 'organization')
       await client.query(
-        'UPDATE organizations SET name=$1,code=$2,cnpj=$3,phone=$4,address=$5,latitude=$6,longitude=$7,version=version+1 WHERE id=$8',
+        'UPDATE organizations SET name=$1,code=$2,cnpj=$3,phone=$4,address=$5,latitude=$6,longitude=$7,legal_nature=$8,email=$9,website=$10,siafe_code=$11,cep=$12,street=$13,neighborhood=$14,city=$15,state=$16,reference_point=$17,logo_image=$18,updated_at=now(),version=version+1 WHERE id=$19',
         [
           data.name,
           data.code,
@@ -128,6 +147,17 @@ async function apply(
           data.address,
           data.latitude,
           data.longitude,
+          data.legal_nature,
+          data.email,
+          data.website,
+          data.siafe_code,
+          data.cep,
+          data.street,
+          data.neighborhood,
+          data.city,
+          data.state,
+          data.reference_point,
+          data.logo_image,
           record.id,
         ],
       );
@@ -245,6 +275,7 @@ export async function catalogChangeRoutes(app: FastifyInstance, db: Pool) {
     for (const operation of ['edit', 'delete'] as const) {
       app.post(
         '/api/' + path + '/:id/' + (operation === 'edit' ? 'editar' : 'excluir'),
+        { bodyLimit: 196608 },
         async (req) => {
           const id = z
             .string()

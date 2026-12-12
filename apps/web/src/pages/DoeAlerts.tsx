@@ -1,11 +1,10 @@
-import { DateInput } from '../components/LocalizedInputs';
-import DoeReviewControls, { doeStatusLabel, type DoeReview } from './DoeReviewControls';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { ChevronRight, Mail, MailOpen } from 'lucide-react';
-import { Empty, ErrorNotice, Modal, formatDate } from '../components/Interface';
-import { PageFilters } from '../components/WorkspaceLayout';
+import { DateInput } from '../components/LocalizedInputs';
+import { Empty, ErrorNotice, formatDate } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
+import DoeReviewControls, { doeStatusLabel, type DoeReview } from './DoeReviewControls';
+
 const types = [
   'nomeação',
   'designação',
@@ -21,6 +20,7 @@ const types = [
   'menção',
   'outro ato',
 ];
+
 type Document = { sha256: string; fonte: string | null; dataPublicacao: string | null };
 type Readership = { count: number; last_name: string | null };
 type Summary = DoeReview & {
@@ -36,6 +36,7 @@ type Summary = DoeReview & {
   pagina: number;
   total_pendencias: number;
 };
+
 type Detail = DoeReview & {
   readership: Readership;
   id: string;
@@ -62,29 +63,57 @@ type Detail = DoeReview & {
     };
   };
 };
+
 const publication = (value: string | null) =>
   value ? value.split('-').reverse().join('/') : 'Não informada';
+
+const capitalize = (value: string) =>
+  value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+
 function sourceUrl(value: string | null) {
   if (!value) return undefined;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined;
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : undefined;
   } catch {
     return undefined;
   }
 }
+
+function doePageHref(doc: Document, pagina: number) {
+  const safe = sourceUrl(doc.fonte);
+  if (safe) {
+    try {
+      const url = new URL(safe);
+      if (url.pathname.toLowerCase().endsWith('.pdf') && pagina > 0) {
+        url.hash = 'page=' + pagina;
+      }
+      return url.href;
+    } catch {
+      return safe;
+    }
+  }
+  if (doc.dataPublicacao && /^\d{4}-\d{2}-\d{2}$/.test(doc.dataPublicacao)) {
+    const params = new URLSearchParams({ edicao: doc.dataPublicacao });
+    if (pagina > 0) params.set('pagina', String(pagina));
+    return `https://diariooficial.cepe.com.br/diariooficialweb/#/visualizar-jornal?${params.toString()}`;
+  }
+  return undefined;
+}
+
 export default function DoeAlerts({
   documentHash,
   onClearDocument,
   publicationFilter,
   onClearPublication,
-  active,
+  onToast,
 }: {
   documentHash?: string;
   onClearDocument: () => void;
   publicationFilter?: { date: string; person?: string };
   onClearPublication: () => void;
   active: boolean;
+  onToast?: (message: string) => void;
 }) {
   const [q, setQ] = useState(''),
     [tipo, setTipo] = useState(''),
@@ -95,317 +124,501 @@ export default function DoeAlerts({
     [situacao, setSituacao] = useState(documentHash || publicationFilter ? 'todos' : 'pendente'),
     [leitura, setLeitura] = useState('todos'),
     [data, setData] = useState('publicacao'),
+    [filtersOpen, setFiltersOpen] = useState(false),
     [revision, setRevision] = useState(0),
     [selected, setSelected] = useState<string | null>(null),
     [detail, setDetail] = useState<Detail | null>(null),
     [error, setError] = useState('');
+
+  const readerRef = useRef<HTMLElement | null>(null);
+
   const query = new URLSearchParams({ q, situacao, leitura, data });
   if (documentHash) query.set('documentoHash', documentHash);
   if (publicationFilter?.person) query.set('pessoa', publicationFilter.person);
-  for (const [key, value] of Object.entries({ tipo, de, ate, pendencias }))
+  for (const [key, value] of Object.entries({ tipo, de, ate, pendencias })) {
     if (value) query.set(key, value);
+  }
+
   const history = usePagedSearch<
     Summary,
     { counts: Record<string, number>; readingCounts: Record<string, number> }
   >('/api/alertas-doe?' + query, revision);
+
+  // Auto-select first alert in queue so the Live Publication Reader stays populated
   useEffect(() => {
-    setDetail(null);
+    if (!history.items.length) {
+      setSelected(null);
+      setDetail(null);
+      return;
+    }
+    if (!selected || !history.items.some((item) => item.id === selected)) {
+      setSelected(history.items[0].id);
+    }
+  }, [history.items, selected]);
+
+  useEffect(() => {
     setError('');
-    if (!selected) return;
-    let active = true;
+    if (!selected) {
+      setDetail(null);
+      return;
+    }
+    let activeFetch = true;
     api<Detail>('/api/alertas-doe/' + selected)
-      .then((data) => {
-        if (active) setDetail(data);
+      .then((loaded) => {
+        if (activeFetch) setDetail(loaded);
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (activeFetch) setError(e.message);
       });
     return () => {
-      active = false;
+      activeFetch = false;
     };
-  }, [selected]);
-  function closeDetail() {
-    setSelected(null);
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body)
-        document
-          .querySelector<HTMLButtonElement>('.doe-status-filters button[aria-pressed="true"]')
-          ?.focus();
-    });
-  }
+  }, [selected, revision]);
+
   async function refreshDetail() {
-    if (selected) setDetail(await api<Detail>('/api/alertas-doe/' + selected));
+    if (selected) {
+      try {
+        setDetail(await api<Detail>('/api/alertas-doe/' + selected));
+      } catch {
+        // list reload below will handle selection fallback
+      }
+    }
     setRevision((v) => v + 1);
   }
+
+  const activeAdvancedCount =
+    (leitura !== 'todos' ? 1 : 0) +
+    (data !== 'publicacao' ? 1 : 0) +
+    (tipo ? 1 : 0) +
+    (de ? 1 : 0) +
+    (ate ? 1 : 0) +
+    (pendencias ? 1 : 0);
+
   const dateLabel =
     data === 'publicacao' ? 'Publicação' : data === 'recebimento' ? 'Recebimento' : 'Conferência';
-  const o = detail?.payload.ocorrencia,
-    d = detail?.payload.documento;
+
+  const o = detail?.payload.ocorrencia;
+  const d = detail?.payload.documento;
+  const pdfHref = d ? sourceUrl(d.fonte) : undefined;
+  const isPdf = Boolean(pdfHref && new URL(pdfHref).pathname.toLowerCase().endsWith('.pdf'));
+
+  function handleSelectRow(id: string) {
+    setSelected(id);
+    if (window.innerWidth <= 1024) {
+      requestAnimationFrame(() => {
+        readerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }
+
+  function clearFilters() {
+    setQ('');
+    setTipo('');
+    if (publicationFilter?.person) onClearPublication();
+    setDateFilterReset((reset) => reset + 1);
+    setDe('');
+    setAte('');
+    setPendencias('');
+    setSituacao('pendente');
+    setLeitura('todos');
+    setData('publicacao');
+  }
+
   return (
-    <>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {publicationFilter?.person && (
-        <p className="notice">
-          Pessoa: {publicationFilter.person}{' '}
-          <button className="text-button" onClick={onClearPublication}>
+        <div className="v4-doe-banner" role="status">
+          <span>
+            Filtrando publicações por pessoa: <strong>{publicationFilter.person}</strong>
+          </span>
+          <button type="button" className="v4-doe-btn-outline" onClick={onClearPublication}>
             Remover filtro de pessoa
           </button>
-        </p>
+        </div>
       )}
+
       {documentHash && (
-        <p className="notice">
-          Mostrando ocorrências já recebidas para a publicação selecionada.{' '}
-          <button className="text-button" onClick={onClearDocument}>
+        <div className="v4-doe-banner" role="status">
+          <span>Mostrando ocorrências já recebidas para a publicação selecionada.</span>
+          <button type="button" className="v4-doe-btn-outline" onClick={onClearDocument}>
             Ver todas as publicações
           </button>
-        </p>
-      )}
-      <p className="doe-inbox-hint">
-        Abra um alerta para conferir a publicação. A marcação de leitura é individual e não valida a
-        ocorrência.
-      </p>
-      <div className="doe-status-filters" role="group" aria-label="Situação das ocorrências">
-        {Object.entries({
-          pendente: 'Pendentes',
-          validado: 'Validados',
-          descartado: 'Descartados',
-          todos: 'Todos',
-        }).map(([key, label]) => (
-          <button
-            key={key}
-            className={situacao === key ? 'primary' : 'secondary'}
-            aria-pressed={situacao === key}
-            onClick={() => setSituacao(key)}
-          >
-            {label} ({history.meta?.counts[key] ?? '…'})
-          </button>
-        ))}
-      </div>
-      {active && (
-        <PageFilters>
-          <label>
-            Leitura individual
-            <select
-              aria-label="Leitura individual"
-              value={leitura}
-              onChange={(e) => setLeitura(e.target.value)}
-            >
-              <option value="todos">Todos ({history.meta?.readingCounts.todos ?? '…'})</option>
-              <option value="nao_lidos">
-                Não lidos ({history.meta?.readingCounts.nao_lidos ?? '…'})
-              </option>
-              <option value="lidos">Lidos ({history.meta?.readingCounts.lidos ?? '…'})</option>
-            </select>
-          </label>
-          <label>
-            Data utilizada
-            <select
-              aria-label="Data utilizada"
-              value={data}
-              onChange={(e) => setData(e.target.value)}
-            >
-              <option value="publicacao">Publicação</option>
-              <option value="recebimento">Recebimento</option>
-              <option value="conferencia">Conferência (última decisão)</option>
-            </select>
-          </label>
-          <label>
-            Buscar ocorrência
-            <input
-              type="search"
-              value={q}
-              maxLength={100}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Pessoa, órgão, tema ou ato"
-            />
-          </label>
-          <label>
-            Tipo
-            <select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value)}>
-              <option value="">Todos os tipos</option>
-              {types.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {dateLabel} de
-            <DateInput key={dateFilterReset} value={de} onValueChange={setDe} />
-          </label>
-          <label>
-            {dateLabel} até
-            <DateInput key={dateFilterReset} value={ate} onValueChange={setAte} />
-          </label>
-          <label>
-            Pendências
-            <select
-              aria-label="Pendências"
-              value={pendencias}
-              onChange={(e) => setPendencias(e.target.value)}
-            >
-              <option value="">Todas</option>
-              <option value="com">Com pendências informadas</option>
-              <option value="sem">Sem pendências informadas</option>
-            </select>
-          </label>
-          <button
-            className="text-button"
-            onClick={() => {
-              setQ('');
-              setTipo('');
-              if (publicationFilter?.person) onClearPublication();
-              setDateFilterReset((reset) => reset + 1);
-              setDe('');
-              setAte('');
-              setPendencias('');
-              setSituacao('pendente');
-              setLeitura('todos');
-              setData('publicacao');
-            }}
-          >
-            Limpar filtros
-          </button>
-        </PageFilters>
-      )}
-      <ErrorNotice message={history.error} />
-      <section
-        className="doe-inbox"
-        aria-label="Histórico de alertas DOE"
-        aria-busy={history.loading}
-      >
-        <div className="doe-inbox-heading">
-          <span>Ocorrências</span>
-          <span>Data do DOE</span>
         </div>
-        {history.items.map((item) => (
-          <button
-            key={item.id}
-            className={`doe-inbox-row${item.read_at ? '' : ' is-unread'}`}
-            aria-label={`Ver ocorrência: ${item.pessoa}, ${item.tipo}, ${item.orgao ?? 'órgão não informado'}, DOE ${publication(item.documento.dataPublicacao)}, ${doeStatusLabel[item.status]}, ${item.read_at ? 'lido por você' : 'não lido por você'}${item.readership.count ? `, lido por ${item.readership.last_name}${item.readership.count > 1 ? ` e mais ${item.readership.count - 1}` : ''}` : ''}`}
-            onClick={() => setSelected(item.id)}
+      )}
+
+      {/* Inline Triage Control Bar */}
+      <section className="v4-doe-control-card" aria-label="Filtros da fila de alertas">
+        <div className="v4-doe-control-row">
+          <div
+            className="v4-doe-chips doe-status-filters"
+            role="group"
+            aria-label="Situação das ocorrências"
           >
-            <span className="doe-inbox-icon" aria-hidden="true">
-              {item.read_at ? <MailOpen size={19} /> : <Mail size={19} />}
-            </span>
-            <span className="doe-inbox-content">
-              <span className="doe-inbox-subject">
-                <strong className="doe-inbox-person">{item.pessoa}</strong>
-                {!item.read_at && (
-                  <span className="doe-unread-tag">
-                    <span />
-                    Não lido
-                  </span>
-                )}
-                {(situacao === 'todos' || item.status !== 'pendente') && (
-                  <span className="badge gray">{doeStatusLabel[item.status]}</span>
-                )}
+            {Object.entries({
+              pendente: 'Pendentes',
+              validado: 'Validados',
+              descartado: 'Descartados',
+              todos: 'Todos',
+            }).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`v4-doe-chip${situacao === key ? ' active' : ''}`}
+                aria-pressed={situacao === key}
+                onClick={() => setSituacao(key)}
+              >
+                {label} ({history.meta?.counts[key] ?? '…'})
+              </button>
+            ))}
+          </div>
+
+          <div className="v4-doe-control-right">
+            <div className="v4-doe-search-wrap">
+              <span className="material-symbols-outlined" aria-hidden="true">
+                search
               </span>
-              <span className="doe-inbox-description">
-                <span className="doe-inbox-type">{item.tipo}</span>
-                {item.orgao && <span className="doe-inbox-organization">{item.orgao}</span>}
-              </span>
-              {item.readership.count > 0 && (
-                <span className="doe-inbox-readers">
-                  Lido por {item.readership.last_name}
-                  {item.readership.count > 1 && ` e mais ${item.readership.count - 1}`}
-                </span>
-              )}
-            </span>
-            <span
-              className="doe-inbox-date"
-              aria-label={`Data do DOE: ${publication(item.documento.dataPublicacao)}`}
+              <input
+                type="search"
+                className="v4-doe-search-input"
+                aria-label="Buscar ocorrência"
+                value={q}
+                maxLength={100}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Buscar pessoa, órgão ou tema..."
+              />
+            </div>
+
+            <button
+              type="button"
+              className={`v4-doe-filter-toggle${filtersOpen || activeAdvancedCount > 0 ? ' has-active' : ''}`}
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((open) => !open)}
             >
-              {publication(item.documento.dataPublicacao)}
-            </span>
-            <ChevronRight className="doe-inbox-chevron" size={18} aria-hidden="true" />
-          </button>
-        ))}
-        {history.loading && <p role="status">Carregando alertas DOE…</p>}
-        {!history.loading && !history.error && !history.items.length && (
-          <Empty>Nenhuma ocorrência encontrada.</Empty>
+              <span className="material-symbols-outlined" aria-hidden="true">
+                tune
+              </span>
+              <span>Filtros</span>
+              {activeAdvancedCount > 0 && (
+                <span className="v4-doe-filter-badge">{activeAdvancedCount}</span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {filtersOpen && (
+          <div className="v4-doe-filters-drawer">
+            <div className="v4-doe-filter-field">
+              <label htmlFor="doe-filter-leitura">Leitura individual</label>
+              <span className="v4-doe-select-wrap">
+                <select
+                  id="doe-filter-leitura"
+                  className="v4-doe-select"
+                  aria-label="Leitura individual"
+                  value={leitura}
+                  onChange={(e) => setLeitura(e.target.value)}
+                >
+                  <option value="todos">Todos ({history.meta?.readingCounts.todos ?? '…'})</option>
+                  <option value="nao_lidos">
+                    Não lidos ({history.meta?.readingCounts.nao_lidos ?? '…'})
+                  </option>
+                  <option value="lidos">Lidos ({history.meta?.readingCounts.lidos ?? '…'})</option>
+                </select>
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  expand_more
+                </span>
+              </span>
+            </div>
+
+            <div className="v4-doe-filter-field">
+              <label htmlFor="doe-filter-data">Data utilizada</label>
+              <span className="v4-doe-select-wrap">
+                <select
+                  id="doe-filter-data"
+                  className="v4-doe-select"
+                  aria-label="Data utilizada"
+                  value={data}
+                  onChange={(e) => setData(e.target.value)}
+                >
+                  <option value="publicacao">Publicação</option>
+                  <option value="recebimento">Recebimento</option>
+                  <option value="conferencia">Conferência (última decisão)</option>
+                </select>
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  expand_more
+                </span>
+              </span>
+            </div>
+
+            <div className="v4-doe-filter-field">
+              <label htmlFor="doe-filter-tipo">Tipo de ato</label>
+              <span className="v4-doe-select-wrap">
+                <select
+                  id="doe-filter-tipo"
+                  className="v4-doe-select"
+                  aria-label="Tipo"
+                  value={tipo}
+                  onChange={(e) => setTipo(e.target.value)}
+                >
+                  <option value="">Todos os tipos</option>
+                  {types.map((value) => (
+                    <option key={value} value={value}>
+                      {capitalize(value)}
+                    </option>
+                  ))}
+                </select>
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  expand_more
+                </span>
+              </span>
+            </div>
+
+            <div className="v4-doe-filter-field">
+              <label>
+                {dateLabel} de
+                <DateInput key={`de-${dateFilterReset}`} value={de} onValueChange={setDe} />
+              </label>
+            </div>
+
+            <div className="v4-doe-filter-field">
+              <label>
+                {dateLabel} até
+                <DateInput key={`ate-${dateFilterReset}`} value={ate} onValueChange={setAte} />
+              </label>
+            </div>
+
+            <div className="v4-doe-filter-field">
+              <label htmlFor="doe-filter-pendencias">Pendências</label>
+              <span className="v4-doe-select-wrap">
+                <select
+                  id="doe-filter-pendencias"
+                  className="v4-doe-select"
+                  aria-label="Pendências"
+                  value={pendencias}
+                  onChange={(e) => setPendencias(e.target.value)}
+                >
+                  <option value="">Todas</option>
+                  <option value="com">Com pendências informadas</option>
+                  <option value="sem">Sem pendências informadas</option>
+                </select>
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  expand_more
+                </span>
+              </span>
+            </div>
+
+            <div className="v4-doe-filter-field" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="v4-doe-btn-outline" onClick={clearFilters}>
+                Limpar filtros
+              </button>
+            </div>
+          </div>
         )}
       </section>
-      {history.nextOffset !== null && (
-        <button className="secondary more" disabled={history.loading} onClick={history.loadMore}>
-          Carregar mais alertas
-        </button>
-      )}
-      {selected && (
-        <Modal title="Ocorrência DOE" onClose={closeDetail} dismissOnEscape confirmOnDirty={false}>
-          <ErrorNotice message={error} />
-          {!detail && !error && <p role="status">Carregando ocorrência…</p>}
-          {detail && o && d && (
-            <div className="doe-alert-detail">
-              <p className="notice">
-                Evidência original do monitor, preservada. A conferência humana é registrada
-                separadamente e não aplica atos em cadastros.
-              </p>
-              <div className="doe-detail-heading">
-                <span className="badge gray">{doeStatusLabel[detail.status]}</span>
-                <h3>{o.pessoa}</h3>
-                <p>
-                  {o.tipo} · {o.orgao ?? 'Órgão não informado'}
-                </p>
-              </div>
-              <dl className="doe-detail-facts">
-                {Object.entries({
-                  Tema: o.tema,
-                  Função: o.funcao,
-                  Órgão: o.orgao,
-                  'Referência do ato': o.ato,
-                  Vigência: o.vigencia,
-                  Condição: o.condicao,
-                }).map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value ?? 'Não informado'}</dd>
-                  </div>
-                ))}
-                <div>
-                  <dt>Publicação</dt>
-                  <dd>{publication(d.dataPublicacao)}</dd>
-                </div>
-                <div>
-                  <dt>Página</dt>
-                  <dd>{o.pagina}</dd>
-                </div>
-                <div>
-                  <dt>Origem do texto</dt>
-                  <dd>{o.origemTexto}</dd>
-                </div>
-                <div>
-                  <dt>Recebimento</dt>
-                  <dd>{formatDate(detail.received_at)}</dd>
-                </div>
-                <div>
-                  <dt>Fonte</dt>
-                  <dd>
-                    {sourceUrl(d.fonte) ? (
-                      <a
-                        className="text-button"
-                        href={sourceUrl(d.fonte)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        referrerPolicy="no-referrer"
-                      >
-                        Abrir publicação
-                      </a>
-                    ) : (
-                      'Não informada'
+
+      <ErrorNotice message={history.error} />
+
+      {/* True Split-Pane Reader (5 cols queue + 7 cols live reader) */}
+      <section className="v4-doe-split" aria-label="Triagem e leitor de publicações do DOE">
+        {/* Left (5 cols): Inbox Queue */}
+        <div
+          className="v4-doe-queue"
+          aria-label="Histórico de alertas DOE"
+          aria-busy={history.loading}
+        >
+          {history.items.map((item) => {
+            const isSelected = selected === item.id;
+            const dateStr = publication(item.documento.dataPublicacao);
+            const subtitleParts = [capitalize(item.tipo), item.orgao || item.tema].filter(Boolean);
+            const itemDoeUrl = doePageHref(item.documento, item.pagina);
+            return (
+              <div
+                key={item.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected}
+                className={`v4-doe-row doe-inbox-row${item.read_at ? '' : ' is-unread'}${isSelected ? ' is-selected' : ''}`}
+                aria-label={`Ver ocorrência: ${item.pessoa}, ${item.tipo}, ${item.orgao ?? 'órgão não informado'}, DOE ${dateStr}, ${doeStatusLabel[item.status]}, ${item.read_at ? 'lido por você' : 'não lido por você'}`}
+                onClick={() => handleSelectRow(item.id)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleSelectRow(item.id);
+                  }
+                }}
+              >
+                <div className="v4-doe-row-top">
+                  <span className="v4-doe-row-date" aria-label={`Data do DOE: ${dateStr}`}>
+                    {dateStr}
+                    {item.pagina > 0 ? ` · Pág. ${item.pagina}` : ''}
+                  </span>
+                  <span className="v4-doe-row-tags">
+                    {(situacao === 'todos' || item.status !== 'pendente') && (
+                      <span className={`v4-doe-status-mini is-${item.status}`}>
+                        {doeStatusLabel[item.status]}
+                      </span>
                     )}
-                  </dd>
+                    {!item.read_at ? (
+                      <span className="v4-doe-unread-pill doe-unread-tag">Não lido</span>
+                    ) : (
+                      <span className="v4-doe-read-label">Lido</span>
+                    )}
+                  </span>
                 </div>
-                {sourceUrl(d.fonte) &&
-                  new URL(sourceUrl(d.fonte)!).pathname.toLowerCase().endsWith('.pdf') && (
-                    <>
-                      <div>
-                        <dt>Página no PDF</dt>
-                        <dd>
+
+                <strong className="v4-doe-row-person doe-inbox-person">{item.pessoa}</strong>
+
+                <span className="v4-doe-row-meta">{subtitleParts.join(' · ')}</span>
+
+                {item.readership.count > 0 && (
+                  <span className="v4-doe-row-readers doe-inbox-readers">
+                    Lido por {item.readership.last_name}
+                    {item.readership.count > 1 && ` e mais ${item.readership.count - 1}`}
+                  </span>
+                )}
+
+                {itemDoeUrl && (
+                  <div className="v4-doe-row-footer">
+                    <a
+                      href={itemDoeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      referrerPolicy="no-referrer"
+                      className="v4-doe-card-open-link"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <span>Abrir página no DOE</span>
+                      <span className="material-symbols-outlined" aria-hidden="true">
+                        open_in_new
+                      </span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {history.loading && (
+            <div className="v4-empty-card" role="status">
+              <span className="material-symbols-outlined" aria-hidden="true">
+                hourglass_top
+              </span>
+              <p style={{ margin: 0 }}>Carregando alertas DOE…</p>
+            </div>
+          )}
+
+          {!history.loading && !history.error && !history.items.length && (
+            <div className="v4-empty-card">
+              <span className="material-symbols-outlined" aria-hidden="true">
+                inbox
+              </span>
+              <strong style={{ fontSize: '15px' }}>Nenhuma ocorrência encontrada</strong>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--v4-on-surface-variant)' }}>
+                Ajuste a situação, o termo de busca ou os filtros para consultar outras publicações.
+              </p>
+              {(q || activeAdvancedCount > 0 || situacao !== 'todos') && (
+                <button
+                  type="button"
+                  className="v4-doe-btn-outline"
+                  style={{ marginTop: '6px' }}
+                  onClick={() => {
+                    clearFilters();
+                    setSituacao('todos');
+                  }}
+                >
+                  Ver todas as ocorrências
+                </button>
+              )}
+            </div>
+          )}
+
+          {history.nextOffset !== null && (
+            <button
+              type="button"
+              className="v4-doe-btn-outline"
+              style={{ width: '100%', marginTop: '4px' }}
+              disabled={history.loading}
+              onClick={history.loadMore}
+            >
+              Carregar mais alertas
+            </button>
+          )}
+        </div>
+
+        {/* Right (7 cols): Live Publication Reader */}
+        <article
+          ref={readerRef}
+          className="v4-doe-reader"
+          aria-label="Leitor da publicação oficial do DOE"
+        >
+          {!selected && !history.loading ? (
+            <div className="v4-doe-reader-body" style={{ alignItems: 'center', textAlign: 'center', padding: '48px 24px' }}>
+              <span
+                className="material-symbols-outlined"
+                aria-hidden="true"
+                style={{ fontSize: '40px', color: 'var(--v4-outline)' }}
+              >
+                article
+              </span>
+              <strong style={{ fontSize: '16px', color: 'var(--v4-on-surface)' }}>
+                Selecione uma ocorrência na fila ao lado
+              </strong>
+              <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--v4-on-surface-variant)', maxWidth: '380px' }}>
+                O trecho literal da publicação, os metadados oficiais e os controles de conferência humana aparecerão aqui.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="v4-doe-reader-head">
+                <div>
+                  <span className="v4-doe-reader-edition">
+                    EDIÇÃO DOE-PE · {d ? publication(d.dataPublicacao) : '…'}
+                    {o ? ` · PÁG. ${o.pagina}` : ''}
+                  </span>
+                  <h2 className="v4-doe-reader-title">
+                    {o ? o.pessoa : 'Carregando publicação…'}
+                  </h2>
+                </div>
+                {detail && (
+                  <span className={`v4-doe-reader-status is-${detail.status}`}>
+                    {doeStatusLabel[detail.status]}
+                  </span>
+                )}
+              </div>
+
+              <div className="v4-doe-reader-body">
+                <ErrorNotice message={error} />
+                {!detail && !error && <p role="status">Carregando ocorrência…</p>}
+
+                {detail && o && d && (
+                  <>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <span className="v4-doe-reader-sub">
+                        {[capitalize(o.tipo), o.funcao || o.orgao || o.tema].filter(Boolean).join(' · ')}
+                      </span>
+
+                      <blockquote className="v4-doe-excerpt">{o.trecho}</blockquote>
+                    </div>
+
+                    {pdfHref && (
+                      <div className="v4-doe-source-links">
+                        <a
+                          className="v4-doe-source-link"
+                          href={pdfHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          referrerPolicy="no-referrer"
+                        >
+                          <span className="material-symbols-outlined" aria-hidden="true">
+                            open_in_new
+                          </span>
+                          <span>Abrir publicação</span>
+                        </a>
+                        {isPdf && (
                           <a
-                            className="text-button"
+                            className="v4-doe-source-link"
                             href={(() => {
-                              const url = new URL(sourceUrl(d.fonte)!);
+                              const url = new URL(pdfHref);
                               url.hash = 'page=' + o.pagina;
                               return url.href;
                             })()}
@@ -413,48 +626,95 @@ export default function DoeAlerts({
                             rel="noopener noreferrer"
                             referrerPolicy="no-referrer"
                           >
-                            Abrir PDF na página {o.pagina}
+                            <span className="material-symbols-outlined" aria-hidden="true">
+                              picture_as_pdf
+                            </span>
+                            <span>Abrir PDF na página {o.pagina}</span>
                           </a>
-                        </dd>
+                        )}
                       </div>
-                    </>
-                  )}
-              </dl>
-              <h3>Trecho literal</h3>
-              <blockquote>{o.trecho}</blockquote>
-              <h3>Pendências informadas pelo monitor</h3>
-              {o.pendencias.length ? (
-                <ul>
-                  {o.pendencias.map((value, index) => (
-                    <li key={index}>{value}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p>
-                  O monitor não apontou pendências de extração. A situação da conferência humana é
-                  mostrada separadamente.
-                </p>
-              )}
-              <DoeReaders key={detail.id} id={detail.id} revision={revision} />
-              <details className="doe-support-info">
-                <summary>Informações para o suporte</summary>
-                <dl>
-                  <dt>Hash SHA-256 do documento</dt>
-                  <dd>
-                    <code>{d.sha256}</code>
-                  </dd>
-                  <dt>Identificador da ocorrência</dt>
-                  <dd>
-                    <code>{detail.external_id}</code>
-                  </dd>
-                </dl>
-              </details>
-              <DoeReviewControls id={detail.id} review={detail} onRefresh={refreshDetail} />
-            </div>
+                    )}
+
+                    <dl className="v4-doe-facts-card">
+                      {Object.entries({
+                        Tema: o.tema,
+                        Função: o.funcao,
+                        Órgão: o.orgao,
+                        'Referência do ato': o.ato,
+                        Vigência: o.vigencia,
+                        Condição: o.condicao,
+                        'Origem do texto': o.origemTexto,
+                        Recebimento: formatDate(detail.received_at),
+                      }).map(([label, value]) => (
+                        <div className="v4-doe-fact-item" key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value ?? 'Não informado'}</dd>
+                        </div>
+                      ))}
+                    </dl>
+
+                    {o.pendencias.length > 0 && (
+                      <div className="v4-doe-pendencias">
+                        <strong>Pendências informadas pelo monitor</strong>
+                        <ul>
+                          {o.pendencias.map((value, index) => (
+                            <li key={index}>{value}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <DoeReviewControls
+                      key={detail.id}
+                      id={detail.id}
+                      review={detail}
+                      doePageUrl={doePageHref(d, o.pagina)}
+                      onRefresh={refreshDetail}
+                      onToast={onToast}
+                    />
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <DoeReaders key={`readers-${detail.id}`} id={detail.id} revision={revision} />
+
+                      <details className="v4-doe-accordion doe-support-info">
+                        <summary>
+                          <span>Informações para o suporte</span>
+                          <span
+                            className="material-symbols-outlined"
+                            aria-hidden="true"
+                            style={{ fontSize: '18px' }}
+                          >
+                            expand_more
+                          </span>
+                        </summary>
+                        <div className="v4-doe-accordion-body">
+                          <div className="v4-doe-fact-item">
+                            <dt style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--v4-on-surface-variant)' }}>
+                              Hash SHA-256 do documento
+                            </dt>
+                            <dd style={{ margin: 0 }}>
+                              <code style={{ wordBreak: 'break-all', fontSize: '12px' }}>{d.sha256}</code>
+                            </dd>
+                          </div>
+                          <div className="v4-doe-fact-item">
+                            <dt style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--v4-on-surface-variant)' }}>
+                              Identificador da ocorrência
+                            </dt>
+                            <dd style={{ margin: 0 }}>
+                              <code style={{ wordBreak: 'break-all', fontSize: '12px' }}>{detail.external_id}</code>
+                            </dd>
+                          </div>
+                        </div>
+                      </details>
+                    </div>
+                  </>
+                )}
+              </div>
+            </>
           )}
-        </Modal>
-      )}
-    </>
+        </article>
+      </section>
+    </div>
   );
 }
 
@@ -464,26 +724,42 @@ function DoeReaders({ id, revision }: { id: string; revision: number }) {
     revision,
   );
   return (
-    <details className="doe-team-reads">
-      <summary>Quem leu este alerta</summary>
-      <p>A marcação de cada pessoa é independente. Ler não significa validar.</p>
-      <ErrorNotice message={readers.error} />
-      <ul>
-        {readers.items.map((reader, index) => (
-          <li key={index}>
-            {reader.name} · {formatDate(reader.read_at)}
-          </li>
-        ))}
-      </ul>
-      {readers.loading && <p role="status">Carregando leituras…</p>}
-      {!readers.loading && !readers.error && !readers.items.length && (
-        <p>Ninguém marcou este alerta como lido.</p>
-      )}
-      {readers.nextOffset !== null && (
-        <button className="secondary" disabled={readers.loading} onClick={readers.loadMore}>
-          Mostrar mais leituras
-        </button>
-      )}
+    <details className="v4-doe-accordion doe-team-reads">
+      <summary>
+        <span>Quem leu este alerta ({readers.items.length})</span>
+        <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '18px' }}>
+          expand_more
+        </span>
+      </summary>
+      <div className="v4-doe-accordion-body">
+        <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--v4-on-surface-variant)' }}>
+          A marcação de cada pessoa é independente. Ler não significa validar.
+        </p>
+        <ErrorNotice message={readers.error} />
+        {readers.items.length > 0 && (
+          <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {readers.items.map((reader, index) => (
+              <li key={index}>
+                {reader.name} · {formatDate(reader.read_at)}
+              </li>
+            ))}
+          </ul>
+        )}
+        {readers.loading && <p role="status">Carregando leituras…</p>}
+        {!readers.loading && !readers.error && !readers.items.length && (
+          <Empty>Ninguém marcou este alerta como lido.</Empty>
+        )}
+        {readers.nextOffset !== null && (
+          <button
+            type="button"
+            className="v4-doe-btn-outline"
+            disabled={readers.loading}
+            onClick={readers.loadMore}
+          >
+            Mostrar mais leituras
+          </button>
+        )}
+      </div>
     </details>
   );
 }

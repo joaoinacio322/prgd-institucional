@@ -11,8 +11,33 @@ const schema = z.object({
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
-  AUTH_MODE: z.enum(['disabled', 'development', 'oidc', 'google']).default('disabled'),
+  AUTH_MODE: z.enum(['disabled', 'development', 'oidc', 'google', 'ldap']).default('disabled'),
   SESSION_TTL_MINUTES: z.coerce.number().int().min(5).max(480).default(30),
+  LDAP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  LDAP_URL: z.string().optional(),
+  LDAP_STARTTLS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  LDAP_TLS_CA: z.string().optional(),
+  LDAP_BASE_DN: z.string().optional(),
+  LDAP_BIND_DN: z.string().optional(),
+  LDAP_BIND_PASSWORD: z.string().optional(),
+  LDAP_USER_FILTER: z
+    .string()
+    .min(1)
+    .default('(|(mail={{username}})(uid={{username}})(sAMAccountName={{username}}))'),
+  LDAP_ATTR_UID: z.string().min(1).default('uid'),
+  LDAP_ATTR_EMAIL: z.string().min(1).default('mail'),
+  LDAP_ATTR_NAME: z.string().min(1).default('cn'),
+  LDAP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(8000),
+  LDAP_AUTO_REGISTER: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   OIDC_ISSUER: z.string().url().optional(),
   OIDC_LOCAL_PILOT: z
     .enum(['true', 'false'])
@@ -64,9 +89,9 @@ export function readConfig(input: NodeJS.ProcessEnv = process.env): Config {
     throw Error('Autenticação demonstrativa só é permitida fora de produção e em loopback.');
   if (
     c.NODE_ENV === 'production' &&
-    (!['oidc', 'google'].includes(c.AUTH_MODE) || url.protocol !== 'https:')
+    (!['oidc', 'google', 'ldap'].includes(c.AUTH_MODE) || url.protocol !== 'https:')
   )
-    throw Error('Produção exige autenticação OIDC ou Google e APP_ORIGIN HTTPS.');
+    throw Error('Produção exige autenticação OIDC, LDAP ou Google e APP_ORIGIN HTTPS.');
   const loopback = (host: string) => ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host);
   if (
     c.OIDC_LOCAL_PILOT &&
@@ -108,6 +133,26 @@ export function readConfig(input: NodeJS.ProcessEnv = process.env): Config {
       throw Error('O piloto local não pode usar emissor fora de loopback.');
     if (url.protocol === 'http:' && (!loopback(c.HOST) || !loopback(url.hostname)))
       throw Error('Retorno OIDC em HTTP é permitido somente em loopback.');
+  }
+  if (c.AUTH_MODE === 'ldap') c.LDAP_ENABLED = true;
+  if (c.LDAP_ENABLED) {
+    if (!c.LDAP_URL || !c.LDAP_BASE_DN)
+      throw Error('LDAP exige LDAP_URL e LDAP_BASE_DN configurados.');
+    if (Boolean(c.LDAP_BIND_DN) !== Boolean(c.LDAP_BIND_PASSWORD))
+      throw Error('Configure LDAP_BIND_DN e LDAP_BIND_PASSWORD em conjunto.');
+    const ldapUrl = new URL(c.LDAP_URL);
+    if (!['ldap:', 'ldaps:'].includes(ldapUrl.protocol))
+      throw Error('LDAP_URL deve usar o protocolo ldaps:// ou ldap://.');
+    if (ldapUrl.username || ldapUrl.password)
+      throw Error('LDAP_URL não pode conter credenciais na URL.');
+    if (
+      ldapUrl.protocol === 'ldap:' &&
+      !c.LDAP_STARTTLS &&
+      (c.NODE_ENV === 'production' || !loopback(ldapUrl.hostname))
+    )
+      throw Error('LDAP exige LDAPS (ldaps://) ou StartTLS fora de loopback de teste.');
+    if (!c.LDAP_USER_FILTER.includes('{{username}}'))
+      throw Error('LDAP_USER_FILTER deve conter o marcador {{username}}.');
   }
   return c;
 }

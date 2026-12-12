@@ -65,6 +65,188 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
     );
     return { participants, events, registrations };
   });
+  app.get('/api/visao-geral', async (req) => {
+    const ctx = await current(db, req),
+      staff = isGrgd(ctx);
+    const participants = Number(
+      (
+        await db.query(
+          'SELECT count(*) FROM participants t JOIN people p ON p.id=t.person_id JOIN sectors s ON s.id=t.sector_id JOIN organizations o ON o.id=t.organization_id WHERE t.active AND p.active AND s.active AND o.active AND($1::boolean OR(t.organization_id=$2 AND($3::uuid IS NULL OR t.sector_id=$3)))',
+          [staff, ctx.organizationId, ctx.sectorId],
+        )
+      ).rows[0].count,
+    );
+    const events = Number(
+      (
+        await db.query(
+          `SELECT count(*) FROM events e WHERE($1::boolean OR ${managerAudience('$2', '$3', '$4')}) AND($1::boolean OR ${eventUpcomingSql})`,
+          [staff, ctx.organizationId, ctx.sectorId, ctx.role],
+        )
+      ).rows[0].count,
+    );
+    const registrations = Number(
+      (
+        await db.query(
+          `SELECT count(*) FROM registrations r JOIN events e ON e.id=r.event_id JOIN participants t ON t.id=r.participant_id WHERE r.status='confirmed' AND($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3))) AND ${historicalRows('$1', '$4')}`,
+          [staff, ctx.organizationId, ctx.sectorId, ctx.personId],
+        )
+      ).rows[0].count,
+    );
+    const activeEventsRows = (
+      await db.query(
+        `SELECT e.id,e.title,e.starts_at,e.location,e.status,e.capacity,
+          (SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
+         FROM events e
+         WHERE e.status IN ('published','draft')
+           AND ($1::boolean OR ${managerAudience('$2', '$3', '$4')})
+           AND ($1::boolean OR ${eventUpcomingSql})
+         ORDER BY CASE WHEN e.starts_at >= now() THEN 0 ELSE 1 END, e.starts_at ASC
+         LIMIT 5`,
+        [staff, ctx.organizationId, ctx.sectorId, ctx.role],
+      )
+    ).rows;
+    const activeEvents = activeEventsRows.map((row) => {
+      const capacity = row.capacity == null ? null : Number(row.capacity);
+      const occupied = Number(row.occupied ?? 0);
+      const percent =
+        capacity && capacity > 0 ? Math.min(100, Math.round((occupied / capacity) * 100)) : null;
+      return {
+        id: row.id as string,
+        title: row.title as string,
+        starts_at: row.starts_at as string,
+        location: row.location as string,
+        status: row.status as string,
+        capacity,
+        occupied,
+        percent,
+      };
+    });
+
+    let doeAlerts: number | null = null;
+    let recentDoeAlerts: {
+      id: string;
+      person_name: string;
+      act_type: string;
+      organization_name: string | null;
+      published_at: string | null;
+      unread: boolean;
+    }[] = [];
+    if (staff) {
+      doeAlerts = Number(
+        (
+          await db.query(
+            `SELECT count(*) FROM doe_occurrences o
+             WHERE NOT EXISTS(SELECT 1 FROM doe_occurrence_reads r WHERE r.occurrence_id=o.id AND r.person_id=$1)`,
+            [ctx.personId],
+          )
+        ).rows[0].count,
+      );
+      recentDoeAlerts = (
+        await db.query(
+          `SELECT o.id,
+            COALESCE(NULLIF(o.search_data->>'pessoa',''), 'Ocorrência DOE') AS person_name,
+            COALESCE(NULLIF(o.search_data->>'ato',''), NULLIF(o.search_data->>'tipo',''), 'Publicação') AS act_type,
+            NULLIF(o.search_data->>'orgao','') AS organization_name,
+            NULLIF(o.search_data->>'dataPublicacao','') AS published_at,
+            NOT EXISTS(SELECT 1 FROM doe_occurrence_reads r WHERE r.occurrence_id=o.id AND r.person_id=$1) AS unread
+           FROM doe_occurrences o
+           ORDER BY (o.search_data->>'dataPublicacao') DESC NULLS LAST, o.received_at DESC, o.id DESC
+           LIMIT 4`,
+          [ctx.personId],
+        )
+      ).rows;
+    }
+
+    let recentAudit: {
+      id: string;
+      action: string;
+      resource_type: string;
+      created_at: string;
+      actor_name: string | null;
+    }[] = [];
+    if (ctx.role === 'admin') {
+      recentAudit = (
+        await db.query(
+          `SELECT a.id,a.action,a.resource_type,a.created_at,p.full_name AS actor_name
+           FROM audit_events a
+           LEFT JOIN people p ON p.id=a.actor_id
+           ORDER BY a.created_at DESC, a.id DESC
+           LIMIT 4`,
+        )
+      ).rows;
+    }
+
+    return {
+      kpis: { events, participants, registrations, doeAlerts },
+      activeEvents,
+      recentDoeAlerts,
+      recentAudit,
+    };
+  });
+  app.get('/api/busca', async (req) => {
+    const ctx = await current(db, req),
+      staff = isGrgd(ctx);
+    const q = z
+      .object({ q: z.string().trim().max(100).default('') })
+      .parse(req.query).q;
+    if (q.length < 2) {
+      return { events: [], organizations: [], participants: [], doeAlerts: [] };
+    }
+    const like = '%' + q + '%';
+    const [eventsRes, orgsRes, partRes, doeRes] = await Promise.all([
+      db.query(
+        `SELECT e.id,e.title,e.starts_at,e.location,e.status
+         FROM events e
+         WHERE (e.title ILIKE $1 OR e.location ILIKE $1)
+           AND ($2::boolean OR ${managerAudience('$3', '$4', '$5')})
+           AND ($2::boolean OR ${eventUpcomingSql})
+         ORDER BY e.starts_at DESC
+         LIMIT 5`,
+        [like, staff, ctx.organizationId, ctx.sectorId, ctx.role],
+      ),
+      db.query(
+        `SELECT id,code,name
+         FROM organizations
+         WHERE active AND ($1::boolean OR id=$2) AND (name ILIKE $3 OR code ILIKE $3)
+         ORDER BY name
+         LIMIT 5`,
+        [staff, ctx.organizationId, like],
+      ),
+      db.query(
+        `SELECT t.id,p.full_name,t.work_email,o.name AS organization_name
+         FROM participants t
+         JOIN people p ON p.id=t.person_id
+         JOIN organizations o ON o.id=t.organization_id
+         JOIN sectors s ON s.id=t.sector_id
+         WHERE t.active AND p.active AND o.active AND s.active
+           AND ($1::boolean OR (t.organization_id=$2 AND ($3::uuid IS NULL OR t.sector_id=$3)))
+           AND (p.full_name ILIKE $4 OR t.work_email ILIKE $4)
+         ORDER BY p.full_name
+         LIMIT 5`,
+        [staff, ctx.organizationId, ctx.sectorId, like],
+      ),
+      staff
+        ? db.query(
+            `SELECT o.id,
+              COALESCE(NULLIF(o.search_data->>'pessoa',''), 'Ocorrência DOE') AS person_name,
+              COALESCE(NULLIF(o.search_data->>'ato',''), NULLIF(o.search_data->>'tipo',''), 'Publicação') AS act_type,
+              NULLIF(o.search_data->>'orgao','') AS organization_name,
+              NULLIF(o.search_data->>'dataPublicacao','') AS published_at
+             FROM doe_occurrences o
+             WHERE (o.search_data->>'pessoa' ILIKE $1 OR o.search_data->>'orgao' ILIKE $1 OR o.search_data->>'ato' ILIKE $1 OR o.search_data->>'tema' ILIKE $1)
+             ORDER BY o.received_at DESC
+             LIMIT 5`,
+            [like],
+          )
+        : Promise.resolve({ rows: [] }),
+    ]);
+    return {
+      events: eventsRes.rows,
+      organizations: orgsRes.rows,
+      participants: partRes.rows,
+      doeAlerts: doeRes.rows,
+    };
+  });
   app.get('/api/me', async (req) => {
     const ctx = await current(db, req);
     const { tokenHash, ...publicContext } = ctx;
@@ -75,13 +257,13 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       p = pagination.parse(req.query);
     const rows = (
       await db.query(
-        `SELECT id,code,name,cnpj,phone,address,latitude,longitude,version,active FROM organizations WHERE active AND($1::boolean OR id=$2) AND(name ILIKE $3 OR code ILIKE $3)ORDER BY name LIMIT $4 OFFSET $5`,
+        `SELECT id,code,name,cnpj,phone,address,latitude,longitude,legal_nature,email,website,siafe_code,cep,street,neighborhood,city,state,reference_point,logo_image,updated_at,version,active FROM organizations WHERE active AND($1::boolean OR id=$2) AND(name ILIKE $3 OR code ILIKE $3)ORDER BY name LIMIT $4 OFFSET $5`,
         [isGrgd(ctx), ctx.organizationId, '%' + p.q + '%', p.limit + 1, p.offset],
       )
     ).rows;
     return page(rows, p.limit, p.offset);
   });
-  app.post('/api/orgaos', async (req) => {
+  app.post('/api/orgaos', { bodyLimit: 196608 }, async (req) => {
     const body = organizationData.parse(req.body);
     return catalogWrite(db, req, async (client, ctx) => {
       ensure(
@@ -95,7 +277,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       );
       const id = randomUUID();
       await client.query(
-        'INSERT INTO organizations(id,code,name,cnpj,phone,address,latitude,longitude)VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+        'INSERT INTO organizations(id,code,name,cnpj,phone,address,latitude,longitude,legal_nature,email,website,siafe_code,cep,street,neighborhood,city,state,reference_point,logo_image,updated_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,now())',
         [
           id,
           body.code,
@@ -105,6 +287,17 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
           body.address,
           body.latitude,
           body.longitude,
+          body.legal_nature,
+          body.email,
+          body.website,
+          body.siafe_code,
+          body.cep,
+          body.street,
+          body.neighborhood,
+          body.city,
+          body.state,
+          body.reference_point,
+          body.logo_image,
         ],
       );
       await audit(client, ctx, 'organization.created', 'organization', id, {

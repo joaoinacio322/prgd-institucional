@@ -1,5 +1,15 @@
 import { PhoneInput } from './LocalizedInputs';
+
 export type InstitutionKind = 'orgaos' | 'setores';
+
+export const legalNatures = [
+  'Órgão da Administração Direta',
+  'Autarquia Estadual',
+  'Empresa Pública',
+  'Fundação Estadual',
+  'Sociedade de Economia Mista',
+] as const;
+
 export type InstitutionForm = {
   name: string;
   code: string;
@@ -10,7 +20,18 @@ export type InstitutionForm = {
   longitude: string;
   email: string;
   type: string;
+  legal_nature: string;
+  website: string;
+  siafe_code: string;
+  cep: string;
+  street: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  reference_point: string;
+  logo_image: string;
 };
+
 export function institutionForm(record?: Record<string, unknown>): InstitutionForm {
   const fields: InstitutionForm = {
     name: '',
@@ -22,58 +43,194 @@ export function institutionForm(record?: Record<string, unknown>): InstitutionFo
     longitude: '',
     email: '',
     type: '',
+    legal_nature: '',
+    website: '',
+    siafe_code: '',
+    cep: '',
+    street: '',
+    neighborhood: '',
+    city: '',
+    state: 'PE',
+    reference_point: '',
+    logo_image: '',
   };
-  if (record)
-    for (const key of Object.keys(fields) as (keyof InstitutionForm)[])
-      fields[key] = record[key] == null ? '' : String(record[key]);
+  if (record) {
+    for (const key of Object.keys(fields) as (keyof InstitutionForm)[]) {
+      if (record[key] != null) fields[key] = String(record[key]);
+      else if (key === 'state' && record[key] == null) fields[key] = 'PE';
+    }
+  }
   return fields;
 }
-export function institutionPayload(kind: InstitutionKind, value: InstitutionForm) {
-  return kind === 'orgaos'
-    ? {
-        name: value.name,
-        code: value.code,
-        cnpj: value.cnpj,
-        phone: value.phone,
-        address: value.address,
-        latitude: value.latitude.trim() === '' ? null : Number(value.latitude),
-        longitude: value.longitude.trim() === '' ? null : Number(value.longitude),
-      }
-    : {
-        name: value.name,
-        code: value.code,
-        phone: value.phone,
-        email: value.email,
-        type: value.type || null,
-      };
-}
-export function mapsLink(
-  value: Pick<InstitutionForm, 'name' | 'address' | 'latitude' | 'longitude'>,
+
+export function formatStructuredAddress(
+  value: Partial<
+    Pick<
+      InstitutionForm,
+      'street' | 'neighborhood' | 'city' | 'state' | 'cep' | 'reference_point' | 'address'
+    >
+  >,
 ) {
+  const street = (value.street ?? '').trim();
+  const neighborhood = (value.neighborhood ?? '').trim();
+  const city = (value.city ?? '').trim();
+  const state = (value.state ?? '').trim();
+  const cityUf = [city, state].filter(Boolean).join('/');
+  const locality = [neighborhood, cityUf].filter(Boolean).join(', ');
+  if (street || locality) {
+    return [street, locality].filter(Boolean).join(' — ');
+  }
+  return (value.address ?? '').trim();
+}
+
+export function formatShortAddress(
+  value: Partial<Pick<InstitutionForm, 'street' | 'neighborhood' | 'city' | 'state' | 'address'>>,
+) {
+  const street = (value.street ?? '').trim();
+  const neighborhood = (value.neighborhood ?? '').trim();
+  const city = (value.city ?? '').trim();
+  const state = (value.state ?? '').trim();
+  const cityUf = [city, state].filter(Boolean).join('/');
+  const locality = [neighborhood, cityUf].filter(Boolean).join(', ');
+  if (street && locality) return `${street} · ${locality}`;
+  if (locality) return locality;
+  if (street) return street;
+  return (value.address ?? '').trim();
+}
+
+export function composeGeocodeAddress(
+  value: Partial<
+    Pick<InstitutionForm, 'street' | 'neighborhood' | 'city' | 'state' | 'cep' | 'address'>
+  >,
+) {
+  const street = (value.street ?? '').trim();
+  const neighborhood = (value.neighborhood ?? '').trim();
+  const city = (value.city ?? '').trim();
+  const state = (value.state ?? '').trim().toUpperCase();
+  const cepDigits = (value.cep ?? '').replace(/\D/g, '');
+  const cepFmt =
+    cepDigits.length === 8 ? `CEP ${cepDigits.slice(0, 5)}-${cepDigits.slice(5)}` : '';
+  if (street && city && state) {
+    return [street, neighborhood, `${city} - ${state}`, cepFmt].filter(Boolean).join(', ');
+  }
+  return (value.address ?? '').trim();
+}
+
+export async function prepareOrgLogo(file: File): Promise<string> {
+  const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+  if (!allowed.includes(file.type) || file.size > 5 * 1024 * 1024) {
+    throw new Error('Escolha uma imagem PNG, JPEG, WebP ou SVG de até 5 MB.');
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Não foi possível ler o arquivo de logotipo.'));
+      el.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Não foi possível processar o logotipo.');
+    const natW = img.naturalWidth || 256;
+    const natH = img.naturalHeight || 256;
+    for (const maxSize of [256, 192, 128]) {
+      const scale = Math.min(1, maxSize / Math.max(natW, natH));
+      canvas.width = Math.max(1, Math.round(natW * scale));
+      canvas.height = Math.max(1, Math.round(natH * scale));
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/webp', 0.86);
+      if (dataUrl.startsWith('data:image/webp;base64,') && dataUrl.length <= 120000) {
+        return dataUrl;
+      }
+    }
+    throw new Error('O logotipo ficou muito grande. Escolha uma imagem menor.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export function institutionPayload(kind: InstitutionKind, value: InstitutionForm) {
+  if (kind === 'setores') {
+    return {
+      name: value.name,
+      code: value.code,
+      phone: value.phone,
+      email: value.email,
+      type: value.type || null,
+    };
+  }
+  const computedAddress = formatStructuredAddress(value) || value.address.trim();
+  const cepDigits = value.cep.replace(/\D/g, '');
+  const formattedCep =
+    cepDigits.length === 8 ? `${cepDigits.slice(0, 5)}-${cepDigits.slice(5)}` : value.cep.trim();
+  return {
+    name: value.name,
+    code: value.code,
+    cnpj: value.cnpj,
+    phone: value.phone,
+    address: computedAddress,
+    latitude: value.latitude.trim() === '' ? null : Number(value.latitude),
+    longitude: value.longitude.trim() === '' ? null : Number(value.longitude),
+    legal_nature: value.legal_nature.trim(),
+    email: value.email.trim(),
+    website: value.website.trim(),
+    siafe_code: value.siafe_code.trim(),
+    cep: formattedCep,
+    street: value.street.trim(),
+    neighborhood: value.neighborhood.trim(),
+    city: value.city.trim(),
+    state: value.state.trim().toUpperCase(),
+    reference_point: value.reference_point.trim(),
+    logo_image: value.logo_image.trim() ? value.logo_image.trim() : null,
+  };
+}
+
+export function mapsLink(
+  value: Pick<
+    InstitutionForm,
+    'name' | 'address' | 'latitude' | 'longitude' | 'street' | 'neighborhood' | 'city' | 'state'
+  >,
+) {
+  const structured = formatStructuredAddress(value);
   const query =
     value.latitude !== '' && value.longitude !== ''
       ? value.latitude + ',' + value.longitude
-      : value.address || value.name;
+      : structured || value.address || value.name;
   return query
     ? 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query }).toString()
     : '';
 }
+
 export const fieldLabels: Record<string, string> = {
   name: 'Nome',
   code: 'Sigla',
   cnpj: 'CNPJ',
   phone: 'Telefone',
-  address: 'Endereço / referência',
+  address: 'Endereço oficial',
   latitude: 'Latitude',
   longitude: 'Longitude',
   type: 'Tipo',
-  email: 'E-mail',
+  email: 'E-mail institucional',
+  legal_nature: 'Natureza jurídica',
+  website: 'Portal oficial',
+  siafe_code: 'Código SIAFE',
+  cep: 'CEP',
+  street: 'Logradouro',
+  neighborhood: 'Bairro',
+  city: 'Cidade',
+  state: 'UF',
+  reference_point: 'Ponto de referência',
+  logo_image: 'Logotipo institucional',
 };
+
 export const sectorTypes: Record<string, string> = {
   diretoria: 'Diretoria',
   gerencia: 'Gerência',
   coordenacao: 'Coordenação',
 };
+
 export default function InstitutionFields({
   kind,
   value,

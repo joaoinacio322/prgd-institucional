@@ -31,7 +31,13 @@ import {
   Empty,
   formatDate,
 } from '../components/Interface';
-export default function Events({ ctx }: { ctx: Context }) {
+export default function Events({
+  ctx,
+  onNavigate,
+}: {
+  ctx: Context;
+  onNavigate?: (view: string) => void;
+}) {
   const [events, setEvents] = useState<Event[]>([]),
     [publication, setPublication] = useState<'all' | 'published' | 'unpublished'>('all'),
     [loading, setLoading] = useState(false),
@@ -40,6 +46,12 @@ export default function Events({ ctx }: { ctx: Context }) {
     [success, setSuccess] = useState(''),
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<Event | null>(null),
+    [inspectedId, setInspectedId] = useState<string>(''),
+    [inspectedShowcase, setInspectedShowcase] = useState<{
+      slug: string | null;
+      published: boolean;
+    } | null>(null),
+    [toast, setToast] = useState(''),
     [route, setRoute] = useState(eventOrganizerRoute),
     [participants, setParticipants] = useState<Participant[]>([]),
     [personal, setPersonal] = useState<{
@@ -62,6 +74,37 @@ export default function Events({ ctx }: { ctx: Context }) {
     setRoute(eventOrganizerRoute());
     window.scrollTo(0, 0);
   }
+  const toastTimer = useRef<number | undefined>(undefined);
+  function showToast(message: string) {
+    setToast(message);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 3000);
+  }
+  const inspectedEvent =
+    events.find((e) => e.id === inspectedId) ?? events[0] ?? null;
+  useEffect(() => {
+    if (!staff || !inspectedEvent || route) {
+      setInspectedShowcase(null);
+      return;
+    }
+    let active = true;
+    api<{ slug?: string | null; enabled?: boolean }>(
+      `/api/eventos/${inspectedEvent.id}/divulgacao`,
+    )
+      .then((res) => {
+        if (!active) return;
+        setInspectedShowcase({
+          slug: res.slug ?? null,
+          published: Boolean(res.slug && res.enabled && inspectedEvent.status === 'published'),
+        });
+      })
+      .catch(() => {
+        if (active) setInspectedShowcase(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [staff, inspectedEvent?.id, inspectedEvent?.status, route]);
   useEffect(() => {
     const restore = () => setRoute(eventOrganizerRoute());
     window.addEventListener('popstate', restore);
@@ -271,34 +314,98 @@ export default function Events({ ctx }: { ctx: Context }) {
       { label: 'Não publicados', period: 'all', publication: 'unpublished' },
       { label: 'Encerrados', period: 'finished', publication: 'published' },
     ] as const;
+
+    const statusLabel = (ev: Event) =>
+      ev.status === 'draft'
+        ? 'Não publicado'
+        : ev.lifecycle === 'cancelled'
+          ? 'Cancelado'
+          : ev.lifecycle === 'finished'
+            ? 'Encerrado'
+            : ev.lifecycle === 'in_progress'
+              ? 'Em andamento'
+              : openNow(ev)
+                ? 'Inscrições abertas'
+                : 'Agendado';
+
+    const isMutedStatus = (ev: Event) =>
+      ev.status === 'draft' || ev.lifecycle === 'cancelled' || ev.lifecycle === 'finished';
+
+    const dayAndMonth = (iso: string) => {
+      const d = new Date(iso);
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = new Intl.DateTimeFormat('pt-BR', { month: 'short' })
+        .format(d)
+        .replace('.', '')
+        .toUpperCase();
+      return { day, month };
+    };
+
+    const daysCount = (ev: Event) => 1 + (ev.additional_days?.length ?? 0);
+
+    const publicUrl =
+      inspectedShowcase?.published && inspectedShowcase.slug
+        ? `${location.origin}/eventos/${inspectedShowcase.slug}`
+        : null;
+
+    async function copyPublicLink() {
+      if (!publicUrl) return;
+      try {
+        await navigator.clipboard.writeText(publicUrl);
+        showToast('Link público copiado');
+      } catch {
+        showToast('Não foi possível copiar automaticamente');
+      }
+    }
+
     return (
-      <section className="organizer-agenda" aria-label="Agenda de eventos">
-        <header className="organizer-agenda-header">
-          <h1>Agenda de eventos</h1>
-          <div className="organizer-agenda-tools">
-            <label className="organizer-search">
-              <Search size={19} aria-hidden="true" />
-              <input
-                type="search"
-                aria-label="Buscar evento"
-                placeholder="Buscar evento"
-                maxLength={100}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
-            <button className="primary organizer-create" onClick={newEvent}>
-              <Plus size={19} aria-hidden="true" /> Criar evento
+      <section className="v4-agenda" aria-label="Agenda de eventos">
+        {/* Clean Editorial Header */}
+        <header className="v4-editorial-header">
+          <div className="v4-editorial-left">
+            <div className="v4-editorial-badges">
+              <span className="v4-org-pill">Eventos · Agenda</span>
+              <span className="v4-role-label">
+                {events.length} {events.length === 1 ? 'evento encontrado' : 'eventos encontrados'}
+              </span>
+            </div>
+            <h1 className="v4-editorial-title">Agenda de eventos</h1>
+            <p className="v4-editorial-subtitle">
+              Selecione um evento para inspecionar vagas, copiar o link público ou abrir o
+              gerenciamento.
+            </p>
+          </div>
+          <div className="v4-editorial-actions">
+            {onNavigate && (
+              <button
+                type="button"
+                className="v4-btn-secondary"
+                onClick={() => onNavigate('locais')}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  apartment
+                </span>
+                <span>Locais</span>
+              </button>
+            )}
+            <button type="button" className="v4-btn-primary" onClick={newEvent}>
+              <span className="material-symbols-outlined" aria-hidden="true">
+                add
+              </span>
+              <span>Criar evento</span>
             </button>
           </div>
         </header>
+
         <ErrorNotice message={error} />
         <Success message={success} />
-        <div className="organizer-agenda-bar">
-          <nav className="organizer-view-switch" aria-label="Situação dos eventos">
+
+        {/* Inline Filter & Search Bar */}
+        <div className="v4-agenda-toolbar">
+          <nav className="v4-agenda-tabs" aria-label="Situação dos eventos">
             {views.map((view) => (
               <button
-                className="text-button"
+                className="v4-agenda-tab"
                 key={view.label}
                 type="button"
                 aria-pressed={agenda.period === view.period && publication === view.publication}
@@ -311,88 +418,231 @@ export default function Events({ ctx }: { ctx: Context }) {
               </button>
             ))}
           </nav>
-          <details className="organizer-agenda-filters">
-            <summary>
-              <SlidersHorizontal size={17} aria-hidden="true" /> Filtros
-            </summary>
-            <div className="organizer-filter-fields" role="group" aria-label="Filtros da agenda">
-              <AgendaFilters
-                includeFinished
-                value={agenda}
-                onChange={(filters) => {
-                  setAgenda(filters);
-                  if (filters.period !== agenda.period) {
-                    setPublication(filters.period === 'all' ? 'all' : 'published');
-                  }
-                }}
+
+          <div className="v4-agenda-toolbar-right">
+            <div className="v4-agenda-search">
+              <span className="material-symbols-outlined v4-search-icon" aria-hidden="true">
+                search
+              </span>
+              <input
+                type="search"
+                className="v4-search-input"
+                aria-label="Buscar evento"
+                placeholder="Filtrar eventos..."
+                maxLength={100}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
               />
-              <button className="text-button" type="button" onClick={clearFilters}>
-                Limpar filtros
-              </button>
             </div>
-          </details>
-        </div>
-        <div className="event-grid organizer-grid" aria-busy={loading}>
-          {events.map((event) => (
-            <article className="event-card organizer-card" key={event.id}>
-              <div className="event-cover">
-                {event.cover_image ? (
-                  <img src={event.cover_image} alt="" loading="lazy" />
-                ) : (
-                  <CalendarDays size={44} strokeWidth={1.3} aria-hidden="true" />
-                )}
-              </div>
-              <div className="organizer-card-content">
-                <div className="organizer-card-meta">
-                  <span
-                    className={'organizer-status ' + (event.status === 'draft' ? 'is-draft' : '')}
-                  >
-                    {event.status === 'draft'
-                      ? 'Não publicado'
-                      : event.lifecycle === 'cancelled'
-                        ? 'Cancelado'
-                        : event.lifecycle === 'finished'
-                          ? 'Encerrado'
-                          : event.lifecycle === 'in_progress'
-                            ? 'Em andamento'
-                            : 'Agendado'}
-                  </span>
-                  <small className="event-audience-label">
-                    {event.audience === 'all' ? 'Público' : 'Privado'}
-                  </small>
-                </div>
-                <h2 id={'agenda-event-' + event.id}>{event.title}</h2>
-                <div className="organizer-card-facts">
-                  <span>
-                    <CalendarDays size={16} aria-hidden="true" />
-                    {formatDate(event.starts_at)}
-                  </span>
-                  <span>
-                    <MapPin size={16} aria-hidden="true" />
-                    {event.location || 'Local ainda não informado'}
-                  </span>
-                </div>
-                <button
-                  className="organizer-card-action"
-                  title="Gerenciar evento"
-                  aria-label="Gerenciar evento"
-                  aria-describedby={'agenda-event-' + event.id}
-                  onClick={() => go(event.id + '/visao-geral')}
-                >
-                  <ArrowRight size={19} aria-hidden="true" />
+
+            <details className="v4-agenda-filters-details">
+              <summary>
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  tune
+                </span>
+                <span>Filtros</span>
+              </summary>
+              <div className="v4-agenda-filters-popover" role="group" aria-label="Filtros da agenda">
+                <AgendaFilters
+                  includeFinished
+                  value={agenda}
+                  onChange={(filters) => {
+                    setAgenda(filters);
+                    if (filters.period !== agenda.period) {
+                      setPublication(filters.period === 'all' ? 'all' : 'published');
+                    }
+                  }}
+                />
+                <button type="button" className="v4-text-link" onClick={clearFilters}>
+                  Limpar filtros
                 </button>
               </div>
-            </article>
-          ))}
+            </details>
+          </div>
         </div>
-        {loading && <p role="status">Carregando eventos…</p>}
-        {!loading && !error && !events.length && (
-          <Empty>Nenhum evento encontrado com esses filtros no seu escopo.</Empty>
-        )}
-        {next !== null && (
-          <button className="secondary more" disabled={loading} onClick={() => load(next)}>
-            Carregar mais eventos
-          </button>
+
+        {/* Two-Column 8+4 Master-Detail Grid */}
+        <div className="v4-bento-grid" aria-busy={loading}>
+          {/* Left (8 cols): Interactive Event Rows */}
+          <div className="v4-agenda-list">
+            {events.map((event) => {
+              const { day, month } = dayAndMonth(event.starts_at);
+              const muted = isMutedStatus(event);
+              const selectedRow = inspectedEvent?.id === event.id;
+              const occupied = Number(event.occupied ?? 0);
+              const capacity = event.capacity == null ? null : Number(event.capacity);
+              const pct =
+                capacity && capacity > 0
+                  ? Math.min(100, Math.round((occupied / capacity) * 100))
+                  : occupied > 0
+                    ? 100
+                    : 0;
+              const days = daysCount(event);
+              return (
+                <button
+                  key={event.id}
+                  type="button"
+                  className={'v4-agenda-row' + (selectedRow ? ' is-selected' : '')}
+                  aria-pressed={selectedRow}
+                  onClick={() => setInspectedId(event.id)}
+                >
+                  <div className="v4-agenda-row-main">
+                    <div className={'v4-date-box' + (muted ? ' is-muted' : '')}>
+                      <span className="v4-date-day">{day}</span>
+                      <span className="v4-date-month">{month}</span>
+                    </div>
+                    <div className="v4-event-info">
+                      <div className="v4-agenda-badges">
+                        <span className={'v4-status-pill' + (muted ? ' is-muted' : '')}>
+                          {statusLabel(event)}
+                        </span>
+                        <span className="v4-vis-label">
+                          {event.audience === 'all' ? 'Público' : 'Privado'}
+                        </span>
+                      </div>
+                      <h2 id={'agenda-event-' + event.id} className="v4-agenda-row-title">
+                        {event.title}
+                      </h2>
+                      <span className="v4-event-meta">
+                        {event.location || 'Local ainda não informado'} · {days}{' '}
+                        {days === 1 ? 'dia' : 'dias'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="v4-agenda-row-right">
+                    <span className="v4-mono-meta">
+                      {capacity != null ? `${occupied} / ${capacity}` : `${occupied} inscritos`}
+                    </span>
+                    <div className="v4-agenda-mini-track">
+                      <div className="v4-progress-fill" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+
+            {loading && <p role="status">Carregando eventos…</p>}
+            {!loading && !error && !events.length && (
+              <Empty>Nenhum evento encontrado com esses filtros no seu escopo.</Empty>
+            )}
+            {next !== null && (
+              <button
+                type="button"
+                className="v4-btn-secondary"
+                disabled={loading}
+                onClick={() => load(next)}
+              >
+                Carregar mais eventos
+              </button>
+            )}
+          </div>
+
+          {/* Right (4 cols): Sticky Event Inspector */}
+          {inspectedEvent && (
+            <aside className="v4-inspector" aria-label="Resumo do evento">
+              <div className="v4-inspector-head">
+                <div className="v4-inspector-head-title">
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    event_note
+                  </span>
+                  <span>Resumo do evento</span>
+                </div>
+                <span className="v4-inspector-status">{statusLabel(inspectedEvent)}</span>
+              </div>
+
+              <div className="v4-inspector-body">
+                <h2 className="v4-inspector-title">{inspectedEvent.title}</h2>
+
+                <div className="v4-inspector-meta">
+                  <span className="v4-inspector-meta-row">
+                    <span className="material-symbols-outlined" aria-hidden="true">
+                      schedule
+                    </span>
+                    <span>{formatDate(inspectedEvent.starts_at)}</span>
+                  </span>
+                  <span className="v4-inspector-meta-row">
+                    <span className="material-symbols-outlined" aria-hidden="true">
+                      location_on
+                    </span>
+                    <span>{inspectedEvent.location || 'Local ainda não informado'}</span>
+                  </span>
+                  <span className="v4-inspector-meta-row">
+                    <span className="material-symbols-outlined" aria-hidden="true">
+                      groups
+                    </span>
+                    <span>
+                      {inspectedEvent.capacity != null
+                        ? `${inspectedEvent.occupied ?? 0} de ${inspectedEvent.capacity} vagas preenchidas`
+                        : `${inspectedEvent.occupied ?? 0} inscrições confirmadas`}
+                    </span>
+                  </span>
+                </div>
+
+                {publicUrl ? (
+                  <div className="v4-inspector-link-box">
+                    <span className="v4-inspector-url" title={publicUrl}>
+                      {publicUrl.replace(/^https?:\/\//, '')}
+                    </span>
+                    <button type="button" className="v4-copy-btn" onClick={copyPublicLink}>
+                      Copiar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="v4-inspector-link-box">
+                    <span className="v4-event-meta">Página pública ainda não publicada</span>
+                  </div>
+                )}
+
+                <div className="v4-inspector-actions">
+                  <button
+                    type="button"
+                    className="v4-btn-primary"
+                    style={{ justifyContent: 'center' }}
+                    aria-label="Gerenciar evento"
+                    aria-describedby={'agenda-event-' + inspectedEvent.id}
+                    onClick={() => go(inspectedEvent.id + '/visao-geral')}
+                  >
+                    Gerenciar
+                  </button>
+                  <button
+                    type="button"
+                    className="v4-btn-secondary"
+                    style={{ justifyContent: 'center' }}
+                    onClick={() => go(inspectedEvent.id + '/inscricoes')}
+                  >
+                    Inscritos
+                  </button>
+                  {publicUrl ? (
+                    <a
+                      href={publicUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="v4-btn-tonal v4-col-span-2"
+                    >
+                      Abrir página pública →
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      className="v4-btn-tonal v4-col-span-2"
+                      onClick={() => go(inspectedEvent.id + '/pagina')}
+                    >
+                      Configurar página pública →
+                    </button>
+                  )}
+                </div>
+              </div>
+            </aside>
+          )}
+        </div>
+
+        {toast && (
+          <div className="v4-toast" role="status" aria-live="polite">
+            <span className="material-symbols-outlined" aria-hidden="true">
+              check_circle
+            </span>
+            <span>{toast}</span>
+          </div>
         )}
       </section>
     );
