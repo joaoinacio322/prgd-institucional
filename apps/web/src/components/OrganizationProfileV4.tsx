@@ -11,8 +11,9 @@ import {
   sectorTypes,
 } from './InstitutionFields';
 import { ErrorNotice, formatDate } from './Interface';
+import { formatPhone } from './LocalizedInputs';
 
-type OrganizationRecord = Record<string, string | number | boolean | null | undefined>;
+type OrganizationRecord = Record<string, unknown>;
 
 type OrgSector = {
   id: string;
@@ -294,16 +295,36 @@ export default function OrganizationProfileV4({
                       {form.cnpj || 'Não informado'}
                     </span>
                   </div>
-                  <div className="v4-ficha-kv-row">
-                    <span className="v4-ficha-kv-label">Telefone</span>
-                    <span className="v4-ficha-kv-value is-mono">
-                      {form.phone || 'Não informado'}
-                    </span>
-                  </div>
-                  <div className="v4-ficha-kv-row">
-                    <span className="v4-ficha-kv-label">E-mail institucional</span>
-                    <span className="v4-ficha-kv-value">{form.email || 'Não informado'}</span>
-                  </div>
+                  {(() => {
+                    const savedContacts = form.contacts.filter((c) => c.name || c.phone || c.email);
+                    if (savedContacts.length > 0) {
+                      return savedContacts.map((c, idx) => (
+                        <div key={idx} className="v4-ficha-kv-row">
+                          <span className="v4-ficha-kv-label">
+                            {c.name || (savedContacts.length > 1 ? `Contato ${idx + 1}` : 'Contato')}
+                          </span>
+                          <span className="v4-ficha-kv-value">
+                            {[c.phone && formatPhone(c.phone), c.email].filter(Boolean).join(' · ') ||
+                              'Não informado'}
+                          </span>
+                        </div>
+                      ));
+                    }
+                    return (
+                      <>
+                        <div className="v4-ficha-kv-row">
+                          <span className="v4-ficha-kv-label">Telefone</span>
+                          <span className="v4-ficha-kv-value is-mono">
+                            {form.phone ? formatPhone(form.phone) : 'Não informado'}
+                          </span>
+                        </div>
+                        <div className="v4-ficha-kv-row">
+                          <span className="v4-ficha-kv-label">E-mail institucional</span>
+                          <span className="v4-ficha-kv-value">{form.email || 'Não informado'}</span>
+                        </div>
+                      </>
+                    );
+                  })()}
                   <div className="v4-ficha-kv-row">
                     <span className="v4-ficha-kv-label">Portal oficial</span>
                     <span

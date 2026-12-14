@@ -28,10 +28,13 @@ const keys = {
     'siafe_code',
     'cep',
     'street',
+    'address_number',
+    'address_complement',
     'neighborhood',
     'city',
     'state',
     'reference_point',
+    'contacts',
     'logo_image',
   ],
   sector: ['name', 'code', 'phone', 'email', 'type'],
@@ -138,7 +141,7 @@ async function apply(
     await uniqueFields(client, kind, record, data);
     if (kind === 'organization')
       await client.query(
-        'UPDATE organizations SET name=$1,code=$2,cnpj=$3,phone=$4,address=$5,latitude=$6,longitude=$7,legal_nature=$8,email=$9,website=$10,siafe_code=$11,cep=$12,street=$13,neighborhood=$14,city=$15,state=$16,reference_point=$17,logo_image=$18,updated_at=now(),version=version+1 WHERE id=$19',
+        'UPDATE organizations SET name=$1,code=$2,cnpj=$3,phone=$4,address=$5,latitude=$6,longitude=$7,legal_nature=$8,email=$9,website=$10,siafe_code=$11,cep=$12,street=$13,address_number=$14,address_complement=$15,neighborhood=$16,city=$17,state=$18,reference_point=$19,contacts=$20,logo_image=$21,updated_at=now(),version=version+1 WHERE id=$22',
         [
           data.name,
           data.code,
@@ -153,10 +156,13 @@ async function apply(
           data.siafe_code,
           data.cep,
           data.street,
+          data.address_number,
+          data.address_complement,
           data.neighborhood,
           data.city,
           data.state,
           data.reference_point,
+          JSON.stringify(data.contacts ?? []),
           data.logo_image,
           record.id,
         ],

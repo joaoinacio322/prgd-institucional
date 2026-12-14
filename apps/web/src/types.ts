@@ -62,7 +62,9 @@ export type Event = {
   day_schedule?: { startsAt: string; endsAt: string | null }[] | null;
   venue_id?: string | null;
   venue_address?: string | null;
+  stream_url?: string | null;
   cover_image?: string | null;
+  public_slug?: string | null;
   effective_ends_at?: string;
   registration_id?: string | null;
   registration_status?: string | null;
@@ -101,6 +103,8 @@ export type Registration = {
   person_id: string;
   rotating_attendance_enabled?: boolean;
   attended_at: string | null;
+  attended_by_code?: boolean;
+  attendance_finalized?: boolean;
   attendance_closed: boolean;
   id: string;
   event_id: string;
@@ -111,6 +115,7 @@ export type Registration = {
   participant_name: string;
   work_email: string;
   organization_name: string;
+  organization_code?: string;
   sector_name: string;
   status: string;
   operator_name: string;

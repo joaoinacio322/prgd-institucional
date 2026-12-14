@@ -49,10 +49,10 @@ const filters = pagination
   })
   .strict();
 const idOf = (p: unknown) => z.object({ id: z.uuid() }).parse(p).id;
-const select = `SELECT v.id,${venueColumns.map((k) => `v."${k}"`).join(',')},v.version,v.created_at,v.updated_at,p.full_name AS updated_by_name FROM event_venues v JOIN people p ON p.id=v.updated_by`;
+const select = `SELECT v.id,${venueColumns.map((k) => `v."${k}"`).join(',')},v.version,v.created_at,v.updated_at,p.full_name AS updated_by_name,(SELECT count(*)::int FROM events e WHERE e.venue_id=v.id AND e.status<>'cancelled') AS event_count FROM event_venues v JOIN people p ON p.id=v.updated_by`;
 function where(f: z.infer<typeof filters>) {
   return {
-    sql: ` WHERE(v.name ILIKE $1 OR v.space ILIKE $1 OR COALESCE(v.neighborhood,'') ILIKE $1 OR COALESCE(v.address,'') ILIKE $1)
+    sql: ` WHERE(v.name ILIKE $1 OR v.space ILIKE $1 OR COALESCE(v.neighborhood,'') ILIKE $1 OR COALESCE(v.address,'') ILIKE $1 OR COALESCE(v.municipality,'') ILIKE $1 OR COALESCE(v.administrator,'') ILIKE $1)
   AND COALESCE(v.municipality,'') ILIKE $2 AND COALESCE(v.administrator,'') ILIKE $3
   AND($4::text IS NULL OR v.nature=$4 OR ($4='outro' AND v.nature IN ('federal','entidade','nao_informado'))) AND(($5='todos' AND v.status<>'inativo') OR v.status=$5)
   AND($6::int IS NULL OR v.capacity >= $6) AND($7::int IS NULL OR v.chair_count >= $7)
@@ -76,10 +76,11 @@ function where(f: z.infer<typeof filters>) {
     ],
   };
 }
+const jsonbVenueColumns = new Set<keyof VenueData>(['resources', 'contacts', 'photos']);
 async function add(client: PoolClient, data: VenueData, personId: string) {
   const id = randomUUID(),
     cols = venueColumns.map((k) => `"${k}"`),
-    values = venueColumns.map((k) => (k === 'resources' ? JSON.stringify(data[k]) : data[k]));
+    values = venueColumns.map((k) => (jsonbVenueColumns.has(k) ? JSON.stringify(data[k]) : data[k]));
   const row = (
     await client.query(
       `INSERT INTO event_venues(id,${cols.join(',')},identity_key,created_by,updated_by)
@@ -148,7 +149,7 @@ export async function venueRoutes(app: FastifyInstance, db: Pool) {
     ensure(row, 404, 'Local não encontrado.');
     return row;
   });
-  app.post('/api/locais', async (req, reply) => {
+  app.post('/api/locais', { bodyLimit: 1572864 }, async (req, reply) => {
     const data = venueBody.parse(req.body);
     const result = await transaction(db, async (client) => {
       const ctx = await staffContext(client, req, true),
@@ -164,7 +165,7 @@ export async function venueRoutes(app: FastifyInstance, db: Pool) {
     });
     return reply.code(201).send(result);
   });
-  app.post('/api/locais/:id', async (req) => {
+  app.post('/api/locais/:id', { bodyLimit: 1572864 }, async (req) => {
     const { version, ...data } = venueUpdate.parse(req.body),
       id = idOf(req.params);
     return transaction(db, async (client) => {
@@ -180,7 +181,7 @@ export async function venueRoutes(app: FastifyInstance, db: Pool) {
         'VENUE_CONFLICT',
       );
       const values = venueColumns.map((k) =>
-        k === 'resources' ? JSON.stringify(data[k]) : data[k],
+        jsonbVenueColumns.has(k) ? JSON.stringify(data[k]) : data[k],
       );
       await client.query(
         `UPDATE event_venues SET ${venueColumns.map((k, i) => `"${k}"=$${i + 2}`).join(',')},identity_key=$${values.length + 2},updated_by=$${values.length + 3},updated_at=clock_timestamp(),version=version+1 WHERE id=$1`,

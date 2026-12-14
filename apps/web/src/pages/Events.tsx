@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import './event-organizer.css';
 import EventOrganizer, { eventOrganizerRoute } from './EventOrganizer';
-import EventEditor from '../components/EventEditor';
+import EventCreateV4 from '../components/EventCreateV4';
 import EventSchedule from '../components/EventSchedule';
 import SectorDistribution from '../components/SectorDistribution';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
@@ -88,14 +88,14 @@ export default function Events({
       return;
     }
     let active = true;
-    api<{ slug?: string | null; enabled?: boolean }>(
+    api<{ slug?: string | null; published?: boolean }>(
       `/api/eventos/${inspectedEvent.id}/divulgacao`,
     )
       .then((res) => {
         if (!active) return;
         setInspectedShowcase({
           slug: res.slug ?? null,
-          published: Boolean(res.slug && res.enabled && inspectedEvent.status === 'published'),
+          published: Boolean(res.slug && res.published),
         });
       })
       .catch(() => {
@@ -278,7 +278,7 @@ export default function Events({
     );
   }
   if (route === 'criar') {
-    return <EventEditor ctx={ctx} onClose={() => go()} onSaved={afterSave} />;
+    return <EventCreateV4 ctx={ctx} onClose={() => go()} onSaved={afterSave} />;
   }
   if (route) {
     return (

@@ -18,6 +18,11 @@ import { current, mutate, pagination, page } from './catalogs.js';
 import { eventLifecycle } from './event-lifecycle.js';
 import { dateInRecife, scheduledDays } from './event-schedule.js';
 import { csvCell } from './events.js';
+import {
+  effectiveAttendedAtSql,
+  effectiveAttendedBoolSql,
+  manualCheckinJoinSql,
+} from './attendance-rules.js';
 import { institutionalAttendanceReport, attendancePrintCss } from './attendance-report.js';
 
 const idOf = (params: unknown) => z.object({ id: z.string().uuid() }).parse(params).id;
@@ -32,7 +37,7 @@ const digest = (salt: string, code: string) =>
     .digest('hex');
 const settingsFields = 'event_id,version,opens_at,closes_at,finalized_at,updated_at,code_mode';
 export const attendanceStatusSql = `CASE WHEN r.status='cancelled' THEN 'cancelled'
-  WHEN a.registration_id IS NOT NULL THEN 'present'
+  WHEN ${effectiveAttendedBoolSql} THEN 'present'
   WHEN ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now() THEN 'absent'
   ELSE 'pending' END`;
 const reportFilters = z.object({
@@ -46,6 +51,7 @@ const reportFrom = `FROM registrations r JOIN participants t ON t.id=r.participa
  JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id
  JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id
  LEFT JOIN event_attendances a ON a.registration_id=r.id
+ ${manualCheckinJoinSql}
  LEFT JOIN event_attendance_settings ats ON ats.event_id=e.id`;
 const reportWhere = `WHERE ($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))
  AND($4::uuid IS NULL OR r.event_id=$4) AND($5::uuid IS NULL OR r.organization_id=$5)
@@ -67,7 +73,7 @@ function reportParams(ctx: AccessContext, f: z.infer<typeof reportFilters>) {
 }
 const reportSelect = `SELECT r.id,r.event_id,r.organization_id,r.sector_id,r.status,p.full_name AS participant_name,t.work_email,t.job_title,
  e.title AS event_title,o.name AS organization_name,s.name AS sector_name,
- a.confirmed_at,${attendanceStatusSql} AS attendance_status,
+ ${effectiveAttendedAtSql} AS confirmed_at,${attendanceStatusSql} AS attendance_status,
  (ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS consolidated`;
 
 /** Usa a inscrição histórica para identificar o titular; e-mail e órgão declarados não identificam login. */
@@ -208,8 +214,12 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
         )
       ).rows[0] ?? null;
     const present = Number(
-      (await db.query('SELECT count(*) FROM event_attendances WHERE event_id=$1', [id])).rows[0]
-        .count,
+      (
+        await db.query(
+          `SELECT count(*) FROM registrations r LEFT JOIN event_attendances a ON a.registration_id=r.id ${manualCheckinJoinSql} WHERE r.event_id=$1 AND r.status='confirmed' AND ${effectiveAttendedBoolSql}`,
+          [id],
+        )
+      ).rows[0].count,
     );
     return { event, settings, present };
   });
@@ -636,7 +646,7 @@ export async function attendanceRoutes(app: FastifyInstance, db: Pool, config: C
     ensure(event, 404, 'Evento não encontrado no seu acesso.');
     const counts = (
       await db.query(
-        `SELECT count(*) FILTER(WHERE r.status='confirmed')::int AS registered,count(a.registration_id)::int AS present ${reportFrom} ${reportWhere}`,
+        `SELECT count(*) FILTER(WHERE r.status='confirmed')::int AS registered,count(*) FILTER(WHERE r.status='confirmed' AND ${effectiveAttendedBoolSql})::int AS present ${reportFrom} ${reportWhere}`,
         reportParams(ctx, { eventId: f.eventId, q: '' }),
       )
     ).rows[0];

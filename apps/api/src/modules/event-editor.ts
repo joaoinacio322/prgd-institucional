@@ -32,6 +32,7 @@ const eventData = z
     registrationClosesAt: z.string().datetime(),
     location: z.string().trim().max(200).default(''),
     venueAddress: z.string().trim().max(1100).nullable().optional(),
+    streamUrl: z.union([z.literal(''), z.url().max(500)]).nullable().optional(),
     capacity: z.number().int().min(1).max(10000).nullable(),
     audience: z.enum(['all', 'restricted']),
     organizationIds: z.array(z.string().uuid()).max(1000).default([]),
@@ -73,7 +74,8 @@ async function recordFor(db: Pool | PoolClient, id: string) {
     ARRAY(SELECT job_title FROM event_job_titles WHERE event_id=e.id ORDER BY job_title) AS job_titles,
     ARRAY(SELECT job_title FROM event_job_titles WHERE event_id=e.id ORDER BY job_title) AS audience_job_titles,
     ARRAY(SELECT profile FROM event_profiles WHERE event_id=e.id ORDER BY profile) AS eligible_profiles,
-    (SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
+    (SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied,
+    (SELECT s.slug FROM event_showcases s WHERE s.event_id=e.id AND s.published IS NOT NULL AND e.status<>'draft') AS public_slug
     FROM events e WHERE e.id=$1`,
       [id],
     )
@@ -274,6 +276,12 @@ async function save(
   }
   ensure(venueId || location.length >= 3, 400, 'Selecione um local ou informe o local ou modalidade.');
   const coverImage = data.coverImage === undefined ? (before?.cover_image ?? null) : data.coverImage;
+  const streamUrl =
+    eventFormat === 'presencial'
+      ? null
+      : data.streamUrl === undefined
+        ? (before?.stream_url ?? null)
+        : data.streamUrl?.trim() || null;
   ensure(
     !endsAt || new Date(endsAt) > new Date(data.startsAt),
     400,
@@ -378,9 +386,9 @@ async function save(
   }
   await client.query(
     `UPDATE events SET ends_at=$2,additional_days=$3,venue_id=$4,venue_address=$5,cover_image=$6,
-      day_schedule=$7,event_format=$8,ticket_check_in_enabled=$9,rotating_attendance_enabled=$10 WHERE id=$1`,
+      day_schedule=$7,event_format=$8,ticket_check_in_enabled=$9,rotating_attendance_enabled=$10,stream_url=$11 WHERE id=$1`,
     [id, endsAt, days, venueId, venueAddress, coverImage, schedule && JSON.stringify(schedule),
-      eventFormat, ticketCheckInEnabled, rotatingAttendanceEnabled],
+      eventFormat, ticketCheckInEnabled, rotatingAttendanceEnabled, streamUrl],
   );
   for (const org of organizations)
     await client.query('INSERT INTO event_organizations(event_id,organization_id)VALUES($1,$2)', [
@@ -438,8 +446,10 @@ export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
     ensure(!showcase || data.audience === 'all', 400, 'A página de divulgação está disponível para eventos públicos.');
     ensure(!showcase?.publish || data.status === 'open', 400, 'Publique o evento para divulgar a página.');
     const event = await save(client, ctx, data, randomUUID());
-    if (showcase) await saveInitialShowcase(client, ctx, event.id, showcase.draft, showcase.publish);
-    return event;
+    const slug = showcase
+      ? await saveInitialShowcase(client, ctx, event.id, showcase.draft, showcase.publish)
+      : undefined;
+    return slug ? { ...event, slug } : event;
   }
   app.post('/api/eventos', { bodyLimit: eventCreationLimit }, async (req) => {
     const { showcase, ...data } = eventData.extend({

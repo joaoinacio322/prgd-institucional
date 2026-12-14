@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } 
 import { api } from '../api';
 import atiLogo from '../assets/ati-logo.png';
 import type { Context, Page } from '../types';
+import ContactsRepeater, { cleanContactsForSave, emptyContact } from './ContactsRepeater';
 import { eventMapEmbed, type EventPin } from './event-map';
 import {
   composeGeocodeAddress,
@@ -16,8 +17,8 @@ import {
 } from './InstitutionFields';
 import type { InstitutionDetail } from './InstitutionRecordModal';
 import { ErrorNotice } from './Interface';
-import { PhoneInput } from './LocalizedInputs';
 import SectorCreate from './SectorCreate';
+import StructuredAddressFields from './StructuredAddressFields';
 
 const EventMapPicker = lazy(() => import('./EventMapPicker'));
 
@@ -63,7 +64,6 @@ export default function OrganizationFormV4({
   const [initialSectorName, setInitialSectorName] = useState('');
   const [initialSectorCode, setInitialSectorCode] = useState('');
   const [reason, setReason] = useState('');
-  const [cepBusy, setCepBusy] = useState(false);
   const [geoBusy, setGeoBusy] = useState(false);
   const [mapNotice, setMapNotice] = useState('');
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
@@ -170,40 +170,6 @@ export default function OrganizationFormV4({
     }
   }
 
-  async function lookupCep() {
-    const digits = value.cep.replace(/\D/g, '');
-    if (digits.length !== 8) {
-      setMapNotice('Informe um CEP válido com 8 dígitos.');
-      return;
-    }
-    setCepBusy(true);
-    setMapNotice('');
-    try {
-      const data = await api<{
-        address?: string;
-        neighborhood?: string;
-        municipality?: string;
-        state?: string;
-      }>(`/api/locais/cep/${digits}`);
-      const formattedCep = `${digits.slice(0, 5)}-${digits.slice(5)}`;
-      const next: InstitutionForm = {
-        ...value,
-        cep: formattedCep,
-        street: data.address || value.street,
-        neighborhood: data.neighborhood || value.neighborhood,
-        city: data.municipality || value.city,
-        state: (data.state || value.state || 'PE').toUpperCase(),
-      };
-      setValue(next);
-      setMapNotice('Endereço atualizado pelo CEP. Geocodificando localização…');
-      void geocodeAddress(next);
-    } catch (e) {
-      setMapNotice((e as Error).message);
-    } finally {
-      setCepBusy(false);
-    }
-  }
-
   async function handleLogoFile(file: File | undefined) {
     if (!file) return;
     setLogoError('');
@@ -236,6 +202,16 @@ export default function OrganizationFormV4({
     if (value.code.trim().length < 2) {
       setError('Informe a sigla do órgão (mínimo 2 caracteres).');
       return;
+    }
+    for (const c of cleanContactsForSave(value.contacts)) {
+      if (c.phone && (c.phone.length < 10 || c.phone.length > 11)) {
+        setError('Confira os telefones nos contatos institucionais: use DDD + 8 ou 9 dígitos.');
+        return;
+      }
+      if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) {
+        setError(`E-mail inválido nos contatos institucionais: ${c.email}`);
+        return;
+      }
     }
     if (isEdit && reason.trim().length < 3) {
       setError(
@@ -454,35 +430,7 @@ export default function OrganizationFormV4({
                   />
                 </div>
 
-                <div className="v4-col-4 v4-form-field">
-                  <label htmlFor="org-v4-phone">Telefone</label>
-                  <PhoneInput
-                    id="org-v4-phone"
-                    name="phone"
-                    value={value.phone}
-                    onValueChange={(next) => change('phone', next)}
-                    fixed
-                    disabled={busy || inactive}
-                    className="v4-field-input is-mono"
-                  />
-                </div>
-
-                <div className="v4-col-4 v4-form-field">
-                  <label htmlFor="org-v4-email">E-mail institucional</label>
-                  <input
-                    id="org-v4-email"
-                    name="email"
-                    type="email"
-                    maxLength={200}
-                    placeholder="contato@orgao.pe.gov.br"
-                    value={value.email}
-                    onChange={(e) => change('email', e.target.value)}
-                    disabled={busy || inactive}
-                    className="v4-field-input"
-                  />
-                </div>
-
-                <div className="v4-col-4 v4-form-field">
+                <div className="v4-col-12 v4-form-field">
                   <label htmlFor="org-v4-site">Portal oficial</label>
                   <input
                     id="org-v4-site"
@@ -494,6 +442,38 @@ export default function OrganizationFormV4({
                     onChange={(e) => change('website', e.target.value)}
                     disabled={busy || inactive}
                     className="v4-field-input is-mono"
+                  />
+                </div>
+
+                <div className="v4-col-12 v4-vform-divider-section">
+                  <div className="v4-contacts-section-head">
+                    <span className="v4-vform-sublabel">Contatos institucionais</span>
+                    <button
+                      type="button"
+                      className="v4-btn-tonal v4-btn-xs"
+                      disabled={busy || inactive}
+                      onClick={() =>
+                        setValue((old) => ({
+                          ...old,
+                          contacts: [...old.contacts, emptyContact()],
+                        }))
+                      }
+                    >
+                      <span className="material-symbols-outlined" aria-hidden="true">
+                        person_add
+                      </span>
+                      <span>Adicionar contato</span>
+                    </button>
+                  </div>
+                  <ContactsRepeater
+                    idPrefix="org-contact"
+                    contacts={value.contacts}
+                    disabled={busy || inactive}
+                    onChange={(contacts) => setValue((old) => ({ ...old, contacts }))}
+                    nameLabel="Nome da pessoa / setor"
+                    namePlaceholder="Ex.: Gabinete / Ouvidoria"
+                    phonePlaceholder="(81) 3183-0000"
+                    emailPlaceholder="contato@orgao.pe.gov.br"
                   />
                 </div>
               </div>
@@ -593,111 +573,51 @@ export default function OrganizationFormV4({
                 )}
               </div>
 
+              <StructuredAddressFields
+                idPrefix="org-v4"
+                value={{
+                  cep: value.cep,
+                  street: value.street,
+                  number: value.address_number,
+                  complement: value.address_complement,
+                  neighborhood: value.neighborhood,
+                  city: value.city,
+                  state: value.state,
+                  reference: value.reference_point,
+                }}
+                disabled={busy || inactive}
+                streetPlaceholder="Ex.: Rua Tabira"
+                referencePlaceholder="Próximo ao Parque 13 de Maio"
+                onChange={(addr) =>
+                  setValue((old) => ({
+                    ...old,
+                    cep: addr.cep,
+                    street: addr.street,
+                    address_number: addr.number,
+                    address_complement: addr.complement,
+                    neighborhood: addr.neighborhood,
+                    city: addr.city,
+                    state: addr.state,
+                    reference_point: addr.reference,
+                  }))
+                }
+                onCepResolved={(addr) => {
+                  const next: InstitutionForm = {
+                    ...value,
+                    cep: addr.cep,
+                    street: addr.street,
+                    address_number: addr.number,
+                    address_complement: addr.complement,
+                    neighborhood: addr.neighborhood,
+                    city: addr.city,
+                    state: addr.state,
+                    reference_point: addr.reference,
+                  };
+                  if (staff) void geocodeAddress(next);
+                }}
+              />
+
               <div className="v4-form-grid-12">
-                <div className="v4-col-4 v4-form-field">
-                  <label htmlFor="org-v4-cep">CEP</label>
-                  <div className="v4-cep-row">
-                    <input
-                      id="org-v4-cep"
-                      name="cep"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={9}
-                      placeholder="50050-330"
-                      value={value.cep}
-                      onChange={(e) => change('cep', e.target.value)}
-                      disabled={busy || cepBusy || inactive}
-                      className="v4-field-input is-mono"
-                    />
-                    <button
-                      type="button"
-                      className="v4-btn-tonal"
-                      style={{ height: '42px', flexShrink: 0 }}
-                      disabled={busy || cepBusy || inactive}
-                      onClick={() => void lookupCep()}
-                    >
-                      {cepBusy ? '…' : 'Buscar'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="v4-col-6 v4-form-field">
-                  <label htmlFor="org-v4-street">
-                    {isEdit ? 'Logradouro' : 'Logradouro e número'}
-                  </label>
-                  <input
-                    id="org-v4-street"
-                    name="street"
-                    type="text"
-                    maxLength={200}
-                    placeholder="Ex.: Rua Tabira, 128"
-                    value={value.street}
-                    onChange={(e) => change('street', e.target.value)}
-                    disabled={busy || inactive}
-                    className="v4-field-input"
-                  />
-                </div>
-
-                <div className="v4-col-2 v4-form-field">
-                  <label htmlFor="org-v4-state">UF</label>
-                  <input
-                    id="org-v4-state"
-                    name="state"
-                    type="text"
-                    maxLength={2}
-                    placeholder="PE"
-                    value={value.state}
-                    onChange={(e) => change('state', e.target.value.toUpperCase())}
-                    disabled={busy || inactive}
-                    className="v4-field-input is-mono"
-                    style={{ textAlign: 'center' }}
-                  />
-                </div>
-
-                <div className="v4-col-4 v4-form-field">
-                  <label htmlFor="org-v4-neighborhood">Bairro</label>
-                  <input
-                    id="org-v4-neighborhood"
-                    name="neighborhood"
-                    type="text"
-                    maxLength={120}
-                    placeholder="Boa Vista"
-                    value={value.neighborhood}
-                    onChange={(e) => change('neighborhood', e.target.value)}
-                    disabled={busy || inactive}
-                    className="v4-field-input"
-                  />
-                </div>
-
-                <div className="v4-col-4 v4-form-field">
-                  <label htmlFor="org-v4-city">Cidade</label>
-                  <input
-                    id="org-v4-city"
-                    name="city"
-                    type="text"
-                    maxLength={120}
-                    placeholder="Recife"
-                    value={value.city}
-                    onChange={(e) => change('city', e.target.value)}
-                    disabled={busy || inactive}
-                    className="v4-field-input"
-                  />
-                </div>
-
-                <div className="v4-col-4 v4-form-field">
-                  <label htmlFor="org-v4-ref">Ponto de referência</label>
-                  <input
-                    id="org-v4-ref"
-                    name="reference_point"
-                    type="text"
-                    maxLength={200}
-                    placeholder="Próximo ao Parque 13 de Maio"
-                    value={value.reference_point}
-                    onChange={(e) => change('reference_point', e.target.value)}
-                    disabled={busy || inactive}
-                    className="v4-field-input"
-                  />
-                </div>
 
                 <div
                   className="v4-col-12"

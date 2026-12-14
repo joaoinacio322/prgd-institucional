@@ -257,7 +257,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       p = pagination.parse(req.query);
     const rows = (
       await db.query(
-        `SELECT id,code,name,cnpj,phone,address,latitude,longitude,legal_nature,email,website,siafe_code,cep,street,neighborhood,city,state,reference_point,logo_image,updated_at,version,active FROM organizations WHERE active AND($1::boolean OR id=$2) AND(name ILIKE $3 OR code ILIKE $3)ORDER BY name LIMIT $4 OFFSET $5`,
+        `SELECT id,code,name,cnpj,phone,address,latitude,longitude,legal_nature,email,website,siafe_code,cep,street,address_number,address_complement,neighborhood,city,state,reference_point,contacts,logo_image,updated_at,version,active FROM organizations WHERE active AND($1::boolean OR id=$2) AND(name ILIKE $3 OR code ILIKE $3)ORDER BY name LIMIT $4 OFFSET $5`,
         [isGrgd(ctx), ctx.organizationId, '%' + p.q + '%', p.limit + 1, p.offset],
       )
     ).rows;
@@ -277,7 +277,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       );
       const id = randomUUID();
       await client.query(
-        'INSERT INTO organizations(id,code,name,cnpj,phone,address,latitude,longitude,legal_nature,email,website,siafe_code,cep,street,neighborhood,city,state,reference_point,logo_image,updated_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,now())',
+        'INSERT INTO organizations(id,code,name,cnpj,phone,address,latitude,longitude,legal_nature,email,website,siafe_code,cep,street,address_number,address_complement,neighborhood,city,state,reference_point,contacts,logo_image,updated_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,now())',
         [
           id,
           body.code,
@@ -293,10 +293,13 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
           body.siafe_code,
           body.cep,
           body.street,
+          body.address_number,
+          body.address_complement,
           body.neighborhood,
           body.city,
           body.state,
           body.reference_point,
+          JSON.stringify(body.contacts),
           body.logo_image,
         ],
       );

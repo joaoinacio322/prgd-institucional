@@ -1,4 +1,9 @@
-import { PhoneInput } from './LocalizedInputs';
+import {
+  cleanContactsForSave,
+  normalizeContacts,
+  type ContactEntry,
+} from './ContactsRepeater';
+import { formatCep, PhoneInput } from './LocalizedInputs';
 
 export type InstitutionKind = 'orgaos' | 'setores';
 
@@ -25,10 +30,13 @@ export type InstitutionForm = {
   siafe_code: string;
   cep: string;
   street: string;
+  address_number: string;
+  address_complement: string;
   neighborhood: string;
   city: string;
   state: string;
   reference_point: string;
+  contacts: ContactEntry[];
   logo_image: string;
 };
 
@@ -48,17 +56,31 @@ export function institutionForm(record?: Record<string, unknown>): InstitutionFo
     siafe_code: '',
     cep: '',
     street: '',
+    address_number: '',
+    address_complement: '',
     neighborhood: '',
     city: '',
     state: 'PE',
     reference_point: '',
+    contacts: [{ name: '', phone: '', email: '' }],
     logo_image: '',
   };
   if (record) {
     for (const key of Object.keys(fields) as (keyof InstitutionForm)[]) {
+      if (key === 'contacts') continue;
       if (record[key] != null) fields[key] = String(record[key]);
       else if (key === 'state' && record[key] == null) fields[key] = 'PE';
     }
+    const rawContacts = Array.isArray(record.contacts)
+      ? (record.contacts as ContactEntry[])
+      : undefined;
+    fields.contacts = normalizeContacts(rawContacts, [
+      {
+        name: '',
+        phone: fields.phone,
+        email: fields.email,
+      },
+    ]);
   }
   return fields;
 }
@@ -67,11 +89,25 @@ export function formatStructuredAddress(
   value: Partial<
     Pick<
       InstitutionForm,
-      'street' | 'neighborhood' | 'city' | 'state' | 'cep' | 'reference_point' | 'address'
+      | 'street'
+      | 'address_number'
+      | 'address_complement'
+      | 'neighborhood'
+      | 'city'
+      | 'state'
+      | 'cep'
+      | 'reference_point'
+      | 'address'
     >
   >,
 ) {
-  const street = (value.street ?? '').trim();
+  const street = [
+    (value.street ?? '').trim(),
+    (value.address_number ?? '').trim(),
+    (value.address_complement ?? '').trim(),
+  ]
+    .filter(Boolean)
+    .join(', ');
   const neighborhood = (value.neighborhood ?? '').trim();
   const city = (value.city ?? '').trim();
   const state = (value.state ?? '').trim();
@@ -84,9 +120,16 @@ export function formatStructuredAddress(
 }
 
 export function formatShortAddress(
-  value: Partial<Pick<InstitutionForm, 'street' | 'neighborhood' | 'city' | 'state' | 'address'>>,
+  value: Partial<
+    Pick<
+      InstitutionForm,
+      'street' | 'address_number' | 'neighborhood' | 'city' | 'state' | 'address'
+    >
+  >,
 ) {
-  const street = (value.street ?? '').trim();
+  const street = [(value.street ?? '').trim(), (value.address_number ?? '').trim()]
+    .filter(Boolean)
+    .join(', ');
   const neighborhood = (value.neighborhood ?? '').trim();
   const city = (value.city ?? '').trim();
   const state = (value.state ?? '').trim();
@@ -100,16 +143,20 @@ export function formatShortAddress(
 
 export function composeGeocodeAddress(
   value: Partial<
-    Pick<InstitutionForm, 'street' | 'neighborhood' | 'city' | 'state' | 'cep' | 'address'>
+    Pick<
+      InstitutionForm,
+      'street' | 'address_number' | 'neighborhood' | 'city' | 'state' | 'cep' | 'address'
+    >
   >,
 ) {
-  const street = (value.street ?? '').trim();
+  const street = [(value.street ?? '').trim(), (value.address_number ?? '').trim()]
+    .filter(Boolean)
+    .join(', ');
   const neighborhood = (value.neighborhood ?? '').trim();
   const city = (value.city ?? '').trim();
   const state = (value.state ?? '').trim().toUpperCase();
   const cepDigits = (value.cep ?? '').replace(/\D/g, '');
-  const cepFmt =
-    cepDigits.length === 8 ? `CEP ${cepDigits.slice(0, 5)}-${cepDigits.slice(5)}` : '';
+  const cepFmt = cepDigits.length === 8 ? `CEP ${formatCep(cepDigits)}` : '';
   if (street && city && state) {
     return [street, neighborhood, `${city} - ${state}`, cepFmt].filter(Boolean).join(', ');
   }
@@ -163,26 +210,34 @@ export function institutionPayload(kind: InstitutionKind, value: InstitutionForm
   }
   const computedAddress = formatStructuredAddress(value) || value.address.trim();
   const cepDigits = value.cep.replace(/\D/g, '');
-  const formattedCep =
-    cepDigits.length === 8 ? `${cepDigits.slice(0, 5)}-${cepDigits.slice(5)}` : value.cep.trim();
+  const formattedCep = cepDigits.length === 8 ? formatCep(cepDigits) : value.cep.trim();
+  const cleanedContacts = cleanContactsForSave(value.contacts ?? []);
+  const firstFixedPhone = cleanedContacts.find((c) => /^[1-9]\d{9}$/.test(c.phone))?.phone ?? '';
+  const legacyFixedPhone = /^[1-9]\d{9}$/.test(value.phone.replace(/\D/g, ''))
+    ? value.phone.replace(/\D/g, '')
+    : '';
+  const primaryEmail = cleanedContacts.find((c) => c.email)?.email ?? value.email.trim();
   return {
     name: value.name,
     code: value.code,
     cnpj: value.cnpj,
-    phone: value.phone,
+    phone: firstFixedPhone || legacyFixedPhone,
     address: computedAddress,
     latitude: value.latitude.trim() === '' ? null : Number(value.latitude),
     longitude: value.longitude.trim() === '' ? null : Number(value.longitude),
     legal_nature: value.legal_nature.trim(),
-    email: value.email.trim(),
+    email: primaryEmail,
     website: value.website.trim(),
     siafe_code: value.siafe_code.trim(),
     cep: formattedCep,
     street: value.street.trim(),
+    address_number: value.address_number.trim(),
+    address_complement: value.address_complement.trim(),
     neighborhood: value.neighborhood.trim(),
     city: value.city.trim(),
     state: value.state.trim().toUpperCase(),
     reference_point: value.reference_point.trim(),
+    contacts: cleanedContacts,
     logo_image: value.logo_image.trim() ? value.logo_image.trim() : null,
   };
 }
@@ -218,10 +273,13 @@ export const fieldLabels: Record<string, string> = {
   siafe_code: 'Código SIAFE',
   cep: 'CEP',
   street: 'Logradouro',
+  address_number: 'Número',
+  address_complement: 'Complemento',
   neighborhood: 'Bairro',
   city: 'Cidade',
   state: 'UF',
   reference_point: 'Ponto de referência',
+  contacts: 'Contatos institucionais',
   logo_image: 'Logotipo institucional',
 };
 

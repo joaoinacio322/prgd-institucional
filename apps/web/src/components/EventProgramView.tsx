@@ -10,6 +10,7 @@ export default function EventProgramView({
 }) {
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   if (!activities.length) return null;
+
   const days = new Map<string, ProgramItem[]>();
   for (const activity of activities) {
     const day = programDay(activity.startsAt);
@@ -17,30 +18,82 @@ export default function EventProgramView({
     if (items) items.push(activity);
     else days.set(day, [activity]);
   }
+
   const Heading = preview ? 'h4' : 'h2';
+  const ItemHeading = preview ? 'h5' : 'h3';
   const dayEntries = Array.from(days);
   const activeDay = selectedDay && days.has(selectedDay) ? selectedDay : dayEntries[0][0];
+  const multiDay = dayEntries.length > 1;
+
   return (
-    <section className="showcase-program" aria-label="Programação">
-      <div className="showcase-program-header"><div><Heading>Programação</Heading><p>Atividades organizadas por dia, horário e sala</p></div>
-        {dayEntries.length > 1 && <div className="showcase-program-tabs" role="tablist" aria-label="Dias do evento">{dayEntries.map(([day], index) => <button key={day} type="button" role="tab" aria-selected={activeDay === day} id={`program-tab-${day}`} aria-controls={`program-panel-${day}`} onClick={() => setSelectedDay(day)}>Dia {index + 1} · {programDateLabel(day)}</button>)}</div>}</div>
+    <section id="programacao" className="v4-pub-card" aria-label="Programação do evento">
+      <header className="v4-pub-prog-head">
+        <div className="v4-pub-sec-title">
+          <span className="v4-pub-accent-bar" aria-hidden="true" />
+          <div>
+            <Heading className="v4-pub-h2">
+              {multiDay ? 'Programação por dia' : 'Programação'}
+            </Heading>
+            <p className="v4-pub-sec-sub">
+              {multiDay
+                ? 'Selecione o dia para ver os horários e salas'
+                : 'Horários, atividades e salas do evento'}
+            </p>
+          </div>
+        </div>
+
+        {multiDay && (
+          <div className="v4-pub-day-tabs" role="tablist" aria-label="Dias do evento">
+            {dayEntries.map(([day], index) => {
+              const active = activeDay === day;
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  id={`program-tab-${day}`}
+                  aria-controls={`program-panel-${day}`}
+                  className={'v4-pub-day-tab' + (active ? ' is-active' : '')}
+                  onClick={() => setSelectedDay(day)}
+                >
+                  Dia {index + 1} · {programDateLabel(day)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </header>
+
       {dayEntries.map(([day, items]) => (
-        <div key={day} id={`program-panel-${day}`} role={dayEntries.length > 1 ? 'tabpanel' : undefined} aria-labelledby={dayEntries.length > 1 ? `program-tab-${day}` : undefined} hidden={activeDay !== day} className="showcase-program-day">
-          {dayEntries.length === 1 && <p className="showcase-program-date"><time dateTime={day}>{programDateLabel(day)}</time></p>}
-          <ul>
+        <div
+          key={day}
+          id={`program-panel-${day}`}
+          role={multiDay ? 'tabpanel' : undefined}
+          aria-labelledby={multiDay ? `program-tab-${day}` : undefined}
+          hidden={activeDay !== day}
+          className="v4-pub-timeline-wrap"
+        >
+          {!multiDay && (
+            <p className="v4-pub-single-date">
+              <time dateTime={day}>{programDateLabel(day)}</time>
+            </p>
+          )}
+          <div className="v4-pub-timeline">
             {items.map((item) => (
-              <li key={item.id}>
-                <time dateTime={item.startsAt}>
-                  {programTime(item.startsAt)}–{programTime(item.endsAt)}
-                </time>
-                <div>
-                  <strong>{item.title}</strong>
-                  {item.speakers && <p>{item.speakers}</p>}
+              <div key={item.id} className="v4-pub-timeline-item">
+                <span className="v4-pub-timeline-dot" aria-hidden="true" />
+                <div className="v4-pub-timeline-meta">
+                  <time dateTime={item.startsAt} className="v4-pub-timeline-time">
+                    {programTime(item.startsAt)} – {programTime(item.endsAt)}
+                  </time>
+                  {item.room && <span className="v4-pub-room-pill">{item.room}</span>}
                 </div>
-                {item.room && <span className="showcase-program-room">{item.room}</span>}
-              </li>
+                <ItemHeading className="v4-pub-timeline-title">{item.title}</ItemHeading>
+                {item.speakers && <p className="v4-pub-timeline-speakers">{item.speakers}</p>}
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
       ))}
     </section>

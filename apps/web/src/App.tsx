@@ -300,7 +300,7 @@ export default function App() {
             ) : view === 'relatorios' ? (
               <AttendanceReport key={ctx.membershipId} />
             ) : view === 'inscricoes' ? (
-              <Registrations key={ctx.membershipId} ctx={ctx} />
+              <Registrations key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
             ) : (view === 'contas' ||
                 view === 'auditoria' ||
                 view === 'cadastro' ||

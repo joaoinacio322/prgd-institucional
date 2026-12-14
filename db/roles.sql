@@ -60,3 +60,9 @@ GRANT SELECT,INSERT,UPDATE ON event_map_cache TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON event_programs,event_receipt_deliveries TO prgd_app;
 
 GRANT SELECT,INSERT,UPDATE,DELETE ON password_reset_tokens TO prgd_app;
+
+GRANT SELECT,INSERT,UPDATE ON event_credentialing_operators TO prgd_app;
+REVOKE DELETE,TRUNCATE ON event_credentialing_operators FROM prgd_app;
+
+GRANT SELECT,INSERT ON event_checkin_events TO prgd_app;
+REVOKE UPDATE,DELETE,TRUNCATE ON event_checkin_events FROM prgd_app;

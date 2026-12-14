@@ -69,6 +69,16 @@ export const sectorData = z
     type: z.enum(['diretoria', 'gerencia', 'coordenacao']).nullable().default(null),
   })
   .strict();
+export const organizationContact = z
+  .object({
+    name: z.string().trim().max(150).default(''),
+    phone: phone(false),
+    email: z
+      .union([z.literal(''), z.string().trim().email().max(200)])
+      .default('')
+      .transform((v) => v.toLowerCase()),
+  })
+  .strict();
 export const organizationData = z
   .object({
     name: catalogName(160).refine((v) => v.length >= 3),
@@ -87,6 +97,8 @@ export const organizationData = z
     siafe_code: z.string().trim().max(30).default(''),
     cep: z.string().trim().max(12).default(''),
     street: z.string().trim().max(200).default(''),
+    address_number: z.string().trim().max(30).default(''),
+    address_complement: z.string().trim().max(160).default(''),
     neighborhood: z.string().trim().max(120).default(''),
     city: z.string().trim().max(120).default(''),
     state: z
@@ -96,6 +108,7 @@ export const organizationData = z
       .default('')
       .transform((v) => v.toUpperCase()),
     reference_point: z.string().trim().max(200).default(''),
+    contacts: z.array(organizationContact).max(20).default([]),
     logo_image: eventImage.nullable().default(null),
   })
   .strict()

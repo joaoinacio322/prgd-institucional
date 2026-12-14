@@ -3,7 +3,12 @@ import { eventForAccess } from './event-presentation.js';
 import { eventEndSql, eventUpcomingSql, historicalRows } from './event-visibility.js';
 import { eventLifecycle } from './event-lifecycle.js';
 import { randomUUID } from 'node:crypto';
-import { assertAttendanceCancellation } from './attendance-rules.js';
+import {
+  assertAttendanceCancellation,
+  effectiveAttendedAtSql,
+  effectiveAttendedBoolSql,
+  manualCheckinJoinSql,
+} from './attendance-rules.js';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
@@ -30,11 +35,15 @@ const registrationFilters = pagination.pick({ q: true }).extend({
   eventId: z.uuid().optional(),
   organizationId: z.uuid().optional(),
   status: z.enum(['confirmed', 'cancelled']).optional(),
+  checkin: z.enum(['yes', 'no']).optional(),
 });
 const registrationScope = `($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3)))
   AND ($4::uuid IS NULL OR r.event_id=$4) AND ($5::text IS NULL OR r.status=$5)
-  AND (p.full_name ILIKE $6 OR t.work_email ILIKE $6 OR ($4::uuid IS NULL AND e.title ILIKE $6))
+  AND (p.full_name ILIKE $6 OR t.work_email ILIKE $6 OR o.name ILIKE $6 OR o.code ILIKE $6 OR ($4::uuid IS NULL AND e.title ILIKE $6))
   AND ($7::uuid IS NULL OR r.organization_id=$7) AND ${historicalRows('$1', '$8')}`;
+const registrationCheckinFilter = `($9::text IS NULL
+  OR ($9='yes' AND r.status='confirmed' AND ${effectiveAttendedBoolSql})
+  OR ($9='no' AND r.status='confirmed' AND NOT ${effectiveAttendedBoolSql}))`;
 function registrationFilterValues(ctx: AccessContext, filters: z.infer<typeof registrationFilters>) {
   return [
     isGrgd(ctx), ctx.organizationId, ctx.sectorId, filters.eventId ?? null, filters.status ?? null,
@@ -296,14 +305,45 @@ export async function eventRoutes(app: FastifyInstance, db: Pool, receiptEmailEn
         .parse(req.query);
     const rows = (
       await db.query(
-        `SELECT r.id,r.event_id,r.participant_id,r.organization_id,r.sector_id,r.status,r.created_at,r.cancelled_at,p.id AS person_id,p.full_name AS participant_name,t.work_email,o.name AS organization_name,s.name AS sector_name,e.title AS event_title,actor.full_name AS operator_name,a.confirmed_at AS attended_at,d.status AS receipt_email_status,e.status AS event_status,e.rotating_attendance_enabled,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed
- FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id JOIN people actor ON actor.id=r.created_by LEFT JOIN event_attendances a ON a.registration_id=r.id LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
+        `SELECT r.id,r.event_id,r.participant_id,r.organization_id,r.sector_id,r.status,r.created_at,r.cancelled_at,p.id AS person_id,p.full_name AS participant_name,t.work_email,o.name AS organization_name,o.code AS organization_code,s.name AS sector_name,e.title AS event_title,actor.full_name AS operator_name,${effectiveAttendedAtSql} AS attended_at,(a.registration_id IS NOT NULL) AS attended_by_code,(ats.finalized_at IS NOT NULL) AS attendance_finalized,d.status AS receipt_email_status,e.status AS event_status,e.rotating_attendance_enabled,(ats.finalized_at IS NOT NULL OR ats.closes_at<=now() OR ${eventEndSql}<=now()) IS TRUE AS attendance_closed
+ FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id JOIN people actor ON actor.id=r.created_by LEFT JOIN event_attendances a ON a.registration_id=r.id ${manualCheckinJoinSql} LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
  LEFT JOIN event_receipt_deliveries d ON d.registration_id=r.id
- WHERE ${registrationScope} ORDER BY r.created_at DESC,r.id DESC LIMIT $9 OFFSET $10`,
-        [...registrationFilterValues(ctx, p), p.limit + 1, p.offset],
+ WHERE ${registrationScope} AND ${registrationCheckinFilter} ORDER BY r.created_at DESC,r.id DESC LIMIT $10 OFFSET $11`,
+        [...registrationFilterValues(ctx, p), p.checkin ?? null, p.limit + 1, p.offset],
       )
     ).rows;
-    return { ...page(rows, p.limit, p.offset), receiptEmailEnabled };
+    const summaryRow = (
+      await db.query(
+        `SELECT
+          count(*) FILTER (WHERE r.status='confirmed')::int AS confirmed,
+          count(*) FILTER (WHERE r.status='cancelled')::int AS cancelled,
+          count(*) FILTER (WHERE r.status='confirmed' AND ${effectiveAttendedBoolSql})::int AS checked_in,
+          count(DISTINCT r.organization_id) FILTER (WHERE r.status='confirmed')::int AS organizations
+        FROM registrations r
+        JOIN participants t ON t.id=r.participant_id
+        JOIN people p ON p.id=t.person_id
+        JOIN organizations o ON o.id=r.organization_id
+        JOIN events e ON e.id=r.event_id
+        LEFT JOIN event_attendances a ON a.registration_id=r.id
+        ${manualCheckinJoinSql}
+        WHERE ${registrationScope}`,
+        registrationFilterValues(ctx, {
+          eventId: p.eventId,
+          organizationId: p.organizationId,
+          q: '',
+        }),
+      )
+    ).rows[0];
+    return {
+      ...page(rows, p.limit, p.offset),
+      receiptEmailEnabled,
+      summary: {
+        confirmed: Number(summaryRow?.confirmed ?? 0),
+        cancelled: Number(summaryRow?.cancelled ?? 0),
+        checkedIn: Number(summaryRow?.checked_in ?? 0),
+        organizations: Number(summaryRow?.organizations ?? 0),
+      },
+    };
   });
   app.get('/api/inscricoes/orgaos', async (req) => {
     const ctx = await current(db, req);
@@ -343,15 +383,139 @@ export async function eventRoutes(app: FastifyInstance, db: Pool, receiptEmailEn
       return { ok: true };
     });
   });
+  app.post('/api/inscricoes/:id/checkin', async (req) => {
+    const id = z
+      .string()
+      .uuid()
+      .parse((req.params as { id: string }).id);
+    return mutate(db, req, async (client, ctx) => {
+      ensure(
+        isGrgd(ctx),
+        403,
+        'Credenciamento manual restrito à equipe GRGD e administração PRGD.',
+      );
+      const ref = (await client.query('SELECT event_id FROM registrations WHERE id=$1', [id]))
+        .rows[0];
+      ensure(ref, 404, 'Inscrição não encontrada.');
+      const event = (
+        await client.query('SELECT id,status FROM events WHERE id=$1 FOR UPDATE', [ref.event_id])
+      ).rows[0];
+      ensure(event, 404, 'Evento não encontrado.');
+      ensure(
+        !['draft', 'cancelled'].includes(event.status),
+        409,
+        'Não é possível realizar check-in em evento não publicado ou cancelado.',
+      );
+      const registration = (
+        await client.query(
+          `SELECT r.id,r.event_id,r.status,a.confirmed_at AS code_confirmed_at,mc.action AS manual_action,mc.created_at AS manual_at,ats.finalized_at
+           FROM registrations r
+           LEFT JOIN event_attendances a ON a.registration_id=r.id
+           ${manualCheckinJoinSql}
+           LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
+           WHERE r.id=$1 FOR UPDATE OF r`,
+          [id],
+        )
+      ).rows[0];
+      ensure(registration, 404, 'Inscrição não encontrada.');
+      ensure(
+        registration.status === 'confirmed',
+        409,
+        'Apenas inscrições confirmadas podem receber check-in.',
+        'REGISTRATION_CANCELLED',
+      );
+      ensure(
+        !registration.finalized_at,
+        409,
+        'A presença deste evento já foi encerrada definitivamente.',
+        'ATTENDANCE_FINALIZED',
+      );
+      if (registration.code_confirmed_at || registration.manual_action === 'checkin') {
+        return {
+          ok: true,
+          checkedIn: true,
+          attendedAt: registration.code_confirmed_at ?? registration.manual_at,
+          replayed: true,
+        };
+      }
+      const inserted = (
+        await client.query(
+          `INSERT INTO event_checkin_events(id,registration_id,event_id,action,actor_id)
+           VALUES($1,$2,$3,'checkin',$4) RETURNING created_at`,
+          [randomUUID(), id, registration.event_id, ctx.personId],
+        )
+      ).rows[0];
+      await audit(client, ctx, 'attendance.manual_confirmed', 'registration', id, {
+        eventId: registration.event_id,
+      });
+      return { ok: true, checkedIn: true, attendedAt: inserted.created_at, replayed: false };
+    });
+  });
+  app.post('/api/inscricoes/:id/desfazer-checkin', async (req) => {
+    const id = z
+      .string()
+      .uuid()
+      .parse((req.params as { id: string }).id);
+    return mutate(db, req, async (client, ctx) => {
+      ensure(
+        isGrgd(ctx),
+        403,
+        'Credenciamento manual restrito à equipe GRGD e administração PRGD.',
+      );
+      const ref = (await client.query('SELECT event_id FROM registrations WHERE id=$1', [id]))
+        .rows[0];
+      ensure(ref, 404, 'Inscrição não encontrada.');
+      const event = (
+        await client.query('SELECT id,status FROM events WHERE id=$1 FOR UPDATE', [ref.event_id])
+      ).rows[0];
+      ensure(event, 404, 'Evento não encontrado.');
+      const registration = (
+        await client.query(
+          `SELECT r.id,r.event_id,r.status,a.confirmed_at AS code_confirmed_at,mc.action AS manual_action,ats.finalized_at
+           FROM registrations r
+           LEFT JOIN event_attendances a ON a.registration_id=r.id
+           ${manualCheckinJoinSql}
+           LEFT JOIN event_attendance_settings ats ON ats.event_id=r.event_id
+           WHERE r.id=$1 FOR UPDATE OF r`,
+          [id],
+        )
+      ).rows[0];
+      ensure(registration, 404, 'Inscrição não encontrada.');
+      ensure(
+        !registration.finalized_at,
+        409,
+        'A presença deste evento já foi encerrada definitivamente.',
+        'ATTENDANCE_FINALIZED',
+      );
+      ensure(
+        !registration.code_confirmed_at,
+        409,
+        'A presença confirmada pelo participante via código não pode ser desfeita manualmente.',
+        'CODE_ATTENDANCE_IMMUTABLE',
+      );
+      if (registration.manual_action !== 'checkin') {
+        return { ok: true, checkedIn: false, attendedAt: null, replayed: true };
+      }
+      await client.query(
+        `INSERT INTO event_checkin_events(id,registration_id,event_id,action,actor_id)
+         VALUES($1,$2,$3,'undo',$4)`,
+        [randomUUID(), id, registration.event_id, ctx.personId],
+      );
+      await audit(client, ctx, 'attendance.manual_undone', 'registration', id, {
+        eventId: registration.event_id,
+      });
+      return { ok: true, checkedIn: false, attendedAt: null, replayed: false };
+    });
+  });
   app.post('/api/inscricoes/exportar', async (req, reply) => {
     const body = registrationFilters.strict().parse(req.body);
     const csv = await mutate(db, req, async (client, ctx) => {
       const rows = (
         await client.query(
-          `SELECT e.title,p.full_name,t.work_email,o.name AS organization_name,s.name AS sector_name,r.status,actor.full_name AS operator_name,r.created_at
- FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id JOIN people actor ON actor.id=r.created_by
- WHERE ${registrationScope} ORDER BY e.title,p.full_name,r.id LIMIT 5001`,
-          registrationFilterValues(ctx, body),
+          `SELECT e.title,p.full_name,t.work_email,o.name AS organization_name,s.name AS sector_name,r.status,${effectiveAttendedAtSql} AS attended_at,actor.full_name AS operator_name,r.created_at
+ FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id JOIN organizations o ON o.id=r.organization_id JOIN sectors s ON s.id=r.sector_id JOIN events e ON e.id=r.event_id JOIN people actor ON actor.id=r.created_by LEFT JOIN event_attendances a ON a.registration_id=r.id ${manualCheckinJoinSql}
+ WHERE ${registrationScope} AND ${registrationCheckinFilter} ORDER BY e.title,p.full_name,r.id LIMIT 5001`,
+          [...registrationFilterValues(ctx, body), body.checkin ?? null],
         )
       ).rows;
       ensure(rows.length <= 5000, 422, 'A exportação supera 5.000 registros. Selecione um evento.');
@@ -359,6 +523,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool, receiptEmailEn
         eventId: body.eventId ?? null,
         organizationId: body.organizationId ?? null,
         status: body.status ?? null,
+        checkin: body.checkin ?? null,
         searched: Boolean(body.q.trim()),
         rows: rows.length,
       });
@@ -381,7 +546,7 @@ export async function eventRoutes(app: FastifyInstance, db: Pool, receiptEmailEn
             r.work_email,
             r.organization_name,
             r.sector_name,
-            r.status === 'confirmed' ? 'Confirmada' : 'Cancelada',
+            r.status === 'confirmed' ? (r.attended_at ? 'Check-in' : 'Confirmada') : 'Cancelada',
             r.operator_name,
             r.created_at.toISOString(),
           ]),

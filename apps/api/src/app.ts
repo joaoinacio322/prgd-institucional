@@ -204,7 +204,7 @@ export async function buildApp(
   await eventShowcaseRoutes(app, db, config.EVENT_MAP_GEOCODER_URL);
   await eventProgramRoutes(app, db);
   await eventReceiptRoutes(app, db, config);
-  await eventCredentialingRoutes(app, db);
+  await eventCredentialingRoutes(app, db, config);
   await eventOrganizerReportRoutes(app, db);
   await attendanceRoutes(app, db, config);
   await registrationRequestRoutes(app, db);

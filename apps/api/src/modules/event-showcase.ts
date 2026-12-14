@@ -16,6 +16,14 @@ const editorMapSchema = z.strictObject({
   address: z.string().trim().min(1).max(800),
 });
 
+const showcaseContactSchema = z
+  .object({
+    name: z.string().trim().max(150).default(''),
+    phone: z.string().trim().max(40).default(''),
+    email: z.union([z.literal(''), z.email().max(254)]).default(''),
+  })
+  .strict();
+
 export const showcaseDraftSchema = z
   .object({
     description: z.string().trim().max(3000),
@@ -29,6 +37,9 @@ export const showcaseDraftSchema = z
     cover: eventImage.nullable(),
     logo: eventImage.nullable(),
     useCardCover: z.boolean(),
+    contactWhatsapp: z.string().trim().max(40).optional(),
+    contacts: z.array(showcaseContactSchema).max(20).optional(),
+    streamUrl: z.union([z.literal(''), z.url().max(500)]).optional(),
   })
   .strict()
   .refine((value) => !(value.useCardCover && value.cover));
@@ -183,6 +194,7 @@ async function storePage(
     row.id,
     { slug },
   );
+  return slug;
 }
 
 export async function saveInitialShowcase(
@@ -192,7 +204,7 @@ export async function saveInitialShowcase(
   draft: Draft,
   publishing: boolean,
 ) {
-  await storePage(client, ctx, await pageFor(client, id), draft, publishing);
+  return storePage(client, ctx, await pageFor(client, id), draft, publishing);
 }
 
 export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocoder: string) {
@@ -295,6 +307,9 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocod
       logo,
       organizer = '',
       map = null,
+      contactWhatsapp,
+      contacts,
+      streamUrl,
     } = row.published as Published;
     return {
       id: row.id,
@@ -315,6 +330,9 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocod
       organizer,
       map,
       contact,
+      ...(contactWhatsapp ? { contactWhatsapp } : {}),
+      ...(contacts && contacts.length > 0 ? { contacts } : {}),
+      ...(streamUrl ? { streamUrl } : {}),
       accent,
       backgroundColor,
       backgroundImage,

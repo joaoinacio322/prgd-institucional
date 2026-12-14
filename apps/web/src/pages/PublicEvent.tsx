@@ -5,7 +5,6 @@ import EventShowcaseView, {
   type ShowcaseEvent,
 } from '../components/EventShowcaseView';
 import type { Session } from '../types';
-import { showcaseBackgroundStyle } from '../components/ShowcaseBackgroundField';
 
 type Publication = ShowcaseEvent & ShowcasePage;
 
@@ -13,6 +12,7 @@ export default function PublicEvent({ slug }: { slug: string }) {
   const [page, setPage] = useState<Publication>();
   const [registered, setRegistered] = useState(false);
   const [error, setError] = useState('');
+
   useEffect(() => {
     const theme = localStorage.getItem('prgd-theme');
     if (theme) document.documentElement.dataset.theme = theme;
@@ -26,12 +26,16 @@ export default function PublicEvent({ slug }: { slug: string }) {
         if (!active) return;
         setPage(publication);
         document.title = publication.title + ' · PRGD';
-        const session = await api<Session>('/api/session');
-        if (session.authenticated && active) {
-          const registration = await api<{ registration: { status: string } | null }>(
-            '/api/area-eventos/' + publication.id,
-          );
-          if (active) setRegistered(registration.registration?.status === 'confirmed');
+        try {
+          const session = await api<Session>('/api/session');
+          if (session.authenticated && active) {
+            const registration = await api<{ registration: { status: string } | null }>(
+              '/api/area-eventos/' + publication.id,
+            );
+            if (active) setRegistered(registration.registration?.status === 'confirmed');
+          }
+        } catch {
+          // Visitante anônimo ou sessão expirada: mantém botão padrão de inscrição.
         }
       })
       .catch((cause: Error) => {
@@ -41,25 +45,32 @@ export default function PublicEvent({ slug }: { slug: string }) {
       active = false;
     };
   }, [slug]);
+
+  if (page) {
+    return <EventShowcaseView event={page} page={page} registered={registered} publicSlug={slug} />;
+  }
+
   return (
-    <>
-      <main
-        className="public-event-page"
-        style={showcaseBackgroundStyle(page?.backgroundColor, page?.backgroundImage)}
-      >
-        {page ? (
-          <EventShowcaseView event={page} page={page} registered={registered} publicSlug={slug} />
-        ) : error ? (
-          <div className="showcase-unavailable">
-            <h1>{error}</h1>
-            <a href="/">Ir para o PRGD</a>
-          </div>
-        ) : (
-          <p className="showcase-unavailable" role="status">
-            Carregando evento…
-          </p>
-        )}
-      </main>
-    </>
+    <main className="v4-pub-fallback-page">
+      {error ? (
+        <div className="v4-pub-fallback-card">
+          <span className="material-symbols-outlined v4-pub-fallback-icon" aria-hidden="true">
+            event_busy
+          </span>
+          <h1>{error}</h1>
+          <p>Verifique se o link foi digitado corretamente ou se o evento ainda está disponível.</p>
+          <a href="/" className="v4-pub-cta-btn">
+            <span>Ir para o PRGD</span>
+            <span className="material-symbols-outlined" aria-hidden="true">
+              arrow_forward
+            </span>
+          </a>
+        </div>
+      ) : (
+        <p className="v4-pub-loading" role="status">
+          Carregando evento…
+        </p>
+      )}
+    </main>
   );
 }

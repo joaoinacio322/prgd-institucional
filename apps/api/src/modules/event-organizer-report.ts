@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { staffContext } from '../auth/administration.js';
 import { ensure } from '../shared/errors.js';
 import { eventEndSql } from './event-visibility.js';
+import { effectiveAttendedBoolSql, manualCheckinJoinSql } from './attendance-rules.js';
 
 /** Acompanhamento por evento com o registro de presença atualmente consolidado. */
 export async function eventOrganizerReportRoutes(app: FastifyInstance, db: Pool) {
@@ -29,9 +30,10 @@ export async function eventOrganizerReportRoutes(app: FastifyInstance, db: Pool)
       `SELECT o.id AS organization_id,o.name AS organization_name,
         count(*) FILTER (WHERE r.status='confirmed')::int AS registered,
         count(*) FILTER (WHERE r.status='cancelled')::int AS cancelled,
-        count(*) FILTER (WHERE r.status='confirmed' AND a.registration_id IS NOT NULL)::int AS present
+        count(*) FILTER (WHERE r.status='confirmed' AND ${effectiveAttendedBoolSql})::int AS present
        FROM registrations r JOIN organizations o ON o.id=r.organization_id
        LEFT JOIN event_attendances a ON a.registration_id=r.id
+       ${manualCheckinJoinSql}
        WHERE r.event_id=$1 GROUP BY o.id,o.name ORDER BY o.name`,
       [id],
     );
