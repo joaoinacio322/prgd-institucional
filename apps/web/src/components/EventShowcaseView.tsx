@@ -288,12 +288,14 @@ export default function EventShowcaseView({
   event,
   page,
   registered,
+  registrationId,
   preview = false,
   publicSlug,
 }: {
   event: ShowcaseEvent;
   page: ShowcasePage;
   registered?: boolean;
+  registrationId?: string;
   preview?: boolean;
   publicSlug?: string;
 }) {
@@ -369,7 +371,12 @@ export default function EventShowcaseView({
           ? { heroLabel: 'Vagas esgotadas', cardLabel: 'Lotado', open: false }
           : { heroLabel: 'Inscrições encerradas', cardLabel: 'Encerradas', open: false };
 
-  const ctaHref = '/?evento=' + event.id;
+  const ctaHref =
+    registered && registrationId
+      ? `/inscricoes/${registrationId}/comprovante`
+      : publicSlug
+        ? `/eventos/${publicSlug}/inscricao`
+        : '/?evento=' + event.id;
   const ctaLabel = registered ? 'Ver minha inscrição' : 'Fazer inscrição';
   const canClickCta = registered || statusMeta.open;
   const waUrl = page.contactWhatsapp ? whatsappHref(page.contactWhatsapp, event.title) : null;

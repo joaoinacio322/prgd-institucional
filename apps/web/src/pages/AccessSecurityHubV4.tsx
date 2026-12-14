@@ -1042,6 +1042,7 @@ export default function AccessSecurityHubV4({
   passwordLogin,
   initialSection = 'contas',
   onRefreshAccess,
+  onNavigate,
 }: {
   ctx: Context;
   personId: string;
@@ -1049,6 +1050,7 @@ export default function AccessSecurityHubV4({
   passwordLogin?: boolean;
   initialSection?: SectionKey;
   onRefreshAccess?: () => Promise<void>;
+  onNavigate?: (view: string, subHash?: string) => void;
 }) {
   const [subView, setSubView] = useState<'hub' | 'reviews' | 'memberships'>('hub');
   const [originFilter, setOriginFilter] = useState<OriginFilter>('all');
@@ -1240,7 +1242,8 @@ export default function AccessSecurityHubV4({
               className="v4-btn-primary"
               onClick={() => {
                 clearNotice();
-                setCreate(true);
+                if (onNavigate) onNavigate('acessos-nova');
+                else setCreate(true);
               }}
             >
               <span className="material-symbols-outlined" aria-hidden="true">
@@ -1702,16 +1705,30 @@ export default function AccessSecurityHubV4({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                className="v4-btn-primary"
-                onClick={() => setSubView('reviews')}
-              >
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  fact_check
-                </span>
-                <span>Revisões de acesso</span>
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                {onNavigate && (
+                  <button
+                    type="button"
+                    className="v4-btn-primary"
+                    onClick={() => onNavigate('acessos-perfis')}
+                  >
+                    <span className="material-symbols-outlined" aria-hidden="true">
+                      tune
+                    </span>
+                    <span>Configurar perfis</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="v4-btn-primary"
+                  onClick={() => setSubView('reviews')}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    fact_check
+                  </span>
+                  <span>Revisões de acesso</span>
+                </button>
+              </div>
             </div>
 
             <div className="v4-doe-table-scroll">

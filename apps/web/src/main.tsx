@@ -12,7 +12,26 @@ import './styles.css';
 import './styles/workspace-v4.css';
 const App = lazy(() => import('./App'));
 const PublicEvent = lazy(() => import('./pages/PublicEvent'));
-const publicPath = /^\/eventos\/([^/]+)\/?$/.exec(location.pathname);
+const PublicEventRegistration = lazy(() => import('./pages/PublicEventRegistration'));
+const PublicReceiptPage = lazy(() => import('./pages/PublicReceiptPage'));
+const ValidatorPage = lazy(() => import('./pages/ValidatorPage'));
+const EventReportPdfPreview = lazy(() => import('./pages/EventReportPdfPreview'));
+const reportPdfPath = /^\/relatorios\/eventos\/([^/]+)\/pdf\/?$/.exec(location.pathname);
+const validatorPath = !reportPdfPath
+  ? /^\/validador\/([^/]+)\/?$/.exec(location.pathname)
+  : null;
+const publicReceiptPath =
+  !reportPdfPath && !validatorPath
+    ? /^\/inscricoes\/([^/]+)\/comprovante\/?$/.exec(location.pathname)
+    : null;
+const publicRegPath =
+  !reportPdfPath && !validatorPath && !publicReceiptPath
+    ? /^\/eventos\/([^/]+)\/inscricao\/?$/.exec(location.pathname)
+    : null;
+const publicPath =
+  !reportPdfPath && !validatorPath && !publicReceiptPath && !publicRegPath
+    ? /^\/eventos\/([^/]+)\/?$/.exec(location.pathname)
+    : null;
 
 createRoot(document.getElementById('root')!).render(
   <Suspense
@@ -22,6 +41,18 @@ createRoot(document.getElementById('root')!).render(
       </p>
     }
   >
-    {publicPath ? <PublicEvent slug={publicPath[1]} /> : <App />}
+    {reportPdfPath ? (
+      <EventReportPdfPreview eventId={reportPdfPath[1]} />
+    ) : validatorPath ? (
+      <ValidatorPage eventId={validatorPath[1]} />
+    ) : publicReceiptPath ? (
+      <PublicReceiptPage id={publicReceiptPath[1]} />
+    ) : publicRegPath ? (
+      <PublicEventRegistration slug={publicRegPath[1]} />
+    ) : publicPath ? (
+      <PublicEvent slug={publicPath[1]} />
+    ) : (
+      <App />
+    )}
   </Suspense>,
 );

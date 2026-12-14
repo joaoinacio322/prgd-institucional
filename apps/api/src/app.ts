@@ -31,6 +31,7 @@ import { membershipRoutes } from './modules/memberships.js';
 import { sessionRoutes } from './modules/sessions.js';
 import { auditHistoryRoutes } from './modules/audit-history.js';
 import { accountRoutes } from './modules/accounts.js';
+import { accessRoleProfileRoutes } from './modules/access-role-profiles.js';
 import { stakeholderRoutes } from './modules/stakeholders.js';
 import { accessChangeRoutes } from './modules/access-changes.js';
 import { catalogRoutes } from './modules/catalogs.js';
@@ -39,7 +40,13 @@ import { eventShowcaseRoutes } from './modules/event-showcase.js';
 import { eventProgramRoutes } from './modules/event-program.js';
 import { eventReceiptRoutes } from './modules/event-receipts.js';
 import { eventCredentialingRoutes } from './modules/event-credentialing.js';
+import {
+  readValidatorOperator,
+  VALIDATOR_OP_COOKIE,
+  validatorSecretSeed,
+} from './modules/validator-operator-auth.js';
 import { eventOrganizerReportRoutes } from './modules/event-organizer-report.js';
+import { participantsProfilesRoutes } from './modules/participants-profiles.js';
 import { eventEditorRoutes } from './modules/event-editor.js';
 import { attendanceRoutes } from './modules/attendance.js';
 import { eventRoutes } from './modules/events.js';
@@ -166,16 +173,40 @@ export async function buildApp(
           '/auth/primeiro-acesso',
           '/auth/esqueci-senha',
           '/auth/redefinir-senha',
+          '/api/eventos/:id/validador/entrar',
         ].includes(req.routeOptions.url ?? '')
       ) {
+        const routeUrl = req.routeOptions.url ?? '';
         const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
-        ensure(viewer, 401, 'Sua sessão expirou. Entre novamente.', 'AUTH_REQUIRED');
-        ensure(
-          req.headers['x-csrf-token'] === viewer.csrfToken,
-          403,
-          'Confirmação de segurança inválida. Recarregue a página.',
-          'CSRF_DENIED',
-        );
+        if (viewer) {
+          ensure(
+            req.headers['x-csrf-token'] === viewer.csrfToken,
+            403,
+            'Confirmação de segurança inválida. Recarregue a página.',
+            'CSRF_DENIED',
+          );
+        } else if (
+          ['/api/eventos/:id/validador/validar', '/api/eventos/:id/validador/sair'].includes(
+            routeUrl,
+          )
+        ) {
+          const eventParamId = (req.params as { id?: string } | undefined)?.id;
+          const op = await readValidatorOperator(
+            db,
+            req.cookies[VALIDATOR_OP_COOKIE],
+            eventParamId,
+            validatorSecretSeed(config),
+          );
+          ensure(op, 401, 'Sua sessão do validador expirou. Entre novamente.', 'AUTH_REQUIRED');
+          ensure(
+            req.headers['x-csrf-token'] === op.csrfToken,
+            403,
+            'Confirmação de segurança inválida. Recarregue a página.',
+            'CSRF_DENIED',
+          );
+        } else {
+          ensure(false, 401, 'Sua sessão expirou. Entre novamente.', 'AUTH_REQUIRED');
+        }
       }
     }
   });
@@ -193,6 +224,7 @@ export async function buildApp(
   await catalogChangeRoutes(app, db);
   await membershipRoutes(app, db);
   await accountRoutes(app, db, config);
+  await accessRoleProfileRoutes(app, db, config, sendInvitation);
   await stakeholderRoutes(app, db, config);
   await accessChangeRoutes(app, db);
   await sessionRoutes(app, db);
@@ -206,6 +238,7 @@ export async function buildApp(
   await eventReceiptRoutes(app, db, config);
   await eventCredentialingRoutes(app, db, config);
   await eventOrganizerReportRoutes(app, db);
+  await participantsProfilesRoutes(app, db);
   await attendanceRoutes(app, db, config);
   await registrationRequestRoutes(app, db);
   await selfEventRoutes(app, db, config.EVENT_RECEIPT_EMAIL);

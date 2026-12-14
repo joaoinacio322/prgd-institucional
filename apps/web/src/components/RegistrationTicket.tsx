@@ -116,6 +116,9 @@ export default function RegistrationTicket({
             </div>
           </article>
           <div className="form-actions registration-ticket-actions">
+            <a className="secondary" href={`/inscricoes/${ticket.id}/comprovante`}>
+              Abrir página do comprovante
+            </a>
             <a className="primary" href={path}>
               <Download size={17} aria-hidden="true" /> Exportar PDF
             </a>

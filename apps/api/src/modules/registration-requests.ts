@@ -25,6 +25,7 @@ const registration = z
       .refine((v) => v.replace(/\D/g, '').length >= 8),
     workEmail: z.string().trim().email().max(200),
     registrationNumber: z.string().trim().max(40).default(''),
+    jobTitle: z.string().trim().max(120).default(''),
     organizationId: z.string().uuid(),
     sectorId: z.string().uuid(),
     requestedKind: kind,
@@ -70,7 +71,16 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
     const profile =
       (
         await db.query(
-          'SELECT p.*,o.name AS organization_name,s.name AS sector_name FROM professional_profiles p JOIN organizations o ON o.id=p.organization_id JOIN sectors s ON s.id=p.sector_id WHERE p.person_id=$1',
+          `SELECT p.*,o.name AS organization_name,o.code AS organization_code,s.name AS sector_name,
+            COALESCE(NULLIF(p.job_title,''), (
+              SELECT pt.job_title FROM participants pt
+              WHERE pt.person_id=p.person_id AND pt.active AND pt.job_title<>''
+              ORDER BY pt.affiliation_verified DESC, pt.id LIMIT 1
+            ), '') AS job_title
+           FROM professional_profiles p
+           JOIN organizations o ON o.id=p.organization_id
+           JOIN sectors s ON s.id=p.sector_id
+           WHERE p.person_id=$1`,
           [v.personId],
         )
       ).rows[0] ?? null;
@@ -80,6 +90,12 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
           v.identityId,
         ])
       ).rows[0]?.verified_email ?? null;
+    const identity =
+      (
+        await db.query('SELECT issuer,institutional_email FROM identities WHERE id=$1', [
+          v.identityId,
+        ])
+      ).rows[0] ?? null;
     const firstAccess =
       (
         await db.query(
@@ -87,7 +103,14 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
           [v.personId],
         )
       ).rows[0] ?? null;
-    return { name: v.name, googleEmail: email, profile, firstAccess };
+    return {
+      name: v.name,
+      googleEmail: email,
+      institutionalEmail: identity?.institutional_email ?? null,
+      identityIssuer: identity?.issuer ?? null,
+      profile,
+      firstAccess,
+    };
   });
   app.get('/api/meu-cadastro/orgaos', async (req) => {
     await personal(db, req.cookies[SESSION_COOKIE]);
@@ -131,14 +154,15 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
       const v = await personal(client, req.cookies[SESSION_COOKIE], true);
       await activeSector(client, b.organizationId, b.sectorId);
       await client.query(
-        `INSERT INTO professional_profiles(person_id,full_name,phone,work_email,registration_number,organization_id,sector_id)
-        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(person_id) DO UPDATE SET full_name=EXCLUDED.full_name,phone=EXCLUDED.phone,work_email=EXCLUDED.work_email,registration_number=EXCLUDED.registration_number,organization_id=EXCLUDED.organization_id,sector_id=EXCLUDED.sector_id,updated_at=clock_timestamp()`,
+        `INSERT INTO professional_profiles(person_id,full_name,phone,work_email,registration_number,job_title,organization_id,sector_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(person_id) DO UPDATE SET full_name=EXCLUDED.full_name,phone=EXCLUDED.phone,work_email=EXCLUDED.work_email,registration_number=EXCLUDED.registration_number,job_title=EXCLUDED.job_title,organization_id=EXCLUDED.organization_id,sector_id=EXCLUDED.sector_id,updated_at=clock_timestamp()`,
         [
           v.personId,
           b.name,
           b.phone,
           b.workEmail.toLowerCase(),
           b.registrationNumber,
+          b.jobTitle,
           b.organizationId,
           b.sectorId,
         ],
@@ -181,14 +205,15 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
       );
       await activeSector(client, b.organizationId, b.sectorId);
       await client.query(
-        `INSERT INTO professional_profiles(person_id,full_name,phone,work_email,registration_number,organization_id,sector_id)
-        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(person_id) DO UPDATE SET full_name=EXCLUDED.full_name,phone=EXCLUDED.phone,work_email=EXCLUDED.work_email,registration_number=EXCLUDED.registration_number,organization_id=EXCLUDED.organization_id,sector_id=EXCLUDED.sector_id,updated_at=clock_timestamp()`,
+        `INSERT INTO professional_profiles(person_id,full_name,phone,work_email,registration_number,job_title,organization_id,sector_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(person_id) DO UPDATE SET full_name=EXCLUDED.full_name,phone=EXCLUDED.phone,work_email=EXCLUDED.work_email,registration_number=EXCLUDED.registration_number,job_title=EXCLUDED.job_title,organization_id=EXCLUDED.organization_id,sector_id=EXCLUDED.sector_id,updated_at=clock_timestamp()`,
         [
           v.personId,
           b.name,
           b.phone,
           b.workEmail.toLowerCase(),
           b.registrationNumber,
+          b.jobTitle,
           b.organizationId,
           b.sectorId,
         ],

@@ -12,7 +12,7 @@
     "doe:preparar": "node scripts/preparar-doe-local.mjs",
     "doe:dev": "node --env-file=.env.doe.local scripts/dev.mjs",
     "doe:amostra": "node scripts/enviar-amostra-doe-local.mjs",
-    "dev:api": "node --env-file-if-exists=.env --import tsx --watch apps/api/src/server.ts",
+    "dev:api": "tsx watch --clear-screen=false --exclude '**/node_modules/**' --exclude 'dist/**' --exclude 'apps/web/**' --env-file-if-exists=.env apps/api/src/server.ts",
     "dev:web": "vite --config apps/web/vite.config.ts",
     "build": "npm run typecheck && tsc -p apps/api/tsconfig.build.json && vite build --config apps/web/vite.config.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p apps/web/tsconfig.json",

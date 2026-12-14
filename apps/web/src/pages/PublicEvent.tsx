@@ -11,6 +11,7 @@ type Publication = ShowcaseEvent & ShowcasePage;
 export default function PublicEvent({ slug }: { slug: string }) {
   const [page, setPage] = useState<Publication>();
   const [registered, setRegistered] = useState(false);
+  const [registrationId, setRegistrationId] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -29,10 +30,14 @@ export default function PublicEvent({ slug }: { slug: string }) {
         try {
           const session = await api<Session>('/api/session');
           if (session.authenticated && active) {
-            const registration = await api<{ registration: { status: string } | null }>(
+            const registration = await api<{ registration: { id: string; status: string } | null }>(
               '/api/area-eventos/' + publication.id,
             );
-            if (active) setRegistered(registration.registration?.status === 'confirmed');
+            if (active) {
+              const confirmed = registration.registration?.status === 'confirmed';
+              setRegistered(confirmed);
+              setRegistrationId(confirmed ? registration.registration!.id : null);
+            }
           }
         } catch {
           // Visitante anônimo ou sessão expirada: mantém botão padrão de inscrição.
@@ -47,7 +52,15 @@ export default function PublicEvent({ slug }: { slug: string }) {
   }, [slug]);
 
   if (page) {
-    return <EventShowcaseView event={page} page={page} registered={registered} publicSlug={slug} />;
+    return (
+      <EventShowcaseView
+        event={page}
+        page={page}
+        registered={registered}
+        registrationId={registrationId ?? undefined}
+        publicSlug={slug}
+      />
+    );
   }
 
   return (

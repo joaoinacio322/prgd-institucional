@@ -7916,10 +7916,20 @@
 }
 
 .v4-doe-select-wrap select.v4-field-select {
+  display: block;
+  margin-top: 0;
   appearance: none;
   -webkit-appearance: none;
+  -moz-appearance: none;
   background-image: none;
-  padding-right: 36px;
+  padding-right: 38px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.v4-doe-select-wrap select.v4-field-select::picker-icon {
+  display: none;
 }
 
 .v4-vform-avail-grid {

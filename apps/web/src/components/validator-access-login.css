@@ -1,0 +1,490 @@
+/* ==========================================================================
+   PRGD V4 — Acesso ao Validador (Link Exclusivo)
+   100% faithful to Stitch: PRGD — Acesso ao Validador (Link Exclusivo)
+   [node_12934722018748506418]
+   ========================================================================== */
+
+.v4-valauth-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--v4-surface);
+  color: var(--v4-on-surface);
+  font-family: var(--v4-font-body);
+}
+
+/* Top Institutional Bar */
+.v4-valauth-topbar {
+  background-color: #071A3F;
+  color: #FFFFFF;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.v4-valauth-topbar-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.v4-valauth-gov {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+.v4-valauth-gov .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.v4-valauth-a11y {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.v4-valauth-a11y-btn {
+  border: 0;
+  background: transparent;
+  color: #FFFFFF;
+  font-family: var(--v4-font-body);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 150ms ease-out;
+}
+
+.v4-valauth-a11y-btn:hover {
+  background-color: #143A7B;
+}
+
+.v4-valauth-a11y-btn.is-icon {
+  padding: 4px;
+}
+
+.v4-valauth-a11y-btn .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.v4-valauth-sep {
+  width: 1px;
+  height: 14px;
+  background-color: rgba(255, 255, 255, 0.25);
+  margin: 0 4px;
+}
+
+/* Centered Workspace */
+.v4-valauth-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 20px;
+  gap: 16px;
+}
+
+/* Brand Lockup Pill */
+.v4-valauth-brand-pill {
+  padding: 10px 20px;
+  border-radius: 16px;
+  background-color: var(--v4-surface-lowest);
+  border: 1px solid var(--v4-outline-variant);
+  box-shadow: 0 1px 4px rgba(10, 37, 88, 0.05);
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.v4-valauth-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.v4-valauth-brand-logo img {
+  height: 30px;
+  width: auto;
+  display: block;
+}
+
+:root[data-theme='dark'] .v4-valauth-brand-logo {
+  background-color: #FFFFFF;
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+.v4-valauth-brand-copy {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.v4-valauth-brand-copy strong {
+  font-family: var(--v4-font-display);
+  font-size: 1.125rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+  color: var(--v4-primary);
+  letter-spacing: -0.2px;
+}
+
+.v4-valauth-brand-copy span {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--v4-on-surface-variant);
+  margin-top: 2px;
+}
+
+/* Auth Card */
+.v4-valauth-card {
+  width: 100%;
+  max-width: 448px;
+  border-radius: 20px;
+  background-color: var(--v4-surface-lowest);
+  border: 1px solid var(--v4-outline-variant);
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(10, 37, 88, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+}
+
+.v4-valauth-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--v4-outline-variant);
+}
+
+.v4-valauth-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v4-valauth-bar {
+  width: 4px;
+  height: 24px;
+  border-radius: 9999px;
+  background-color: var(--v4-primary);
+  flex-shrink: 0;
+}
+
+.v4-valauth-card-title h1 {
+  margin: 0;
+  font-family: var(--v4-font-display);
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+  font-weight: 600;
+  color: var(--v4-on-surface);
+}
+
+.v4-valauth-pill {
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background-color: var(--v4-secondary-container);
+  color: var(--v4-on-secondary-container);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Event Context Banner */
+.v4-valauth-event-box {
+  border-radius: 14px;
+  background-color: var(--v4-surface-low);
+  border: 1px solid var(--v4-outline-variant);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.v4-valauth-event-eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--v4-primary);
+}
+
+.v4-valauth-event-title {
+  font-size: 1rem;
+  line-height: 1.375rem;
+  font-weight: 600;
+  color: var(--v4-on-surface);
+}
+
+.v4-valauth-event-meta {
+  font-size: 0.8125rem;
+  line-height: 1.1875rem;
+  color: var(--v4-on-surface-variant);
+}
+
+.v4-valauth-event-url {
+  margin-top: 3px;
+  font-family: var(--v4-font-mono);
+  font-size: 0.78125rem;
+  color: var(--v4-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Scope Notice */
+.v4-valauth-notice {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: rgba(219, 225, 255, 0.4);
+  border: 1px solid rgba(10, 37, 88, 0.16);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+:root[data-theme='dark'] .v4-valauth-notice {
+  background-color: rgba(49, 70, 131, 0.25);
+  border-color: rgba(180, 197, 255, 0.24);
+}
+
+.v4-valauth-notice .material-symbols-outlined {
+  font-size: 19px;
+  color: var(--v4-primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.v4-valauth-notice p {
+  margin: 0;
+  font-size: 0.78125rem;
+  line-height: 1.1875rem;
+  color: var(--v4-on-surface-variant);
+}
+
+.v4-valauth-notice code {
+  font-family: var(--v4-font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--v4-primary);
+}
+
+/* Error Notice */
+.v4-valauth-error {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: #FFDAD6;
+  color: #93000A;
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+:root[data-theme='dark'] .v4-valauth-error {
+  background-color: #93000A;
+  color: #FFDAD6;
+}
+
+.v4-valauth-error .material-symbols-outlined {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+/* Form */
+.v4-valauth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.v4-valauth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v4-valauth-field label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--v4-on-surface);
+}
+
+.v4-valauth-field input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--v4-outline-variant);
+  background-color: var(--v4-surface-low);
+  color: var(--v4-on-surface);
+  font-family: var(--v4-font-body);
+  font-size: 0.875rem;
+  box-sizing: border-box;
+}
+
+.v4-valauth-field input.is-mono {
+  font-family: var(--v4-font-mono);
+  font-size: 0.8125rem;
+  padding-right: 44px;
+}
+
+.v4-valauth-field input:focus {
+  outline: none;
+  border-color: var(--v4-primary);
+  box-shadow: 0 0 0 2px rgba(10, 37, 88, 0.14);
+}
+
+.v4-valauth-pass-wrap {
+  position: relative;
+}
+
+.v4-valauth-pass-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--v4-on-surface-variant);
+  padding: 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+}
+
+.v4-valauth-pass-toggle .material-symbols-outlined {
+  font-size: 19px;
+}
+
+.v4-valauth-submit {
+  width: 100%;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 0;
+  background-color: var(--v4-primary);
+  color: var(--v4-on-primary);
+  font-family: var(--v4-font-body);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(10, 37, 88, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.v4-valauth-submit:hover:not(:disabled) {
+  background-color: var(--v4-primary-container);
+}
+
+.v4-valauth-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.v4-valauth-submit-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.v4-valauth-submit .material-symbols-outlined {
+  font-size: 19px;
+}
+
+.v4-valauth-card-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--v4-outline-variant);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--v4-on-surface-variant);
+}
+
+.v4-valauth-cam-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--v4-primary);
+  font-family: var(--v4-font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.v4-valauth-cam-link:hover {
+  text-decoration: underline;
+}
+
+.v4-valauth-cam-link .material-symbols-outlined {
+  font-size: 18px;
+}
+
+/* Institutional Footer */
+.v4-valauth-footer {
+  border-top: 1px solid var(--v4-outline-variant);
+  background-color: var(--v4-surface-lowest);
+}
+
+.v4-valauth-footer-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--v4-on-surface-variant);
+}
+
+.v4-valauth-footer-inner .is-mono {
+  font-family: var(--v4-font-mono);
+  font-size: 12.5px;
+}
+
+@media (max-width: 520px) {
+  .v4-valauth-card {
+    padding: 20px;
+  }
+  .v4-valauth-topbar-inner,
+  .v4-valauth-footer-inner {
+    padding: 0 16px;
+  }
+  .v4-valauth-footer-inner {
+    padding-top: 12px;
+    padding-bottom: 12px;
+    justify-content: center;
+    text-align: center;
+  }
+}

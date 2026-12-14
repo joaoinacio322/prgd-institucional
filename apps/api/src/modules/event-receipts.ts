@@ -36,6 +36,16 @@ type Receipt = EventScheduleRecord & {
   full_name: string;
   created_at: Date;
   email: string | null;
+  work_email: string | null;
+  phone: string | null;
+  job_title: string | null;
+  organization_name: string | null;
+  organization_code: string | null;
+  sector_name: string | null;
+  event_slug: string | null;
+  attended_at: Date | null;
+  attendance_closed: boolean;
+  identity_issuer: string | null;
 };
 async function receiptFor(db: Pool | PoolClient, id: string, owner?: string) {
   const {
@@ -44,14 +54,37 @@ async function receiptFor(db: Pool | PoolClient, id: string, owner?: string) {
     `SELECT r.id,r.event_id,r.organization_id,r.sector_id,r.created_at,t.person_id,p.full_name,
       e.title,e.location,e.venue_address,e.starts_at,e.ends_at,e.day_schedule,e.additional_days,e.cover_image,
       r.ticket_credential,
+      COALESCE(NULLIF(pp.work_email,''), NULLIF(t.work_email,'')) AS work_email,
+      COALESCE(NULLIF(pp.phone,''), NULLIF(t.phone,'')) AS phone,
+      COALESCE(NULLIF(pp.job_title,''), NULLIF(t.job_title,'')) AS job_title,
+      o.name AS organization_name,
+      o.code AS organization_code,
+      sec.name AS sector_name,
+      CASE WHEN sc.published IS NOT NULL THEN sc.slug ELSE NULL END AS event_slug,
+      COALESCE(a.confirmed_at, CASE WHEN mc.action='checkin' THEN mc.created_at ELSE NULL END) AS attended_at,
+      (ats.finalized_at IS NOT NULL OR ats.closes_at<=now()) IS TRUE AS attendance_closed,
+      (SELECT i.issuer FROM identities i WHERE i.person_id=t.person_id AND i.active
+       ORDER BY CASE WHEN i.issuer NOT IN ('urn:prgd:password','urn:prgd:development') THEN 0 ELSE 1 END, i.id LIMIT 1) AS identity_issuer,
       (SELECT COALESCE(g.verified_email,i.institutional_email,w.email)
        FROM identities i JOIN access_accounts a ON a.person_id=i.person_id AND a.status='active'
        LEFT JOIN google_profiles g ON g.identity_id=i.id
        LEFT JOIN password_accounts w ON w.identity_id=i.id AND w.invitation_expires_at IS NULL
        WHERE p.active AND i.person_id=t.person_id AND i.active AND COALESCE(g.verified_email,i.institutional_email,w.email) IS NOT NULL
        ORDER BY g.last_login_at DESC NULLS LAST, i.id LIMIT 1) AS email
-     FROM registrations r JOIN participants t ON t.id=r.participant_id JOIN people p ON p.id=t.person_id
+     FROM registrations r
+     JOIN participants t ON t.id=r.participant_id
+     JOIN people p ON p.id=t.person_id
      JOIN events e ON e.id=r.event_id
+     JOIN organizations o ON o.id=r.organization_id
+     JOIN sectors sec ON sec.id=r.sector_id
+     LEFT JOIN professional_profiles pp ON pp.person_id=t.person_id
+     LEFT JOIN event_showcases sc ON sc.event_id=e.id
+     LEFT JOIN event_attendances a ON a.registration_id=r.id
+     LEFT JOIN LATERAL (
+       SELECT action, created_at FROM event_checkin_events ce
+       WHERE ce.registration_id=r.id ORDER BY ce.created_at DESC, ce.id DESC LIMIT 1
+     ) mc ON true
+     LEFT JOIN event_attendance_settings ats ON ats.event_id=e.id
      WHERE r.id=$1 AND ($2::uuid IS NULL OR t.person_id=$2) AND r.status='confirmed' AND e.status NOT IN ('draft','cancelled')`,
     [id, owner ?? null],
   );
@@ -151,11 +184,35 @@ export async function eventReceiptRoutes(app: FastifyInstance, db: Pool, config:
       const receipt = await receiptFor(db, z.uuid().parse(req.params.id), viewer.personId);
       ensure(receipt, 404, 'Comprovante não encontrado.');
       const code = ticketCode(receipt.ticket_credential);
+      const year = new Date(receipt.created_at).getUTCFullYear();
+      const protocol = `PRGD-${year}-${receipt.id.slice(0, 6).toUpperCase()}`;
+      const identityMethod =
+        receipt.identity_issuer &&
+        !['urn:prgd:password', 'urn:prgd:development'].includes(receipt.identity_issuer)
+          ? 'ldap'
+          : receipt.identity_issuer === 'urn:prgd:password'
+            ? 'password'
+            : 'development';
       reply.header('Cache-Control', 'private, no-store');
       return {
         title: receipt.title,
         name: receipt.full_name,
         id: receipt.id,
+        eventId: receipt.event_id,
+        eventSlug: receipt.event_slug,
+        protocol,
+        createdAt: receipt.created_at,
+        attendedAt: receipt.attended_at,
+        attendanceClosed: receipt.attendance_closed,
+        identityMethod,
+        participant: {
+          email: receipt.work_email || receipt.email || '',
+          phone: receipt.phone || '',
+          organizationName: receipt.organization_name || '',
+          organizationCode: receipt.organization_code || '',
+          sectorName: receipt.sector_name || '',
+          jobTitle: receipt.job_title || '',
+        },
         location: receipt.location,
         address: receipt.venue_address,
         cover: receipt.cover_image,

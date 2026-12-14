@@ -285,16 +285,6 @@ export default function EventManageV4({
   const [opBusy, setOpBusy] = useState(false);
   const [opError, setOpError] = useState('');
 
-  // Inline QR validator modal state (real check-in verification)
-  const [validatorOpen, setValidatorOpen] = useState(false);
-  const [ticketCodeInput, setTicketCodeInput] = useState('');
-  const [validatorBusy, setValidatorBusy] = useState(false);
-  const [validatorError, setValidatorError] = useState('');
-  const [validatorResult, setValidatorResult] = useState<{
-    participant: string;
-    eventTitle: string;
-  } | null>(null);
-
   // Autocheckin projection / presence button state
   const [projectingBusy, setProjectingBusy] = useState(false);
   const [presenceSwitchBusy, setPresenceSwitchBusy] = useState(false);
@@ -523,7 +513,7 @@ export default function EventManageV4({
   );
 
   const publicUrl = showcase?.slug ? `${window.location.origin}/eventos/${showcase.slug}` : null;
-  const validatorUrl = `${window.location.origin}/#eventos/${id}/credenciamento`;
+  const validatorUrl = `${window.location.origin}/validador/${id}`;
   const projectionUrl = `${window.location.origin}/?projetarPresenca=${id}`;
 
   const statusBadge = useMemo(() => {
@@ -972,26 +962,6 @@ export default function EventManageV4({
       showToast('Perfil de credenciamento revogado.');
     } catch (err) {
       setError((err as Error).message);
-    }
-  }
-
-  async function verifyTicketCode(e: FormEvent) {
-    e.preventDefault();
-    if (!ticketCodeInput.trim() || validatorBusy) return;
-    setValidatorBusy(true);
-    setValidatorError('');
-    setValidatorResult(null);
-    try {
-      const res = await api<{ participant: string; eventTitle: string }>(
-        `/api/eventos/${id}/credenciamento/verificar`,
-        { code: ticketCodeInput.trim() },
-      );
-      setValidatorResult(res);
-      setTicketCodeInput('');
-    } catch (err) {
-      setValidatorError((err as Error).message);
-    } finally {
-      setValidatorBusy(false);
     }
   }
 
@@ -1751,18 +1721,13 @@ export default function EventManageV4({
                   >
                     Copiar link
                   </button>
-                  <button
-                    type="button"
+                  <a
+                    href={`/validador/${id}`}
                     className="v4-btn-tonal"
-                    style={{ padding: '6px 12px', fontSize: '12.5px' }}
-                    onClick={() => {
-                      setValidatorError('');
-                      setValidatorResult(null);
-                      setValidatorOpen(true);
-                    }}
+                    style={{ padding: '6px 12px', fontSize: '12.5px', textDecoration: 'none' }}
                   >
                     Abrir validador
-                  </button>
+                  </a>
                 </div>
               </div>
 
@@ -2300,84 +2265,6 @@ export default function EventManageV4({
                 </button>
                 <button type="submit" className="v4-btn-primary">
                   {activityModal.mode === 'create' ? 'Adicionar' : 'Aplicar'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Validador Rápido de Ingresso (Check-in QR Code) */}
-      {validatorOpen && (
-        <div
-          className="v4-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-val-title"
-        >
-          <div className="v4-confirm-sheet" style={{ maxWidth: '480px' }}>
-            <div className="v4-evcreate-pub-head" style={{ paddingBottom: '10px', borderBottom: '1px solid var(--v4-outline-variant)' }}>
-              <div>
-                <h3 id="modal-val-title" className="v4-profile-card-title">
-                  Validador de ingresso (QR Code)
-                </h3>
-                <p className="v4-event-meta">
-                  Leia o QR Code com um leitor ou cole o código <code>PRGD1:...</code> do inscrito.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="v4-evcreate-copy-icon"
-                aria-label="Fechar"
-                onClick={() => setValidatorOpen(false)}
-              >
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  close
-                </span>
-              </button>
-            </div>
-
-            <ErrorNotice message={validatorError} />
-
-            {validatorResult && (
-              <div className="v4-evmanage-success-box" role="status">
-                <strong>Inscrição confirmada</strong>
-                <span>
-                  {validatorResult.participant} · {validatorResult.eventTitle}
-                </span>
-              </div>
-            )}
-
-            <form onSubmit={(e) => void verifyTicketCode(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div className="v4-form-field">
-                <label htmlFor="val-code-input">Código do ingresso</label>
-                <input
-                  id="val-code-input"
-                  type="text"
-                  maxLength={64}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="v4-field-input is-editing is-mono"
-                  value={ticketCodeInput}
-                  onChange={(e) => setTicketCodeInput(e.target.value)}
-                  placeholder="PRGD1:..."
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="v4-btn-secondary"
-                  onClick={() => setValidatorOpen(false)}
-                >
-                  Fechar
-                </button>
-                <button
-                  type="submit"
-                  className="v4-btn-primary"
-                  disabled={validatorBusy || !ticketCodeInput.trim()}
-                >
-                  {validatorBusy ? 'Conferindo…' : 'Conferir ingresso'}
                 </button>
               </div>
             </form>

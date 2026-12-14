@@ -378,7 +378,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool, receiptEma
           );
           participant = { id: randomUUID() };
           await client.query(
-            'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email,phone,registration_number,affiliation_verified)VALUES($1,$2,$3,$4,$5,$6,$7,false)',
+            'INSERT INTO participants(id,person_id,organization_id,sector_id,work_email,phone,registration_number,job_title,affiliation_verified)VALUES($1,$2,$3,$4,$5,$6,$7,$8,false)',
             [
               participant.id,
               v.personId,
@@ -387,6 +387,7 @@ export async function selfEventRoutes(app: FastifyInstance, db: Pool, receiptEma
               profile.work_email,
               profile.phone,
               profile.registration_number,
+              profile.job_title ?? '',
             ],
           );
         }

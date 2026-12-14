@@ -66,3 +66,5 @@ REVOKE DELETE,TRUNCATE ON event_credentialing_operators FROM prgd_app;
 
 GRANT SELECT,INSERT ON event_checkin_events TO prgd_app;
 REVOKE UPDATE,DELETE,TRUNCATE ON event_checkin_events FROM prgd_app;
+
+GRANT SELECT,INSERT,UPDATE,DELETE ON access_role_profiles TO prgd_app;

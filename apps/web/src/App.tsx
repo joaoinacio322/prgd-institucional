@@ -14,8 +14,12 @@ import CatalogRevisions from './pages/CatalogRevisions';
 import Events from './pages/Events';
 import Registrations from './pages/Registrations';
 import AttendanceReport from './pages/AttendanceReport';
+import ParticipantsProfilesV4 from './pages/ParticipantsProfilesV4';
+import ParticipantProfileDetailV4 from './pages/ParticipantProfileDetailV4';
 import AuditHistory from './pages/AuditHistory';
 import AccessSecurityHubV4 from './pages/AccessSecurityHubV4';
+import AccountGrantV4 from './pages/AccountGrantV4';
+import AccessProfilesMatrixV4 from './pages/AccessProfilesMatrixV4';
 import Accounts from './pages/Accounts';
 import Collaborators from './pages/Collaborators';
 import Sessions from './pages/Sessions';
@@ -35,6 +39,23 @@ import {
 import Stakeholders from './pages/Stakeholders';
 import WorkspaceLayout from './components/WorkspaceLayout';
 import SidebarNavigation from './components/SidebarNavigation';
+function participantIdFromHash(hash: string): string | null {
+  const m = /^#participantes\/([0-9a-f-]{36})$/i.exec(hash.trim());
+  return m ? m[1] : null;
+}
+
+function viewFromHash(hash: string): string | null {
+  if (hash.startsWith('#eventos/')) return 'eventos';
+  if (hash === '#relatorios') return 'relatorios';
+  if (hash === '#participantes' || hash.startsWith('#participantes/')) return 'participantes';
+  if (hash === '#acessos/nova-conta') return 'acessos-nova';
+  if (hash === '#acessos/perfis') return 'acessos-perfis';
+  if (hash === '#acessos') return 'contas';
+  if (hash === '#orgaos') return 'orgaos';
+  if (hash === '#locais') return 'locais';
+  return null;
+}
+
 export default function App() {
   const [registrationTarget, setRegistrationTarget] = useState(eventRegistrationDestination);
   const [personalEvents, setPersonalEvents] = useState(!!registrationTarget);
@@ -44,7 +65,10 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
     [view, setView] = useState(() =>
-      !registrationTarget && location.hash.startsWith('#eventos/') ? 'eventos' : 'overview',
+      !registrationTarget ? (viewFromHash(location.hash) ?? 'overview') : 'overview',
+    ),
+    [selectedParticipantId, setSelectedParticipantId] = useState<string | null>(() =>
+      !registrationTarget ? participantIdFromHash(location.hash) : null,
     ),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true);
@@ -73,8 +97,17 @@ export default function App() {
       setView('overview');
       void reload();
     }
+    function onHashChange() {
+      const target = viewFromHash(location.hash);
+      setSelectedParticipantId(participantIdFromHash(location.hash));
+      if (target) setView(target);
+    }
     window.addEventListener('prgd:access-changed', accessChanged);
-    return () => window.removeEventListener('prgd:access-changed', accessChanged);
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('prgd:access-changed', accessChanged);
+      window.removeEventListener('hashchange', onHashChange);
+    };
   }, []);
   useEffect(() => {
     if (!session?.authenticated || session.expiresInSeconds == null) return;
@@ -115,13 +148,33 @@ export default function App() {
       setError((e as Error).message);
     }
   }
-  function navigate(value: string, eventHash?: string) {
-    if (value === 'eventos' && eventHash) {
-      history.replaceState(null, '', location.pathname + location.search + '#eventos/' + eventHash);
+  function navigate(value: string, subHash?: string) {
+    if (value === 'eventos' && subHash) {
+      history.replaceState(null, '', location.pathname + location.search + '#eventos/' + subHash);
+      setSelectedParticipantId(null);
       window.dispatchEvent(new Event('hashchange'));
-    } else if (location.hash.startsWith('#eventos/')) {
+    } else if (value === 'participantes') {
+      const hash = subHash ? `#participantes/${subHash}` : '#participantes';
+      history.replaceState(null, '', location.pathname + location.search + hash);
+      setSelectedParticipantId(subHash ?? null);
+    } else if (value === 'relatorios') {
+      history.replaceState(null, '', location.pathname + location.search + '#relatorios');
+      setSelectedParticipantId(null);
+    } else if (value === 'acessos-nova') {
+      history.replaceState(null, '', location.pathname + location.search + '#acessos/nova-conta');
+      setSelectedParticipantId(null);
+    } else if (value === 'acessos-perfis') {
+      history.replaceState(null, '', location.pathname + location.search + '#acessos/perfis');
+      setSelectedParticipantId(null);
+    } else if (value === 'contas') {
+      history.replaceState(null, '', location.pathname + location.search + '#acessos');
+      setSelectedParticipantId(null);
+    } else if (location.hash) {
       history.replaceState(null, '', location.pathname + location.search);
+      setSelectedParticipantId(null);
       window.dispatchEvent(new Event('hashchange'));
+    } else {
+      setSelectedParticipantId(null);
     }
     setView(value);
   }
@@ -298,9 +351,35 @@ export default function App() {
             ) : view === 'revisoes' ? (
               <CatalogRevisions key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
             ) : view === 'relatorios' ? (
-              <AttendanceReport key={ctx.membershipId} />
+              <AttendanceReport key={ctx.membershipId} onNavigate={navigate} />
+            ) : view === 'participantes' ? (
+              selectedParticipantId ? (
+                <ParticipantProfileDetailV4
+                  key={`${ctx.membershipId}-${selectedParticipantId}`}
+                  personId={selectedParticipantId}
+                  onBack={() => navigate('participantes')}
+                  onNavigate={navigate}
+                />
+              ) : (
+                <ParticipantsProfilesV4
+                  key={ctx.membershipId}
+                  onNavigate={navigate}
+                  onSelectPerson={(pid) => navigate('participantes', pid)}
+                />
+              )
             ) : view === 'inscricoes' ? (
               <Registrations key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
+            ) : view === 'acessos-nova' && ctx.role === 'admin' ? (
+              <AccountGrantV4
+                key={ctx.membershipId}
+                onBack={() => navigate('contas')}
+                onOpenProfilesMatrix={() => navigate('acessos-perfis')}
+              />
+            ) : view === 'acessos-perfis' && ctx.role !== 'manager' ? (
+              <AccessProfilesMatrixV4
+                key={ctx.membershipId}
+                onBack={() => navigate('contas')}
+              />
             ) : (view === 'contas' ||
                 view === 'auditoria' ||
                 view === 'cadastro' ||
@@ -314,6 +393,7 @@ export default function App() {
                 passwordLogin={session.passwordLogin}
                 initialSection={view}
                 onRefreshAccess={reload}
+                onNavigate={navigate}
               />
             ) : view === 'contas' ? (
               <Accounts

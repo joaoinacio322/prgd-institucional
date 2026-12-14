@@ -24,6 +24,7 @@ const events: NavigationItem[] = [
   { id: 'locais', name: 'Locais', icon: 'apartment', roles: ['admin', 'grgd'] },
   { id: 'inscricoes', name: 'Inscrições', icon: 'badge' },
   { id: 'relatorios', name: 'Relatórios', icon: 'analytics' },
+  { id: 'participantes', name: 'Participantes e Perfis', icon: 'groups' },
 ];
 
 const organizations: NavigationItem[] = [
@@ -53,6 +54,12 @@ export function navigationLocation(view: string) {
     ...administration,
     ...personal,
   ].find((item) => item.id === view);
+  if (view === 'acessos-nova') {
+    return { name: 'Nova conta e permissões', group: 'Acessos e segurança' };
+  }
+  if (view === 'acessos-perfis') {
+    return { name: 'Perfis e matriz de permissões', group: 'Acessos e segurança' };
+  }
   return {
     name: item?.name ?? '',
     group: events.some((item) => item.id === view)

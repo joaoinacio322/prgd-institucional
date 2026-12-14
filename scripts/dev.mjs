@@ -1,6 +1,18 @@
 import { spawn } from 'node:child_process';
 const children = [
-  ['--env-file-if-exists=.env', '--import', 'tsx', '--watch', 'apps/api/src/server.ts'],
+  [
+    'node_modules/tsx/dist/cli.mjs',
+    'watch',
+    '--clear-screen=false',
+    '--exclude',
+    '**/node_modules/**',
+    '--exclude',
+    'dist/**',
+    '--exclude',
+    'apps/web/**',
+    '--env-file-if-exists=.env',
+    'apps/api/src/server.ts',
+  ],
   ['node_modules/vite/bin/vite.js', '--config', 'apps/web/vite.config.ts'],
 ].map((args) => spawn(process.execPath, args, { stdio: 'inherit' }));
 let closing = false;
