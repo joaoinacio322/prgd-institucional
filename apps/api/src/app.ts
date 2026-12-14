@@ -35,6 +35,7 @@ import { accessRoleProfileRoutes } from './modules/access-role-profiles.js';
 import { stakeholderRoutes } from './modules/stakeholders.js';
 import { accessChangeRoutes } from './modules/access-changes.js';
 import { catalogRoutes } from './modules/catalogs.js';
+import { sectorCatalogV4Routes } from './modules/sector-catalog-v4.js';
 import { catalogChangeRoutes } from './modules/catalog-changes.js';
 import { eventShowcaseRoutes } from './modules/event-showcase.js';
 import { eventProgramRoutes } from './modules/event-program.js';
@@ -221,6 +222,7 @@ export async function buildApp(
   await authRoutes(app, db, config, options?.ldapAuth);
   await passwordRoutes(app, db, config, sendInvitation, options?.sendReset);
   await catalogRoutes(app, db);
+  await sectorCatalogV4Routes(app, db);
   await catalogChangeRoutes(app, db);
   await membershipRoutes(app, db);
   await accountRoutes(app, db, config);

@@ -16,11 +16,11 @@ import Registrations from './pages/Registrations';
 import AttendanceReport from './pages/AttendanceReport';
 import ParticipantsProfilesV4 from './pages/ParticipantsProfilesV4';
 import ParticipantProfileDetailV4 from './pages/ParticipantProfileDetailV4';
-import AuditHistory from './pages/AuditHistory';
 import AccessSecurityHubV4 from './pages/AccessSecurityHubV4';
 import AccountGrantV4 from './pages/AccountGrantV4';
 import AccessProfilesMatrixV4 from './pages/AccessProfilesMatrixV4';
-import Accounts from './pages/Accounts';
+import SectorsV4 from './pages/SectorsV4';
+import SectorCreateV4 from './pages/SectorCreateV4';
 import Collaborators from './pages/Collaborators';
 import Sessions from './pages/Sessions';
 import MyRegistration from './pages/MyRegistration';
@@ -51,6 +51,8 @@ function viewFromHash(hash: string): string | null {
   if (hash === '#acessos/nova-conta') return 'acessos-nova';
   if (hash === '#acessos/perfis') return 'acessos-perfis';
   if (hash === '#acessos') return 'contas';
+  if (hash === '#setores/novo') return 'setores-novo';
+  if (hash === '#setores') return 'setores';
   if (hash === '#orgaos') return 'orgaos';
   if (hash === '#locais') return 'locais';
   return null;
@@ -168,6 +170,12 @@ export default function App() {
       setSelectedParticipantId(null);
     } else if (value === 'contas') {
       history.replaceState(null, '', location.pathname + location.search + '#acessos');
+      setSelectedParticipantId(null);
+    } else if (value === 'setores-novo') {
+      history.replaceState(null, '', location.pathname + location.search + '#setores/novo');
+      setSelectedParticipantId(null);
+    } else if (value === 'setores') {
+      history.replaceState(null, '', location.pathname + location.search + '#setores');
       setSelectedParticipantId(null);
     } else if (location.hash) {
       history.replaceState(null, '', location.pathname + location.search);
@@ -395,14 +403,6 @@ export default function App() {
                 onRefreshAccess={reload}
                 onNavigate={navigate}
               />
-            ) : view === 'contas' ? (
-              <Accounts
-                key={ctx.membershipId}
-                ctx={ctx}
-                personId={ctx.personId}
-                authMode={session.authMode}
-                passwordLogin={session.passwordLogin}
-              />
             ) : view === 'cadastro' ? (
               <MyRegistration key={ctx.personId} onRefreshAccess={reload} />
             ) : view === 'stakeholders' && ctx.role !== 'manager' ? (
@@ -429,15 +429,12 @@ export default function App() {
                 authMode={session.authMode}
                 onCurrentEnded={reload}
               />
-            ) : view === 'auditoria' ? (
-              <AuditHistory key={ctx.membershipId} />
+            ) : view === 'setores-novo' && ctx.role !== 'manager' ? (
+              <SectorCreateV4 key={ctx.membershipId} onBack={() => navigate('setores')} />
+            ) : view === 'setores' ? (
+              <SectorsV4 key={ctx.membershipId} onNavigate={navigate} />
             ) : (
-              <Catalogs
-                key={view + ctx.membershipId}
-                kind={view as 'orgaos' | 'setores'}
-                ctx={ctx}
-                onNavigate={navigate}
-              />
+              <Catalogs key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
             )}
             <footer className="v4-footer">
               <div className="v4-footer-inner">

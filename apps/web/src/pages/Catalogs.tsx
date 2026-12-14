@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, catalogItems } from '../api';
+import { api } from '../api';
 import atiLogo from '../assets/ati-logo.png';
 import { eventMapEmbed } from '../components/event-map';
-import { formatShortAddress, sectorTypes } from '../components/InstitutionFields';
+import { formatShortAddress } from '../components/InstitutionFields';
 import InstitutionRecordModal, { type InstitutionMode } from '../components/InstitutionRecordModal';
 import { Empty, ErrorNotice, Success } from '../components/Interface';
 import OrganizationFormV4 from '../components/OrganizationFormV4';
 import OrganizationProfileV4 from '../components/OrganizationProfileV4';
 import OrganizationsSubNav from '../components/OrganizationsSubNav';
-import SectorCreate from '../components/SectorCreate';
-import type { Context, Organization, Page } from '../types';
+import type { Context, Page } from '../types';
 
 type CatalogRow = Record<string, string | number | null | undefined>;
 
@@ -60,11 +59,9 @@ function OrgAvatar({
 }
 
 export default function Catalogs({
-  kind,
   ctx,
   onNavigate,
 }: {
-  kind: 'orgaos' | 'setores';
   ctx: Context;
   onNavigate?: (view: string) => void;
 }) {
@@ -74,10 +71,7 @@ export default function Catalogs({
     [search, setSearch] = useState(''),
     [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
-    [organizations, setOrganizations] = useState<Organization[]>([]),
-    [organizationFilter, setOrganizationFilter] = useState(''),
     [revision, setRevision] = useState(0),
-    [createSector, setCreateSector] = useState(false),
     [loading, setLoading] = useState(false),
     [selectedId, setSelectedId] = useState(''),
     [related, setRelated] = useState<OrgRelated | null>(null),
@@ -94,8 +88,7 @@ export default function Catalogs({
     setLoading(true);
     try {
       const query = new URLSearchParams({ limit: '50', offset: String(offset), q: search });
-      if (kind === 'setores' && organizationFilter) query.set('organizationId', organizationFilter);
-      const data = await api<Page<CatalogRow>>('/api/' + kind + '?' + query);
+      const data = await api<Page<CatalogRow>>('/api/orgaos?' + query);
       if (ticket !== generation.current) return;
       setRows((old) => (offset ? [...old, ...data.items] : data.items));
       setNext(data.nextOffset);
@@ -113,18 +106,7 @@ export default function Catalogs({
     return () => {
       generation.current++;
     };
-  }, [kind, search, organizationFilter, revision]);
-
-  useEffect(() => {
-    if (kind !== 'setores') return;
-    let active = true;
-    catalogItems<Organization>('/api/orgaos')
-      .then((items) => active && setOrganizations(items))
-      .catch((e) => active && setError(e.message));
-    return () => {
-      active = false;
-    };
-  }, [kind]);
+  }, [search, revision]);
 
   const activeRow = rows.find((r) => str(r.id) === selectedId) ?? rows[0] ?? null;
   const activeRowId = str(activeRow?.id);
@@ -132,7 +114,7 @@ export default function Catalogs({
   const activeOrgCode = str(activeRow?.code);
 
   useEffect(() => {
-    if (kind !== 'orgaos' || !activeRowId) {
+    if (!activeRowId) {
       setRelated(null);
       return;
     }
@@ -177,7 +159,7 @@ export default function Catalogs({
     return () => {
       active = false;
     };
-  }, [kind, activeRowId, activeOrgName, activeOrgCode, staff, revision]);
+  }, [activeRowId, activeOrgName, activeOrgCode, staff, revision]);
 
   const hasCoords = Boolean(str(activeRow?.latitude) && str(activeRow?.longitude));
   const activeShortAddress = activeRow
@@ -191,11 +173,7 @@ export default function Catalogs({
     : '';
 
   // Dedicated full-page Create / Edit screen (Stitch V4)
-  if (
-    kind === 'orgaos' &&
-    recordAction &&
-    (recordAction.mode === 'create' || recordAction.mode === 'edit')
-  ) {
+  if (recordAction && (recordAction.mode === 'create' || recordAction.mode === 'edit')) {
     return (
       <OrganizationFormV4
         key={recordAction.mode + (recordAction.id || 'new')}
@@ -225,7 +203,7 @@ export default function Catalogs({
   }
 
   // Dedicated full-page Ficha Completa do Órgão screen (Stitch V4)
-  if (kind === 'orgaos' && profileView) {
+  if (profileView) {
     return (
       <OrganizationProfileV4
         key={profileView.id + revision}
@@ -243,9 +221,9 @@ export default function Catalogs({
   }
 
   return (
-    <section className="v4-org-hub" aria-label={kind === 'orgaos' ? 'Órgãos' : 'Setores'}>
+    <section className="v4-org-hub" aria-label="Órgãos">
       <OrganizationsSubNav
-        active={kind}
+        active="orgaos"
         role={ctx.role}
         onNavigate={onNavigate}
         action={
@@ -256,133 +234,82 @@ export default function Catalogs({
               onClick={() => {
                 setError('');
                 setEditFromProfile(false);
-                if (kind === 'orgaos') setRecordAction({ mode: 'create' });
-                else setCreateSector(true);
+                setRecordAction({ mode: 'create' });
               }}
             >
               <span className="material-symbols-outlined" aria-hidden="true">
                 add
               </span>
-              <span>{kind === 'orgaos' ? 'Novo órgão' : 'Novo setor'}</span>
+              <span>Novo órgão</span>
             </button>
           ) : undefined
         }
         toolbarRight={
-          <>
-            {kind === 'setores' && (
-              <span className="v4-doe-select-wrap" style={{ width: 'auto', minWidth: '210px' }}>
-                <select
-                  className="v4-field-select"
-                  aria-label="Filtrar setores por órgão"
-                  value={organizationFilter}
-                  onChange={(e) => setOrganizationFilter(e.target.value)}
-                >
-                  <option value="">
-                    {ctx.role === 'manager' ? 'Todos os setores do meu acesso' : 'Todos os órgãos'}
-                  </option>
-                  {organizations.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.code} · {o.name}
-                    </option>
-                  ))}
-                </select>
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  expand_more
-                </span>
-              </span>
-            )}
-            <div className="v4-agenda-search">
-              <span className="material-symbols-outlined v4-search-icon" aria-hidden="true">
-                search
-              </span>
-              <input
-                type="search"
-                className="v4-search-input"
-                aria-label="Buscar cadastros"
-                placeholder="Buscar cadastro..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-          </>
+          <div className="v4-agenda-search">
+            <span className="material-symbols-outlined v4-search-icon" aria-hidden="true">
+              search
+            </span>
+            <input
+              type="search"
+              className="v4-search-input"
+              aria-label="Buscar cadastros"
+              placeholder="Buscar cadastro..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         }
       />
 
-      <ErrorNotice message={!createSector && !recordAction ? error : ''} />
+      <ErrorNotice message={!recordAction ? error : ''} />
       <Success message={success} />
 
       <div className="v4-bento-grid" aria-busy={loading}>
         {/* Left (8 cols): Interactive List */}
         <div className="v4-agenda-list">
-          {kind === 'orgaos'
-            ? rows.map((r) => {
-                const id = str(r.id);
-                const selected = id === activeRowId;
-                const code = str(r.code);
-                const name = str(r.name);
-                const shortAddr = formatShortAddress({
-                  street: str(r.street),
-                  neighborhood: str(r.neighborhood),
-                  city: str(r.city),
-                  state: str(r.state),
-                  address: str(r.address),
-                });
-                const metaParts = [
-                  shortAddr || null,
-                  str(r.legal_nature) || null,
-                  str(r.cnpj) ? `CNPJ ${str(r.cnpj)}` : null,
-                ].filter(Boolean);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className={'v4-org-card' + (selected ? ' is-selected' : '')}
-                    aria-pressed={selected}
-                    onClick={() => setSelectedId(id)}
-                  >
-                    <div className="v4-org-card-left">
-                      <OrgAvatar code={code} logoImage={str(r.logo_image)} />
-                      <div className="v4-event-info">
-                        <div className="v4-org-title-row">
-                          <span className="v4-event-name">{name}</span>
-                          {code && <span className="v4-sigla-pill">{code}</span>}
-                        </div>
-                        <span className="v4-event-meta">
-                          {metaParts.length ? metaParts.join(' · ') : 'Cadastro institucional ativo'}
-                        </span>
-                      </div>
-                    </div>
-                    <span className="material-symbols-outlined" aria-hidden="true">
-                      chevron_right
-                    </span>
-                  </button>
-                );
-              })
-            : rows.map((r) => {
-                const id = str(r.id);
-                const selected = id === activeRowId;
-                const code = str(r.code);
-                const name = str(r.name);
-                const orgName = str(r.organization_name);
-                const typeLabel = sectorTypes[str(r.type)] || 'Tipo não informado';
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className={'v4-org-card' + (selected ? ' is-selected' : '')}
-                    aria-pressed={selected}
-                    onClick={() => setSelectedId(id)}
-                  >
-                    <div className="v4-event-info">
+          {rows.map((r) => {
+            const id = str(r.id);
+            const selected = id === activeRowId;
+            const code = str(r.code);
+            const name = str(r.name);
+            const shortAddr = formatShortAddress({
+              street: str(r.street),
+              neighborhood: str(r.neighborhood),
+              city: str(r.city),
+              state: str(r.state),
+              address: str(r.address),
+            });
+            const metaParts = [
+              shortAddr || null,
+              str(r.legal_nature) || null,
+              str(r.cnpj) ? `CNPJ ${str(r.cnpj)}` : null,
+            ].filter(Boolean);
+            return (
+              <button
+                key={id}
+                type="button"
+                className={'v4-org-card' + (selected ? ' is-selected' : '')}
+                aria-pressed={selected}
+                onClick={() => setSelectedId(id)}
+              >
+                <div className="v4-org-card-left">
+                  <OrgAvatar code={code} logoImage={str(r.logo_image)} />
+                  <div className="v4-event-info">
+                    <div className="v4-org-title-row">
                       <span className="v4-event-name">{name}</span>
-                      <span className="v4-event-meta">
-                        {orgName} · {typeLabel}
-                      </span>
+                      {code && <span className="v4-sigla-pill">{code}</span>}
                     </div>
-                    {code && <span className="v4-sigla-pill">{code}</span>}
-                  </button>
-                );
-              })}
+                    <span className="v4-event-meta">
+                      {metaParts.length ? metaParts.join(' · ') : 'Cadastro institucional ativo'}
+                    </span>
+                  </div>
+                </div>
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  chevron_right
+                </span>
+              </button>
+            );
+          })}
 
           {loading && (
             <p className="empty" role="status">
@@ -408,9 +335,9 @@ export default function Catalogs({
             <div className="v4-inspector-head">
               <div className="v4-inspector-head-title">
                 <span className="material-symbols-outlined" aria-hidden="true">
-                  {kind === 'orgaos' ? 'account_balance' : 'account_tree'}
+                  account_balance
                 </span>
-                <span>{kind === 'orgaos' ? 'Ficha institucional' : 'Ficha do setor'}</span>
+                <span>Ficha institucional</span>
               </div>
               {str(activeRow.code) && (
                 <span className="v4-inspector-status">{str(activeRow.code)}</span>
@@ -418,9 +345,7 @@ export default function Catalogs({
             </div>
 
             <div className="v4-inspector-body">
-              {kind === 'orgaos' ? (
-                <>
-                  <div className="v4-ficha-header-card">
+              <div className="v4-ficha-header-card">
                     <OrgAvatar
                       code={str(activeRow.code)}
                       logoImage={str(activeRow.logo_image)}
@@ -616,68 +541,6 @@ export default function Catalogs({
                       </button>
                     )}
                   </div>
-                </>
-              ) : (
-                <>
-                  <h2
-                    className="v4-inspector-title"
-                    style={{ fontSize: '19px', lineHeight: '26px' }}
-                  >
-                    {str(activeRow.name)}
-                  </h2>
-                  <div className="v4-ficha-kv">
-                    <div className="v4-ficha-kv-row">
-                      <span className="v4-ficha-kv-label">Órgão</span>
-                      <span className="v4-ficha-kv-value">{str(activeRow.organization_name)}</span>
-                    </div>
-                    <div className="v4-ficha-kv-row">
-                      <span className="v4-ficha-kv-label">Sigla</span>
-                      <span className="v4-ficha-kv-value is-mono">
-                        {str(activeRow.code) || 'Não informada'}
-                      </span>
-                    </div>
-                    <div className="v4-ficha-kv-row">
-                      <span className="v4-ficha-kv-label">Tipo</span>
-                      <span className="v4-ficha-kv-value">
-                        {sectorTypes[str(activeRow.type)] || 'Não informado'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="v4-ficha-btn-stack">
-                    <button
-                      type="button"
-                      className="v4-btn-primary"
-                      style={{ width: '100%', justifyContent: 'center' }}
-                      onClick={() => setRecordAction({ id: activeRowId, mode: 'view' })}
-                    >
-                      Ver ficha completa
-                    </button>
-                    {ctx.role !== 'manager' && (
-                      <div className="v4-ficha-btn-row">
-                        <button
-                          type="button"
-                          className="v4-btn-secondary"
-                          style={{
-                            justifyContent: 'center',
-                            fontSize: '12.5px',
-                            padding: '8px 10px',
-                          }}
-                          onClick={() => setRecordAction({ id: activeRowId, mode: 'edit' })}
-                        >
-                          {ctx.role === 'admin' ? 'Editar' : 'Solicitar edição'}
-                        </button>
-                        <button
-                          type="button"
-                          className="v4-btn-danger-outline"
-                          onClick={() => setRecordAction({ id: activeRowId, mode: 'delete' })}
-                        >
-                          {ctx.role === 'admin' ? 'Excluir' : 'Solicitar exclusão'}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
             </div>
           </aside>
         )}
@@ -686,7 +549,7 @@ export default function Catalogs({
       {recordAction && (
         <InstitutionRecordModal
           key={recordAction.mode + (recordAction.id || 'new')}
-          kind={kind}
+          kind="orgaos"
           id={recordAction.id}
           mode={recordAction.mode}
           ctx={ctx}
@@ -694,18 +557,6 @@ export default function Catalogs({
           onSaved={(s) => {
             setRecordAction(null);
             setSuccess(s);
-            setRevision((v) => v + 1);
-          }}
-        />
-      )}
-
-      {createSector && (
-        <SectorCreate
-          initialOrganizationId={organizationFilter}
-          onClose={() => setCreateSector(false)}
-          onSaved={() => {
-            setCreateSector(false);
-            setSuccess('Setor cadastrado.');
             setRevision((v) => v + 1);
           }}
         />

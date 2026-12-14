@@ -30,10 +30,80 @@ import type {
   Session,
 } from '../types';
 import AccessReviews from './AccessReviews';
-import AccountCreate from './AccountCreate';
-import { actionLabels } from './AuditHistory';
 import Memberships from './Memberships';
 import Sessions from './Sessions';
+
+const actionLabels: Record<string, string> = {
+  'venue.created': 'Local para eventos cadastrado',
+  'venue.updated': 'Local para eventos atualizado',
+  'venue.imported': 'Planilha de locais importada',
+  'venue.exported': 'Comparativo de locais exportado',
+  'attendance.configured': 'Código e período de presença configurados',
+  'attendance.confirmed': 'Presença confirmada pelo participante',
+  'attendance.manual_confirmed': 'Check-in confirmado manualmente',
+  'attendance.manual_undone': 'Check-in manual desfeito',
+  'attendance.finalized': 'Presença encerrada',
+  'attendance.pdf_exported': 'PDF de participação exportado',
+  'attendance.printed': 'Relatório preparado para impressão',
+  'attendance.exported': 'Relatório de presença exportado',
+  'account.profile_changed': 'Perfil de acesso alterado',
+  'access_change.submitted': 'Alteração de acesso solicitada',
+  'access_change.approved': 'Alteração de acesso aprovada',
+  'access_change.rejected': 'Alteração de acesso reprovada',
+  'access_change.cancelled': 'Alteração de acesso cancelada',
+  'nsi.approved': 'Gestor de TIC ou substituto autorizado',
+  'stakeholder.created': 'Stakeholder cadastrado',
+  'stakeholder.identity_linked': 'Login institucional vinculado ao stakeholder',
+  'account.institutional_registered': 'Primeiro acesso institucional',
+  'profile.updated': 'Cadastro profissional atualizado',
+  'registration.self_confirmed': 'Inscrição realizada pela própria pessoa',
+  'registration.self_cancelled': 'Inscrição cancelada pela própria pessoa',
+  'registration_request.submitted': 'Solicitação de cadastro enviada',
+  'registration_request.cancelled': 'Solicitação de cadastro cancelada',
+  'registration_request.rejected': 'Solicitação de cadastro não aprovada',
+  'registration_request.approved': 'Solicitação de cadastro aprovada',
+  'account.created': 'Conta de acesso cadastrada',
+  'account.google_registered': 'Conta cadastrada com Google',
+  'account.blocked': 'Conta de acesso bloqueada',
+  'account.reactivated': 'Conta de acesso reativada',
+  'account.sessions_ended': 'Sessões encerradas pela administração',
+  'session.ended': 'Sessão encerrada pela pessoa',
+  'sessions.others_ended': 'Outras sessões encerradas pela pessoa',
+  'membership.approved': 'Vínculo aprovado',
+  'membership.revoked': 'Vínculo revogado',
+  'membership.renewed': 'Vínculo renovado',
+  'organization.updated': 'Órgão atualizado',
+  'organization.deleted': 'Órgão excluído dos ativos',
+  'sector.updated': 'Setor atualizado',
+  'sector.deleted': 'Setor excluído dos ativos',
+  'catalog_change.submitted': 'Revisão cadastral solicitada',
+  'catalog_change.approved': 'Revisão cadastral aprovada',
+  'catalog_change.rejected': 'Revisão cadastral reprovada',
+  'catalog_change.cancelled': 'Revisão cadastral cancelada',
+  'organization.created': 'Órgão cadastrado',
+  'sector.created': 'Setor cadastrado',
+  'sectors.created_all': 'Setor cadastrado em todos os órgãos',
+  'participant.created': 'Colaborador cadastrado',
+  'participant.job_updated': 'Cargo do colaborador atualizado',
+  'event.created': 'Evento criado',
+  'event.updated': 'Evento atualizado',
+  'event.credentialing_operator.created': 'Perfil de credenciamento criado',
+  'event.credentialing_operator.revoked': 'Perfil de credenciamento revogado',
+  'event.published': 'Evento publicado',
+  'event.cancelled': 'Evento cancelado',
+  'event.closed': 'Evento encerrado',
+  'event.program_updated': 'Programação do evento atualizada',
+  'event.showcase.saved': 'Rascunho da divulgação salvo',
+  'event.showcase.published': 'Página do evento publicada',
+  'event.showcase.withdrawn': 'Divulgação do evento retirada',
+  'registration.confirmed': 'Inscrição confirmada',
+  'registration.cancelled': 'Inscrição cancelada',
+  'registration.receipt_resend_requested': 'Reenvio de comprovante solicitado',
+  'registration.receipt_delivery': 'Processamento do e-mail de comprovante',
+  'registrations.exported': 'Lista exportada',
+  'bootstrap.admin': 'Administrador inicial provisionado',
+  'identity.provisioned': 'Identidade provisionada',
+};
 
 type SectionKey = 'contas' | 'auditoria' | 'cadastro' | 'sessoes';
 type OriginFilter = 'all' | 'ldap' | 'padrao' | 'blocked';
@@ -1059,7 +1129,6 @@ export default function AccessSecurityHubV4({
   const [revision, setRevision] = useState(0);
   const [selectedId, setSelectedId] = useState('');
   const [invite, setInvite] = useState<true | { id: string; email: string } | null>(null);
-  const [create, setCreate] = useState(false);
   const [monitor, setMonitor] = useState<{ id: string; name: string } | null>(null);
   const [permissionPerson, setPermissionPerson] = useState('');
   const [sessionsAccount, setSessionsAccount] = useState<AccessAccount | null>(null);
@@ -1242,8 +1311,7 @@ export default function AccessSecurityHubV4({
               className="v4-btn-primary"
               onClick={() => {
                 clearNotice();
-                if (onNavigate) onNavigate('acessos-nova');
-                else setCreate(true);
+                onNavigate?.('acessos-nova');
               }}
             >
               <span className="material-symbols-outlined" aria-hidden="true">
@@ -1870,21 +1938,6 @@ export default function AccessSecurityHubV4({
             setSuccess(s);
             showToast(s);
             setRevision((v) => v + 1);
-          }}
-        />
-      )}
-
-      {create && (
-        <AccountCreate
-          authMode={authMode}
-          onClose={() => setCreate(false)}
-          onCreated={() => {
-            setCreate(false);
-            setRevision((r) => r + 1);
-            const msg =
-              'Conta cadastrada com acesso aos eventos públicos. Funções internas dependem de vínculo aprovado.';
-            setSuccess(msg);
-            showToast('Nova conta cadastrada.');
           }}
         />
       )}

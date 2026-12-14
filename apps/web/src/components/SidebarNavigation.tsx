@@ -60,6 +60,9 @@ export function navigationLocation(view: string) {
   if (view === 'acessos-perfis') {
     return { name: 'Perfis e matriz de permissões', group: 'Acessos e segurança' };
   }
+  if (view === 'setores-novo') {
+    return { name: 'Novo setor', group: 'Órgãos' };
+  }
   return {
     name: item?.name ?? '',
     group: events.some((item) => item.id === view)
