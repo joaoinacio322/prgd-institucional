@@ -1,0 +1,529 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitoramento DOE — PRGD</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gov-navy': '#071A3F',
+        'on-gov-navy': '#FFFFFF',
+        'accent-cyan': '#0891B2',
+        'on-accent-cyan': '#1E1E1E',
+        'success': '#146C32',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#0A2558',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#143A7B',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475C9A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DBE1FF',
+        'light-on-secondary-container': '#142C69',
+        'light-tertiary': '#943000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FB',
+        'light-on-background': '#191B24',
+        'light-surface': '#F5F7FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2FA',
+        'light-surface-container': '#E8ECF6',
+        'light-surface-container-high': '#E1E6F2',
+        'light-on-surface': '#191B24',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737687',
+        'light-outline-variant': '#D5DAE6',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002979',
+        'dark-primary-container': '#155EEF',
+        'dark-on-primary-container': '#E7EAFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#142C69',
+        'dark-secondary-container': '#314683',
+        'dark-on-secondary-container': '#DBE1FF',
+        'dark-tertiary': '#FFB59B',
+        'dark-on-tertiary': '#5B1A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E1E1EE',
+        'dark-surface': '#11131B',
+        'dark-surface-container-lowest': '#161822',
+        'dark-surface-container-low': '#191B24',
+        'dark-surface-container': '#1D1F28',
+        'dark-surface-container-high': '#272A33',
+        'dark-on-surface': '#E1E1EE',
+        'dark-on-surface-variant': '#C3C6D8',
+        'dark-outline': '#8D90A1',
+        'dark-outline-variant': '#323644',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface dark:bg-dark-surface pb-24" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Institutional Bar -->
+    <div class="bg-gov-navy text-on-gov-navy border-b border-on-gov-navy/10">
+      <div class="max-w-7xl mx-auto px-page-margin h-9 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">wb_sunny</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Governo de Pernambuco</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs" role="group" aria-label="Controles de acessibilidade">
+          <button type="button" onclick="adjustFontSize(-1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Diminuir fonte"><span data-design-text-token="label-md">-A</span></button>
+          <button type="button" onclick="adjustFontSize(0)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Fonte padrão"><span data-design-text-token="label-md">A</span></button>
+          <button type="button" onclick="adjustFontSize(1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Aumentar fonte"><span data-design-text-token="label-md">A+</span></button>
+          <span class="w-px h-3.5 bg-on-gov-navy/25 mx-1" aria-hidden="true"></span>
+          <button type="button" onclick="toggleTheme()" class="p-1 rounded-sm hover:bg-light-primary-container transition-colors duration-state-change" aria-label="Alternar tema"><span id="theme-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preserved Top Navigation Header -->
+    <header class="bg-light-primary text-light-on-primary shadow-sm relative z-30">
+      <div class="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-lg">
+          <a href="../prgd-v4-visao-geral/VisaoGeralV4.html" class="flex items-center gap-gutter-sm shrink-0">
+            <div class="px-2 py-1 rounded-md bg-light-on-primary flex items-center gap-1.5 shrink-0">
+              <svg width="26" height="26" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <path d="M9 10.5C13.5 5.5 22 5 27.5 10" stroke="#16A34A" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="8.5" cy="11.5" r="2.6" fill="#16A34A"></circle>
+                <path d="M27 25.5C22.5 30.5 14 31 8.5 26" stroke="#1D4ED8" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="27.5" cy="24.5" r="2.6" fill="#1D4ED8"></circle>
+                <path d="M12.5 14C16 11 21.5 11.5 24 15" stroke="#1D4ED8" stroke-width="1.8" stroke-linecap="round"></path>
+                <path d="M23.5 22C20 25 14.5 24.5 12 21" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+              <span class="font-headline text-title-md text-gov-navy tracking-tight">GRGD</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-md leading-tight" data-design-text-token="title-md">PRGD</span>
+              <span class="font-body text-label-sm text-light-on-primary/80 leading-tight" data-design-text-token="label-sm">Relacionamento do Governo Digital</span>
+            </div>
+          </a>
+
+          <nav aria-label="Navegação administrativa" class="hidden lg:flex items-center gap-gutter-xs">
+            <a href="../prgd-v4-visao-geral/VisaoGeralV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+              <span data-design-text-token="label-md">Visão geral</span>
+            </a>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-eventos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+                <span data-design-text-token="label-md">Eventos</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-eventos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="../prgd-v4-agenda/AgendaEventosV4.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">event_note</span>
+                  <span>Agenda de eventos</span>
+                </a>
+                <a href="../prgd-admin-locais/LocaisAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">apartment</span>
+                  <span>Locais</span>
+                </a>
+                <a href="../prgd-admin-inscritos/InscritosEventoAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">badge</span>
+                  <span>Inscrições</span>
+                </a>
+                <a href="../prgd-admin-relatorios/RelatoriosAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">analytics</span>
+                  <span>Relatórios</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-orgaos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance</span>
+                <span data-design-text-token="label-md">Órgãos</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-orgaos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=orgaos" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">domain</span>
+                  <span>Cadastro de órgãos</span>
+                </a>
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=setores" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_tree</span>
+                  <span>Setores</span>
+                </a>
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=stakeholders" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">groups</span>
+                  <span>Stakeholders</span>
+                </a>
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=revisoes" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">fact_check</span>
+                  <span>Revisões cadastrais</span>
+                </a>
+              </div>
+            </div>
+
+            <a href="MonitoramentoDoeV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md bg-light-on-primary/15 text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications_active</span>
+              <span data-design-text-token="label-md">Monitoramento DOE</span>
+            </a>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-acessos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">shield_person</span>
+                <span data-design-text-token="label-md">Acessos e segurança</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-acessos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=contas" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">manage_accounts</span>
+                  <span>Contas de acesso</span>
+                </a>
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=historico" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">history</span>
+                  <span>Histórico de ações</span>
+                </a>
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=cadastro" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">person</span>
+                  <span>Meu cadastro</span>
+                </a>
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=sessoes" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">devices</span>
+                  <span>Minhas sessões</span>
+                </a>
+              </div>
+            </div>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <div class="hidden sm:flex flex-col items-end">
+            <span class="font-label text-label-md text-light-on-primary" data-design-text-token="label-md">Administração PRGD</span>
+            <span class="font-body text-body-sm text-light-on-primary/80" data-design-text-token="body-sm">Administrador PRGD</span>
+          </div>
+          <button type="button" onclick="showToast(&#39;Sessão administrativa ativa&#39;)" aria-label="Sair do sistema" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-on-primary/10 text-light-on-primary hover:bg-light-on-primary/20 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Split-Pane Triage Inbox Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- Clean Editorial Header -->
+      <section class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant font-label text-label-md" data-design-text-token="label-md">Diário Oficial · PE</span>
+            <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Monitoramento DOE</span>
+          </div>
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Alertas DOE</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Leia e valide as publicações oficiais para vincular designações ao histórico dos órgãos.</p>
+        </div>
+
+        <button type="button" onclick="showToast(&#39;Verificação do DOE-PE atualizada&#39;)" class="inline-flex items-center justify-center gap-gutter-sm px-4 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low transition-colors shrink-0">
+          <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">sync</span>
+          <span data-design-text-token="label-lg">Atualizar leitura</span>
+        </button>
+      </section>
+
+      <!-- Inline Triage Control Bar -->
+      <section class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-1 bg-light-surface-container-low p-1 rounded-md border border-light-outline-variant">
+          <button type="button" onclick="setChip(&#39;Pendente&#39;, this)" class="chip-btn px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md">Pendentes (19)</button>
+          <button type="button" onclick="setChip(&#39;Validado&#39;, this)" class="chip-btn px-3 py-1.5 rounded-sm text-light-on-surface-variant font-label text-label-md">Validados (<span id="c-val">0</span>)</button>
+          <button type="button" onclick="setChip(&#39;Descartado&#39;, this)" class="chip-btn px-3 py-1.5 rounded-sm text-light-on-surface-variant font-label text-label-md">Descartados (<span id="c-desc">0</span>)</button>
+          <button type="button" onclick="setChip(&#39;all&#39;, this)" class="chip-btn px-3 py-1.5 rounded-sm text-light-on-surface-variant font-label text-label-md">Todos</button>
+        </div>
+
+        <div class="relative w-full lg:w-72">
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">search</span>
+          <input id="f-busca" type="search" oninput="filterInbox()" placeholder="Buscar pessoa, órgão ou tema..." class="w-full pl-10 pr-4 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md focus:border-light-primary focus:ring-light-primary">
+        </div>
+      </section>
+
+      <!-- True Split-Pane Reader (5 cols list + 7 cols live reader) -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left (5 cols): Inbox Queue -->
+        <div class="lg:col-span-5 flex flex-col gap-gutter-xs" id="inbox-list">
+          <div role="button" tabindex="0" onclick="selectDoe(&#39;Josiane Monteiro de Medeiros&#39;, &#39;Designação · Função Gratificada de Supervisão 1, Símbolo FGS-1&#39;, &#39;13/11/2026&#39;, &#39;Pendente&#39;, &#39;Fica designada a servidora Josiane Monteiro de Medeiros para exercer a Função Gratificada de Supervisão 1, Símbolo FGS-1, no âmbito da gestão de projetos digitais.&#39;, &#39;https://diariooficial.cepe.com.br/diariooficialweb/#/visualizar-jornal?edicao=2026-11-13&amp;pagina=14&#39;, this)" data-status="Pendente" class="doe-row cursor-pointer text-left rounded-xl bg-light-surface-container-lowest border-2 border-light-primary p-gutter-md shadow-sm flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-mono-sm text-light-primary">13/11/2026 · Pág. 14</span>
+              <span class="unread-tag px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Não lido</span>
+            </div>
+            <span class="font-title text-title-md">Josiane Monteiro de Medeiros</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Designação · Símbolo FGS-1</span>
+            <div class="pt-1.5 mt-0.5 border-t border-light-outline-variant flex items-center justify-end">
+              <a href="https://diariooficial.cepe.com.br/diariooficialweb/#/visualizar-jornal?edicao=2026-11-13&amp;pagina=14" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-light-surface-container-low border border-light-outline-variant text-light-primary font-label text-label-sm hover:border-light-primary hover:bg-light-secondary-container/45 transition-colors">
+                <span>Abrir página no DOE</span>
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">open_in_new</span>
+              </a>
+            </div>
+          </div>
+
+          <div role="button" tabindex="0" onclick="selectDoe(&#39;João Otávio Correia Barros&#39;, &#39;Designação · Secretaria de Justiça, Direitos Humanos e Prevenção à Violência&#39;, &#39;13/11/2026&#39;, &#39;Pendente&#39;, &#39;Designa o servidor João Otávio Correia Barros para compor o grupo técnico de transformação digital da Secretaria de Justiça, Direitos Humanos e Prevenção à Violência.&#39;, &#39;https://diariooficial.cepe.com.br/diariooficialweb/#/visualizar-jornal?edicao=2026-11-13&amp;pagina=21&#39;, this)" data-status="Pendente" class="doe-row cursor-pointer text-left rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm hover:border-light-primary flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-mono-sm text-light-on-surface-variant">13/11/2026 · Pág. 21</span>
+              <span class="unread-tag px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Não lido</span>
+            </div>
+            <span class="font-title text-title-md">João Otávio Correia Barros</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Designação · SJDH</span>
+            <div class="pt-1.5 mt-0.5 border-t border-light-outline-variant flex items-center justify-end">
+              <a href="https://diariooficial.cepe.com.br/diariooficialweb/#/visualizar-jornal?edicao=2026-11-13&amp;pagina=21" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-light-surface-container-low border border-light-outline-variant text-light-primary font-label text-label-sm hover:border-light-primary hover:bg-light-secondary-container/45 transition-colors">
+                <span>Abrir página no DOE</span>
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">open_in_new</span>
+              </a>
+            </div>
+          </div>
+
+          <div role="button" tabindex="0" onclick="selectDoe(&#39;Suylliane Rocha de Oliveira&#39;, &#39;Designação · Secretaria Estadual de Saúde&#39;, &#39;13/11/2026&#39;, &#39;Pendente&#39;, &#39;Designa Suylliane Rocha de Oliveira como representante setorial de TIC junto à plataforma PRGD na Secretaria de Saúde.&#39;, &#39;https://diariooficial.cepe.com.br/diariooficialweb/#/visualizar-jornal?edicao=2026-11-13&amp;pagina=28&#39;, this)" data-status="Pendente" class="doe-row cursor-pointer text-left rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm hover:border-light-primary flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-mono-sm text-light-on-surface-variant">13/11/2026 · Pág. 28</span>
+              <span class="unread-tag px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Não lido</span>
+            </div>
+            <span class="font-title text-title-md">Suylliane Rocha de Oliveira</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Designação · Secretaria de Saúde</span>
+            <div class="pt-1.5 mt-0.5 border-t border-light-outline-variant flex items-center justify-end">
+              <a href="https://diariooficial.cepe.com.br/diariooficialweb/#/visualizar-jornal?edicao=2026-11-13&amp;pagina=28" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-light-surface-container-low border border-light-outline-variant text-light-primary font-label text-label-sm hover:border-light-primary hover:bg-light-secondary-container/45 transition-colors">
+                <span>Abrir página no DOE</span>
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">open_in_new</span>
+              </a>
+            </div>
+          </div>
+
+          <div role="button" tabindex="0" onclick="selectDoe(&#39;Nádia Maria Alves Teotônio&#39;, &#39;Designação · Lido por Administração PRGD&#39;, &#39;13/11/2026&#39;, &#39;Pendente&#39;, &#39;Publicação de designação oficial registrada na edição de 13/11/2026 do Diário Oficial do Estado de Pernambuco.&#39;, &#39;https://diariooficial.cepe.com.br/diariooficialweb/#/visualizar-jornal?edicao=2026-11-13&amp;pagina=33&#39;, this)" data-status="Pendente" class="doe-row cursor-pointer text-left rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm hover:border-light-primary flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-mono-sm text-light-on-surface-variant">13/11/2026 · Pág. 33</span>
+              <span class="font-label text-label-sm text-light-on-surface-variant">Lido</span>
+            </div>
+            <span class="font-title text-title-md">Nádia Maria Alves Teotônio</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Designação · Lido por Administração PRGD</span>
+            <div class="pt-1.5 mt-0.5 border-t border-light-outline-variant flex items-center justify-end">
+              <a href="https://diariooficial.cepe.com.br/diariooficialweb/#/visualizar-jornal?edicao=2026-11-13&amp;pagina=33" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-light-surface-container-low border border-light-outline-variant text-light-primary font-label text-label-sm hover:border-light-primary hover:bg-light-secondary-container/45 transition-colors">
+                <span>Abrir página no DOE</span>
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">open_in_new</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right (7 cols): Live Publication Reader -->
+        <article class="lg:col-span-7 rounded-xl bg-light-secondary-container/35 border-2 border-light-primary/25 shadow-sm overflow-hidden flex flex-col sticky top-6">
+          <div class="bg-gov-navy text-on-gov-navy px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-0.5">
+              <span class="font-mono text-mono-sm text-light-secondary-container">EDIÇÃO DOE-PE · <span id="r-date">13/11/2026</span></span>
+              <h2 id="r-title" class="font-headline text-headline-md text-on-gov-navy">Josiane Monteiro de Medeiros</h2>
+            </div>
+            <span id="r-status" class="px-3 py-1 rounded-full bg-light-primary-container text-on-gov-navy font-label text-label-md">Pendente</span>
+          </div>
+
+          <div class="p-gutter-xl flex flex-col gap-gutter-lg">
+            <div class="flex flex-col gap-gutter-sm">
+              <span id="r-sub" class="font-label text-label-lg text-light-primary">Designação · Função Gratificada de Supervisão 1, Símbolo FGS-1</span>
+              <div class="p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest font-body text-body-md leading-relaxed text-light-on-surface">
+                <p id="r-body">Fica designada a servidora Josiane Monteiro de Medeiros para exercer a Função Gratificada de Supervisão 1, Símbolo FGS-1, no âmbito da gestão de projetos digitais.</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-sm border-t border-light-outline-variant">
+              <a id="r-doe-link" href="https://diariooficial.cepe.com.br/diariooficialweb/#/visualizar-jornal?edicao=2026-11-13&amp;pagina=14" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 font-label text-label-md text-light-primary hover:underline">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_new</span>
+                <span>Abrir página no DOE</span>
+              </a>
+              <div class="flex items-center gap-gutter-sm">
+                <button type="button" onclick="resolveCurrent(&#39;Descartado&#39;)" class="px-4 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-md hover:bg-light-surface-container-low">Descartar</button>
+                <button type="button" onclick="resolveCurrent(&#39;Validado&#39;)" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center gap-gutter-xs px-5 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md shadow-sm hover:bg-light-primary-container transition-colors">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span>
+                  <span data-design-text-token="label-md">Validar ocorrência</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+      </section>
+    </main>
+
+    <!-- Institutional Footer with Small ATI Logo -->
+    <footer class="border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+      <div class="max-w-7xl mx-auto px-page-margin py-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PRGD · Plataforma de Relacionamento do Governo Digital</span>
+        <div class="flex items-center gap-gutter-sm">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-label="ATI Pernambuco">
+            <rect x="2" y="10" width="8" height="10" rx="2" fill="#009FE3"></rect>
+            <rect x="11" y="7" width="4" height="13" rx="1.5" fill="#0A2558"></rect>
+            <rect x="17" y="9" width="4" height="11" rx="1.5" fill="#0A2558"></rect>
+            <rect x="13" y="3" width="2.5" height="2.5" rx="0.5" fill="#F59E0B"></rect>
+            <rect x="16" y="2" width="2.5" height="2.5" rx="0.5" fill="#84CC16"></rect>
+            <rect x="16" y="5" width="2.5" height="2.5" rx="0.5" fill="#EF4444"></rect>
+          </svg>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">ATI/PE · v0.1.0</span>
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-lg bg-gov-navy text-on-gov-navy font-label text-label-md shadow-xl flex items-center gap-gutter-sm" role="status" aria-live="polite">
+      <span class="material-symbols-outlined text-title-md text-accent-cyan" aria-hidden="true">check_circle</span>
+      <span id="toast-message" data-design-text-token="label-md">Ação concluída</span>
+    </div>
+  </div>
+
+  <script>
+    let fontScale = 0;
+    let activeChip = 'Pendente';
+    let selectedRow = document.querySelector('.doe-row');
+    let valCount = 0;
+    let descCount = 0;
+    function toggleDropdown(id, btn) {
+      document.querySelectorAll('.nav-dropdown').forEach(el => {
+        if (el.id !== id) el.classList.add('hidden');
+      });
+      const menu = document.getElementById(id);
+      const open = menu.classList.toggle('hidden') === false;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('nav')) {
+        document.querySelectorAll('.nav-dropdown').forEach(el => el.classList.add('hidden'));
+      }
+    });
+    function setChip(status, btn) {
+      activeChip = status;
+      document.querySelectorAll('.chip-btn').forEach(b => {
+        b.className = 'chip-btn px-3 py-1 rounded-md text-light-on-surface-variant font-label text-label-md';
+      });
+      btn.className = 'chip-btn px-3 py-1 rounded-md bg-light-primary text-light-on-primary font-label text-label-md';
+      filterInbox();
+    }
+    function filterInbox() {
+      const q = document.getElementById('f-busca').value.toLowerCase();
+      document.querySelectorAll('.doe-row').forEach(r => {
+        const mStatus = activeChip === 'all' || r.dataset.status === activeChip;
+        const mText = r.textContent.toLowerCase().includes(q);
+        r.classList.toggle('hidden', !(mStatus && mText));
+      });
+    }
+    function selectDoe(title, sub, date, status, body, doeUrl, btn) {
+      selectedRow = btn;
+      document.querySelectorAll('.doe-row').forEach(r => {
+        r.classList.remove('border-2', 'border-light-primary');
+        r.classList.add('border', 'border-light-outline-variant');
+      });
+      btn.classList.remove('border', 'border-light-outline-variant');
+      btn.classList.add('border-2', 'border-light-primary');
+      const tag = btn.querySelector('.unread-tag');
+      if (tag) tag.textContent = 'Lido';
+      document.getElementById('r-title').textContent = title;
+      document.getElementById('r-sub').textContent = sub;
+      document.getElementById('r-date').textContent = date;
+      document.getElementById('r-status').textContent = btn.dataset.status;
+      document.getElementById('r-body').textContent = body;
+      const doeLink = document.getElementById('r-doe-link');
+      if (doeLink && doeUrl) doeLink.href = doeUrl;
+    }
+    function resolveCurrent(status) {
+      if (selectedRow) {
+        selectedRow.dataset.status = status;
+        if (status === 'Validado') valCount++;
+        if (status === 'Descartado') descCount++;
+        document.getElementById('c-val').textContent = valCount;
+        document.getElementById('c-desc').textContent = descCount;
+        document.getElementById('r-status').textContent = status;
+      }
+      filterInbox();
+      showToast(`Ocorrência marcada como ${status.toLowerCase()}`);
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function adjustFontSize(delta) {
+      fontScale = delta === 0 ? 0 : Math.max(-2, Math.min(2, fontScale + delta));
+      document.documentElement.style.fontSize = (16 + fontScale) + 'px';
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+  </script>
+
+
+</body></html>

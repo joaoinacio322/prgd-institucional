@@ -1,0 +1,351 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Visão do Gestor de Órgão (Ponto Focal TIC) — PRGD</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gov-navy': '#071A3F',
+        'on-gov-navy': '#FFFFFF',
+        'accent-cyan': '#0891B2',
+        'on-accent-cyan': '#1E1E1E',
+        'success': '#146C32',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#0A2558',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#143A7B',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475C9A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DBE1FF',
+        'light-on-secondary-container': '#142C69',
+        'light-tertiary': '#943000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FB',
+        'light-on-background': '#191B24',
+        'light-surface': '#F5F7FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2FA',
+        'light-surface-container': '#E8ECF6',
+        'light-surface-container-high': '#E1E6F2',
+        'light-on-surface': '#191B24',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737687',
+        'light-outline-variant': '#D5DAE6',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002979',
+        'dark-primary-container': '#155EEF',
+        'dark-on-primary-container': '#E7EAFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#142C69',
+        'dark-secondary-container': '#314683',
+        'dark-on-secondary-container': '#DBE1FF',
+        'dark-tertiary': '#FFB59B',
+        'dark-on-tertiary': '#5B1A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E1E1EE',
+        'dark-surface': '#11131B',
+        'dark-surface-container-lowest': '#161822',
+        'dark-surface-container-low': '#191B24',
+        'dark-surface-container': '#1D1F28',
+        'dark-surface-container-high': '#272A33',
+        'dark-on-surface': '#E1E1EE',
+        'dark-on-surface-variant': '#C3C6D8',
+        'dark-outline': '#8D90A1',
+        'dark-outline-variant': '#323644',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface dark:bg-dark-surface pb-24" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Institutional Bar -->
+    <div class="bg-gov-navy text-on-gov-navy border-b border-on-gov-navy/10">
+      <div class="max-w-7xl mx-auto px-page-margin h-9 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">wb_sunny</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Governo de Pernambuco</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs" role="group" aria-label="Controles de acessibilidade">
+          <button type="button" onclick="adjustFontSize(-1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Diminuir fonte"><span data-design-text-token="label-md">-A</span></button>
+          <button type="button" onclick="adjustFontSize(0)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Fonte padrão"><span data-design-text-token="label-md">A</span></button>
+          <button type="button" onclick="adjustFontSize(1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Aumentar fonte"><span data-design-text-token="label-md">A+</span></button>
+          <span class="w-px h-3.5 bg-on-gov-navy/25 mx-1" aria-hidden="true"></span>
+          <button type="button" onclick="toggleTheme()" class="p-1 rounded-sm hover:bg-light-primary-container transition-colors duration-state-change" aria-label="Alternar tema"><span id="theme-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scoped Top Navigation Header (Ponto Focal TIC / Gestor de Órgão — sem DOE e sem Acessos) -->
+    <header class="bg-light-primary text-light-on-primary shadow-sm relative z-30">
+      <div class="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-lg">
+          <a href="PortalGestorOrgaoV4.html" class="flex items-center gap-gutter-sm shrink-0">
+            <div class="px-2 py-1 rounded-md bg-light-on-primary flex items-center gap-1.5 shrink-0">
+              <svg width="26" height="26" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <path d="M9 10.5C13.5 5.5 22 5 27.5 10" stroke="#16A34A" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="8.5" cy="11.5" r="2.6" fill="#16A34A"></circle>
+                <path d="M27 25.5C22.5 30.5 14 31 8.5 26" stroke="#1D4ED8" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="27.5" cy="24.5" r="2.6" fill="#1D4ED8"></circle>
+                <path d="M12.5 14C16 11 21.5 11.5 24 15" stroke="#1D4ED8" stroke-width="1.8" stroke-linecap="round"></path>
+                <path d="M23.5 22C20 25 14.5 24.5 12 21" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+              <span class="font-headline text-title-md text-gov-navy tracking-tight">GRGD</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-md leading-tight" data-design-text-token="title-md">PRGD</span>
+              <span class="font-body text-label-sm text-light-on-primary/80 leading-tight" data-design-text-token="label-sm">Relacionamento do Governo Digital</span>
+            </div>
+          </a>
+
+          <nav aria-label="Navegação do Gestor de Órgão" class="hidden lg:flex items-center gap-gutter-xs">
+            <a href="PortalGestorOrgaoV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md bg-light-on-primary/15 text-light-on-primary font-label text-label-md">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+              <span data-design-text-token="label-md">Visão geral</span>
+            </a>
+            <a href="#sec-eventos" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+              <span data-design-text-token="label-md">Eventos do órgão</span>
+            </a>
+            <a href="#sec-setores" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance</span>
+              <span data-design-text-token="label-md">Meu órgão e setores</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <div class="hidden sm:flex flex-col items-end">
+            <span class="font-label text-label-md text-light-on-primary" data-design-text-token="label-md">Carla Mendes · CPRH</span>
+            <span class="font-body text-body-sm text-light-on-primary/80" data-design-text-token="body-sm">Gestora de Órgão (Ponto Focal TIC)</span>
+          </div>
+          <a href="../prgd-login-ldap/LoginLdap.html" aria-label="Sair do sistema" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-on-primary/10 text-light-on-primary hover:bg-light-on-primary/20 transition-colors">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- Header -->
+      <section class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-md">Gestor de Órgão · Ponto Focal TIC</span>
+            <span class="font-mono text-mono-sm text-light-primary">Escopo: CPRH</span>
+          </div>
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">CPRH — Agência Estadual de Meio Ambiente</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant max-w-prose">Você visualiza exclusivamente os dados do seu órgão, os setores vinculados à CPRH, eventos públicos e eventos restritos atribuídos ao seu órgão.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+          <a href="../prgd-v4-orgao-editar/OrgaoEditarV4.html" class="inline-flex items-center gap-gutter-sm px-4 py-2.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">edit</span>
+            <span>Atualizar ficha da CPRH</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Permission Scope Strip -->
+      <section class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <span class="px-3 py-1 rounded-full bg-light-secondary-container/70 text-light-on-secondary-container font-label text-label-sm">Órgão liberado: CPRH</span>
+          <span class="px-3 py-1 rounded-full bg-light-secondary-container/70 text-light-on-secondary-container font-label text-label-sm">3 setores vinculados</span>
+          <span class="px-3 py-1 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm">Monitoramento DOE: Não delegado (padrão)</span>
+        </div>
+        <span class="font-body text-body-sm text-light-on-surface-variant">Outros órgãos e eventos restritos a terceiros ficam ocultos</span>
+      </section>
+
+      <!-- 7+5 Grid: Events (Left) + Organ Sectors (Right) -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left (7 cols): Events Visible to CPRH -->
+        <div id="sec-eventos" class="lg:col-span-7 flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between px-1">
+            <div>
+              <h2 class="font-headline text-headline-sm text-light-on-surface">Eventos disponíveis para a CPRH</h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant">Exibe apenas eventos públicos e eventos restritos onde a CPRH foi selecionada.</p>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">2 visíveis</span>
+          </div>
+
+          <!-- Event 1: Restricted and assigned to CPRH -->
+          <article class="rounded-xl bg-light-surface-container-lowest border-2 border-light-primary/35 p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm">Restrito · Atribuído à CPRH</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">18/06/2026</span>
+              </div>
+              <span class="font-label text-label-sm text-light-primary">Inscrições abertas</span>
+            </div>
+            <h3 class="font-headline text-headline-sm text-light-on-surface">Fórum Pernambuco Digital: Governança de Dados</h3>
+            <p class="font-body text-body-sm text-light-on-surface-variant">Auditório da ATI — Recife/PE · Evento restrito aos órgãos selecionados: ATI, CPRH, SEPLAG.</p>
+            <div class="flex flex-wrap items-center gap-gutter-sm pt-2 border-t border-light-outline-variant/60">
+              <a href="../prgd-evento-desktop/PaginaPublicaEventoDesktop.html" class="px-4 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors">Acessar e inscrever equipe</a>
+              <a href="../prgd-evento-comprovante/ComprovanteInscricaoQr.html" class="px-4 py-2 rounded-md border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors">Meu comprovante QR</a>
+            </div>
+          </article>
+
+          <!-- Event 2: Public Event -->
+          <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Evento Público</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">15/12/2026</span>
+              </div>
+              <span class="font-label text-label-sm text-success">Inscrições abertas</span>
+            </div>
+            <h3 class="font-headline text-headline-sm text-light-on-surface">Cibersegurança PE: Desafios e Soluções</h3>
+            <p class="font-body text-body-sm text-light-on-surface-variant">Auditório do Porto do Recife · Aberto a todos os órgãos e servidores estaduais.</p>
+            <div class="flex flex-wrap items-center gap-gutter-sm pt-2 border-t border-light-outline-variant/60">
+              <a href="../prgd-evento-desktop/PaginaPublicaEventoDesktop.html" class="px-4 py-2 rounded-md border border-light-primary/30 text-light-primary font-label text-label-md hover:bg-light-secondary-container/40 transition-colors">Ver página do evento</a>
+            </div>
+          </article>
+        </div>
+
+        <!-- Right (5 cols): Organ & Sectors of CPRH -->
+        <aside id="sec-setores" class="lg:col-span-5 flex flex-col gap-gutter-md">
+          <div class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant shadow-sm overflow-hidden flex flex-col">
+            <div class="bg-gov-navy text-on-gov-navy px-gutter-lg py-gutter-md flex items-center justify-between">
+              <span class="font-label text-label-md text-on-gov-navy">Setores da CPRH</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-primary-container text-on-gov-navy font-mono text-mono-sm">3 setores</span>
+            </div>
+
+            <div class="p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="p-3 rounded-lg border border-light-outline-variant bg-light-surface-container-low/60 flex items-center justify-between gap-2">
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-light-on-surface">Gerência de TI (GTI)</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Resp.: Carla Mendes</span>
+                </div>
+                <a href="../prgd-v4-setores/SetoresV4.html" class="font-label text-label-sm text-light-primary hover:underline">Gerenciar</a>
+              </div>
+
+              <div class="p-3 rounded-lg border border-light-outline-variant bg-light-surface-container-low/60 flex items-center justify-between gap-2">
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-light-on-surface">Núcleo de Sistemas Ambientais</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Resp.: Rafael Queiroz</span>
+                </div>
+                <a href="../prgd-v4-setores/SetoresV4.html" class="font-label text-label-sm text-light-primary hover:underline">Gerenciar</a>
+              </div>
+
+              <div class="p-3 rounded-lg border border-light-outline-variant bg-light-surface-container-low/60 flex items-center justify-between gap-2">
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-light-on-surface">Coordenação de Segurança</span>
+                  <span class="font-body text-body-sm text-light-tertiary font-label">Sem responsável definido</span>
+                </div>
+                <a href="../prgd-v4-setores/SetoresV4.html" class="font-label text-label-sm text-light-primary hover:underline">Atribuir</a>
+              </div>
+
+              <div class="pt-gutter-sm border-t border-light-outline-variant/60 flex items-center justify-between">
+                <a href="../prgd-v4-orgao-ficha/OrgaoFichaV4.html" class="font-label text-label-md text-light-primary hover:underline">Ver ficha completa da CPRH →</a>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+      </section>
+    </main>
+
+    <footer class="border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+      <div class="max-w-7xl mx-auto px-page-margin py-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <span class="font-body text-body-sm text-light-on-surface-variant">PRGD · Plataforma de Relacionamento do Governo Digital</span>
+        <span class="font-mono text-mono-sm text-light-on-surface-variant">ATI/PE · v0.1.0</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    let fontScale = 0;
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function adjustFontSize(delta) {
+      fontScale = delta === 0 ? 0 : Math.max(-2, Math.min(2, fontScale + delta));
+      document.documentElement.style.fontSize = (16 + fontScale) + 'px';
+    }
+  </script>
+
+
+</body></html>

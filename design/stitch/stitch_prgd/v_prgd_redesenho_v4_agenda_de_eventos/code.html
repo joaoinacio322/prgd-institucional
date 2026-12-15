@@ -1,0 +1,539 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agenda de eventos — PRGD</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gov-navy': '#071A3F',
+        'on-gov-navy': '#FFFFFF',
+        'accent-cyan': '#0891B2',
+        'on-accent-cyan': '#1E1E1E',
+        'success': '#146C32',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#0A2558',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#143A7B',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475C9A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DBE1FF',
+        'light-on-secondary-container': '#142C69',
+        'light-tertiary': '#943000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FB',
+        'light-on-background': '#191B24',
+        'light-surface': '#F5F7FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2FA',
+        'light-surface-container': '#E8ECF6',
+        'light-surface-container-high': '#E1E6F2',
+        'light-on-surface': '#191B24',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737687',
+        'light-outline-variant': '#D5DAE6',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002979',
+        'dark-primary-container': '#155EEF',
+        'dark-on-primary-container': '#E7EAFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#142C69',
+        'dark-secondary-container': '#314683',
+        'dark-on-secondary-container': '#DBE1FF',
+        'dark-tertiary': '#FFB59B',
+        'dark-on-tertiary': '#5B1A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E1E1EE',
+        'dark-surface': '#11131B',
+        'dark-surface-container-lowest': '#161822',
+        'dark-surface-container-low': '#191B24',
+        'dark-surface-container': '#1D1F28',
+        'dark-surface-container-high': '#272A33',
+        'dark-on-surface': '#E1E1EE',
+        'dark-on-surface-variant': '#C3C6D8',
+        'dark-outline': '#8D90A1',
+        'dark-outline-variant': '#323644',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface dark:bg-dark-surface pb-24" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Institutional Bar -->
+    <div class="bg-gov-navy text-on-gov-navy border-b border-on-gov-navy/10">
+      <div class="max-w-7xl mx-auto px-page-margin h-9 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">wb_sunny</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Governo de Pernambuco</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs" role="group" aria-label="Controles de acessibilidade">
+          <button type="button" onclick="adjustFontSize(-1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Diminuir fonte"><span data-design-text-token="label-md">-A</span></button>
+          <button type="button" onclick="adjustFontSize(0)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Fonte padrão"><span data-design-text-token="label-md">A</span></button>
+          <button type="button" onclick="adjustFontSize(1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Aumentar fonte"><span data-design-text-token="label-md">A+</span></button>
+          <span class="w-px h-3.5 bg-on-gov-navy/25 mx-1" aria-hidden="true"></span>
+          <button type="button" onclick="toggleTheme()" class="p-1 rounded-sm hover:bg-light-primary-container transition-colors duration-state-change" aria-label="Alternar tema"><span id="theme-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preserved Top Navigation Header -->
+    <header class="bg-light-primary text-light-on-primary shadow-sm relative z-30">
+      <div class="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-lg">
+          <a href="../prgd-v4-visao-geral/VisaoGeralV4.html" class="flex items-center gap-gutter-sm shrink-0">
+            <div class="px-2 py-1 rounded-md bg-light-on-primary flex items-center gap-1.5 shrink-0">
+              <svg width="26" height="26" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <path d="M9 10.5C13.5 5.5 22 5 27.5 10" stroke="#16A34A" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="8.5" cy="11.5" r="2.6" fill="#16A34A"></circle>
+                <path d="M27 25.5C22.5 30.5 14 31 8.5 26" stroke="#1D4ED8" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="27.5" cy="24.5" r="2.6" fill="#1D4ED8"></circle>
+                <path d="M12.5 14C16 11 21.5 11.5 24 15" stroke="#1D4ED8" stroke-width="1.8" stroke-linecap="round"></path>
+                <path d="M23.5 22C20 25 14.5 24.5 12 21" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+              <span class="font-headline text-title-md text-gov-navy tracking-tight">GRGD</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-md leading-tight" data-design-text-token="title-md">PRGD</span>
+              <span class="font-body text-label-sm text-light-on-primary/80 leading-tight" data-design-text-token="label-sm">Relacionamento do Governo Digital</span>
+            </div>
+          </a>
+
+          <nav aria-label="Navegação administrativa" class="hidden lg:flex items-center gap-gutter-xs">
+            <a href="../prgd-v4-visao-geral/VisaoGeralV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+              <span data-design-text-token="label-md">Visão geral</span>
+            </a>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-eventos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md bg-light-on-primary/15 text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+                <span data-design-text-token="label-md">Eventos</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-eventos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="AgendaEventosV4.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container text-light-primary dark:text-dark-primary font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">event_note</span>
+                  <span>Agenda de eventos</span>
+                </a>
+                <a href="../prgd-admin-locais/LocaisAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">apartment</span>
+                  <span>Locais</span>
+                </a>
+                <a href="../prgd-admin-inscritos/InscritosEventoAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">badge</span>
+                  <span>Inscrições</span>
+                </a>
+                <a href="../prgd-admin-relatorios/RelatoriosAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">analytics</span>
+                  <span>Relatórios</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-orgaos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance</span>
+                <span data-design-text-token="label-md">Órgãos</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-orgaos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=orgaos" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">domain</span>
+                  <span>Cadastro de órgãos</span>
+                </a>
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=setores" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_tree</span>
+                  <span>Setores</span>
+                </a>
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=stakeholders" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">groups</span>
+                  <span>Stakeholders</span>
+                </a>
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=revisoes" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">fact_check</span>
+                  <span>Revisões cadastrais</span>
+                </a>
+              </div>
+            </div>
+
+            <a href="../prgd-v4-monitoramento/MonitoramentoDoeV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications_active</span>
+              <span data-design-text-token="label-md">Monitoramento DOE</span>
+            </a>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-acessos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">shield_person</span>
+                <span data-design-text-token="label-md">Acessos e segurança</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-acessos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=contas" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">manage_accounts</span>
+                  <span>Contas de acesso</span>
+                </a>
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=historico" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">history</span>
+                  <span>Histórico de ações</span>
+                </a>
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=cadastro" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">person</span>
+                  <span>Meu cadastro</span>
+                </a>
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=sessoes" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">devices</span>
+                  <span>Minhas sessões</span>
+                </a>
+              </div>
+            </div>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <div class="hidden sm:flex flex-col items-end">
+            <span class="font-label text-label-md text-light-on-primary" data-design-text-token="label-md">Administração PRGD</span>
+            <span class="font-body text-body-sm text-light-on-primary/80" data-design-text-token="body-sm">Administrador PRGD</span>
+          </div>
+          <button type="button" onclick="showToast(&#39;Sessão administrativa ativa&#39;)" aria-label="Sair do sistema" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-on-primary/10 text-light-on-primary hover:bg-light-on-primary/20 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Master-Detail Split Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- Clean Editorial Header -->
+      <section class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-md" data-design-text-token="label-md">Eventos · Agenda</span>
+            <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">4 eventos cadastrados</span>
+          </div>
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Agenda de eventos</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Selecione um evento para inspecionar vagas, copiar o link público ou abrir o gerenciamento.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+          <a href="../prgd-admin-locais/LocaisAdmin.html" class="inline-flex items-center justify-center gap-gutter-sm px-4 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low transition-colors">
+            <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">apartment</span>
+            <span data-design-text-token="label-lg">Locais</span>
+          </a>
+          <a data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" href="../prgd-admin-criar/CriarEventoAdmin.html" class="inline-flex items-center justify-center gap-gutter-sm px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg">Criar evento</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Inline Filter & Search Bar -->
+      <section class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-1 bg-light-surface-container-low p-1 rounded-md border border-light-outline-variant">
+          <button type="button" onclick="setTab(&#39;all&#39;, this)" class="ev-tab px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md">Todos</button>
+          <button type="button" onclick="setTab(&#39;Aberto&#39;, this)" class="ev-tab px-3 py-1.5 rounded-sm text-light-on-surface-variant font-label text-label-md">Próximos</button>
+          <button type="button" onclick="setTab(&#39;Não publicado&#39;, this)" class="ev-tab px-3 py-1.5 rounded-sm text-light-on-surface-variant font-label text-label-md">Rascunhos</button>
+          <button type="button" onclick="setTab(&#39;Encerrado&#39;, this)" class="ev-tab px-3 py-1.5 rounded-sm text-light-on-surface-variant font-label text-label-md">Encerrados</button>
+        </div>
+
+        <div class="relative w-full lg:w-72">
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">search</span>
+          <input type="search" id="search-events" oninput="filterEvents()" placeholder="Filtrar eventos..." class="w-full pl-10 pr-4 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md focus:border-light-primary focus:ring-light-primary">
+        </div>
+      </section>
+
+      <!-- Two-Column 8+4 Grid -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left (8 cols): Interactive Event Rows -->
+        <div class="lg:col-span-8 flex flex-col gap-gutter-sm" id="events-list">
+
+          <button type="button" onclick="inspectEvent(&#39;II ENCONTRO DE GESTORES DE TIC&#39;, &#39;Inscrições abertas&#39;, &#39;Público&#39;, &#39;14–15 de mai. de 2026 · 09:00&#39;, &#39;Auditório da ATI&#39;, 148, 200, &#39;prgd.pe.gov.br/e/ii-encontro-gestores&#39;, this)" data-status="Aberto" class="ev-row text-left w-full rounded-xl bg-light-surface-container-lowest border-2 border-light-primary p-gutter-md shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md transition-colors">
+            <div class="flex items-start gap-gutter-md">
+              <div class="w-12 h-12 rounded-lg bg-light-secondary-container text-light-on-secondary-container flex flex-col items-center justify-center shrink-0">
+                <span class="font-mono text-mono-sm leading-none">14</span>
+                <span class="font-label text-label-sm leading-none mt-0.5">MAI</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-gutter-xs">
+                  <span data-component-id="badge-status-open" data-component-type="badge" data-component-variant="status-open" class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-md"><span data-design-text-token="label-md">Inscrições abertas</span></span>
+                  <span class="font-label text-label-sm text-light-on-surface-variant">Público</span>
+                </div>
+                <span class="font-headline text-headline-sm text-light-on-surface">II ENCONTRO DE GESTORES DE TIC</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant">Auditório da ATI · 2 dias</span>
+              </div>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="font-mono text-mono-sm tabular-nums text-light-primary">148 / 200</span>
+              <div class="w-28 h-1.5 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-primary rounded-full" style="width: 74%;"></div></div>
+            </div>
+          </button>
+
+          <button type="button" onclick="inspectEvent(&#39;GOV IN PLAY — EDIÇÃO RECIFE&#39;, &#39;Não publicado&#39;, &#39;Público&#39;, &#39;11 de nov. de 2026 · 08:00&#39;, &#39;Terminal Marítimo de Passageiros&#39;, 0, 300, &#39;prgd.pe.gov.br/e/gov-in-play-recife&#39;, this)" data-status="Não publicado" class="ev-row text-left w-full rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm hover:border-light-primary flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md transition-colors">
+            <div class="flex items-start gap-gutter-md">
+              <div class="w-12 h-12 rounded-lg bg-light-surface-container-low text-light-primary flex flex-col items-center justify-center shrink-0">
+                <span class="font-mono text-mono-sm leading-none">11</span>
+                <span class="font-label text-label-sm leading-none mt-0.5">NOV</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-gutter-xs">
+                  <span data-component-id="badge-status-draft" data-component-type="badge" data-component-variant="status-draft" class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-md"><span data-design-text-token="label-md">Não publicado</span></span>
+                  <span class="font-label text-label-sm text-light-on-surface-variant">Público</span>
+                </div>
+                <span class="font-headline text-headline-sm text-light-on-surface">GOV IN PLAY — EDIÇÃO RECIFE</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant">Terminal Marítimo de Passageiros · 1 dia</span>
+              </div>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="font-mono text-mono-sm tabular-nums text-light-on-surface-variant">0 / 300</span>
+              <div class="w-28 h-1.5 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-outline rounded-full" style="width: 0%;"></div></div>
+            </div>
+          </button>
+
+          <button type="button" onclick="inspectEvent(&#39;WORKSHOP LGPD E SEGURANÇA&#39;, &#39;Inscrições abertas&#39;, &#39;Privado&#39;, &#39;18 de jun. de 2026 · 14:00&#39;, &#39;Auditório PROCAPE&#39;, 86, 120, &#39;prgd.pe.gov.br/e/workshop-lgpd&#39;, this)" data-status="Aberto" class="ev-row text-left w-full rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm hover:border-light-primary flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md transition-colors">
+            <div class="flex items-start gap-gutter-md">
+              <div class="w-12 h-12 rounded-lg bg-light-secondary-container text-light-on-secondary-container flex flex-col items-center justify-center shrink-0">
+                <span class="font-mono text-mono-sm leading-none">18</span>
+                <span class="font-label text-label-sm leading-none mt-0.5">JUN</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-gutter-xs">
+                  <span data-component-id="badge-status-open" data-component-type="badge" data-component-variant="status-open" class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-md"><span data-design-text-token="label-md">Inscrições abertas</span></span>
+                  <span class="font-label text-label-sm text-light-on-surface-variant">Privado</span>
+                </div>
+                <span class="font-headline text-headline-sm text-light-on-surface">WORKSHOP LGPD E SEGURANÇA</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant">Auditório PROCAPE · 1 dia</span>
+              </div>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="font-mono text-mono-sm tabular-nums text-light-primary">86 / 120</span>
+              <div class="w-28 h-1.5 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-primary rounded-full" style="width: 72%;"></div></div>
+            </div>
+          </button>
+
+          <button type="button" onclick="inspectEvent(&#39;I ENCONTRO DE GOVERNO DIGITAL&#39;, &#39;Encerrado&#39;, &#39;Público&#39;, &#39;26 de out. de 2026 · 10:30&#39;, &#39;Auditório do Porto do Recife&#39;, 120, 120, &#39;prgd.pe.gov.br/e/i-encontro-gd&#39;, this)" data-status="Encerrado" class="ev-row text-left w-full rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm hover:border-light-primary flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md transition-colors">
+            <div class="flex items-start gap-gutter-md">
+              <div class="w-12 h-12 rounded-lg bg-light-surface-container-high text-light-on-surface-variant flex flex-col items-center justify-center shrink-0">
+                <span class="font-mono text-mono-sm leading-none">26</span>
+                <span class="font-label text-label-sm leading-none mt-0.5">OUT</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-gutter-xs">
+                  <span data-component-id="badge-status-draft" data-component-type="badge" data-component-variant="status-draft" class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-md"><span data-design-text-token="label-md">Encerrado</span></span>
+                  <span class="font-label text-label-sm text-light-on-surface-variant">Público</span>
+                </div>
+                <span class="font-headline text-headline-sm text-light-on-surface">I ENCONTRO DE GOVERNO DIGITAL</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant">Auditório do Porto do Recife · 1 dia</span>
+              </div>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="font-mono text-mono-sm tabular-nums text-light-on-surface-variant">120 / 120</span>
+              <div class="w-28 h-1.5 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full bg-light-primary rounded-full" style="width: 100%;"></div></div>
+            </div>
+          </button>
+
+        </div>
+
+        <aside class="lg:col-span-4 rounded-xl bg-light-secondary-container/45 border-2 border-light-primary/25 shadow-sm overflow-hidden flex flex-col sticky top-6">
+          <div class="bg-gov-navy text-on-gov-navy px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-md text-light-secondary-container" aria-hidden="true">event_note</span>
+              <span class="font-label text-label-md text-on-gov-navy">Resumo do evento</span>
+            </div>
+            <span id="ins-status" class="px-2.5 py-0.5 rounded-full bg-light-primary-container text-on-gov-navy font-label text-label-md">Inscrições abertas</span>
+          </div>
+
+          <div class="p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 id="ins-title" class="font-headline text-headline-md text-light-on-surface text-balance">II ENCONTRO DE GESTORES DE TIC</h2>
+
+            <div class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-2 text-body-sm text-light-on-surface-variant">
+              <span class="flex items-center gap-2"><span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">schedule</span> <span id="ins-date">14–15 de mai. de 2026 · 09:00</span></span>
+              <span class="flex items-center gap-2"><span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">location_on</span> <span id="ins-venue">Auditório da ATI</span></span>
+              <span class="flex items-center gap-2"><span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">groups</span> <span id="ins-cap">148 de 200 vagas preenchidas</span></span>
+            </div>
+
+            <div class="p-3 rounded-md bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-between gap-2">
+              <span id="ins-url" class="font-mono text-mono-sm text-light-primary truncate">prgd.pe.gov.br/e/ii-encontro-gestores</span>
+              <button type="button" onclick="showToast(&#39;Link público copiado&#39;)" class="px-2.5 py-1 rounded-sm bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm shrink-0">Copiar</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-gutter-sm pt-1">
+              <a href="../prgd-admin-gerenciar/GerenciarEventoAdmin.html" class="text-center py-2.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors shadow-sm">Gerenciar</a>
+              <a href="../prgd-admin-inscritos/InscritosEventoAdmin.html" class="text-center py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors">Inscritos</a>
+              <a href="../prgd-evento-publico-v2/PaginaPublicaEventoProposta2.html" class="col-span-2 text-center py-2.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-md hover:opacity-90 transition-opacity">Abrir página pública →</a>
+            </div>
+          </div>
+        </aside>
+
+      </section>
+    </main>
+
+    <!-- Institutional Footer with Small ATI Logo -->
+    <footer class="border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+      <div class="max-w-7xl mx-auto px-page-margin py-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PRGD · Plataforma de Relacionamento do Governo Digital</span>
+        <div class="flex items-center gap-gutter-sm">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-label="ATI Pernambuco">
+            <rect x="2" y="10" width="8" height="10" rx="2" fill="#009FE3"></rect>
+            <rect x="11" y="7" width="4" height="13" rx="1.5" fill="#0A2558"></rect>
+            <rect x="17" y="9" width="4" height="11" rx="1.5" fill="#0A2558"></rect>
+            <rect x="13" y="3" width="2.5" height="2.5" rx="0.5" fill="#F59E0B"></rect>
+            <rect x="16" y="2" width="2.5" height="2.5" rx="0.5" fill="#84CC16"></rect>
+            <rect x="16" y="5" width="2.5" height="2.5" rx="0.5" fill="#EF4444"></rect>
+          </svg>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">ATI/PE · v0.1.0</span>
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-lg bg-gov-navy text-on-gov-navy font-label text-label-md shadow-xl flex items-center gap-gutter-sm" role="status" aria-live="polite">
+      <span class="material-symbols-outlined text-title-md text-accent-cyan" aria-hidden="true">check_circle</span>
+      <span id="toast-message" data-design-text-token="label-md">Ação concluída</span>
+    </div>
+  </div>
+
+  <script>
+    let fontScale = 0;
+    let activeTab = 'all';
+    function toggleDropdown(id, btn) {
+      document.querySelectorAll('.nav-dropdown').forEach(el => {
+        if (el.id !== id) el.classList.add('hidden');
+      });
+      const menu = document.getElementById(id);
+      const open = menu.classList.toggle('hidden') === false;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('nav')) {
+        document.querySelectorAll('.nav-dropdown').forEach(el => el.classList.add('hidden'));
+      }
+    });
+    function setTab(status, btn) {
+      activeTab = status;
+      document.querySelectorAll('.ev-tab').forEach(b => {
+        b.className = 'ev-tab px-3 py-1 rounded-md text-light-on-surface-variant font-label text-label-md';
+      });
+      btn.className = 'ev-tab px-3 py-1 rounded-md bg-light-primary text-light-on-primary font-label text-label-md';
+      filterEvents();
+    }
+    function filterEvents() {
+      const q = document.getElementById('search-events').value.toLowerCase();
+      document.querySelectorAll('.ev-row').forEach(r => {
+        const mTab = activeTab === 'all' || r.dataset.status === activeTab;
+        const mSearch = r.textContent.toLowerCase().includes(q);
+        r.classList.toggle('hidden', !(mTab && mSearch));
+      });
+    }
+    function inspectEvent(title, status, vis, date, venue, filled, total, url, btn) {
+      document.querySelectorAll('.ev-row').forEach(r => {
+        r.classList.remove('border-2', 'border-light-primary');
+        r.classList.add('border', 'border-light-outline-variant');
+      });
+      btn.classList.remove('border', 'border-light-outline-variant');
+      btn.classList.add('border-2', 'border-light-primary');
+      document.getElementById('ins-title').textContent = title;
+      document.getElementById('ins-status').textContent = `${status} · ${vis}`;
+      document.getElementById('ins-date').textContent = date;
+      document.getElementById('ins-venue').textContent = venue;
+      document.getElementById('ins-cap').textContent = `${filled} de ${total} vagas preenchidas`;
+      document.getElementById('ins-url').textContent = url;
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function adjustFontSize(delta) {
+      fontScale = delta === 0 ? 0 : Math.max(-2, Math.min(2, fontScale + delta));
+      document.documentElement.style.fontSize = (16 + fontScale) + 'px';
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,603 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Novo órgão — PRGD</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gov-navy': '#071A3F',
+        'on-gov-navy': '#FFFFFF',
+        'accent-cyan': '#0891B2',
+        'on-accent-cyan': '#1E1E1E',
+        'success': '#146C32',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#0A2558',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#143A7B',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475C9A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DBE1FF',
+        'light-on-secondary-container': '#142C69',
+        'light-tertiary': '#943000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FB',
+        'light-on-background': '#191B24',
+        'light-surface': '#F5F7FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2FA',
+        'light-surface-container': '#E8ECF6',
+        'light-surface-container-high': '#E1E6F2',
+        'light-on-surface': '#191B24',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737687',
+        'light-outline-variant': '#D5DAE6',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002979',
+        'dark-primary-container': '#155EEF',
+        'dark-on-primary-container': '#E7EAFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#142C69',
+        'dark-secondary-container': '#314683',
+        'dark-on-secondary-container': '#DBE1FF',
+        'dark-tertiary': '#FFB59B',
+        'dark-on-tertiary': '#5B1A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E1E1EE',
+        'dark-surface': '#11131B',
+        'dark-surface-container-lowest': '#161822',
+        'dark-surface-container-low': '#191B24',
+        'dark-surface-container': '#1D1F28',
+        'dark-surface-container-high': '#272A33',
+        'dark-on-surface': '#E1E1EE',
+        'dark-on-surface-variant': '#C3C6D8',
+        'dark-outline': '#8D90A1',
+        'dark-outline-variant': '#323644',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface dark:bg-dark-surface pb-24" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Institutional Bar -->
+    <div class="bg-gov-navy text-on-gov-navy border-b border-on-gov-navy/10">
+      <div class="max-w-7xl mx-auto px-page-margin h-9 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">wb_sunny</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Governo de Pernambuco</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs" role="group" aria-label="Controles de acessibilidade">
+          <button type="button" onclick="adjustFontSize(-1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Diminuir fonte"><span data-design-text-token="label-md">-A</span></button>
+          <button type="button" onclick="adjustFontSize(0)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Fonte padrão"><span data-design-text-token="label-md">A</span></button>
+          <button type="button" onclick="adjustFontSize(1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Aumentar fonte"><span data-design-text-token="label-md">A+</span></button>
+          <span class="w-px h-3.5 bg-on-gov-navy/25 mx-1" aria-hidden="true"></span>
+          <button type="button" onclick="toggleTheme()" class="p-1 rounded-sm hover:bg-light-primary-container transition-colors duration-state-change" aria-label="Alternar tema"><span id="theme-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preserved Top Navigation Header -->
+    <header class="bg-light-primary text-light-on-primary shadow-sm relative z-30">
+      <div class="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-lg">
+          <a href="../prgd-v4-visao-geral/VisaoGeralV4.html" class="flex items-center gap-gutter-sm shrink-0">
+            <div class="px-2 py-1 rounded-md bg-light-on-primary flex items-center gap-1.5 shrink-0">
+              <svg width="26" height="26" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <path d="M9 10.5C13.5 5.5 22 5 27.5 10" stroke="#16A34A" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="8.5" cy="11.5" r="2.6" fill="#16A34A"></circle>
+                <path d="M27 25.5C22.5 30.5 14 31 8.5 26" stroke="#1D4ED8" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="27.5" cy="24.5" r="2.6" fill="#1D4ED8"></circle>
+                <path d="M12.5 14C16 11 21.5 11.5 24 15" stroke="#1D4ED8" stroke-width="1.8" stroke-linecap="round"></path>
+                <path d="M23.5 22C20 25 14.5 24.5 12 21" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+              <span class="font-headline text-title-md text-gov-navy tracking-tight">GRGD</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-md leading-tight" data-design-text-token="title-md">PRGD</span>
+              <span class="font-body text-label-sm text-light-on-primary/80 leading-tight" data-design-text-token="label-sm">Relacionamento do Governo Digital</span>
+            </div>
+          </a>
+
+          <nav aria-label="Navegação administrativa" class="hidden lg:flex items-center gap-gutter-xs">
+            <a href="../prgd-v4-visao-geral/VisaoGeralV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+              <span data-design-text-token="label-md">Visão geral</span>
+            </a>
+            <a href="../prgd-v4-agenda/AgendaEventosV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+              <span data-design-text-token="label-md">Eventos</span>
+            </a>
+            <a href="../prgd-v4-orgaos/OrgaosV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md bg-light-on-primary/15 text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance</span>
+              <span data-design-text-token="label-md">Órgãos</span>
+            </a>
+            <a href="../prgd-v4-monitoramento/MonitoramentoDoeV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications_active</span>
+              <span data-design-text-token="label-md">Monitoramento DOE</span>
+            </a>
+            <a href="../prgd-v4-acessos/AcessosV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">shield_person</span>
+              <span data-design-text-token="label-md">Acessos e segurança</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <div class="hidden sm:flex flex-col items-end">
+            <span class="font-label text-label-md text-light-on-primary" data-design-text-token="label-md">Administração PRGD</span>
+            <span class="font-body text-body-sm text-light-on-primary/80" data-design-text-token="body-sm">Administrador PRGD</span>
+          </div>
+          <button type="button" onclick="showToast(&#39;Sessão administrativa ativa&#39;)" aria-label="Sair do sistema" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-on-primary/10 text-light-on-primary hover:bg-light-on-primary/20 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- Contextual Header -->
+      <section class="flex flex-col gap-gutter-xs">
+        <a href="../prgd-v4-orgaos/OrgaosV4.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary dark:text-dark-primary hover:underline w-fit">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+          <span data-design-text-token="label-md">Voltar para Órgãos</span>
+        </a>
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-md pt-1">
+          <div class="flex flex-col gap-1">
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Novo órgão</h1>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Cadastre uma nova secretaria, autarquia ou empresa pública na rede institucional do PRGD.</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant font-label text-label-md w-fit">Novo cadastro</span>
+        </div>
+      </section>
+
+      <!-- Creation Form + Sticky Live Card (8+4) -->
+      <form onsubmit="requestCreateConfirmation(event)" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left (8 cols) -->
+        <div class="lg:col-span-8 flex flex-col gap-gutter-lg">
+
+          <div class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface border-b border-light-outline-variant/60 pb-gutter-sm" data-design-text-token="headline-sm">Identificação do órgão</h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md">
+              <div class="md:col-span-8 flex flex-col gap-1.5">
+                <label for="new-nome" class="font-label text-label-md text-light-on-surface">Nome completo do órgão</label>
+                <input id="new-nome" type="text" required placeholder="Ex.: Secretaria de Administração de Pernambuco" oninput="syncNewPreview()" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md focus:border-light-primary focus:ring-light-primary">
+              </div>
+              <div class="md:col-span-4 flex flex-col gap-1.5">
+                <label for="new-sigla" class="font-label text-label-md text-light-on-surface">Sigla</label>
+                <input id="new-sigla" type="text" required placeholder="SAD" oninput="syncNewPreview()" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm uppercase focus:border-light-primary focus:ring-light-primary">
+              </div>
+
+              <div class="md:col-span-4 flex flex-col gap-1.5">
+                <label for="new-cnpj" class="font-label text-label-md text-light-on-surface">CNPJ</label>
+                <input id="new-cnpj" type="text" required placeholder="00.000.000/0001-00" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm focus:border-light-primary focus:ring-light-primary">
+              </div>
+              <div class="md:col-span-4 flex flex-col gap-1.5">
+                <label for="new-natureza" class="font-label text-label-md text-light-on-surface">Natureza jurídica</label>
+                <select id="new-natureza" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md focus:border-light-primary focus:ring-light-primary">
+                  <option>Órgão da Administração Direta</option>
+                  <option>Autarquia Estadual</option>
+                  <option>Empresa Pública</option>
+                  <option>Fundação Estadual</option>
+                </select>
+              </div>
+              <div class="md:col-span-4 flex flex-col gap-1.5">
+                <label for="new-site" class="font-label text-label-md text-light-on-surface">Portal oficial</label>
+                <input id="new-site" type="text" placeholder="orgao.pe.gov.br" oninput="syncNewPreview()" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm focus:border-light-primary focus:ring-light-primary">
+              </div>
+
+              <!-- Múltiplos contatos do órgão -->
+              <div class="md:col-span-12 pt-gutter-sm border-t border-light-outline-variant/60 flex flex-col gap-gutter-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-label text-label-md text-light-on-surface">Contatos institucionais</span>
+                  <button type="button" onclick="addNewOrgContact()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-md hover:bg-light-primary hover:text-light-on-primary transition-colors">
+                    <span class="material-symbols-outlined text-body-lg" aria-hidden="true">person_add</span>
+                    <span>Adicionar contato</span>
+                  </button>
+                </div>
+                <div id="new-contacts-list" class="flex flex-col gap-gutter-sm">
+                  <div class="new-contact-row grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-end p-gutter-sm rounded-lg bg-light-surface-container-low border border-light-outline-variant">
+                    <div class="md:col-span-4 flex flex-col gap-1">
+                      <label class="font-label text-label-sm text-light-on-surface-variant">Nome da pessoa / setor</label>
+                      <input type="text" placeholder="Ex.: Protocolo / Gabinete" class="w-full px-3 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-body-md">
+                    </div>
+                    <div class="md:col-span-4 flex flex-col gap-1">
+                      <label class="font-label text-label-sm text-light-on-surface-variant">Telefone / WhatsApp</label>
+                      <input type="tel" maxlength="15" oninput="applyPhoneMask(this)" placeholder="(81) 3183-0000" class="w-full px-3 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm">
+                    </div>
+                    <div class="md:col-span-3 flex flex-col gap-1">
+                      <label class="font-label text-label-sm text-light-on-surface-variant">E-mail</label>
+                      <input type="email" required placeholder="contato@orgao.pe.gov.br" class="w-full px-3 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-body-md">
+                    </div>
+                    <div class="md:col-span-1 flex justify-end">
+                      <button type="button" onclick="removeNewOrgContact(this)" aria-label="Remover contato" class="p-2 rounded-md text-light-on-surface-variant hover:text-light-error transition-colors"><span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Logotipo Upload -->
+          <div class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
+            <h2 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-sm">Logotipo institucional</h2>
+            <button type="button" onclick="showToast(&#39;Upload de logotipo selecionado&#39;)" class="rounded-xl border-2 border-dashed border-light-outline-variant bg-light-surface-container-low hover:border-light-primary p-gutter-lg flex flex-col items-center justify-center gap-1.5 text-center transition-colors">
+              <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">cloud_upload</span>
+              <span class="font-label text-label-md text-light-on-surface">Clique para enviar a marca do órgão (SVG ou PNG)</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant">Caso não envie agora, será exibido o monograma institucional da sigla.</span>
+            </button>
+          </div>
+
+          <!-- Endereço Oficial -->
+          <div class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface border-b border-light-outline-variant/60 pb-gutter-sm" data-design-text-token="headline-sm">Endereço oficial</h2>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md">
+              <div class="md:col-span-4 flex flex-col gap-1.5">
+                <label for="new-cep" class="font-label text-label-md text-light-on-surface">CEP</label>
+                <div class="flex gap-2">
+                  <input id="new-cep" type="text" maxlength="9" required placeholder="50000-000" oninput="handleCepInput(this, &#39;new-&#39;, syncNewPreview)" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm">
+                  <button type="button" onclick="lookupCep(&#39;new-&#39;, syncNewPreview)" class="px-3 py-2 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-md shrink-0 hover:bg-light-primary hover:text-light-on-primary transition-colors">Buscar</button>
+                </div>
+              </div>
+              <div class="md:col-span-6 flex flex-col gap-1.5">
+                <label for="new-rua" class="font-label text-label-md text-light-on-surface">Rua / Logradouro</label>
+                <input id="new-rua" type="text" required placeholder="Av. Antônio de Góes" oninput="syncNewPreview()" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md">
+              </div>
+              <div class="md:col-span-2 flex flex-col gap-1.5">
+                <label for="new-numero" class="font-label text-label-md text-light-on-surface">Número</label>
+                <input id="new-numero" type="text" required placeholder="194" oninput="syncNewPreview()" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm">
+              </div>
+              <div class="md:col-span-4 flex flex-col gap-1.5">
+                <label for="new-complemento" class="font-label text-label-md text-light-on-surface">Complemento</label>
+                <input id="new-complemento" type="text" placeholder="Ex.: Edifício Anexo" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md">
+              </div>
+              <div class="md:col-span-3 flex flex-col gap-1.5">
+                <label for="new-bairro" class="font-label text-label-md text-light-on-surface">Bairro</label>
+                <input id="new-bairro" type="text" required placeholder="Pina" oninput="syncNewPreview()" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md">
+              </div>
+              <div class="md:col-span-3 flex flex-col gap-1.5">
+                <label for="new-cidade" class="font-label text-label-md text-light-on-surface">Cidade</label>
+                <input id="new-cidade" type="text" required value="Recife" oninput="syncNewPreview()" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md">
+              </div>
+              <div class="md:col-span-2 flex flex-col gap-1.5">
+                <label for="new-uf" class="font-label text-label-md text-light-on-surface">UF</label>
+                <input id="new-uf" type="text" maxlength="2" value="PE" oninput="syncNewPreview()" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm text-center uppercase">
+              </div>
+              <div class="md:col-span-12 flex flex-col gap-1.5">
+                <label for="new-ref" class="font-label text-label-md text-light-on-surface">Ponto de referência</label>
+                <input id="new-ref" type="text" placeholder="Ex.: Próximo ao Cabanga Iate Clube" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md">
+              </div>
+            </div>
+          </div>
+
+          <!-- Setor inicial & Responsável -->
+          <div class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-light-outline-variant/60 pb-gutter-sm">
+              <div>
+                <h2 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-sm">Setor inicial e responsável</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Escolha um setor do catálogo único e informe os dados do gestor/stakeholder neste órgão.</p>
+              </div>
+              <a href="../prgd-v4-setores/SetoresV4.html" class="font-label text-label-md text-light-primary hover:underline shrink-0">Ver catálogo →</a>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md">
+              <div class="md:col-span-6 flex flex-col gap-1.5">
+                <label for="new-setor" class="font-label text-label-md text-light-on-surface">Setor do catálogo único</label>
+                <select id="new-setor" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md">
+                  <option value="NSI">NSI — Núcleo de Segurança da Informação</option>
+                  <option value="SEI">SEI — Sistema Eletrônico de Informações</option>
+                  <option value="SEG">SEG — Segurança Institucional e Cibernética</option>
+                  <option value="DTI">DTI — Diretoria de Tecnologia da Informação</option>
+                  <option value="GRGD">GRGD — Gerência de Relacionamento</option>
+                </select>
+              </div>
+              <div class="md:col-span-6 flex flex-col gap-1.5">
+                <label for="new-stakeholder" class="font-label text-label-md text-light-on-surface">Stakeholder / Gestor</label>
+                <input id="new-stakeholder" type="text" placeholder="Nome completo do responsável" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md">
+              </div>
+              <div class="md:col-span-4 flex flex-col gap-1.5">
+                <label for="new-cargo" class="font-label text-label-md text-light-on-surface">Cargo</label>
+                <input id="new-cargo" type="text" placeholder="Ex.: Gestor de TIC" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md">
+              </div>
+              <div class="md:col-span-4 flex flex-col gap-1.5">
+                <label for="new-st-tel" class="font-label text-label-md text-light-on-surface">Telefone</label>
+                <input id="new-st-tel" type="tel" maxlength="15" oninput="applyPhoneMask(this)" placeholder="(81) 3183-0000" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm">
+              </div>
+              <div class="md:col-span-4 flex flex-col gap-1.5">
+                <label for="new-st-email" class="font-label text-label-md text-light-on-surface">E-mail do responsável</label>
+                <input id="new-st-email" type="email" placeholder="gestor@orgao.pe.gov.br" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md">
+              </div>
+              <div class="md:col-span-6 flex flex-col gap-1.5">
+                <label for="new-vinculo" class="font-label text-label-md text-light-on-surface">Vínculo do servidor</label>
+                <select id="new-vinculo" onchange="document.getElementById(&#39;new-origem-wrap&#39;).classList.toggle(&#39;hidden&#39;, this.value !== &#39;cedido&#39;)" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md">
+                  <option value="proprio">Quadro próprio do órgão</option>
+                  <option value="cedido">Servidor cedido de outro órgão</option>
+                </select>
+              </div>
+              <div id="new-origem-wrap" class="hidden md:col-span-6 flex flex-col gap-1.5">
+                <label for="new-origem" class="font-label text-label-md text-light-on-surface">Órgão de origem</label>
+                <input id="new-origem" type="text" placeholder="Ex.: ATI-PE, SEPLAG-PE" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md">
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Right (4 cols): Sticky Preview + Submit -->
+        <aside class="lg:col-span-4 rounded-xl bg-light-secondary-container/40 border-2 border-light-primary/25 p-gutter-lg shadow-sm flex flex-col gap-gutter-md sticky top-6">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-md text-light-primary">Ficha em criação</span>
+            <span id="np-sigla" class="px-2.5 py-0.5 rounded-full bg-light-primary text-light-on-primary font-mono text-mono-sm">ORG</span>
+          </div>
+
+          <div class="flex items-center gap-gutter-md">
+            <div id="np-monograma" class="w-12 h-12 rounded-xl bg-gov-navy text-on-gov-navy font-mono text-mono-sm flex items-center justify-center shrink-0">ORG</div>
+            <div class="flex flex-col">
+              <h3 id="np-nome" class="font-headline text-headline-sm text-light-on-surface">Novo órgão estadual</h3>
+              <span id="np-site" class="font-mono text-mono-sm text-light-primary">orgao.pe.gov.br</span>
+            </div>
+          </div>
+
+          <p id="np-end" class="font-body text-body-sm text-light-on-surface-variant">Endereço será geocodificado no mapa ao salvar.</p>
+
+          <div class="flex flex-col gap-gutter-xs pt-2 border-t border-light-primary/20">
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="submit" class="w-full py-2.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors inline-flex items-center justify-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">add_business</span>
+              <span>Cadastrar órgão</span>
+            </button>
+            <a href="../prgd-v4-orgaos/OrgaosV4.html" class="w-full py-2.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md text-center hover:bg-light-surface-container-low transition-colors">Cancelar</a>
+          </div>
+        </aside>
+
+      </form>
+    </main>
+
+    <!-- Institutional Footer -->
+    <footer class="border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+      <div class="max-w-7xl mx-auto px-page-margin py-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PRGD · Plataforma de Relacionamento do Governo Digital</span>
+        <div class="flex items-center gap-gutter-sm">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-label="ATI Pernambuco">
+            <rect x="2" y="10" width="8" height="10" rx="2" fill="#009FE3"></rect>
+            <rect x="11" y="7" width="4" height="13" rx="1.5" fill="#0A2558"></rect>
+            <rect x="17" y="9" width="4" height="11" rx="1.5" fill="#0A2558"></rect>
+            <rect x="13" y="3" width="2.5" height="2.5" rx="0.5" fill="#F59E0B"></rect>
+            <rect x="16" y="2" width="2.5" height="2.5" rx="0.5" fill="#84CC16"></rect>
+            <rect x="16" y="5" width="2.5" height="2.5" rx="0.5" fill="#EF4444"></rect>
+          </svg>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">ATI/PE · v0.1.0</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Mandatory Confirmation Modal -->
+    <div id="modal-confirmacao" class="hidden fixed inset-0 z-50 bg-gov-navy/60 flex items-center justify-center p-gutter-lg" role="dialog" aria-modal="true" aria-labelledby="conf-titulo">
+      <div class="w-full max-w-md rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant shadow-2xl p-gutter-xl flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-10 h-10 rounded-full bg-light-secondary-container text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">help</span>
+          </span>
+          <h2 id="conf-titulo" class="font-headline text-headline-sm text-light-on-surface">Confirmar cadastro do novo órgão?</h2>
+        </div>
+        <p class="font-body text-body-md text-light-on-surface-variant">O órgão será registrado na rede institucional do PRGD e ficará disponível para vinculação de eventos, locais e stakeholders.</p>
+        <div class="flex items-center justify-end gap-gutter-sm pt-2">
+          <button type="button" onclick="closeConfirm()" class="px-4 py-2 rounded-md border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low">Revisar</button>
+          <button type="button" onclick="confirmCreate()" class="px-4 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container">Confirmar cadastro</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-lg bg-gov-navy text-on-gov-navy font-label text-label-md shadow-xl flex items-center gap-gutter-sm" role="status" aria-live="polite">
+      <span class="material-symbols-outlined text-title-md text-accent-cyan" aria-hidden="true">check_circle</span>
+      <span id="toast-message" data-design-text-token="label-md">Ação concluída</span>
+    </div>
+  </div>
+
+  <script>
+    let fontScale = 0;
+    const CEP_DIRECTORY = {
+      '50030310': { rua: 'Av. Rio Branco', bairro: 'Bairro do Recife', cidade: 'Recife', uf: 'PE' },
+      '50030280': { rua: 'Praça da Comunidade Luso-Brasileira', bairro: 'Bairro do Recife', cidade: 'Recife', uf: 'PE' },
+      '50030220': { rua: 'Rua do Apolo', bairro: 'Bairro do Recife', cidade: 'Recife', uf: 'PE' },
+      '50050330': { rua: 'Rua Tabira', bairro: 'Boa Vista', cidade: 'Recife', uf: 'PE' },
+      '53110900': { rua: 'Av. Prof. Andrade Bezerra', bairro: 'Salgadinho', cidade: 'Olinda', uf: 'PE' }
+    };
+
+    function formatPhoneBR(val) {
+      const d = (val || '').replace(/\D/g, '').slice(0, 11);
+      if (!d) return '';
+      if (d.length <= 2) return `(${d}`;
+      if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+      if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+      return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+    }
+
+    function applyPhoneMask(input) {
+      input.value = formatPhoneBR(input.value);
+    }
+
+    function handleCepInput(input, prefix, cb) {
+      const d = (input.value || '').replace(/\D/g, '').slice(0, 8);
+      input.value = d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+      if (d.length === 8) lookupCep(prefix, cb);
+    }
+
+    function lookupCep(prefix, cb) {
+      const digits = (document.getElementById(`${prefix}cep`)?.value || '').replace(/\D/g, '');
+      if (digits.length !== 8) {
+        showToast('Informe um CEP válido com 8 dígitos.');
+        return;
+      }
+      const applyAddr = (data) => {
+        document.getElementById(`${prefix}rua`).value = data.rua || data.logradouro || '';
+        document.getElementById(`${prefix}bairro`).value = data.bairro || '';
+        document.getElementById(`${prefix}cidade`).value = data.cidade || data.localidade || 'Recife';
+        document.getElementById(`${prefix}uf`).value = data.uf || 'PE';
+        if (cb) cb();
+        showToast('Endereço preenchido pelo CEP. Informe número, complemento e referência.');
+      };
+      if (CEP_DIRECTORY[digits]) { applyAddr(CEP_DIRECTORY[digits]); return; }
+      fetch(`https://viacep.com.br/ws/${digits}/json/`).then(r => r.json()).then(d => {
+        applyAddr(d && !d.erro ? d : { rua: 'Av. Antônio de Góes', bairro: 'Pina', cidade: 'Recife', uf: 'PE' });
+      }).catch(() => applyAddr({ rua: 'Av. Antônio de Góes', bairro: 'Pina', cidade: 'Recife', uf: 'PE' }));
+    }
+
+    function addNewOrgContact() {
+      const list = document.getElementById('new-contacts-list');
+      const row = document.createElement('div');
+      row.className = 'new-contact-row grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-end p-gutter-sm rounded-lg bg-light-surface-container-low border border-light-outline-variant';
+      row.innerHTML = `
+        <div class="md:col-span-4 flex flex-col gap-1">
+          <label class="font-label text-label-sm text-light-on-surface-variant">Nome da pessoa / setor</label>
+          <input type="text" placeholder="Nome do contato" class="w-full px-3 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-body-md">
+        </div>
+        <div class="md:col-span-4 flex flex-col gap-1">
+          <label class="font-label text-label-sm text-light-on-surface-variant">Telefone / WhatsApp</label>
+          <input type="tel" maxlength="15" oninput="applyPhoneMask(this)" placeholder="(81) 3183-0000" class="w-full px-3 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-sm">
+        </div>
+        <div class="md:col-span-3 flex flex-col gap-1">
+          <label class="font-label text-label-sm text-light-on-surface-variant">E-mail</label>
+          <input type="email" placeholder="contato@orgao.pe.gov.br" class="w-full px-3 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-body-md">
+        </div>
+        <div class="md:col-span-1 flex justify-end">
+          <button type="button" onclick="removeNewOrgContact(this)" aria-label="Remover contato" class="p-2 rounded-md text-light-on-surface-variant hover:text-light-error transition-colors"><span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span></button>
+        </div>
+      `;
+      list.appendChild(row);
+    }
+
+    function removeNewOrgContact(btn) {
+      const list = document.getElementById('new-contacts-list');
+      if (list.querySelectorAll('.new-contact-row').length <= 1) {
+        showToast('Mantenha pelo menos um contato institucional.');
+        return;
+      }
+      btn.closest('.new-contact-row').remove();
+    }
+
+    function syncNewPreview() {
+      const sigla = (document.getElementById('new-sigla').value || 'ORG').toUpperCase();
+      document.getElementById('np-sigla').textContent = sigla;
+      document.getElementById('np-monograma').textContent = sigla.slice(0, 4);
+      document.getElementById('np-nome').textContent = document.getElementById('new-nome').value || 'Novo órgão estadual';
+      document.getElementById('np-site').textContent = document.getElementById('new-site').value || 'orgao.pe.gov.br';
+      const rua = document.getElementById('new-rua').value;
+      const num = document.getElementById('new-numero')?.value || '';
+      const bairro = document.getElementById('new-bairro').value;
+      const cidade = document.getElementById('new-cidade').value;
+      const uf = document.getElementById('new-uf')?.value || 'PE';
+      if (rua || bairro) {
+        document.getElementById('np-end').textContent = `${rua || 'Endereço'}${num ? ', ' + num : ''} · ${bairro || 'Bairro'}, ${cidade || 'Recife'}/${uf}`;
+      }
+    }
+    function requestCreateConfirmation(e) {
+      e.preventDefault();
+      document.getElementById('modal-confirmacao').classList.remove('hidden');
+    }
+    function closeConfirm() {
+      document.getElementById('modal-confirmacao').classList.add('hidden');
+    }
+    function confirmCreate() {
+      closeConfirm();
+      showToast('Novo órgão cadastrado com sucesso!');
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function adjustFontSize(delta) {
+      fontScale = delta === 0 ? 0 : Math.max(-2, Math.min(2, fontScale + delta));
+      document.documentElement.style.fontSize = (16 + fontScale) + 'px';
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+  </script>
+
+
+</body></html>

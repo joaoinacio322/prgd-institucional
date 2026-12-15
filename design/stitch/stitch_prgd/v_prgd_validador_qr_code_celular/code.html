@@ -1,0 +1,365 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Validador QR Code (Celular) — PRGD</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gov-navy': '#071A3F',
+        'on-gov-navy': '#FFFFFF',
+        'accent-cyan': '#0891B2',
+        'on-accent-cyan': '#1E1E1E',
+        'success': '#146C32',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#0A2558',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#143A7B',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475C9A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DBE1FF',
+        'light-on-secondary-container': '#142C69',
+        'light-tertiary': '#943000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FB',
+        'light-on-background': '#191B24',
+        'light-surface': '#F5F7FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2FA',
+        'light-surface-container': '#E8ECF6',
+        'light-surface-container-high': '#E1E6F2',
+        'light-on-surface': '#191B24',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737687',
+        'light-outline-variant': '#D5DAE6',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002979',
+        'dark-primary-container': '#155EEF',
+        'dark-on-primary-container': '#E7EAFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#142C69',
+        'dark-secondary-container': '#314683',
+        'dark-on-secondary-container': '#DBE1FF',
+        'dark-tertiary': '#FFB59B',
+        'dark-on-tertiary': '#5B1A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E1E1EE',
+        'dark-surface': '#11131B',
+        'dark-surface-container-lowest': '#161822',
+        'dark-surface-container-low': '#191B24',
+        'dark-surface-container': '#1D1F28',
+        'dark-surface-container-high': '#272A33',
+        'dark-on-surface': '#E1E1EE',
+        'dark-on-surface-variant': '#C3C6D8',
+        'dark-outline': '#8D90A1',
+        'dark-outline-variant': '#323644',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-background text-on-gov-navy font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+  <!-- Full-Screen Mobile Camera Viewport -->
+  <div class="min-h-[884px] w-full max-w-md mx-auto bg-dark-background relative flex flex-col justify-between overflow-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Floating Camera Header -->
+    <header class="relative z-20 px-gutter-md pt-gutter-md pb-gutter-sm flex items-center justify-between gap-gutter-sm bg-gov-navy/90 border-b border-on-gov-navy/10">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="w-8 h-8 rounded-md bg-light-on-primary flex items-center justify-center shrink-0">
+          <svg width="20" height="20" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <path d="M9 10.5C13.5 5.5 22 5 27.5 10" stroke="#16A34A" stroke-width="2.6" stroke-linecap="round"></path>
+            <circle cx="8.5" cy="11.5" r="2.6" fill="#16A34A"></circle>
+            <path d="M27 25.5C22.5 30.5 14 31 8.5 26" stroke="#1D4ED8" stroke-width="2.6" stroke-linecap="round"></path>
+            <circle cx="27.5" cy="24.5" r="2.6" fill="#1D4ED8"></circle>
+          </svg>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <span class="font-headline text-title-md text-on-gov-navy leading-tight" data-design-text-token="title-md">Validador QR</span>
+          <span class="font-body text-label-sm text-on-gov-navy/75 leading-tight" data-design-text-token="label-sm">Fórum Pernambuco Digital</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs shrink-0">
+        <button type="button" onclick="copyValidatorLink()" aria-label="Copiar link do validador" class="p-2 rounded-md bg-on-gov-navy/10 text-on-gov-navy hover:bg-on-gov-navy/20">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">link</span>
+        </button>
+        <span id="mob-live-count" class="px-2.5 py-1 rounded-full bg-light-primary-container text-on-gov-navy font-label text-label-sm tabular-nums" data-design-text-token="label-sm">92 pres.</span>
+        <a href="../prgd-v4-checkin-login/LoginCredenciamento.html" aria-label="Sair e trocar operador" title="Sair e trocar operador" class="p-2 rounded-md bg-on-gov-navy/10 text-on-gov-navy hover:bg-on-gov-navy/20">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Day Selector & Manual Search Bar -->
+    <div class="relative z-20 px-gutter-md py-2 bg-gov-navy/70 border-b border-on-gov-navy/10 flex items-center justify-between gap-gutter-xs">
+      <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-on-gov-navy/10 border border-on-gov-navy/15">
+        <span class="material-symbols-outlined text-body-md text-accent-cyan" aria-hidden="true">calendar_today</span>
+        <select id="mob-event-day" onchange="changeMobDay(this.value)" aria-label="Dia do evento" class="bg-transparent border-0 p-0 pr-5 font-label text-label-sm text-on-gov-navy focus:ring-0 cursor-pointer">
+          <option value="Dia 1 · 18/06" class="text-light-on-surface">Dia 1 · 18/06</option>
+          <option value="Dia 2 · 19/06" class="text-light-on-surface">Dia 2 · 19/06</option>
+        </select>
+      </div>
+      <button type="button" onclick="toggleMobSearch()" class="px-2.5 py-1.5 rounded-md bg-on-gov-navy/10 hover:bg-on-gov-navy/20 border border-on-gov-navy/15 text-on-gov-navy font-label text-label-sm flex items-center gap-1">
+        <span class="material-symbols-outlined text-body-md" aria-hidden="true">person_search</span>
+        <span data-design-text-token="label-sm">Buscar nome/CPF</span>
+      </button>
+    </div>
+
+    <!-- Collapsible Manual Search Panel (Fallback without QR Code) -->
+    <div id="mob-search-panel" class="hidden relative z-20 px-gutter-md py-gutter-sm bg-gov-navy border-b border-on-gov-navy/15 flex flex-col gap-gutter-xs">
+      <div class="flex items-center gap-gutter-xs">
+        <input id="mob-search-input" type="text" oninput="filterMobParticipants(this.value)" placeholder="Nome ou CPF do participante..." class="flex-1 px-3 py-2 rounded-md border border-on-gov-navy/20 bg-dark-surface-container-high text-on-gov-navy placeholder:text-on-gov-navy/50 font-body text-body-sm focus:border-accent-cyan focus:ring-accent-cyan">
+        <button type="button" onclick="toggleMobSearch()" aria-label="Fechar busca" class="p-2 rounded-md text-on-gov-navy/75 hover:bg-on-gov-navy/10">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div id="mob-search-results" class="flex flex-col divide-y divide-on-gov-navy/10 rounded-md bg-dark-surface-container-high/70 border border-on-gov-navy/10"></div>
+    </div>
+
+    <!-- Center Open Camera Viewfinder Area -->
+    <main class="flex-1 relative flex flex-col items-center justify-center px-gutter-lg py-gutter-xl gap-gutter-lg">
+      <!-- Simulated Live Camera Feed Frame -->
+      <div class="flex flex-col items-center gap-gutter-md">
+        <div class="flex items-center gap-gutter-xs px-3 py-1 rounded-full bg-gov-navy/85 border border-on-gov-navy/15">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span class="font-label text-label-sm text-on-gov-navy" data-design-text-token="label-sm">Câmera ativa · Aponte para o QR Code</span>
+        </div>
+
+        <!-- QR Reticle -->
+        <div class="w-60 h-60 rounded-2xl border-2 border-accent-cyan bg-gov-navy/40 flex items-center justify-center relative">
+          <span class="material-symbols-outlined text-display-lg-mobile text-on-gov-navy/40" aria-hidden="true">qr_code_2</span>
+        </div>
+      </div>
+
+      <!-- Quick Simulation Controls (for testing the 3 states directly on camera) -->
+      <div class="w-full flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-sm text-on-gov-navy/70 text-center" data-design-text-token="label-sm">Simular leitura pela câmera</span>
+        <div class="grid grid-cols-3 gap-gutter-xs">
+          <button type="button" onclick="setCamResult(&#39;valid&#39;)" class="px-2 py-2 rounded-md bg-success text-on-success font-label text-label-sm hover:opacity-95">
+            <span data-design-text-token="label-sm">Validado</span>
+          </button>
+          <button type="button" onclick="setCamResult(&#39;already&#39;)" class="px-2 py-2 rounded-md bg-light-error text-light-on-error font-label text-label-sm hover:opacity-95">
+            <span data-design-text-token="label-sm">Já validado</span>
+          </button>
+          <button type="button" onclick="setCamResult(&#39;notfound&#39;)" class="px-2 py-2 rounded-md bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm hover:opacity-95">
+            <span data-design-text-token="label-sm">Não inscrito</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Overlay Result Card Directly on Camera Screen -->
+    <section class="relative z-20 px-gutter-md pb-gutter-md">
+      <div id="cam-result-card" class="rounded-2xl bg-success text-on-success p-gutter-lg shadow-2xl flex flex-col gap-gutter-sm">
+        <div class="flex items-start justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span id="cam-icon" class="material-symbols-outlined text-headline-md shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+            <div class="flex flex-col">
+              <span id="cam-badge" class="font-label text-label-sm text-on-success" data-design-text-token="label-sm">VALIDADO · PRESENÇA CONFIRMADA</span>
+              <h1 id="cam-name" class="font-headline text-headline-md text-on-success leading-tight" data-design-text-token="headline-md">Mariana Costa Silva</h1>
+            </div>
+          </div>
+          <span id="cam-time" class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-mono text-mono-sm tabular-nums shrink-0" data-design-text-token="mono-sm">08:42</span>
+        </div>
+
+        <p id="cam-detail" class="font-body text-body-sm text-on-success" data-design-text-token="body-sm">
+          ATI · Gestora de Governança de TI · PRGD-2606-0842-ATI
+        </p>
+      </div>
+    </section>
+
+    <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm shadow-xl flex items-center gap-gutter-xs" role="status" aria-live="polite">
+      <span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">check_circle</span>
+      <span id="toast-message" data-design-text-token="label-sm">Link copiado</span>
+    </div>
+  </div>
+
+  <script>
+    let mobCount = 92;
+
+    function setCamResult(state) {
+      const card = document.getElementById('cam-result-card');
+      const icon = document.getElementById('cam-icon');
+      const badge = document.getElementById('cam-badge');
+      const name = document.getElementById('cam-name');
+      const time = document.getElementById('cam-time');
+      const detail = document.getElementById('cam-detail');
+
+      if (state === 'valid') {
+        mobCount += 1;
+        document.getElementById('mob-live-count').textContent = `${mobCount} pres.`;
+        card.className = 'rounded-2xl bg-success text-on-success p-gutter-lg shadow-2xl flex flex-col gap-gutter-sm';
+        icon.textContent = 'check_circle';
+        badge.className = 'font-label text-label-sm text-on-success';
+        badge.textContent = 'VALIDADO · PRESENÇA CONFIRMADA';
+        name.className = 'font-headline text-headline-md text-on-success leading-tight';
+        name.textContent = 'Mariana Costa Silva';
+        time.className = 'px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-mono text-mono-sm tabular-nums shrink-0';
+        time.textContent = '08:42';
+        detail.className = 'font-body text-body-sm text-on-success';
+        detail.textContent = 'ATI · Gestora de Governança de TI · PRGD-2606-0842-ATI';
+      } else if (state === 'already') {
+        card.className = 'rounded-2xl bg-light-error text-light-on-error p-gutter-lg shadow-2xl flex flex-col gap-gutter-sm';
+        icon.textContent = 'error';
+        badge.className = 'font-label text-label-sm text-light-on-error/90';
+        badge.textContent = 'JÁ VALIDADO ANTERIORMENTE';
+        name.className = 'font-headline text-headline-md text-light-on-error leading-tight';
+        name.textContent = 'Rafael Mendonça';
+        time.className = 'px-2.5 py-0.5 rounded-full bg-light-on-error/20 text-light-on-error font-mono text-mono-sm tabular-nums shrink-0';
+        time.textContent = '08:21';
+        detail.className = 'font-body text-body-sm text-light-on-error/90';
+        detail.textContent = 'SCGE · Presença já confirmada hoje às 08:21';
+      } else {
+        card.className = 'rounded-2xl bg-dark-surface-container-high border border-dark-outline text-dark-on-surface p-gutter-lg shadow-2xl flex flex-col gap-gutter-sm';
+        icon.textContent = 'person_off';
+        badge.className = 'font-label text-label-sm text-dark-on-surface-variant';
+        badge.textContent = 'NÃO ENCONTRADO';
+        name.className = 'font-headline text-headline-md text-dark-on-surface leading-tight';
+        name.textContent = 'Participante não inscrito';
+        time.className = 'px-2.5 py-0.5 rounded-full bg-dark-surface text-dark-on-surface-variant font-mono text-mono-sm shrink-0';
+        time.textContent = 'Inválido';
+        detail.className = 'font-body text-body-sm text-dark-on-surface-variant';
+        detail.textContent = 'Código PRGD-0000-9182 sem inscrição ativa neste evento';
+      }
+    }
+
+    let currentMobDay = 'Dia 1 · 18/06';
+    const mobParticipants = [
+      { name: 'Mariana Costa Silva', cpf: '123.456.789-00', org: 'ATI', code: 'PRGD-2606-0842-ATI', status: 'valid' },
+      { name: 'Rafael Mendonça', cpf: '987.654.321-11', org: 'SCGE', code: 'PRGD-2606-0419-SCGE', status: 'already' },
+      { name: 'Patrícia Albuquerque', cpf: '456.789.123-22', org: 'SAD', code: 'PRGD-2606-0512-SAD', status: 'valid' }
+    ];
+
+    function changeMobDay(day) {
+      currentMobDay = day;
+      const t = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = `Check-in alterado para ${day}`;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+
+    function toggleMobSearch() {
+      const panel = document.getElementById('mob-search-panel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) {
+        const input = document.getElementById('mob-search-input');
+        input.focus();
+        filterMobParticipants(input.value);
+      }
+    }
+
+    function filterMobParticipants(query) {
+      const box = document.getElementById('mob-search-results');
+      const q = (query || '').trim().toLowerCase();
+      const matches = mobParticipants.filter(p => !q || p.name.toLowerCase().includes(q) || p.cpf.includes(q));
+      if (!matches.length) {
+        box.innerHTML = '<div class="px-3 py-2 font-body text-body-sm text-on-gov-navy/70">Nenhum inscrito encontrado.</div>';
+        return;
+      }
+      box.innerHTML = matches.map(p => `
+        <div class="px-3 py-2 flex items-center justify-between gap-2">
+          <div class="flex flex-col min-w-0">
+            <span class="font-title text-title-sm text-on-gov-navy truncate">${p.name}</span>
+            <span class="font-mono text-mono-sm text-on-gov-navy/70">${p.org} · ${p.cpf}</span>
+          </div>
+          <button type="button" onclick="confirmMobManual('${p.status}')" class="px-2.5 py-1 rounded-md bg-light-primary text-light-on-primary font-label text-label-sm shrink-0">Validar</button>
+        </div>
+      `).join('');
+    }
+
+    function confirmMobManual(status) {
+      setCamResult(status);
+      document.getElementById('mob-search-panel').classList.add('hidden');
+    }
+
+    function copyValidatorLink() {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = 'Link do validador copiado!';
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+  </script>
+
+
+</body></html>

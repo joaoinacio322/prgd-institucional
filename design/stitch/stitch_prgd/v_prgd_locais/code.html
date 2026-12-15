@@ -1,0 +1,670 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Locais — Eventos — PRGD Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gov-navy': '#071A3F',
+        'on-gov-navy': '#FFFFFF',
+        'accent-cyan': '#0891B2',
+        'on-accent-cyan': '#1E1E1E',
+        'success': '#146C32',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#0A2558',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#143A7B',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475C9A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DBE1FF',
+        'light-on-secondary-container': '#142C69',
+        'light-tertiary': '#943000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FB',
+        'light-on-background': '#191B24',
+        'light-surface': '#F5F7FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2FA',
+        'light-surface-container': '#E8ECF6',
+        'light-surface-container-high': '#E1E6F2',
+        'light-on-surface': '#191B24',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737687',
+        'light-outline-variant': '#D5DAE6',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002979',
+        'dark-primary-container': '#155EEF',
+        'dark-on-primary-container': '#E7EAFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#142C69',
+        'dark-secondary-container': '#314683',
+        'dark-on-secondary-container': '#DBE1FF',
+        'dark-tertiary': '#FFB59B',
+        'dark-on-tertiary': '#5B1A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E1E1EE',
+        'dark-surface': '#11131B',
+        'dark-surface-container-lowest': '#161822',
+        'dark-surface-container-low': '#191B24',
+        'dark-surface-container': '#1D1F28',
+        'dark-surface-container-high': '#272A33',
+        'dark-on-surface': '#E1E1EE',
+        'dark-on-surface-variant': '#C3C6D8',
+        'dark-outline': '#8D90A1',
+        'dark-outline-variant': '#323644',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface dark:bg-dark-surface pb-24" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Institutional Bar -->
+    <div class="bg-gov-navy text-on-gov-navy border-b border-on-gov-navy/10">
+      <div class="max-w-7xl mx-auto px-page-margin h-9 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">wb_sunny</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Governo de Pernambuco</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs" role="group" aria-label="Controles de acessibilidade">
+          <button type="button" onclick="adjustFontSize(-1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Diminuir fonte"><span data-design-text-token="label-md">-A</span></button>
+          <button type="button" onclick="adjustFontSize(0)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Fonte padrão"><span data-design-text-token="label-md">A</span></button>
+          <button type="button" onclick="adjustFontSize(1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Aumentar fonte"><span data-design-text-token="label-md">A+</span></button>
+          <span class="w-px h-3.5 bg-on-gov-navy/25 mx-1" aria-hidden="true"></span>
+          <button type="button" onclick="toggleTheme()" class="p-1 rounded-sm hover:bg-light-primary-container transition-colors duration-state-change" aria-label="Alternar tema"><span id="theme-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Single Top Navigation Header -->
+    <header class="bg-light-primary text-light-on-primary shadow-sm relative z-30">
+      <div class="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-xl">
+          <a href="../prgd-admin-visao-geral/VisaoGeralAdmin.html" class="flex items-center gap-gutter-sm shrink-0">
+            <div class="w-9 h-9 rounded-md bg-light-on-primary flex items-center justify-center shrink-0">
+              <svg width="24" height="24" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <circle cx="18" cy="18" r="14" stroke="#0A2558" stroke-width="3.5" stroke-dasharray="58 24" stroke-linecap="round"></circle>
+                <circle cx="18" cy="18" r="9" stroke="#0891B2" stroke-width="3" stroke-dasharray="36 18" stroke-linecap="round"></circle>
+                <circle cx="18" cy="18" r="4" fill="#143A7B"></circle>
+              </svg>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-md leading-tight" data-design-text-token="title-md">PRGD</span>
+              <span class="font-body text-label-md text-light-on-primary/80 leading-tight" data-design-text-token="label-md">Relacionamento do Governo Digital</span>
+            </div>
+          </a>
+
+          <nav aria-label="Navegação administrativa" class="hidden lg:flex items-center gap-gutter-xs">
+            <a href="../prgd-admin-visao-geral/VisaoGeralAdmin.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+              <span data-design-text-token="label-md">Visão geral</span>
+            </a>
+
+            <div class="relative">
+              <button type="button" id="events-menu-btn" onclick="toggleEventsMenu()" aria-expanded="false" aria-controls="events-menu" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md bg-light-on-primary/15 text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+                <span data-design-text-token="label-md">Eventos</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="events-menu" class="hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="../prgd-admin-eventos-v2/AgendaEventosListaAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">event_note</span>
+                  <span data-design-text-token="label-md">Agenda de eventos</span>
+                </a>
+                <a href="LocaisAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container text-light-primary dark:text-dark-primary font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">apartment</span>
+                  <span data-design-text-token="label-md">Locais</span>
+                </a>
+                <a href="../prgd-admin-inscritos/InscritosEventoAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">badge</span>
+                  <span data-design-text-token="label-md">Inscrições</span>
+                </a>
+                <a href="../prgd-admin-relatorios/RelatoriosAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">analytics</span>
+                  <span data-design-text-token="label-md">Relatórios</span>
+                </a>
+              </div>
+            </div>
+
+            <a href="../prgd-admin-orgaos/OrgaosAdmin.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance</span>
+              <span data-design-text-token="label-md">Órgãos</span>
+            </a>
+            <a href="../prgd-admin-monitoramento/MonitoramentoDoeAdmin.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications_active</span>
+              <span data-design-text-token="label-md">Monitoramento DOE</span>
+            </a>
+            <a href="../prgd-admin-acessos/AcessosSegurancaAdmin.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">shield_person</span>
+              <span data-design-text-token="label-md">Acessos e segurança</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <div class="hidden sm:flex flex-col items-end">
+            <span class="font-label text-label-md text-light-on-primary" data-design-text-token="label-md">Administração PRGD</span>
+            <span class="font-body text-body-sm text-light-on-primary/80" data-design-text-token="body-sm">Administrador PRGD</span>
+          </div>
+          <button type="button" onclick="showToast(&#39;Sessão administrativa ativa&#39;)" aria-label="Sair do sistema" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-on-primary/10 text-light-on-primary hover:bg-light-on-primary/20 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
+
+      <section class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-primary dark:text-dark-primary" data-design-text-token="label-md">Eventos · Locais</span>
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Locais e auditórios</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Espaços pré-cadastrados para reutilização rápida na criação e edição de eventos.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <div class="relative w-full sm:w-72">
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+            <input type="search" id="venue-search" oninput="filterVenues()" placeholder="Buscar local ou cidade..." aria-label="Buscar local" class="w-full pl-10 pr-4 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+          </div>
+
+          <a data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" href="../prgd-admin-local-cadastro/LocalCadastroAdmin.html" class="inline-flex items-center justify-center gap-gutter-sm px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg">Cadastrar local</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Venues Grid -->
+      <section id="venues-grid" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+        <article class="venue-card rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md" data-search="auditório da ati recife">
+          <div class="flex items-start justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <div class="w-10 h-10 rounded-lg bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">apartment</span>
+              </div>
+              <div>
+                <h2 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-sm">Auditório da ATI — Recife</h2>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Capacidade: 200 lugares · Acessível</span>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">4 eventos</span>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Av. Rio Branco, 193 — Bairro do Recife, Recife - PE, CEP 50030-310</p>
+          <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <a href="https://www.google.com/maps/search/?api=1&amp;query=Av+Rio+Branco+193+Recife+PE" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-label text-label-md text-light-primary dark:text-dark-primary hover:underline">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">location_on</span>
+              <span data-design-text-token="label-md">Ver no mapa</span>
+            </a>
+            <a href="../prgd-admin-local-cadastro/LocalCadastroAdmin.html?modo=editar&amp;local=venue-1" class="px-3 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container">
+              <span data-design-text-token="label-md">Editar</span>
+            </a>
+          </div>
+        </article>
+
+        <article class="venue-card rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md" data-search="centro de convenções de pernambuco olinda">
+          <div class="flex items-start justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <div class="w-10 h-10 rounded-lg bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">apartment</span>
+              </div>
+              <div>
+                <h2 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-sm">Centro de Convenções de Pernambuco</h2>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Capacidade: 500 lugares · Estacionamento</span>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">2 eventos</span>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Av. Prof. Andrade Bezerra, s/n — Salgadinho, Olinda - PE, CEP 53110-900</p>
+          <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <a href="https://www.google.com/maps/search/?api=1&amp;query=Centro+de+Convencoes+de+Pernambuco+Olinda" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-label text-label-md text-light-primary dark:text-dark-primary hover:underline">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">location_on</span>
+              <span data-design-text-token="label-md">Ver no mapa</span>
+            </a>
+            <a href="../prgd-admin-local-cadastro/LocalCadastroAdmin.html?modo=editar&amp;local=venue-2" class="px-3 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container">
+              <span data-design-text-token="label-md">Editar</span>
+            </a>
+          </div>
+        </article>
+
+        <article class="venue-card rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md" data-search="auditório do porto do recife">
+          <div class="flex items-start justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <div class="w-10 h-10 rounded-lg bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">apartment</span>
+              </div>
+              <div>
+                <h2 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-sm">Auditório do Porto do Recife</h2>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Capacidade: 200 lugares · Som e projeção</span>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">1 evento</span>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Praça da Comunidade Luso-Brasileira, 70 — Bairro do Recife, Recife - PE, CEP 50030-280</p>
+          <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <a href="https://www.google.com/maps/search/?api=1&amp;query=Praca+da+Comunidade+Luso+Brasileira+70+Recife" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-label text-label-md text-light-primary dark:text-dark-primary hover:underline">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">location_on</span>
+              <span data-design-text-token="label-md">Ver no mapa</span>
+            </a>
+            <a href="../prgd-admin-local-cadastro/LocalCadastroAdmin.html?modo=editar&amp;local=venue-3" class="px-3 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container">
+              <span data-design-text-token="label-md">Editar</span>
+            </a>
+          </div>
+        </article>
+
+        <article class="venue-card rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md" data-search="porto digital auditório apolo recife">
+          <div class="flex items-start justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <div class="w-10 h-10 rounded-lg bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">apartment</span>
+              </div>
+              <div>
+                <h2 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-sm">Porto Digital — Auditório Apolo</h2>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Capacidade: 160 lugares · Transmissão</span>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Disponível</span>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Rua do Apolo, 235 — Bairro do Recife, Recife - PE, CEP 50030-220</p>
+          <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+do+Apolo+235+Recife" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-label text-label-md text-light-primary dark:text-dark-primary hover:underline">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">location_on</span>
+              <span data-design-text-token="label-md">Ver no mapa</span>
+            </a>
+            <a href="../prgd-admin-local-cadastro/LocalCadastroAdmin.html?modo=editar&amp;local=venue-4" class="px-3 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container">
+              <span data-design-text-token="label-md">Editar</span>
+            </a>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- Create / Edit Venue Modal -->
+    <div id="venue-modal" class="hidden fixed inset-0 z-50 bg-gov-navy/60 flex items-center justify-center p-gutter-md" role="dialog" aria-modal="true" aria-labelledby="venue-modal-title">
+      <div class="max-w-lg w-full rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md shadow-2xl">
+        <div class="flex items-center justify-between">
+          <div class="flex flex-col gap-0.5">
+            <h2 id="venue-modal-title" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-sm">Cadastrar novo local</h2>
+            <p id="venue-modal-subtitle" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Preencha os dados do espaço para reutilização em eventos.</p>
+          </div>
+          <button type="button" onclick="closeVenueModal()" aria-label="Fechar" class="p-1 rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <form id="venue-form" onsubmit="saveVenue(event)" class="flex flex-col gap-gutter-sm">
+          <div class="flex flex-col gap-1">
+            <label for="venue-nome" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Nome do espaço / auditório</label>
+            <input id="venue-nome" type="text" required oninput="checkVenueDirty()" placeholder="Ex: Auditório da ATI — Recife" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="venue-orgao" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Órgão ou entidade vinculada</label>
+            <input id="venue-orgao" type="text" required oninput="checkVenueDirty()" placeholder="Ex: ATI — Agência Estadual de Tecnologia da Informação" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-gutter-sm">
+            <div class="sm:col-span-5 flex flex-col gap-1">
+              <label for="venue-cep" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">CEP</label>
+              <div class="flex gap-1.5">
+                <input id="venue-cep" type="text" maxlength="9" oninput="handleVenueCepInput(this)" placeholder="00000-000" class="w-full px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">
+                <button type="button" onclick="lookupVenueCep()" class="px-2.5 py-2 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors shrink-0">Buscar</button>
+              </div>
+            </div>
+            <div class="sm:col-span-5 flex flex-col gap-1">
+              <label for="venue-rua" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Rua / Logradouro</label>
+              <input id="venue-rua" type="text" required oninput="checkVenueDirty()" placeholder="Av. Rio Branco" class="w-full px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+            </div>
+            <div class="sm:col-span-2 flex flex-col gap-1">
+              <label for="venue-numero" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Número</label>
+              <input id="venue-numero" type="text" oninput="checkVenueDirty()" placeholder="193" class="w-full px-2.5 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+            </div>
+            <div class="sm:col-span-4 flex flex-col gap-1">
+              <label for="venue-complemento" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Complemento</label>
+              <input id="venue-complemento" type="text" oninput="checkVenueDirty()" placeholder="Térreo, sala..." class="w-full px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+            </div>
+            <div class="sm:col-span-4 flex flex-col gap-1">
+              <label for="venue-bairro" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Bairro</label>
+              <input id="venue-bairro" type="text" oninput="checkVenueDirty()" placeholder="Bairro" class="w-full px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+            </div>
+            <div class="sm:col-span-3 flex flex-col gap-1">
+              <label for="venue-cidade" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Cidade</label>
+              <input id="venue-cidade" type="text" oninput="checkVenueDirty()" placeholder="Recife" class="w-full px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+            </div>
+            <div class="sm:col-span-1 flex flex-col gap-1">
+              <label for="venue-uf" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">UF</label>
+              <input id="venue-uf" type="text" maxlength="2" value="PE" oninput="checkVenueDirty()" class="w-full px-2 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-mono text-mono-sm text-center text-light-on-surface dark:text-dark-on-surface uppercase">
+            </div>
+            <div class="sm:col-span-12 flex flex-col gap-1">
+              <label for="venue-referencia" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Ponto de referência</label>
+              <input id="venue-referencia" type="text" oninput="checkVenueDirty()" placeholder="Ex.: Próximo ao Marco Zero" class="w-full px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+            <div class="flex flex-col gap-1">
+              <label for="venue-capacidade" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Capacidade máxima</label>
+              <input id="venue-capacidade" type="number" min="1" required oninput="checkVenueDirty()" placeholder="Ex: 200" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label for="venue-recursos" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Recursos / acessibilidade</label>
+              <input id="venue-recursos" type="text" oninput="checkVenueDirty()" placeholder="Ex: Acessível, som e projeção" class="w-full px-3.5 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5 pt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Contatos do local</span>
+              <button type="button" onclick="addVenueContact()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">add</span>
+                <span>Adicionar contato</span>
+              </button>
+            </div>
+            <div id="venue-contacts-list" class="flex flex-col gap-2 max-h-36 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="flex justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant mt-gutter-xs">
+            <button type="button" onclick="closeVenueModal()" class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">Cancelar</button>
+            <button id="btn-save-venue" type="submit" disabled class="px-5 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md disabled:opacity-50 disabled:cursor-not-allowed transition-opacity duration-state-change">Salvar local</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Unsaved Changes Discard Modal -->
+    <div id="modal-descartar-local" class="hidden fixed inset-0 z-[60] bg-gov-navy/70 flex items-center justify-center p-gutter-md" role="dialog" aria-modal="true" aria-labelledby="descartar-local-title">
+      <div class="max-w-md w-full rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md shadow-2xl">
+        <div class="flex items-start gap-gutter-sm">
+          <div class="w-10 h-10 rounded-full bg-light-error-container text-light-on-error-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">warning</span>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h3 id="descartar-local-title" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Descartar alterações?</h3>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Você alterou dados deste local. Se sair sem salvar, todas as informações editadas serão perdidas.</p>
+          </div>
+        </div>
+        <div class="flex justify-end gap-gutter-sm pt-gutter-xs">
+          <button type="button" onclick="cancelDiscardVenue()" class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">Continuar editando</button>
+          <button type="button" onclick="confirmDiscardVenue()" class="px-4 py-2 rounded-md bg-light-error text-light-on-error font-label text-label-md hover:opacity-90">Descartar e sair</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-lg bg-gov-navy text-on-gov-navy font-label text-label-md shadow-xl flex items-center gap-gutter-sm" role="status" aria-live="polite">
+      <span class="material-symbols-outlined text-title-md text-accent-cyan" aria-hidden="true">check_circle</span>
+      <span id="toast-message" data-design-text-token="label-md">Ação concluída</span>
+    </div>
+  </div>
+
+  <script>
+    let fontScale = 0;
+    let venueModalMode = 'create';
+    let isVenueDirty = false;
+    let initialVenueState = {};
+
+    function toggleEventsMenu() {
+      const menu = document.getElementById('events-menu');
+      const btn = document.getElementById('events-menu-btn');
+      const open = menu.classList.toggle('hidden') === false;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function filterVenues() {
+      const q = document.getElementById('venue-search').value.toLowerCase();
+      document.querySelectorAll('.venue-card').forEach((card) => {
+        card.classList.toggle('hidden', !card.dataset.search.includes(q));
+      });
+    }
+    const CEP_DIRECTORY = {
+      '50030310': { rua: 'Av. Rio Branco', bairro: 'Bairro do Recife', cidade: 'Recife', uf: 'PE' },
+      '50030280': { rua: 'Praça da Comunidade Luso-Brasileira', bairro: 'Bairro do Recife', cidade: 'Recife', uf: 'PE' },
+      '50030220': { rua: 'Rua do Apolo', bairro: 'Bairro do Recife', cidade: 'Recife', uf: 'PE' },
+      '50050330': { rua: 'Rua Tabira', bairro: 'Boa Vista', cidade: 'Recife', uf: 'PE' },
+      '53110900': { rua: 'Av. Prof. Andrade Bezerra', bairro: 'Salgadinho', cidade: 'Olinda', uf: 'PE' }
+    };
+    function formatPhoneBR(val) {
+      const d = (val || '').replace(/\D/g, '').slice(0, 11);
+      if (!d) return '';
+      if (d.length <= 2) return `(${d}`;
+      if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+      if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+      return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+    }
+    function applyVenuePhoneMask(input) {
+      input.value = formatPhoneBR(input.value);
+      checkVenueDirty();
+    }
+    function handleVenueCepInput(input) {
+      const d = (input.value || '').replace(/\D/g, '').slice(0, 8);
+      input.value = d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+      checkVenueDirty();
+      if (d.length === 8) lookupVenueCep();
+    }
+    function lookupVenueCep() {
+      const digits = (document.getElementById('venue-cep')?.value || '').replace(/\D/g, '');
+      if (digits.length !== 8) {
+        showToast('Informe um CEP válido com 8 dígitos.');
+        return;
+      }
+      const applyAddr = (data) => {
+        document.getElementById('venue-rua').value = data.rua || data.logradouro || '';
+        document.getElementById('venue-bairro').value = data.bairro || '';
+        document.getElementById('venue-cidade').value = data.cidade || data.localidade || 'Recife';
+        document.getElementById('venue-uf').value = data.uf || 'PE';
+        checkVenueDirty();
+        showToast('Endereço preenchido pelo CEP.');
+      };
+      if (CEP_DIRECTORY[digits]) { applyAddr(CEP_DIRECTORY[digits]); return; }
+      fetch(`https://viacep.com.br/ws/${digits}/json/`).then(r => r.json()).then(d => {
+        applyAddr(d && !d.erro ? d : { rua: 'Av. Conde da Boa Vista', bairro: 'Boa Vista', cidade: 'Recife', uf: 'PE' });
+      }).catch(() => applyAddr({ rua: 'Av. Conde da Boa Vista', bairro: 'Boa Vista', cidade: 'Recife', uf: 'PE' }));
+    }
+    function addVenueContact(c = {}) {
+      const list = document.getElementById('venue-contacts-list');
+      const row = document.createElement('div');
+      row.className = 'venue-contact-row grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center p-2 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant';
+      row.innerHTML = `
+        <input type="text" value="${c.nome || ''}" oninput="checkVenueDirty()" placeholder="Nome da pessoa" class="sm:col-span-4 px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-body-sm text-light-on-surface dark:text-dark-on-surface" />
+        <input type="tel" maxlength="15" value="${formatPhoneBR(c.tel || '')}" oninput="applyVenuePhoneMask(this)" placeholder="(81) 99999-0000" class="sm:col-span-4 px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface" />
+        <input type="email" value="${c.email || ''}" oninput="checkVenueDirty()" placeholder="contato@orgao.pe.gov.br" class="sm:col-span-3 px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-body-sm text-light-on-surface dark:text-dark-on-surface" />
+        <button type="button" onclick="removeVenueContact(this)" aria-label="Remover contato" class="sm:col-span-1 justify-self-end p-1 rounded-md text-light-on-surface-variant hover:text-light-error"><span class="material-symbols-outlined text-body-lg" aria-hidden="true">delete</span></button>
+      `;
+      list.appendChild(row);
+      if (!c.nome && !c.tel && !c.email) checkVenueDirty();
+    }
+    function removeVenueContact(btn) {
+      const list = document.getElementById('venue-contacts-list');
+      if (list.querySelectorAll('.venue-contact-row').length <= 1) {
+        showToast('Mantenha pelo menos um contato para o local.');
+        return;
+      }
+      btn.closest('.venue-contact-row').remove();
+      checkVenueDirty();
+    }
+    function getVenueFormState() {
+      const contacts = Array.from(document.querySelectorAll('#venue-contacts-list .venue-contact-row input'))
+        .map((i) => i.value)
+        .join('|');
+      return {
+        nome: document.getElementById('venue-nome').value,
+        orgao: document.getElementById('venue-orgao').value,
+        cep: document.getElementById('venue-cep').value,
+        rua: document.getElementById('venue-rua').value,
+        numero: document.getElementById('venue-numero').value,
+        complemento: document.getElementById('venue-complemento').value,
+        bairro: document.getElementById('venue-bairro').value,
+        cidade: document.getElementById('venue-cidade').value,
+        uf: document.getElementById('venue-uf').value,
+        referencia: document.getElementById('venue-referencia').value,
+        capacidade: document.getElementById('venue-capacidade').value,
+        recursos: document.getElementById('venue-recursos').value,
+        contacts
+      };
+    }
+    function checkVenueDirty() {
+      const cur = getVenueFormState();
+      isVenueDirty = Object.keys(cur).some((k) => cur[k] !== initialVenueState[k]);
+      document.getElementById('btn-save-venue').disabled = !isVenueDirty;
+    }
+    function openVenueModal(mode, data) {
+      venueModalMode = mode || 'create';
+      const titleEl = document.getElementById('venue-modal-title');
+      const subtitleEl = document.getElementById('venue-modal-subtitle');
+      const saveBtn = document.getElementById('btn-save-venue');
+      const contactsList = document.getElementById('venue-contacts-list');
+      contactsList.innerHTML = '';
+
+      if (venueModalMode === 'edit' && data) {
+        titleEl.textContent = 'Editar local';
+        subtitleEl.textContent = 'Atualize as informações do espaço e salve quando concluir.';
+        saveBtn.textContent = 'Salvar alterações';
+        document.getElementById('venue-nome').value = data.nome || '';
+        document.getElementById('venue-orgao').value = data.orgao || '';
+        document.getElementById('venue-cep').value = data.cep || '';
+        document.getElementById('venue-rua').value = data.rua || data.endereco || '';
+        document.getElementById('venue-numero').value = data.numero || '';
+        document.getElementById('venue-complemento').value = data.complemento || '';
+        document.getElementById('venue-bairro').value = data.bairro || '';
+        document.getElementById('venue-cidade').value = data.cidade || '';
+        document.getElementById('venue-uf').value = data.uf || 'PE';
+        document.getElementById('venue-referencia').value = data.referencia || '';
+        document.getElementById('venue-capacidade').value = data.capacidade || '';
+        document.getElementById('venue-recursos').value = data.recursos || '';
+        addVenueContact({ nome: 'Coordenação do Local', tel: '(81) 3183-7700', email: 'espaco@ati.pe.gov.br' });
+      } else {
+        titleEl.textContent = 'Cadastrar novo local';
+        subtitleEl.textContent = 'Preencha os dados do espaço para reutilização em eventos.';
+        saveBtn.textContent = 'Salvar local';
+        document.getElementById('venue-form').reset();
+        document.getElementById('venue-uf').value = 'PE';
+        addVenueContact({});
+      }
+
+      initialVenueState = getVenueFormState();
+      isVenueDirty = false;
+      saveBtn.disabled = true;
+      document.getElementById('venue-modal').classList.remove('hidden');
+    }
+    function closeVenueModal(force) {
+      if (!force && isVenueDirty) {
+        document.getElementById('modal-descartar-local').classList.remove('hidden');
+        return;
+      }
+      isVenueDirty = false;
+      document.getElementById('venue-modal').classList.add('hidden');
+    }
+    function cancelDiscardVenue() {
+      document.getElementById('modal-descartar-local').classList.add('hidden');
+    }
+    function confirmDiscardVenue() {
+      document.getElementById('modal-descartar-local').classList.add('hidden');
+      closeVenueModal(true);
+    }
+    function saveVenue(e) {
+      e.preventDefault();
+      if (!isVenueDirty) return;
+      const msg = venueModalMode === 'edit' ? 'Alterações do local salvas com sucesso' : 'Local cadastrado com sucesso';
+      closeVenueModal(true);
+      showToast(msg);
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function adjustFontSize(delta) {
+      fontScale = delta === 0 ? 0 : Math.max(-2, Math.min(2, fontScale + delta));
+      document.documentElement.style.fontSize = (16 + fontScale) + 'px';
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+  </script>
+
+
+</body></html>

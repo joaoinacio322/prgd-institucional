@@ -1,0 +1,953 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Órgãos — PRGD</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gov-navy': '#071A3F',
+        'on-gov-navy': '#FFFFFF',
+        'accent-cyan': '#0891B2',
+        'on-accent-cyan': '#1E1E1E',
+        'success': '#146C32',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#0A2558',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#143A7B',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475C9A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DBE1FF',
+        'light-on-secondary-container': '#142C69',
+        'light-tertiary': '#943000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FB',
+        'light-on-background': '#191B24',
+        'light-surface': '#F5F7FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2FA',
+        'light-surface-container': '#E8ECF6',
+        'light-surface-container-high': '#E1E6F2',
+        'light-on-surface': '#191B24',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737687',
+        'light-outline-variant': '#D5DAE6',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002979',
+        'dark-primary-container': '#155EEF',
+        'dark-on-primary-container': '#E7EAFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#142C69',
+        'dark-secondary-container': '#314683',
+        'dark-on-secondary-container': '#DBE1FF',
+        'dark-tertiary': '#FFB59B',
+        'dark-on-tertiary': '#5B1A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E1E1EE',
+        'dark-surface': '#11131B',
+        'dark-surface-container-lowest': '#161822',
+        'dark-surface-container-low': '#191B24',
+        'dark-surface-container': '#1D1F28',
+        'dark-surface-container-high': '#272A33',
+        'dark-on-surface': '#E1E1EE',
+        'dark-on-surface-variant': '#C3C6D8',
+        'dark-outline': '#8D90A1',
+        'dark-outline-variant': '#323644',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface dark:bg-dark-surface pb-24" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Institutional Bar -->
+    <div class="bg-gov-navy text-on-gov-navy border-b border-on-gov-navy/10">
+      <div class="max-w-7xl mx-auto px-page-margin h-9 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">wb_sunny</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Governo de Pernambuco</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs" role="group" aria-label="Controles de acessibilidade">
+          <button type="button" onclick="adjustFontSize(-1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Diminuir fonte"><span data-design-text-token="label-md">-A</span></button>
+          <button type="button" onclick="adjustFontSize(0)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Fonte padrão"><span data-design-text-token="label-md">A</span></button>
+          <button type="button" onclick="adjustFontSize(1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Aumentar fonte"><span data-design-text-token="label-md">A+</span></button>
+          <span class="w-px h-3.5 bg-on-gov-navy/25 mx-1" aria-hidden="true"></span>
+          <button type="button" onclick="toggleTheme()" class="p-1 rounded-sm hover:bg-light-primary-container transition-colors duration-state-change" aria-label="Alternar tema"><span id="theme-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preserved Top Navigation Header -->
+    <header class="bg-light-primary text-light-on-primary shadow-sm relative z-30">
+      <div class="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-lg">
+          <a href="../prgd-v4-visao-geral/VisaoGeralV4.html" class="flex items-center gap-gutter-sm shrink-0">
+            <div class="px-2 py-1 rounded-md bg-light-on-primary flex items-center gap-1.5 shrink-0">
+              <svg width="26" height="26" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <path d="M9 10.5C13.5 5.5 22 5 27.5 10" stroke="#16A34A" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="8.5" cy="11.5" r="2.6" fill="#16A34A"></circle>
+                <path d="M27 25.5C22.5 30.5 14 31 8.5 26" stroke="#1D4ED8" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="27.5" cy="24.5" r="2.6" fill="#1D4ED8"></circle>
+                <path d="M12.5 14C16 11 21.5 11.5 24 15" stroke="#1D4ED8" stroke-width="1.8" stroke-linecap="round"></path>
+                <path d="M23.5 22C20 25 14.5 24.5 12 21" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+              <span class="font-headline text-title-md text-gov-navy tracking-tight">GRGD</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-md leading-tight" data-design-text-token="title-md">PRGD</span>
+              <span class="font-body text-label-sm text-light-on-primary/80 leading-tight" data-design-text-token="label-sm">Relacionamento do Governo Digital</span>
+            </div>
+          </a>
+
+          <nav aria-label="Navegação administrativa" class="hidden lg:flex items-center gap-gutter-xs">
+            <a href="../prgd-v4-visao-geral/VisaoGeralV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+              <span data-design-text-token="label-md">Visão geral</span>
+            </a>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-eventos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+                <span data-design-text-token="label-md">Eventos</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-eventos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="../prgd-v4-agenda/AgendaEventosV4.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">event_note</span>
+                  <span>Agenda de eventos</span>
+                </a>
+                <a href="../prgd-admin-locais/LocaisAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">apartment</span>
+                  <span>Locais</span>
+                </a>
+                <a href="../prgd-admin-inscritos/InscritosEventoAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">badge</span>
+                  <span>Inscrições</span>
+                </a>
+                <a href="../prgd-admin-relatorios/RelatoriosAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">analytics</span>
+                  <span>Relatórios</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-orgaos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md bg-light-on-primary/15 text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance</span>
+                <span data-design-text-token="label-md">Órgãos</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-orgaos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <button type="button" onclick="switchSubTab(&#39;orgaos&#39;); closeDropdowns()" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-left hover:bg-light-surface-container-low font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">domain</span>
+                  <span>Cadastro de órgãos</span>
+                </button>
+                <button type="button" onclick="switchSubTab(&#39;setores&#39;); closeDropdowns()" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-left hover:bg-light-surface-container-low font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_tree</span>
+                  <span>Setores</span>
+                </button>
+                <button type="button" onclick="switchSubTab(&#39;stakeholders&#39;); closeDropdowns()" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-left hover:bg-light-surface-container-low font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">groups</span>
+                  <span>Stakeholders</span>
+                </button>
+                <button type="button" onclick="switchSubTab(&#39;revisoes&#39;); closeDropdowns()" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-left hover:bg-light-surface-container-low font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">fact_check</span>
+                  <span>Revisões cadastrais</span>
+                </button>
+              </div>
+            </div>
+
+            <a href="../prgd-v4-monitoramento/MonitoramentoDoeV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications_active</span>
+              <span data-design-text-token="label-md">Monitoramento DOE</span>
+            </a>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-acessos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">shield_person</span>
+                <span data-design-text-token="label-md">Acessos e segurança</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-acessos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=contas" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">manage_accounts</span>
+                  <span>Contas de acesso</span>
+                </a>
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=historico" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">history</span>
+                  <span>Histórico de ações</span>
+                </a>
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=cadastro" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">person</span>
+                  <span>Meu cadastro</span>
+                </a>
+                <a href="../prgd-v4-acessos/AcessosV4.html?tab=sessoes" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">devices</span>
+                  <span>Minhas sessões</span>
+                </a>
+              </div>
+            </div>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <div class="hidden sm:flex flex-col items-end">
+            <span class="font-label text-label-md text-light-on-primary" data-design-text-token="label-md">Administração PRGD</span>
+            <span class="font-body text-body-sm text-light-on-primary/80" data-design-text-token="body-sm">Administrador PRGD</span>
+          </div>
+          <button type="button" onclick="showToast(&#39;Sessão administrativa ativa&#39;)" aria-label="Sair do sistema" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-on-primary/10 text-light-on-primary hover:bg-light-on-primary/20 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Modern Directory + Live Inspector Workspace (No Left Filter Box) -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- Clean Editorial Header -->
+      <section class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant font-label text-label-md" data-design-text-token="label-md">Rede institucional</span>
+            <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Órgãos · Cadastros</span>
+          </div>
+          <h1 id="page-title" data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Órgãos</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Consulte secretarias, setores vinculados, stakeholders de TIC e revisões cadastrais.</p>
+        </div>
+
+        <button type="button" onclick="handlePrimaryCta()" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+          <span id="primary-cta-label" data-design-text-token="label-lg">Novo órgão</span>
+        </button>
+      </section>
+
+      <!-- Inline Sub-tabs + Search -->
+      <section class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-1 bg-light-surface-container-low p-1 rounded-md border border-light-outline-variant">
+          <button type="button" data-tab="orgaos" onclick="switchSubTab(&#39;orgaos&#39;)" class="org-tab px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md">Órgãos</button>
+          <button type="button" data-tab="setores" onclick="switchSubTab(&#39;setores&#39;)" class="org-tab px-3 py-1.5 rounded-sm text-light-on-surface-variant font-label text-label-md">Setores</button>
+          <button type="button" data-tab="stakeholders" onclick="switchSubTab(&#39;stakeholders&#39;)" class="org-tab px-3 py-1.5 rounded-sm text-light-on-surface-variant font-label text-label-md">Stakeholders</button>
+          <button type="button" data-tab="revisoes" onclick="switchSubTab(&#39;revisoes&#39;)" class="org-tab px-3 py-1.5 rounded-sm text-light-on-surface-variant font-label text-label-md">Revisões</button>
+        </div>
+
+        <div class="relative w-full lg:w-72">
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">search</span>
+          <input id="search-cad" type="search" oninput="filterCurrent()" placeholder="Buscar cadastro..." class="w-full pl-10 pr-4 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md focus:border-light-primary focus:ring-light-primary">
+        </div>
+      </section>
+
+      <!-- Split Directory + Live Ficha (8+4) -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left (8 cols): Interactive List -->
+        <div class="lg:col-span-8 flex flex-col gap-gutter-sm">
+
+          <div id="panel-orgaos" class="sub-panel flex flex-col gap-gutter-sm">
+            <button type="button" onclick="inspectAgency(&#39;ATI&#39;, this)" class="org-card text-left rounded-xl bg-light-secondary-container/40 border-2 border-light-primary p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm">
+              <div class="flex items-center gap-gutter-md">
+                <span class="w-12 h-12 rounded-lg bg-light-surface-container-lowest border border-light-primary/30 flex items-center justify-center shrink-0 p-1.5 shadow-sm">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-label="Logo ATI">
+                    <rect x="2" y="10" width="8" height="10" rx="2" fill="#009FE3"></rect>
+                    <rect x="11" y="7" width="4" height="13" rx="1.5" fill="#0A2558"></rect>
+                    <rect x="17" y="9" width="4" height="11" rx="1.5" fill="#0A2558"></rect>
+                    <rect x="13" y="3" width="2.5" height="2.5" rx="0.5" fill="#F59E0B"></rect>
+                    <rect x="16" y="2" width="2.5" height="2.5" rx="0.5" fill="#84CC16"></rect>
+                    <rect x="16" y="5" width="2.5" height="2.5" rx="0.5" fill="#EF4444"></rect>
+                  </svg>
+                </span>
+                <div class="flex flex-col">
+                  <div class="flex items-center gap-2">
+                    <span class="font-title text-title-md text-light-on-surface">Agência Estadual de Tecnologia da Informação</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-primary text-light-on-primary font-mono text-mono-sm">ATI</span>
+                  </div>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Boa Vista, Recife · 2 setores · 2 locais de eventos</span>
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-light-primary" aria-hidden="true">chevron_right</span>
+            </button>
+
+            <button type="button" onclick="inspectAgency(&#39;ADAGRO&#39;, this)" class="org-card text-left rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary">
+              <div class="flex items-center gap-gutter-md">
+                <span class="w-12 h-12 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-center shrink-0 p-1.5">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-label="Logo ADAGRO">
+                    <rect x="2" y="2" width="20" height="20" rx="5" fill="#ECFDF5"></rect>
+                    <path d="M12 5C9.5 7.5 8 10.5 8 13.5C8 16 9.8 18 12 18C14.2 18 16 16 16 13.5C16 10.5 14.5 7.5 12 5Z" fill="#15803D"></path>
+                    <path d="M12 9V18M12 13L14.5 11" stroke="#ECFDF5" stroke-width="1.5" stroke-linecap="round"></path>
+                  </svg>
+                </span>
+                <div class="flex flex-col">
+                  <div class="flex items-center gap-2">
+                    <span class="font-title text-title-md text-light-on-surface">Agência de Defesa e Fiscalização Agropecuária</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-primary font-mono text-mono-sm">ADAGRO</span>
+                  </div>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Cordeiro, Recife · 1 setor · 1 local de eventos</span>
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-light-outline" aria-hidden="true">chevron_right</span>
+            </button>
+
+            <button type="button" onclick="inspectAgency(&#39;CPRH&#39;, this)" class="org-card text-left rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary">
+              <div class="flex items-center gap-gutter-md">
+                <span class="w-12 h-12 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-center shrink-0 p-1.5">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-label="Logo CPRH">
+                    <rect x="2" y="2" width="20" height="20" rx="5" fill="#EFF6FF"></rect>
+                    <circle cx="12" cy="11" r="4.5" fill="#0284C7"></circle>
+                    <path d="M6 17.5C8 15.5 10.5 15 12 15C13.5 15 16 15.5 18 17.5" stroke="#16A34A" stroke-width="2" stroke-linecap="round"></path>
+                  </svg>
+                </span>
+                <div class="flex flex-col">
+                  <div class="flex items-center gap-2">
+                    <span class="font-title text-title-md text-light-on-surface">Agência Estadual de Meio Ambiente</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-primary font-mono text-mono-sm">CPRH</span>
+                  </div>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Casa Forte, Recife · 1 setor · 1 local de eventos</span>
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-light-outline" aria-hidden="true">chevron_right</span>
+            </button>
+
+            <button type="button" onclick="inspectAgency(&#39;CAMIL&#39;, this)" class="org-card text-left rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary">
+              <div class="flex items-center gap-gutter-md">
+                <span class="w-12 h-12 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-center shrink-0 p-1.5">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-label="Logo Casa Militar">
+                    <rect x="2" y="2" width="20" height="20" rx="5" fill="#EEF2FF"></rect>
+                    <path d="M12 4.5L18 7V12.5C18 16 15.5 18.8 12 20C8.5 18.8 6 16 6 12.5V7L12 4.5Z" fill="#0A2558"></path>
+                    <path d="M12 8L13.2 10.5L16 10.9L14 12.8L14.5 15.5L12 14.2L9.5 15.5L10 12.8L8 10.9L10.8 10.5L12 8Z" fill="#F59E0B"></path>
+                  </svg>
+                </span>
+                <div class="flex flex-col">
+                  <div class="flex items-center gap-2">
+                    <span class="font-title text-title-md text-light-on-surface">Casa Militar</span>
+                    <span class="px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-primary font-mono text-mono-sm">CAMIL</span>
+                  </div>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Santo Antônio, Recife · 1 stakeholder · 1 local de eventos</span>
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-light-outline" aria-hidden="true">chevron_right</span>
+            </button>
+          </div>
+
+          <div id="panel-setores" class="sub-panel hidden flex flex-col gap-gutter-sm">
+            <div class="rounded-lg bg-light-secondary-container/40 border border-light-primary/20 px-gutter-md py-2.5 flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-body-sm text-light-on-surface">Exibindo apenas setores únicos cadastrados (sem duplicidade entre órgãos). O gestor/stakeholder diferencia cada atuação.</span>
+              <a href="../prgd-v4-setores/SetoresV4.html" class="font-label text-label-md text-light-primary hover:underline shrink-0">Gerenciar setores →</a>
+            </div>
+            <a href="../prgd-v4-setores/SetoresV4.html?setor=NSI" class="org-card rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary transition-colors">
+              <div class="flex flex-col"><span class="font-title text-title-md text-light-on-surface">NSI — Núcleo de Segurança da Informação</span><span class="font-body text-body-sm text-light-on-surface-variant">Vinculado a 4 órgãos · Diferenciado pelo gestor/stakeholder em cada órgão</span></div>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm shrink-0">NSI</span>
+            </a>
+            <a href="../prgd-v4-setores/SetoresV4.html?setor=SEI" class="org-card rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary transition-colors">
+              <div class="flex flex-col"><span class="font-title text-title-md text-light-on-surface">SEI — Sistema Eletrônico de Informações</span><span class="font-body text-body-sm text-light-on-surface-variant">Vinculado a 3 órgãos · Diferenciado pelo gestor/stakeholder em cada órgão</span></div>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm shrink-0">SEI</span>
+            </a>
+            <a href="../prgd-v4-setores/SetoresV4.html?setor=SEG" class="org-card rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary transition-colors">
+              <div class="flex flex-col"><span class="font-title text-title-md text-light-on-surface">SEG — Segurança Institucional e Cibernética</span><span class="font-body text-body-sm text-light-on-surface-variant">Vinculado a 3 órgãos · Diferenciado pelo gestor/stakeholder em cada órgão</span></div>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm shrink-0">SEG</span>
+            </a>
+            <a href="../prgd-v4-setores/SetoresV4.html?setor=GRGD" class="org-card rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary transition-colors">
+              <div class="flex flex-col"><span class="font-title text-title-md text-light-on-surface">GRGD — Gerência de Relacionamento</span><span class="font-body text-body-sm text-light-on-surface-variant">Vinculado a 1 órgão · ATI</span></div>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm shrink-0">GRGD</span>
+            </a>
+            <a href="../prgd-v4-setores/SetoresV4.html?setor=DTI" class="org-card rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary transition-colors">
+              <div class="flex flex-col"><span class="font-title text-title-md text-light-on-surface">DTI — Diretoria de Tecnologia da Informação</span><span class="font-body text-body-sm text-light-on-surface-variant">Vinculado a 2 órgãos · Diferenciado pelo gestor/stakeholder em cada órgão</span></div>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm shrink-0">DTI</span>
+            </a>
+          </div>
+
+          <div id="panel-stakeholders" class="sub-panel hidden flex flex-col gap-gutter-sm">
+            <div class="org-card rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between shadow-sm">
+              <div class="flex flex-col"><span class="font-title text-title-md">Elisa Gomes</span><span class="font-body text-body-sm text-light-on-surface-variant">Casa Militar · Gestor de TIC</span></div>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-md">Sem login</span>
+            </div>
+            <div class="org-card rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between shadow-sm">
+              <div class="flex flex-col"><span class="font-title text-title-md">João Inácio</span><span class="font-body text-body-sm text-light-on-surface-variant">Agência Estadual de Tecnologia da Informação · Gestor de TIC</span></div>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-md">Outro login ativo</span>
+            </div>
+          </div>
+
+          <div id="panel-revisoes" class="sub-panel hidden rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-sm shadow-sm">
+            <span class="material-symbols-outlined text-headline-lg text-light-outline" aria-hidden="true">fact_check</span>
+            <h3 class="font-headline text-headline-sm">Nenhuma revisão pendente</h3>
+            <p class="font-body text-body-md text-light-on-surface-variant">Todos os cadastros de órgãos e setores estão atualizados.</p>
+          </div>
+
+        </div>
+
+        <!-- Right (4 cols): Highlighted Sticky Ficha Institucional -->
+        <aside class="lg:col-span-4 rounded-xl bg-light-secondary-container/45 border-2 border-light-primary/25 shadow-sm overflow-hidden flex flex-col sticky top-6">
+          <div class="bg-gov-navy text-on-gov-navy px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-md text-light-secondary-container" aria-hidden="true">account_balance</span>
+              <span class="font-label text-label-md text-on-gov-navy">Ficha institucional</span>
+            </div>
+            <span id="ficha-sigla-badge" class="px-2.5 py-0.5 rounded-full bg-light-primary-container text-on-gov-navy font-mono text-mono-sm">ATI</span>
+          </div>
+
+          <div class="p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <div id="ficha-logo" class="w-14 h-14 rounded-xl bg-light-surface-container-lowest border border-light-primary/25 shadow-sm flex items-center justify-center shrink-0 p-2">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-label="Logo ATI">
+                  <rect x="2" y="10" width="8" height="10" rx="2" fill="#009FE3"></rect>
+                  <rect x="11" y="7" width="4" height="13" rx="1.5" fill="#0A2558"></rect>
+                  <rect x="17" y="9" width="4" height="11" rx="1.5" fill="#0A2558"></rect>
+                  <rect x="13" y="3" width="2.5" height="2.5" rx="0.5" fill="#F59E0B"></rect>
+                  <rect x="16" y="2" width="2.5" height="2.5" rx="0.5" fill="#84CC16"></rect>
+                  <rect x="16" y="5" width="2.5" height="2.5" rx="0.5" fill="#EF4444"></rect>
+                </svg>
+              </div>
+              <div class="flex flex-col">
+                <h2 id="ficha-nome" class="font-headline text-headline-sm text-light-on-surface leading-snug">Agência Estadual de Tecnologia da Informação</h2>
+                <span id="ficha-site" class="font-mono text-mono-sm text-light-primary">ati.pe.gov.br</span>
+              </div>
+            </div>
+
+            <div class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-2 text-body-sm">
+              <div class="flex justify-between gap-2"><span class="text-light-on-surface-variant shrink-0">CNPJ</span><span id="ficha-cnpj" class="font-mono text-light-on-surface text-right">10.572.048/0001-12</span></div>
+              <div class="flex justify-between gap-2 border-t border-light-outline-variant/60 pt-2"><span class="text-light-on-surface-variant shrink-0">Setores</span><span id="ficha-setores" class="text-light-on-surface font-label text-right">NSI, GRGD</span></div>
+              <div class="flex justify-between gap-2 border-t border-light-outline-variant/60 pt-2"><span class="text-light-on-surface-variant shrink-0">Stakeholder</span><span id="ficha-st" class="text-light-on-surface font-label text-right">João Inácio</span></div>
+              <div class="flex justify-between gap-2 border-t border-light-outline-variant/60 pt-2"><span class="text-light-on-surface-variant shrink-0">Endereço</span><span id="ficha-endereco" class="text-light-on-surface text-right">Rua Tabira, 128 · Boa Vista, Recife/PE</span></div>
+            </div>
+
+            <!-- Compact Address-Generated Map Preview -->
+            <button type="button" onclick="openFichaModal(&#39;dados&#39;)" class="group text-left rounded-lg overflow-hidden border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary transition-colors shadow-sm">
+              <div id="ficha-map-preview" class="relative h-28 w-full bg-light-surface-container-low overflow-hidden">
+                <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice" class="w-full h-full block" aria-hidden="true">
+                  <rect width="320" height="120" fill="#EEF4FF"></rect>
+                  <path d="M0 30H320M0 65H320M0 98H320" stroke="#CBD5E1" stroke-width="2"></path>
+                  <path d="M45 0V120M115 0V120M195 0V120M265 0V120" stroke="#CBD5E1" stroke-width="2"></path>
+                  <path d="M0 72C90 58 180 86 320 62" stroke="#93C5FD" stroke-width="6" fill="none"></path>
+                  <path d="M20 110L160 56L290 24" stroke="#1D4ED8" stroke-width="2.5" stroke-dasharray="4 3" fill="none"></path>
+                  <rect x="122" y="34" width="38" height="22" rx="4" fill="#DBEAFE" stroke="#93C5FD"></rect>
+                  <circle cx="160" cy="56" r="14" fill="#1D4ED8" fill-opacity="0.18"></circle>
+                  <circle cx="160" cy="56" r="6" fill="#0A2558" stroke="#FFFFFF" stroke-width="2"></circle>
+                </svg>
+                <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2 px-2.5 py-1 rounded-md bg-light-surface-container-lowest/95 border border-light-outline-variant shadow-sm">
+                  <span id="ficha-map-coords" class="font-mono text-mono-sm text-light-on-surface-variant">-8.0543, -34.8889</span>
+                  <span class="font-label text-label-sm text-light-primary group-hover:underline">Ampliar mapa →</span>
+                </div>
+              </div>
+            </button>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <button type="button" onclick="window.location.href=&#39;../prgd-v4-orgao-ficha/OrgaoFichaV4.html?sigla=&#39; + currentSigla" class="w-full py-2.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors shadow-sm inline-flex items-center justify-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">badge</span>
+                <span>Ver ficha completa</span>
+              </button>
+              <div class="flex gap-gutter-sm">
+                <button id="btn-ver-locais" type="button" onclick="openFichaModal(&#39;locais&#39;)" class="flex-1 py-2 rounded-md border border-light-primary/30 bg-light-surface-container-lowest text-light-primary font-label text-label-md hover:bg-light-secondary-container/40 transition-colors inline-flex items-center justify-center gap-1.5">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">apartment</span>
+                  <span id="ficha-locais-btn-label">Ver locais (2)</span>
+                </button>
+                <button type="button" onclick="window.location.href=&#39;../prgd-v4-orgao-editar/OrgaoEditarV4.html?sigla=&#39; + currentSigla" class="flex-1 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors">Editar ficha</button>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+      </section>
+    </main>
+
+    <!-- Institutional Footer with Small ATI Logo -->
+    <footer class="border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+      <div class="max-w-7xl mx-auto px-page-margin py-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PRGD · Plataforma de Relacionamento do Governo Digital</span>
+        <div class="flex items-center gap-gutter-sm">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-label="ATI Pernambuco">
+            <rect x="2" y="10" width="8" height="10" rx="2" fill="#009FE3"></rect>
+            <rect x="11" y="7" width="4" height="13" rx="1.5" fill="#0A2558"></rect>
+            <rect x="17" y="9" width="4" height="11" rx="1.5" fill="#0A2558"></rect>
+            <rect x="13" y="3" width="2.5" height="2.5" rx="0.5" fill="#F59E0B"></rect>
+            <rect x="16" y="2" width="2.5" height="2.5" rx="0.5" fill="#84CC16"></rect>
+            <rect x="16" y="5" width="2.5" height="2.5" rx="0.5" fill="#EF4444"></rect>
+          </svg>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">ATI/PE · v0.1.0</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Ficha Completa Modal (Dados + Mapa por Endereço + Locais do Órgão) -->
+    <div id="modal-ficha-completa" class="hidden fixed inset-0 z-50 bg-gov-navy/60 backdrop-blur-xs flex items-center justify-center p-gutter-lg" role="dialog" aria-modal="true" aria-labelledby="modal-nome">
+      <div class="w-full max-w-4xl rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant shadow-2xl overflow-hidden flex flex-col">
+        <!-- Modal Header -->
+        <div class="bg-gov-navy text-on-gov-navy px-gutter-xl py-gutter-lg flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <div id="modal-logo" class="w-14 h-14 rounded-xl bg-light-surface-container-lowest border border-on-gov-navy/20 flex items-center justify-center shrink-0 p-2"></div>
+            <div class="flex flex-col">
+              <div class="flex items-center gap-2">
+                <span id="modal-sigla" class="px-2.5 py-0.5 rounded-full bg-light-primary-container text-on-gov-navy font-mono text-mono-sm">ATI</span>
+                <span id="modal-natureza" class="font-label text-label-sm text-light-secondary-container">Autarquia Estadual</span>
+              </div>
+              <h2 id="modal-nome" class="font-headline text-headline-sm text-on-gov-navy mt-0.5">Agência Estadual de Tecnologia da Informação</h2>
+            </div>
+          </div>
+          <button type="button" onclick="closeFichaModal()" aria-label="Fechar ficha" class="w-9 h-9 rounded-lg bg-on-gov-navy/10 text-on-gov-navy hover:bg-on-gov-navy/20 flex items-center justify-center transition-colors">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Modal Tabs -->
+        <div class="bg-light-surface-container-low border-b border-light-outline-variant px-gutter-xl py-2.5 flex flex-wrap items-center gap-gutter-xs">
+          <button type="button" data-mtab="dados" onclick="switchModalTab(&#39;dados&#39;)" class="modal-tab px-4 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">location_on</span>
+            <span>Dados e Mapa</span>
+          </button>
+          <button type="button" data-mtab="locais" onclick="switchModalTab(&#39;locais&#39;)" class="modal-tab px-4 py-2 rounded-md text-light-on-surface-variant hover:bg-light-surface-container-lowest font-label text-label-md inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">apartment</span>
+            <span id="modal-locais-tab-label">Locais de eventos (2)</span>
+          </button>
+          <button type="button" data-mtab="setores" onclick="switchModalTab(&#39;setores&#39;)" class="modal-tab px-4 py-2 rounded-md text-light-on-surface-variant hover:bg-light-surface-container-lowest font-label text-label-md inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">account_tree</span>
+            <span>Setores e Contatos</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: Dados & Mapa -->
+        <div id="modal-panel-dados" class="modal-panel p-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+          <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+            <div class="rounded-xl bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-2.5 text-body-sm">
+              <span class="font-label text-label-md text-light-primary">Identificação e contato</span>
+              <div class="flex justify-between gap-2 border-t border-light-outline-variant/60 pt-2"><span class="text-light-on-surface-variant">CNPJ</span><span id="modal-cnpj" class="font-mono text-light-on-surface">10.572.048/0001-12</span></div>
+              <div class="flex justify-between gap-2 border-t border-light-outline-variant/60 pt-2"><span class="text-light-on-surface-variant">Telefone</span><span id="modal-tel" class="font-mono text-light-on-surface">(81) 3183-7700</span></div>
+              <div class="flex justify-between gap-2 border-t border-light-outline-variant/60 pt-2"><span class="text-light-on-surface-variant">E-mail</span><span id="modal-email" class="text-light-on-surface">contato@ati.pe.gov.br</span></div>
+              <div class="flex justify-between gap-2 border-t border-light-outline-variant/60 pt-2"><span class="text-light-on-surface-variant">Site</span><span id="modal-site" class="font-mono text-light-primary">ati.pe.gov.br</span></div>
+            </div>
+
+            <div class="rounded-xl bg-light-secondary-container/35 border border-light-primary/20 p-gutter-md flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-light-primary inline-flex items-center gap-1">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">pin_drop</span>
+                <span>Endereço oficial</span>
+              </span>
+              <p id="modal-endereco-full" class="font-body text-body-md text-light-on-surface">Rua Tabira, 128 — Boa Vista, Recife/PE</p>
+              <p id="modal-cep-ref" class="font-body text-body-sm text-light-on-surface-variant">CEP 50050-330 · Próximo ao Parque 13 de Maio</p>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-md text-light-on-surface">Mapa gerado pelo endereço</span>
+              <span id="modal-coords" class="font-mono text-mono-sm text-light-on-surface-variant">-8.0543, -34.8889</span>
+            </div>
+            <div id="modal-map-canvas" class="rounded-xl border-2 border-light-primary/25 overflow-hidden bg-light-surface-container-low shadow-sm"></div>
+            <div class="flex items-center justify-between gap-gutter-sm pt-1">
+              <span class="font-body text-body-sm text-light-on-surface-variant">Localização geocodificada a partir do endereço cadastrado.</span>
+              <a id="modal-maps-link" href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Tabira+128+Boa+Vista+Recife+PE" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-md hover:bg-light-primary hover:text-light-on-primary transition-colors shrink-0">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">open_in_new</span>
+                <span>Abrir no Maps</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Locais de Eventos do Órgão -->
+        <div id="modal-panel-locais" class="modal-panel hidden p-gutter-xl flex flex-col gap-gutter-md">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+            <div>
+              <h3 class="font-headline text-headline-sm text-light-on-surface">Locais cadastrados para eventos</h3>
+              <p class="font-body text-body-sm text-light-on-surface-variant">Espaços físicos vinculados a este órgão disponíveis para reserva na agenda.</p>
+            </div>
+            <button type="button" onclick="showToast(&#39;Cadastro de novo local para o órgão&#39;)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors shrink-0">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">add_location_alt</span>
+              <span>Novo local</span>
+            </button>
+          </div>
+          <div id="modal-locais-list" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md"></div>
+        </div>
+
+        <!-- Tab 3: Setores & Contatos -->
+        <div id="modal-panel-setores" class="modal-panel hidden p-gutter-xl flex flex-col gap-gutter-md">
+          <div id="modal-setores-list" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-lg bg-gov-navy text-on-gov-navy font-label text-label-md shadow-xl flex items-center gap-gutter-sm" role="status" aria-live="polite">
+      <span class="material-symbols-outlined text-title-md text-accent-cyan" aria-hidden="true">check_circle</span>
+      <span id="toast-message" data-design-text-token="label-md">Ação concluída</span>
+    </div>
+  </div>
+
+  <script>
+    let fontScale = 0;
+    let currentSigla = 'ATI';
+    let currentTab = 'orgaos';
+    const meta = {
+      orgaos: { title: 'Órgãos', cta: 'Novo órgão' },
+      setores: { title: 'Setores', cta: 'Novo setor' },
+      stakeholders: { title: 'Stakeholders', cta: 'Cadastrar stakeholder' },
+      revisoes: { title: 'Revisões cadastrais', cta: 'Nova revisão' },
+    };
+
+    function handlePrimaryCta() {
+      if (currentTab === 'setores') {
+        window.location.href = '../prgd-v4-setores/SetoresV4.html';
+      } else if (currentTab === 'orgaos') {
+        window.location.href = '../prgd-v4-orgao-novo/OrgaoNovoV4.html';
+      } else {
+        showToast(`Ação "${meta[currentTab].cta}" aberta`);
+      }
+    }
+
+    const agencies = {
+      ATI: {
+        sigla: 'ATI',
+        nome: 'Agência Estadual de Tecnologia da Informação',
+        natureza: 'Autarquia Estadual',
+        cnpj: '10.572.048/0001-12',
+        tel: '(81) 3183-7700',
+        email: 'contato@ati.pe.gov.br',
+        site: 'ati.pe.gov.br',
+        setores: 'NSI, SEI, SEG, GRGD',
+        stakeholder: 'João Inácio',
+        enderecoCurto: 'Rua Tabira, 128 · Boa Vista, Recife/PE',
+        enderecoCompleto: 'Rua Tabira, 128 — Boa Vista, Recife/PE',
+        cepRef: 'CEP 50050-330 · Próximo ao Parque 13 de Maio',
+        coords: '-8.0543, -34.8889',
+        pinX: 160,
+        pinY: 56,
+        bairro: 'Boa Vista',
+        rua: 'Rua Tabira, 128',
+        logo: `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-label="Logo ATI"><rect x="2" y="10" width="8" height="10" rx="2" fill="#009FE3"/><rect x="11" y="7" width="4" height="13" rx="1.5" fill="#0A2558"/><rect x="17" y="9" width="4" height="11" rx="1.5" fill="#0A2558"/><rect x="13" y="3" width="2.5" height="2.5" rx="0.5" fill="#F59E0B"/><rect x="16" y="2" width="2.5" height="2.5" rx="0.5" fill="#84CC16"/><rect x="16" y="5" width="2.5" height="2.5" rx="0.5" fill="#EF4444"/></svg>`,
+        locais: [
+          { nome: 'Auditório Principal da ATI', capacidade: '200 lugares', piso: 'Térreo · Bloco A', recursos: 'Projetor 4K, Som, Transmissão ao vivo', status: 'Disponível' },
+          { nome: 'Sala de Capacitação NSI', capacidade: '40 lugares', piso: '2º Andar · Bloco B', recursos: '20 estações, Videoconferência', status: 'Disponível' }
+        ],
+        setoresDetalhe: [
+          { sigla: 'NSI', nome: 'Núcleo de Segurança da Informação', stakeholder: 'João Inácio', cargo: 'Gestor de TIC', tel: '(81) 3183-7712', email: 'joao.inacio@ati.pe.gov.br', origem: 'Quadro próprio (ATI)' },
+          { sigla: 'SEI', nome: 'Sistema Eletrônico de Informações', stakeholder: 'Camila Rocha', cargo: 'Administradora do SEI', tel: '(81) 3183-7745', email: 'camila.rocha@ati.pe.gov.br', origem: 'Quadro próprio (ATI)' },
+          { sigla: 'SEG', nome: 'Segurança Institucional e Cibernética', stakeholder: 'Bruno Vasconcelos', cargo: 'Gerente de Cibersegurança', tel: '(81) 3183-7790', email: 'bruno.vasconcelos@ati.pe.gov.br', origem: 'Quadro próprio (ATI)' },
+          { sigla: 'GRGD', nome: 'Gerência de Relacionamento', stakeholder: 'Patrícia Menezes', cargo: 'Gerente de Relacionamento', tel: '(81) 3183-7721', email: 'patricia.menezes@ati.pe.gov.br', origem: 'Quadro próprio (ATI)' }
+        ]
+      },
+      ADAGRO: {
+        sigla: 'ADAGRO',
+        nome: 'Agência de Defesa e Fiscalização Agropecuária',
+        natureza: 'Autarquia Estadual',
+        cnpj: '09.124.310/0001-45',
+        tel: '(81) 3181-4500',
+        email: 'ouvidoria@adagro.pe.gov.br',
+        site: 'adagro.pe.gov.br',
+        setores: 'NSI, SEI, DTI',
+        stakeholder: 'Marina Duarte',
+        enderecoCurto: 'Av. Caxangá, 2200 · Cordeiro, Recife/PE',
+        enderecoCompleto: 'Av. Caxangá, 2200 — Cordeiro, Recife/PE',
+        cepRef: 'CEP 50711-000 · Parque de Exposições',
+        coords: '-8.0462, -34.9295',
+        pinX: 112,
+        pinY: 48,
+        bairro: 'Cordeiro',
+        rua: 'Av. Caxangá, 2200',
+        logo: `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-label="Logo ADAGRO"><rect x="2" y="2" width="20" height="20" rx="5" fill="#ECFDF5"/><path d="M12 5C9.5 7.5 8 10.5 8 13.5C8 16 9.8 18 12 18C14.2 18 16 16 16 13.5C16 10.5 14.5 7.5 12 5Z" fill="#15803D"/><path d="M12 9V18M12 13L14.5 11" stroke="#ECFDF5" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+        locais: [
+          { nome: 'Auditório Sede ADAGRO', capacidade: '90 lugares', piso: 'Bloco Central · Térreo', recursos: 'Projetor HD, Sonorização, Climatização', status: 'Disponível' }
+        ],
+        setoresDetalhe: [
+          { sigla: 'NSI', nome: 'Núcleo de Segurança da Informação', stakeholder: 'Marina Duarte', cargo: 'Coordenadora de NSI', tel: '(81) 3181-4520', email: 'marina.duarte@adagro.pe.gov.br', origem: 'Cedida · Origem: ATI-PE' },
+          { sigla: 'SEI', nome: 'Sistema Eletrônico de Informações', stakeholder: 'Lucas Medeiros', cargo: 'Ponto Focal SEI', tel: '(81) 3181-4533', email: 'lucas.medeiros@adagro.pe.gov.br', origem: 'Quadro próprio (ADAGRO)' },
+          { sigla: 'DTI', nome: 'Diretoria de Tecnologia da Informação', stakeholder: 'Thiago Barros', cargo: 'Diretor de TI', tel: '(81) 3181-4508', email: 'thiago.barros@adagro.pe.gov.br', origem: 'Cedido · Origem: ATI-PE' }
+        ]
+      },
+      CPRH: {
+        sigla: 'CPRH',
+        nome: 'Agência Estadual de Meio Ambiente',
+        natureza: 'Autarquia Estadual',
+        cnpj: '07.319.805/0001-90',
+        tel: '(81) 3182-8800',
+        email: 'atendimento@cprh.pe.gov.br',
+        site: 'cprh.pe.gov.br',
+        setores: 'NSI, SEG, DTI',
+        stakeholder: 'Rafael Tavares',
+        enderecoCurto: 'Rua Santana, 367 · Casa Forte, Recife/PE',
+        enderecoCompleto: 'Rua Santana, 367 — Casa Forte, Recife/PE',
+        cepRef: 'CEP 52060-460 · Próximo à Praça de Casa Forte',
+        coords: '-8.0341, -34.9227',
+        pinX: 196,
+        pinY: 44,
+        bairro: 'Casa Forte',
+        rua: 'Rua Santana, 367',
+        logo: `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-label="Logo CPRH"><rect x="2" y="2" width="20" height="20" rx="5" fill="#EFF6FF"/><circle cx="12" cy="11" r="4.5" fill="#0284C7"/><path d="M6 17.5C8 15.5 10.5 15 12 15C13.5 15 16 15.5 18 17.5" stroke="#16A34A" stroke-width="2" stroke-linecap="round"/></svg>`,
+        locais: [
+          { nome: 'Auditório Ambiental CPRH', capacidade: '110 lugares', piso: 'Anexo Verde · 1º Andar', recursos: 'Áudio, Acessibilidade, Tela retrátil', status: 'Em manutenção' }
+        ],
+        setoresDetalhe: [
+          { sigla: 'NSI', nome: 'Núcleo de Segurança da Informação', stakeholder: 'Rafael Tavares', cargo: 'Analista de Segurança da Informação', tel: '(81) 3182-8815', email: 'rafael.tavares@cprh.pe.gov.br', origem: 'Quadro próprio (CPRH)' },
+          { sigla: 'SEG', nome: 'Segurança Institucional e Cibernética', stakeholder: 'Helena Bezerra', cargo: 'Especialista em Redes e Segurança', tel: '(81) 3182-8840', email: 'helena.bezerra@cprh.pe.gov.br', origem: 'Cedida · Origem: ATI-PE' },
+          { sigla: 'DTI', nome: 'Diretoria de Tecnologia da Informação', stakeholder: 'Renata Azevedo', cargo: 'Gerente de TI', tel: '(81) 3182-8804', email: 'renata.azevedo@cprh.pe.gov.br', origem: 'Quadro próprio (CPRH)' }
+        ]
+      },
+      CAMIL: {
+        sigla: 'CAMIL',
+        nome: 'Casa Militar',
+        natureza: 'Órgão da Administração Direta',
+        cnpj: '10.571.982/0001-04',
+        tel: '(81) 3181-2100',
+        email: 'gabinete@casamilitar.pe.gov.br',
+        site: 'casamilitar.pe.gov.br',
+        setores: 'NSI, SEI, SEG',
+        stakeholder: 'Elisa Gomes',
+        enderecoCurto: 'Praça da República, s/n · Santo Antônio, Recife/PE',
+        enderecoCompleto: 'Praça da República, s/n — Santo Antônio, Recife/PE',
+        cepRef: 'CEP 50010-928 · Palácio do Campo das Princesas',
+        coords: '-8.0607, -34.8772',
+        pinX: 224,
+        pinY: 70,
+        bairro: 'Santo Antônio',
+        rua: 'Praça da República, s/n',
+        logo: `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-label="Logo Casa Militar"><rect x="2" y="2" width="20" height="20" rx="5" fill="#EEF2FF"/><path d="M12 4.5L18 7V12.5C18 16 15.5 18.8 12 20C8.5 18.8 6 16 6 12.5V7L12 4.5Z" fill="#0A2558"/><path d="M12 8L13.2 10.5L16 10.9L14 12.8L14.5 15.5L12 14.2L9.5 15.5L10 12.8L8 10.9L10.8 10.5L12 8Z" fill="#F59E0B"/></svg>`,
+        locais: [
+          { nome: 'Salão Nobre Casa Militar', capacidade: '60 lugares', piso: 'Ala Leste · 1º Pavimento', recursos: 'Tradução simultânea, Controle de acesso', status: 'Disponível' }
+        ],
+        setoresDetalhe: [
+          { sigla: 'NSI', nome: 'Núcleo de Segurança da Informação', stakeholder: 'Elisa Gomes', cargo: 'Gestora de TIC', tel: '(81) 3181-2140', email: 'elisa.gomes@casamilitar.pe.gov.br', origem: 'Cedida · Origem: SEPLAG-PE' },
+          { sigla: 'SEI', nome: 'Sistema Eletrônico de Informações', stakeholder: 'Fernanda Lins', cargo: 'Chefe de Protocolo Digital', tel: '(81) 3181-2118', email: 'fernanda.lins@casamilitar.pe.gov.br', origem: 'Cedida · Origem: SAD-PE' },
+          { sigla: 'SEG', nome: 'Segurança Institucional e Cibernética', stakeholder: 'Maj. André Cavalcanti', cargo: 'Coordenador de Segurança', tel: '(81) 3181-2109', email: 'andre.cavalcanti@casamilitar.pe.gov.br', origem: 'Quadro próprio (CAMIL)' }
+        ]
+      }
+    };
+
+    function buildMapSvg(a, tall) {
+      const h = tall ? 240 : 120;
+      const py = tall ? a.pinY * 1.9 : a.pinY;
+      return `<svg viewBox="0 0 320 ${h}" class="w-full h-full block" aria-hidden="true">
+        <rect width="320" height="${h}" fill="#EEF4FF"/>
+        <path d="M0 ${h*0.25}H320M0 ${h*0.54}H320M0 ${h*0.82}H320" stroke="#CBD5E1" stroke-width="2"/>
+        <path d="M45 0V${h}M115 0V${h}M195 0V${h}M265 0V${h}" stroke="#CBD5E1" stroke-width="2"/>
+        <path d="M0 ${h*0.62}C90 ${h*0.48} 180 ${h*0.72} 320 ${h*0.52}" stroke="#93C5FD" stroke-width="7" fill="none"/>
+        <path d="M20 ${h*0.9}L${a.pinX} ${py}L295 ${h*0.2}" stroke="#1D4ED8" stroke-width="2.5" stroke-dasharray="5 3" fill="none"/>
+        <rect x="${a.pinX - 24}" y="${py - 16}" width="48" height="28" rx="4" fill="#DBEAFE" stroke="#93C5FD"/>
+        <circle cx="${a.pinX}" cy="${py}" r="18" fill="#1D4ED8" fill-opacity="0.16"/>
+        <circle cx="${a.pinX}" cy="${py}" r="7" fill="#0A2558" stroke="#FFFFFF" stroke-width="2.5"/>
+        ${tall ? `<rect x="${Math.max(12, Math.min(180, a.pinX - 65))}" y="${Math.max(10, py - 46)}" width="136" height="24" rx="6" fill="#0A2558"/><text x="${Math.max(80, Math.min(248, a.pinX + 3))}" y="${Math.max(26, py - 30)}" text-anchor="middle" fill="#FFFFFF" font-size="10" font-family="Instrument Sans, sans-serif" font-weight="600">${a.rua}</text>` : ''}
+      </svg>`;
+    }
+
+    function toggleDropdown(id, btn) {
+      document.querySelectorAll('.nav-dropdown').forEach(el => {
+        if (el.id !== id) el.classList.add('hidden');
+      });
+      const menu = document.getElementById(id);
+      const open = menu.classList.toggle('hidden') === false;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function closeDropdowns() {
+      document.querySelectorAll('.nav-dropdown').forEach(el => el.classList.add('hidden'));
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('nav')) closeDropdowns();
+    });
+    function switchSubTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.org-tab').forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.className = active
+          ? 'org-tab px-3 py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-md'
+          : 'org-tab px-3 py-1.5 rounded-sm text-light-on-surface-variant font-label text-label-md';
+      });
+      document.querySelectorAll('.sub-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('panel-' + tab).classList.remove('hidden');
+      document.getElementById('page-title').textContent = meta[tab].title;
+      document.getElementById('primary-cta-label').textContent = meta[tab].cta;
+    }
+
+    function inspectAgency(sigla, btn) {
+      currentSigla = sigla;
+      const a = agencies[sigla];
+      document.querySelectorAll('.org-card').forEach(c => {
+        c.classList.remove('border-2', 'border-light-primary', 'bg-light-secondary-container/40');
+        c.classList.add('border', 'border-light-outline-variant', 'bg-light-surface-container-lowest');
+      });
+      btn.classList.remove('border', 'border-light-outline-variant', 'bg-light-surface-container-lowest');
+      btn.classList.add('border-2', 'border-light-primary', 'bg-light-secondary-container/40');
+
+      document.getElementById('ficha-logo').innerHTML = a.logo;
+      document.getElementById('ficha-nome').textContent = a.nome;
+      document.getElementById('ficha-site').textContent = a.site;
+      document.getElementById('ficha-sigla-badge').textContent = a.sigla;
+      document.getElementById('ficha-cnpj').textContent = a.cnpj;
+      document.getElementById('ficha-setores').textContent = a.setores;
+      document.getElementById('ficha-st').textContent = a.stakeholder;
+      document.getElementById('ficha-endereco').textContent = a.enderecoCurto;
+      document.getElementById('ficha-map-coords').textContent = a.coords;
+      document.getElementById('ficha-locais-btn-label').textContent = `Ver locais (${a.locais.length})`;
+
+      const preview = document.getElementById('ficha-map-preview');
+      const existingSvg = preview.querySelector('svg');
+      if (existingSvg) existingSvg.outerHTML = buildMapSvg(a, false);
+    }
+
+    function openFichaModal(tab) {
+      const a = agencies[currentSigla];
+      document.getElementById('modal-logo').innerHTML = a.logo;
+      document.getElementById('modal-sigla').textContent = a.sigla;
+      document.getElementById('modal-natureza').textContent = a.natureza;
+      document.getElementById('modal-nome').textContent = a.nome;
+      document.getElementById('modal-cnpj').textContent = a.cnpj;
+      document.getElementById('modal-tel').textContent = a.tel;
+      document.getElementById('modal-email').textContent = a.email;
+      document.getElementById('modal-site').textContent = a.site;
+      document.getElementById('modal-endereco-full').textContent = a.enderecoCompleto;
+      document.getElementById('modal-cep-ref').textContent = a.cepRef;
+      document.getElementById('modal-coords').textContent = a.coords;
+      document.getElementById('modal-map-canvas').innerHTML = buildMapSvg(a, true);
+      document.getElementById('modal-maps-link').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.enderecoCompleto);
+      document.getElementById('modal-locais-tab-label').textContent = `Locais de eventos (${a.locais.length})`;
+
+      document.getElementById('modal-locais-list').innerHTML = a.locais.map(l => `
+        <div class="rounded-xl bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-2">
+          <div class="flex items-start justify-between gap-2">
+            <span class="font-title text-title-md text-light-on-surface">${l.nome}</span>
+            <span class="px-2.5 py-0.5 rounded-full ${l.status === 'Disponível' ? 'bg-light-secondary-container text-light-on-secondary-container' : 'bg-light-surface-container-high text-light-on-surface-variant'} font-label text-label-sm shrink-0">${l.status}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-body-sm text-light-on-surface-variant">
+            <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-body-md" aria-hidden="true">groups</span>${l.capacidade}</span>
+            <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-body-md" aria-hidden="true">stairs</span>${l.piso}</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface">${l.recursos}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('modal-setores-list').innerHTML = a.setoresDetalhe.map(s => {
+        const isCedido = s.origem.toLowerCase().includes('cedid');
+        return `
+        <div class="rounded-xl bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-2">
+          <div class="flex items-start justify-between gap-2 border-b border-light-outline-variant/60 pb-2">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-light-on-surface">${s.nome}</span>
+              <span class="font-label text-label-sm text-light-primary">${s.cargo}</span>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-primary text-light-on-primary font-mono text-mono-sm shrink-0">${s.sigla}</span>
+          </div>
+          <div class="flex flex-col gap-1 text-body-sm">
+            <div class="flex items-center gap-1.5 text-light-on-surface font-label text-label-md"><span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">person</span><span>${s.stakeholder}</span></div>
+            <div class="flex items-center gap-1.5 text-light-on-surface-variant"><span class="material-symbols-outlined text-body-md" aria-hidden="true">call</span><span class="font-mono text-mono-sm tabular-nums">${s.tel}</span></div>
+            <div class="flex items-center gap-1.5 text-light-on-surface-variant"><span class="material-symbols-outlined text-body-md" aria-hidden="true">mail</span><span class="break-all">${s.email}</span></div>
+            ${isCedido ? `<div class="flex items-center gap-1.5 text-light-primary pt-1"><span class="material-symbols-outlined text-body-md" aria-hidden="true">swap_horiz</span><span class="font-label text-label-sm">${s.origem}</span></div>` : `<div class="flex items-center gap-1.5 text-light-on-surface-variant pt-1"><span class="material-symbols-outlined text-body-md" aria-hidden="true">verified_user</span><span class="font-label text-label-sm">${s.origem}</span></div>`}
+          </div>
+        </div>
+      `;}).join('');
+
+      document.getElementById('modal-ficha-completa').classList.remove('hidden');
+      switchModalTab(tab || 'dados');
+    }
+
+    function switchModalTab(tab) {
+      document.querySelectorAll('.modal-tab').forEach(b => {
+        const active = b.dataset.mtab === tab;
+        b.className = active
+          ? 'modal-tab px-4 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md inline-flex items-center gap-1.5'
+          : 'modal-tab px-4 py-2 rounded-md text-light-on-surface-variant hover:bg-light-surface-container-lowest font-label text-label-md inline-flex items-center gap-1.5';
+      });
+      document.querySelectorAll('.modal-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('modal-panel-' + tab).classList.remove('hidden');
+    }
+
+    function closeFichaModal() {
+      document.getElementById('modal-ficha-completa').classList.add('hidden');
+    }
+
+    function filterCurrent() {
+      const q = document.getElementById('search-cad').value.toLowerCase();
+      document.querySelectorAll('.org-card').forEach(c => {
+        c.classList.toggle('hidden', !c.textContent.toLowerCase().includes(q));
+      });
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function adjustFontSize(delta) {
+      fontScale = delta === 0 ? 0 : Math.max(-2, Math.min(2, fontScale + delta));
+      document.documentElement.style.fontSize = (16 + fontScale) + 'px';
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+    const urlTab = new URLSearchParams(window.location.search).get('tab');
+    if (urlTab && meta[urlTab]) switchSubTab(urlTab);
+  </script>
+
+
+</body></html>

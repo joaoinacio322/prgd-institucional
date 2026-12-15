@@ -1,0 +1,525 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Relatórios — Eventos — PRGD Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gov-navy': '#071A3F',
+        'on-gov-navy': '#FFFFFF',
+        'accent-cyan': '#0891B2',
+        'on-accent-cyan': '#1E1E1E',
+        'success': '#146C32',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#0A2558',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#143A7B',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475C9A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DBE1FF',
+        'light-on-secondary-container': '#142C69',
+        'light-tertiary': '#943000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FB',
+        'light-on-background': '#191B24',
+        'light-surface': '#F5F7FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2FA',
+        'light-surface-container': '#E8ECF6',
+        'light-surface-container-high': '#E1E6F2',
+        'light-on-surface': '#191B24',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737687',
+        'light-outline-variant': '#D5DAE6',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002979',
+        'dark-primary-container': '#155EEF',
+        'dark-on-primary-container': '#E7EAFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#142C69',
+        'dark-secondary-container': '#314683',
+        'dark-on-secondary-container': '#DBE1FF',
+        'dark-tertiary': '#FFB59B',
+        'dark-on-tertiary': '#5B1A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E1E1EE',
+        'dark-surface': '#11131B',
+        'dark-surface-container-lowest': '#161822',
+        'dark-surface-container-low': '#191B24',
+        'dark-surface-container': '#1D1F28',
+        'dark-surface-container-high': '#272A33',
+        'dark-on-surface': '#E1E1EE',
+        'dark-on-surface-variant': '#C3C6D8',
+        'dark-outline': '#8D90A1',
+        'dark-outline-variant': '#323644',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface dark:bg-dark-surface pb-24" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Institutional Bar -->
+    <div class="bg-gov-navy text-on-gov-navy border-b border-on-gov-navy/10">
+      <div class="max-w-7xl mx-auto px-page-margin h-9 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">wb_sunny</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Governo de Pernambuco</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs" role="group" aria-label="Controles de acessibilidade">
+          <button type="button" onclick="adjustFontSize(-1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Diminuir fonte"><span data-design-text-token="label-md">-A</span></button>
+          <button type="button" onclick="adjustFontSize(0)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Fonte padrão"><span data-design-text-token="label-md">A</span></button>
+          <button type="button" onclick="adjustFontSize(1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Aumentar fonte"><span data-design-text-token="label-md">A+</span></button>
+          <span class="w-px h-3.5 bg-on-gov-navy/25 mx-1" aria-hidden="true"></span>
+          <button type="button" onclick="toggleTheme()" class="p-1 rounded-sm hover:bg-light-primary-container transition-colors duration-state-change" aria-label="Alternar tema"><span id="theme-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Single Top Navigation Header -->
+    <header class="bg-light-primary text-light-on-primary shadow-sm relative z-30">
+      <div class="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-xl">
+          <a href="../prgd-admin-visao-geral/VisaoGeralAdmin.html" class="flex items-center gap-gutter-sm shrink-0">
+            <div class="w-9 h-9 rounded-md bg-light-on-primary flex items-center justify-center shrink-0">
+              <svg width="24" height="24" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <circle cx="18" cy="18" r="14" stroke="#0A2558" stroke-width="3.5" stroke-dasharray="58 24" stroke-linecap="round"></circle>
+                <circle cx="18" cy="18" r="9" stroke="#0891B2" stroke-width="3" stroke-dasharray="36 18" stroke-linecap="round"></circle>
+                <circle cx="18" cy="18" r="4" fill="#143A7B"></circle>
+              </svg>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-md leading-tight" data-design-text-token="title-md">PRGD</span>
+              <span class="font-body text-label-md text-light-on-primary/80 leading-tight" data-design-text-token="label-md">Relacionamento do Governo Digital</span>
+            </div>
+          </a>
+
+          <nav aria-label="Navegação administrativa" class="hidden lg:flex items-center gap-gutter-xs">
+            <a href="../prgd-admin-visao-geral/VisaoGeralAdmin.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+              <span data-design-text-token="label-md">Visão geral</span>
+            </a>
+
+            <div class="relative">
+              <button type="button" id="events-menu-btn" onclick="toggleEventsMenu()" aria-expanded="false" aria-controls="events-menu" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md bg-light-on-primary/15 text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+                <span data-design-text-token="label-md">Eventos</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="events-menu" class="hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="../prgd-admin-eventos-v2/AgendaEventosListaAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">event_note</span>
+                  <span data-design-text-token="label-md">Agenda de eventos</span>
+                </a>
+                <a href="../prgd-admin-locais/LocaisAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">apartment</span>
+                  <span data-design-text-token="label-md">Locais</span>
+                </a>
+                <a href="../prgd-admin-inscritos/InscritosEventoAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">badge</span>
+                  <span data-design-text-token="label-md">Inscrições</span>
+                </a>
+                <a href="RelatoriosAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container text-light-primary dark:text-dark-primary font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">analytics</span>
+                  <span data-design-text-token="label-md">Relatórios</span>
+                </a>
+              </div>
+            </div>
+
+            <a href="../prgd-admin-orgaos/OrgaosAdmin.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance</span>
+              <span data-design-text-token="label-md">Órgãos</span>
+            </a>
+            <a href="../prgd-admin-monitoramento/MonitoramentoDoeAdmin.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications_active</span>
+              <span data-design-text-token="label-md">Monitoramento DOE</span>
+            </a>
+            <a href="../prgd-admin-acessos/AcessosSegurancaAdmin.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">shield_person</span>
+              <span data-design-text-token="label-md">Acessos e segurança</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <div class="hidden sm:flex flex-col items-end">
+            <span class="font-label text-label-md text-light-on-primary" data-design-text-token="label-md">Administração PRGD</span>
+            <span class="font-body text-body-sm text-light-on-primary/80" data-design-text-token="body-sm">Administrador PRGD</span>
+          </div>
+          <button type="button" onclick="showToast(&#39;Sessão administrativa ativa&#39;)" aria-label="Sair do sistema" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-on-primary/10 text-light-on-primary hover:bg-light-on-primary/20 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
+
+      <section class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-primary dark:text-dark-primary" data-design-text-token="label-md">Eventos · Relatórios</span>
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Relatórios de eventos e presença</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Consolidado de adesão, comparecimento e participação por órgão estadual.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <select aria-label="Período" class="px-3.5 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest font-body text-body-md">
+            <option>Ano de 2026</option>
+            <option>Últimos 90 dias</option>
+          </select>
+          <a href="../prgd-v4-participantes/ParticipantesV4.html" class="inline-flex items-center justify-center gap-gutter-xs px-4 py-2.5 rounded-md bg-light-secondary-container text-light-on-secondary-container border border-light-primary/25 font-label text-label-md hover:bg-light-primary hover:text-light-on-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">groups</span>
+            <span data-design-text-token="label-md">Participantes e Perfis</span>
+          </a>
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" onclick="showToast(&#39;Relatório exportado em CSV&#39;)" class="inline-flex items-center justify-center gap-gutter-sm px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+            <span data-design-text-token="label-lg">Exportar relatório</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- KPI Strip (4 Metrics) -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+        <div class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-1 shadow-sm">
+          <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Total de inscritos</span>
+          <span class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-md">664</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Em 6 eventos publicados</span>
+        </div>
+        <div class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-1 shadow-sm">
+          <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Presentes</span>
+          <span class="font-headline text-headline-md text-light-primary dark:text-dark-primary tabular-nums" data-design-text-token="headline-md">559</span>
+          <span class="font-body text-body-sm text-light-primary dark:text-dark-primary" data-design-text-token="body-sm">84,2% de comparecimento</span>
+        </div>
+        <div class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-1 shadow-sm">
+          <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Não presentes</span>
+          <span class="font-headline text-headline-md text-light-tertiary dark:text-dark-tertiary tabular-nums" data-design-text-token="headline-md">105</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">15,8% de ausência</span>
+        </div>
+        <div class="rounded-xl bg-light-secondary-container/40 dark:bg-dark-surface-container border border-light-primary/25 p-gutter-md flex flex-col gap-1 shadow-sm">
+          <span class="font-label text-label-md text-light-primary dark:text-dark-primary" data-design-text-token="label-md">Inscritos no dia do evento</span>
+          <span class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-md">48</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">7,2% · credenciamento local</span>
+        </div>
+      </section>
+
+      <!-- Charts Section -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+
+        <!-- Left (7 cols): Grouped Bar Chart by Event -->
+        <div class="lg:col-span-7 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+            <div>
+              <h2 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-sm">Inscritos, presença e credenciamento no dia</h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Comparativo quantitativo entre os últimos eventos realizados.</p>
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="flex flex-wrap items-center gap-gutter-md text-label-sm font-label text-light-on-surface-variant">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-light-primary inline-block"></span>Inscritos</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-accent-cyan inline-block"></span>Presentes</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-light-tertiary inline-block"></span>Não presentes</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-light-secondary inline-block"></span>Inscritos no dia</span>
+          </div>
+
+          <!-- SVG Grouped Vertical Bar Chart -->
+          <div class="w-full overflow-x-auto">
+            <svg viewBox="0 0 620 250" class="w-full h-auto block" role="img" aria-label="Gráfico de barras com inscritos, presentes, não presentes e inscritos no dia por evento">
+              <!-- Gridlines -->
+              <line x1="44" y1="20" x2="604" y2="20" stroke="#D5DAE6" stroke-dasharray="3 3"></line>
+              <line x1="44" y1="65" x2="604" y2="65" stroke="#D5DAE6" stroke-dasharray="3 3"></line>
+              <line x1="44" y1="110" x2="604" y2="110" stroke="#D5DAE6" stroke-dasharray="3 3"></line>
+              <line x1="44" y1="155" x2="604" y2="155" stroke="#D5DAE6" stroke-dasharray="3 3"></line>
+              <line x1="44" y1="200" x2="604" y2="200" stroke="#737687" stroke-width="1.2"></line>
+
+              <!-- Y-axis labels -->
+              <text x="36" y="24" text-anchor="end" fill="#434655" font-size="11" font-family="Red Hat Mono, monospace">240</text>
+              <text x="36" y="69" text-anchor="end" fill="#434655" font-size="11" font-family="Red Hat Mono, monospace">180</text>
+              <text x="36" y="114" text-anchor="end" fill="#434655" font-size="11" font-family="Red Hat Mono, monospace">120</text>
+              <text x="36" y="159" text-anchor="end" fill="#434655" font-size="11" font-family="Red Hat Mono, monospace">60</text>
+              <text x="36" y="204" text-anchor="end" fill="#434655" font-size="11" font-family="Red Hat Mono, monospace">0</text>
+
+              <!-- Group 1: Encontro Gestores 02 (135, 118, 17, 12) -->
+              <rect x="64" y="99" width="20" height="101" rx="3" fill="#0A2558"></rect>
+              <text x="74" y="94" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">135</text>
+              <rect x="88" y="112" width="20" height="88" rx="3" fill="#0891B2"></rect>
+              <text x="98" y="107" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">118</text>
+              <rect x="112" y="187" width="20" height="13" rx="3" fill="#943000"></rect>
+              <text x="122" y="182" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">17</text>
+              <rect x="136" y="191" width="20" height="9" rx="3" fill="#475C9A"></rect>
+              <text x="146" y="186" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">12</text>
+              <text x="110" y="222" text-anchor="middle" fill="#191B24" font-size="11" font-family="Instrument Sans, sans-serif" font-weight="600">Gestores 02</text>
+
+              <!-- Group 2: Fórum Gov Digital (220, 186, 34, 18) -->
+              <rect x="204" y="35" width="20" height="165" rx="3" fill="#0A2558"></rect>
+              <text x="214" y="30" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">220</text>
+              <rect x="228" y="61" width="20" height="139" rx="3" fill="#0891B2"></rect>
+              <text x="238" y="56" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">186</text>
+              <rect x="252" y="175" width="20" height="25" rx="3" fill="#943000"></rect>
+              <text x="262" y="170" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">34</text>
+              <rect x="276" y="186" width="20" height="14" rx="3" fill="#475C9A"></rect>
+              <text x="286" y="181" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">18</text>
+              <text x="250" y="222" text-anchor="middle" fill="#191B24" font-size="11" font-family="Instrument Sans, sans-serif" font-weight="600">Fórum Digital</text>
+
+              <!-- Group 3: Seminário LGPD PE (175, 148, 27, 11) -->
+              <rect x="344" y="69" width="20" height="131" rx="3" fill="#0A2558"></rect>
+              <text x="354" y="64" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">175</text>
+              <rect x="368" y="89" width="20" height="111" rx="3" fill="#0891B2"></rect>
+              <text x="378" y="84" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">148</text>
+              <rect x="392" y="180" width="20" height="20" rx="3" fill="#943000"></rect>
+              <text x="402" y="175" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">27</text>
+              <rect x="416" y="192" width="20" height="8" rx="3" fill="#475C9A"></rect>
+              <text x="426" y="187" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">11</text>
+              <text x="390" y="222" text-anchor="middle" fill="#191B24" font-size="11" font-family="Instrument Sans, sans-serif" font-weight="600">Seminário LGPD</text>
+
+              <!-- Group 4: Workshop NSI (134, 107, 27, 7) -->
+              <rect x="484" y="100" width="20" height="100" rx="3" fill="#0A2558"></rect>
+              <text x="494" y="95" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">134</text>
+              <rect x="508" y="120" width="20" height="80" rx="3" fill="#0891B2"></rect>
+              <text x="518" y="115" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">107</text>
+              <rect x="532" y="180" width="20" height="20" rx="3" fill="#943000"></rect>
+              <text x="542" y="175" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">27</text>
+              <rect x="556" y="195" width="20" height="5" rx="3" fill="#475C9A"></rect>
+              <text x="566" y="190" text-anchor="middle" fill="#191B24" font-size="10" font-family="Red Hat Mono, monospace">7</text>
+              <text x="530" y="222" text-anchor="middle" fill="#191B24" font-size="11" font-family="Instrument Sans, sans-serif" font-weight="600">Workshop NSI</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Right (5 cols): Donut Chart (Presentes vs Não Presentes + Inscritos no Dia) -->
+        <div class="lg:col-span-5 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-md">
+          <div>
+            <h2 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-sm">Proporção de presença</h2>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Distribuição consolidada entre presentes, ausentes e inscrições no dia.</p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-gutter-lg py-2">
+            <!-- SVG Donut -->
+            <svg width="156" height="156" viewBox="0 0 156 156" class="shrink-0" role="img" aria-label="Gráfico de rosca: 84,2% presentes e 15,8% não presentes">
+              <circle cx="78" cy="78" r="56" fill="none" stroke="#E8ECF6" stroke-width="20"></circle>
+              <!-- Presentes 84.2% -> circumference = 351.86 -> 296.26 -->
+              <circle cx="78" cy="78" r="56" fill="none" stroke="#0891B2" stroke-width="20" stroke-dasharray="296.26 351.86" stroke-dashoffset="0" transform="rotate(-90 78 78)"></circle>
+              <!-- Não presentes 15.8% -> 55.6 -->
+              <circle cx="78" cy="78" r="56" fill="none" stroke="#943000" stroke-width="20" stroke-dasharray="55.6 351.86" stroke-dashoffset="-296.26" transform="rotate(-90 78 78)"></circle>
+              <text x="78" y="74" text-anchor="middle" fill="#191B24" font-size="22" font-family="Wix Madefor Display, sans-serif" font-weight="700">84,2%</text>
+              <text x="78" y="94" text-anchor="middle" fill="#434655" font-size="11" font-family="Instrument Sans, sans-serif" font-weight="600">Presentes</text>
+            </svg>
+
+            <div class="flex flex-col gap-gutter-sm w-full">
+              <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant p-2.5 flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 font-label text-label-md text-light-on-surface">
+                  <span class="w-3 h-3 rounded-full bg-accent-cyan inline-block"></span>Presentes
+                </span>
+                <span class="font-mono text-mono-sm text-light-on-surface tabular-nums">559 (84,2%)</span>
+              </div>
+              <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant p-2.5 flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 font-label text-label-md text-light-on-surface">
+                  <span class="w-3 h-3 rounded-full bg-light-tertiary inline-block"></span>Não presentes
+                </span>
+                <span class="font-mono text-mono-sm text-light-on-surface tabular-nums">105 (15,8%)</span>
+              </div>
+              <div class="rounded-lg bg-light-secondary-container/45 border border-light-primary/20 p-2.5 flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 font-label text-label-md text-light-primary">
+                  <span class="w-3 h-3 rounded-full bg-light-secondary inline-block"></span>Inscritos no dia
+                </span>
+                <span class="font-mono text-mono-sm text-light-primary tabular-nums">48 (7,2%)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Horizontal Stacked Bar: Origem da Inscrição -->
+          <div class="flex flex-col gap-1.5 pt-2 border-t border-light-outline-variant/60">
+            <div class="flex items-center justify-between font-label text-label-sm text-light-on-surface-variant">
+              <span>Antecipados (616 · 92,8%)</span>
+              <span>No dia do evento (48 · 7,2%)</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-light-surface-container overflow-hidden flex">
+              <div class="bg-light-primary h-full" style="width: 92.8%"></div>
+              <div class="bg-accent-cyan h-full" style="width: 7.2%"></div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- Table -->
+      <section class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden shadow-sm">
+        <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant">
+          <h2 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-sm">Desempenho por evento</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <th class="py-3 px-gutter-lg">Evento</th>
+                <th class="py-3 px-gutter-md">Formato</th>
+                <th class="py-3 px-gutter-md">Inscritos</th>
+                <th class="py-3 px-gutter-md">Presentes</th>
+                <th class="py-3 px-gutter-md">Não presentes</th>
+                <th class="py-3 px-gutter-md">Inscritos no dia</th>
+                <th class="py-3 px-gutter-md">Taxa de presença</th>
+                <th class="py-3 px-gutter-lg text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant font-body text-body-md">
+              <tr>
+                <td class="py-3.5 px-gutter-lg font-medium">Encontro de Gestores 02</td>
+                <td class="py-3.5 px-gutter-md">Presencial</td>
+                <td class="py-3.5 px-gutter-md tabular-nums">135</td>
+                <td class="py-3.5 px-gutter-md tabular-nums text-light-primary font-medium">118</td>
+                <td class="py-3.5 px-gutter-md tabular-nums text-light-tertiary">17</td>
+                <td class="py-3.5 px-gutter-md tabular-nums">12</td>
+                <td class="py-3.5 px-gutter-md tabular-nums font-medium text-light-primary dark:text-dark-primary">87,4%</td>
+                <td class="py-3.5 px-gutter-lg text-right"><a href="../prgd-admin-relatorio-evento/RelatorioEventoV4.html" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors">Ver relatório completo</a></td>
+              </tr>
+              <tr>
+                <td class="py-3.5 px-gutter-lg font-medium">Fórum Gov Digital PE</td>
+                <td class="py-3.5 px-gutter-md">Híbrido</td>
+                <td class="py-3.5 px-gutter-md tabular-nums">220</td>
+                <td class="py-3.5 px-gutter-md tabular-nums text-light-primary font-medium">186</td>
+                <td class="py-3.5 px-gutter-md tabular-nums text-light-tertiary">34</td>
+                <td class="py-3.5 px-gutter-md tabular-nums">18</td>
+                <td class="py-3.5 px-gutter-md tabular-nums font-medium text-light-primary dark:text-dark-primary">84,5%</td>
+                <td class="py-3.5 px-gutter-lg text-right"><a href="../prgd-admin-relatorio-evento/RelatorioEventoV4.html" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors">Ver relatório completo</a></td>
+              </tr>
+              <tr>
+                <td class="py-3.5 px-gutter-lg font-medium">Seminário LGPD PE</td>
+                <td class="py-3.5 px-gutter-md">Presencial</td>
+                <td class="py-3.5 px-gutter-md tabular-nums">175</td>
+                <td class="py-3.5 px-gutter-md tabular-nums text-light-primary font-medium">148</td>
+                <td class="py-3.5 px-gutter-md tabular-nums text-light-tertiary">27</td>
+                <td class="py-3.5 px-gutter-md tabular-nums">11</td>
+                <td class="py-3.5 px-gutter-md tabular-nums font-medium text-light-primary dark:text-dark-primary">84,6%</td>
+                <td class="py-3.5 px-gutter-lg text-right"><a href="../prgd-admin-relatorio-evento/RelatorioEventoV4.html" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors">Ver relatório completo</a></td>
+              </tr>
+              <tr>
+                <td class="py-3.5 px-gutter-lg font-medium">Workshop NSI — Segurança</td>
+                <td class="py-3.5 px-gutter-md">Presencial</td>
+                <td class="py-3.5 px-gutter-md tabular-nums">134</td>
+                <td class="py-3.5 px-gutter-md tabular-nums text-light-primary font-medium">107</td>
+                <td class="py-3.5 px-gutter-md tabular-nums text-light-tertiary">27</td>
+                <td class="py-3.5 px-gutter-md tabular-nums">7</td>
+                <td class="py-3.5 px-gutter-md tabular-nums font-medium text-light-primary dark:text-dark-primary">79,9%</td>
+                <td class="py-3.5 px-gutter-lg text-right"><a href="../prgd-admin-relatorio-evento/RelatorioEventoV4.html" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm hover:bg-light-primary hover:text-light-on-primary transition-colors">Ver relatório completo</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-lg bg-gov-navy text-on-gov-navy font-label text-label-md shadow-xl flex items-center gap-gutter-sm" role="status" aria-live="polite">
+      <span class="material-symbols-outlined text-title-md text-accent-cyan" aria-hidden="true">check_circle</span>
+      <span id="toast-message" data-design-text-token="label-md">Ação concluída</span>
+    </div>
+  </div>
+
+  <script>
+    let fontScale = 0;
+    function toggleEventsMenu() {
+      const menu = document.getElementById('events-menu');
+      const btn = document.getElementById('events-menu-btn');
+      const open = menu.classList.toggle('hidden') === false;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function adjustFontSize(delta) {
+      fontScale = delta === 0 ? 0 : Math.max(-2, Math.min(2, fontScale + delta));
+      document.documentElement.style.fontSize = (16 + fontScale) + 'px';
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+  </script>
+
+
+</body></html>

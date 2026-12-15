@@ -1,0 +1,1086 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acessos e segurança — PRGD</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gov-navy': '#071A3F',
+        'on-gov-navy': '#FFFFFF',
+        'accent-cyan': '#0891B2',
+        'on-accent-cyan': '#1E1E1E',
+        'success': '#146C32',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'light-primary': '#0A2558',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#143A7B',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475C9A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DBE1FF',
+        'light-on-secondary-container': '#142C69',
+        'light-tertiary': '#943000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FB',
+        'light-on-background': '#191B24',
+        'light-surface': '#F5F7FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF2FA',
+        'light-surface-container': '#E8ECF6',
+        'light-surface-container-high': '#E1E6F2',
+        'light-on-surface': '#191B24',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737687',
+        'light-outline-variant': '#D5DAE6',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002979',
+        'dark-primary-container': '#155EEF',
+        'dark-on-primary-container': '#E7EAFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#142C69',
+        'dark-secondary-container': '#314683',
+        'dark-on-secondary-container': '#DBE1FF',
+        'dark-tertiary': '#FFB59B',
+        'dark-on-tertiary': '#5B1A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E1E1EE',
+        'dark-surface': '#11131B',
+        'dark-surface-container-lowest': '#161822',
+        'dark-surface-container-low': '#191B24',
+        'dark-surface-container': '#1D1F28',
+        'dark-surface-container-high': '#272A33',
+        'dark-on-surface': '#E1E1EE',
+        'dark-on-surface-variant': '#C3C6D8',
+        'dark-outline': '#8D90A1',
+        'dark-outline-variant': '#323644',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+  <div class="min-h-[1024px] flex flex-col bg-light-surface dark:bg-dark-surface pb-24" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Institutional Bar -->
+    <div class="bg-gov-navy text-on-gov-navy border-b border-on-gov-navy/10">
+      <div class="max-w-7xl mx-auto px-page-margin h-9 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">wb_sunny</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Governo de Pernambuco</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs" role="group" aria-label="Controles de acessibilidade">
+          <button type="button" onclick="adjustFontSize(-1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Diminuir fonte"><span data-design-text-token="label-md">-A</span></button>
+          <button type="button" onclick="adjustFontSize(0)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Fonte padrão"><span data-design-text-token="label-md">A</span></button>
+          <button type="button" onclick="adjustFontSize(1)" class="px-2 py-0.5 rounded-sm hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change" aria-label="Aumentar fonte"><span data-design-text-token="label-md">A+</span></button>
+          <span class="w-px h-3.5 bg-on-gov-navy/25 mx-1" aria-hidden="true"></span>
+          <button type="button" onclick="toggleTheme()" class="p-1 rounded-sm hover:bg-light-primary-container transition-colors duration-state-change" aria-label="Alternar tema"><span id="theme-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preserved Top Navigation Header -->
+    <header class="bg-light-primary text-light-on-primary shadow-sm relative z-30">
+      <div class="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-lg">
+          <a href="../prgd-v4-visao-geral/VisaoGeralV4.html" class="flex items-center gap-gutter-sm shrink-0">
+            <div class="px-2 py-1 rounded-md bg-light-on-primary flex items-center gap-1.5 shrink-0">
+              <svg width="26" height="26" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <path d="M9 10.5C13.5 5.5 22 5 27.5 10" stroke="#16A34A" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="8.5" cy="11.5" r="2.6" fill="#16A34A"></circle>
+                <path d="M27 25.5C22.5 30.5 14 31 8.5 26" stroke="#1D4ED8" stroke-width="2.6" stroke-linecap="round"></path>
+                <circle cx="27.5" cy="24.5" r="2.6" fill="#1D4ED8"></circle>
+                <path d="M12.5 14C16 11 21.5 11.5 24 15" stroke="#1D4ED8" stroke-width="1.8" stroke-linecap="round"></path>
+                <path d="M23.5 22C20 25 14.5 24.5 12 21" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+              <span class="font-headline text-title-md text-gov-navy tracking-tight">GRGD</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-md leading-tight" data-design-text-token="title-md">PRGD</span>
+              <span class="font-body text-label-sm text-light-on-primary/80 leading-tight" data-design-text-token="label-sm">Relacionamento do Governo Digital</span>
+            </div>
+          </a>
+
+          <nav aria-label="Navegação administrativa" class="hidden lg:flex items-center gap-gutter-xs">
+            <a href="../prgd-v4-visao-geral/VisaoGeralV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+              <span data-design-text-token="label-md">Visão geral</span>
+            </a>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-eventos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+                <span data-design-text-token="label-md">Eventos</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-eventos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="../prgd-v4-agenda/AgendaEventosV4.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">event_note</span>
+                  <span>Agenda de eventos</span>
+                </a>
+                <a href="../prgd-admin-locais/LocaisAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">apartment</span>
+                  <span>Locais</span>
+                </a>
+                <a href="../prgd-admin-inscritos/InscritosEventoAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">badge</span>
+                  <span>Inscrições</span>
+                </a>
+                <a href="../prgd-admin-relatorios/RelatoriosAdmin.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">analytics</span>
+                  <span>Relatórios</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-orgaos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance</span>
+                <span data-design-text-token="label-md">Órgãos</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-orgaos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=orgaos" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">domain</span>
+                  <span>Cadastro de órgãos</span>
+                </a>
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=setores" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_tree</span>
+                  <span>Setores</span>
+                </a>
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=stakeholders" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">groups</span>
+                  <span>Stakeholders</span>
+                </a>
+                <a href="../prgd-v4-orgaos/OrgaosV4.html?tab=revisoes" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">fact_check</span>
+                  <span>Revisões cadastrais</span>
+                </a>
+              </div>
+            </div>
+
+            <a href="../prgd-v4-monitoramento/MonitoramentoDoeV4.html" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md text-light-on-primary/85 hover:bg-light-on-primary/10 hover:text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications_active</span>
+              <span data-design-text-token="label-md">Monitoramento DOE</span>
+            </a>
+
+            <div class="relative">
+              <button type="button" onclick="toggleDropdown(&#39;menu-acessos&#39;, this)" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-3 py-2 rounded-md bg-light-on-primary/15 text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">shield_person</span>
+                <span data-design-text-token="label-md">Acessos e segurança</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="menu-acessos" class="nav-dropdown hidden absolute left-0 top-full mt-2 w-60 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-1.5 flex flex-col gap-0.5 z-40">
+                <button type="button" onclick="scrollToSection(&#39;sec-contas&#39;); closeDropdowns()" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-left hover:bg-light-surface-container-low font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">manage_accounts</span>
+                  <span>Contas e permissões</span>
+                </button>
+                <button type="button" onclick="scrollToSection(&#39;sec-historico&#39;); closeDropdowns()" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-left hover:bg-light-surface-container-low font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">history</span>
+                  <span>Histórico de ações</span>
+                </button>
+                <button type="button" onclick="scrollToSection(&#39;sec-cadastro&#39;); closeDropdowns()" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-left hover:bg-light-surface-container-low font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">person</span>
+                  <span>Meu cadastro</span>
+                </button>
+                <button type="button" onclick="scrollToSection(&#39;sec-sessoes&#39;); closeDropdowns()" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-left hover:bg-light-surface-container-low font-label text-label-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">devices</span>
+                  <span>Minhas sessões</span>
+                </button>
+              </div>
+            </div>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <div class="hidden sm:flex flex-col items-end">
+            <span class="font-label text-label-md text-light-on-primary" data-design-text-token="label-md">Administração PRGD</span>
+            <span class="font-body text-body-sm text-light-on-primary/80" data-design-text-token="body-sm">Administrador PRGD</span>
+          </div>
+          <button type="button" onclick="showToast(&#39;Sessão administrativa ativa&#39;)" aria-label="Sair do sistema" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-on-primary/10 text-light-on-primary hover:bg-light-on-primary/20 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Unified Single-Page Security & Permissions Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- Clean Editorial Header -->
+      <section class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-md" data-design-text-token="label-md">Governança · MFA ativo</span>
+            <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Acessos e segurança</span>
+          </div>
+          <h1 id="sec-title" data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Acessos e segurança</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Gerencie contas, perfis de permissão por módulo, cadastro pessoal, sessões ativas e histórico de auditoria em um só lugar.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+          <a href="../prgd-v4-acesso-conta-nova/ContaNovaV4.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center gap-gutter-sm px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">person_add</span>
+            <span data-design-text-token="label-lg">Nova conta</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Quick Jump + Filter Pills + Search -->
+      <section class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-gutter-xs">
+          <button type="button" onclick="filterAccountsBy(&#39;all&#39;, this)" class="role-filter px-3 py-1.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-md">Todas (5)</button>
+          <button type="button" onclick="filterAccountsBy(&#39;ldap&#39;, this)" class="role-filter px-3 py-1.5 rounded-md bg-light-surface-container-low text-light-on-surface-variant hover:text-light-primary font-label text-label-md">Autenticados LDAP (3)</button>
+          <button type="button" onclick="filterAccountsBy(&#39;padrao&#39;, this)" class="role-filter px-3 py-1.5 rounded-md bg-light-surface-container-low text-light-on-surface-variant hover:text-light-primary font-label text-label-md">Usuário Padrão (2)</button>
+          <button type="button" onclick="filterAccountsBy(&#39;inativa&#39;, this)" class="role-filter px-3 py-1.5 rounded-md bg-light-surface-container-low text-light-on-surface-variant hover:text-light-primary font-label text-label-md">Inativas (1)</button>
+          <span class="w-px h-5 bg-light-outline-variant mx-1 hidden sm:inline-block" aria-hidden="true"></span>
+          <button type="button" onclick="scrollToSection(&#39;sec-permissoes&#39;)" class="px-3 py-1.5 rounded-md bg-light-secondary-container/60 text-light-on-secondary-container font-label text-label-md hover:bg-light-secondary-container transition-colors">Matriz de permissões</button>
+          <button type="button" onclick="scrollToSection(&#39;sec-cadastro&#39;)" class="px-3 py-1.5 rounded-md bg-light-secondary-container/60 text-light-on-secondary-container font-label text-label-md hover:bg-light-secondary-container transition-colors">Cadastro &amp; Sessões</button>
+          <button type="button" onclick="scrollToSection(&#39;sec-historico&#39;)" class="px-3 py-1.5 rounded-md bg-light-secondary-container/60 text-light-on-secondary-container font-label text-label-md hover:bg-light-secondary-container transition-colors">Auditoria</button>
+        </div>
+
+        <div class="relative w-full xl:w-72 shrink-0">
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">search</span>
+          <input id="search-acc" type="search" oninput="filterAccounts()" placeholder="Buscar login LDAP, nome ou órgão..." class="w-full pl-10 pr-4 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-low text-body-md focus:border-light-primary focus:ring-light-primary">
+        </div>
+      </section>
+
+      <!-- Block 1: Contas & Usuários Autenticados LDAP + Sticky Inspector (8+4) -->
+      <section id="sec-contas" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left (8 cols): Interactive Account + LDAP Authenticated Directory -->
+        <div class="lg:col-span-8 flex flex-col gap-gutter-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-1">
+            <h2 class="font-headline text-headline-sm text-light-on-surface">Usuários autenticados LDAP e usuários padrão</h2>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Clique para editar dados, alterar permissões ou monitorar stakeholder</span>
+          </div>
+
+          <button type="button" data-origin="ldap" data-status="liberada" onclick="inspectAccount(&#39;joao&#39;, this)" class="acc-card text-left rounded-xl bg-light-secondary-container/40 border-2 border-light-primary p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm">
+            <div class="flex items-center gap-gutter-md">
+              <span class="w-12 h-12 rounded-lg bg-light-primary text-light-on-primary font-headline text-title-md flex items-center justify-center shrink-0">JI</span>
+              <div class="flex flex-col">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-title text-title-md text-light-on-surface">João Inácio</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-mono text-mono-sm">LDAP</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Admin PRGD</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant">joao.inacio@ati.pe.gov.br · Último login: Hoje, 08:52 · Stakeholder monitorado</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-light-primary" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-origin="ldap" data-status="liberada" onclick="inspectAccount(&#39;marcos&#39;, this)" class="acc-card text-left rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary">
+            <div class="flex items-center gap-gutter-md">
+              <span class="w-12 h-12 rounded-lg bg-light-surface-container-low text-light-primary font-headline text-title-md flex items-center justify-center shrink-0 border border-light-outline-variant">MV</span>
+              <div class="flex flex-col">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-title text-title-md text-light-on-surface">Marcos Vinicius</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-mono text-mono-sm">LDAP</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm">Somente Eventos</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant">marcos.vinicius@ati.pe.gov.br · Último login: Ontem, 17:14 · NSI</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-light-outline" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-origin="ldap" data-status="liberada" onclick="inspectAccount(&#39;carla&#39;, this)" class="acc-card text-left rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary">
+            <div class="flex items-center gap-gutter-md">
+              <span class="w-12 h-12 rounded-lg bg-light-surface-container-low text-light-primary font-headline text-title-md flex items-center justify-center shrink-0 border border-light-outline-variant">CM</span>
+              <div class="flex flex-col">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-title text-title-md text-light-on-surface">Carla Mendes</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-mono text-mono-sm">LDAP · Pré-delegado</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Ponto Focal TIC</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant">carla.mendes@cprh.pe.gov.br · Aguardando 1º login LDAP · CPRH</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-light-outline" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-origin="padrao" data-status="liberada" onclick="inspectAccount(&#39;livia&#39;, this)" class="acc-card text-left rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary">
+            <div class="flex items-center gap-gutter-md">
+              <span class="w-12 h-12 rounded-lg bg-light-surface-container-low text-light-primary font-headline text-title-md flex items-center justify-center shrink-0 border border-light-outline-variant">LK</span>
+              <div class="flex flex-col">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-title text-title-md text-light-on-surface">Livia Kelly</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant font-mono text-mono-sm">Usuário Padrão · Sem LDAP</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Gestor Eventos</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant">livia@ati.pe.gov.br · Conta manual local · Eventos e Agenda</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-light-outline" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-origin="padrao" data-status="inativa" onclick="inspectAccount(&#39;elisa&#39;, this)" class="acc-card text-left rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md shadow-sm hover:border-light-primary">
+            <div class="flex items-center gap-gutter-md">
+              <span class="w-12 h-12 rounded-lg bg-light-surface-container-low text-light-on-surface-variant font-headline text-title-md flex items-center justify-center shrink-0 border border-light-outline-variant">EG</span>
+              <div class="flex flex-col">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-title text-title-md text-light-on-surface">Elisa Gomes</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant font-mono text-mono-sm">Usuário Padrão · Sem LDAP</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Inativa</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant">elisa.gomes@camil.pe.gov.br · Casa Militar · Conta manual local</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-light-outline" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+
+        <!-- Right (4 cols): Highlighted Sticky Account, Edit & Permissions Inspector -->
+        <aside class="lg:col-span-4 rounded-xl bg-light-secondary-container/45 border-2 border-light-primary/25 shadow-sm overflow-hidden flex flex-col sticky top-6">
+          <div class="bg-gov-navy text-on-gov-navy px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-title-md text-light-secondary-container" aria-hidden="true">shield_person</span>
+              <span class="font-label text-label-md text-on-gov-navy">Perfil e permissões</span>
+            </div>
+            <span id="acc-origin-badge" class="px-2.5 py-0.5 rounded-full bg-light-primary-container text-on-gov-navy font-mono text-mono-sm">LDAP · ATI</span>
+          </div>
+
+          <div class="p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <div id="acc-avatar" class="w-12 h-12 rounded-xl bg-light-primary text-light-on-primary font-headline text-title-md flex items-center justify-center shrink-0 shadow-sm">JI</div>
+              <div class="flex flex-col">
+                <h3 id="acc-nome" class="font-headline text-headline-sm text-light-on-surface leading-tight">João Inácio</h3>
+                <span id="acc-email" class="font-body text-body-sm text-light-on-surface-variant">joao.inacio@ati.pe.gov.br</span>
+                <span id="acc-last-login" class="font-mono text-mono-sm text-light-primary">Último login: Hoje, 08:52</span>
+              </div>
+            </div>
+
+            <div class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="acc-role-select" class="font-label text-label-md text-light-on-surface">Perfil de acesso</label>
+                <a href="../prgd-v4-acesso-perfil-novo/PerfilPermissaoV4.html" class="font-label text-label-sm text-light-primary hover:underline">Configurar perfis</a>
+              </div>
+              <select id="acc-role-select" onchange="onRoleChange(this.value)" class="w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-body-sm font-label text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+                <option value="Administrador PRGD">Administrador PRGD (Acesso total)</option>
+                <option value="Gestor de Eventos">Gestor de Eventos</option>
+                <option value="Ponto Focal TIC">Ponto Focal TIC (Órgão)</option>
+                <option value="Operador de Credenciamento">Operador de Credenciamento (QR)</option>
+                <option value="Somente Eventos">Somente Eventos (Participante)</option>
+                <option value="Usuário Padrão">Usuário Padrão (Sem LDAP)</option>
+              </select>
+
+              <div class="border-t border-light-outline-variant/60 pt-2.5 flex flex-col gap-2">
+                <span class="font-label text-label-sm text-light-primary">Permissões e monitoramento</span>
+                <label class="flex items-center justify-between gap-2 text-body-sm cursor-pointer">
+                  <span class="text-light-on-surface">Eventos e Agenda</span>
+                  <input id="perm-eventos" type="checkbox" checked onchange="markPermsDirty()" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+                </label>
+                <label class="flex items-center justify-between gap-2 text-body-sm cursor-pointer">
+                  <span class="text-light-on-surface">Validador QR e Etiquetas</span>
+                  <input id="perm-checkin" type="checkbox" checked onchange="markPermsDirty()" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+                </label>
+                <label class="flex items-center justify-between gap-2 text-body-sm cursor-pointer">
+                  <span class="text-light-on-surface">Órgãos e Setores</span>
+                  <input id="perm-orgaos" type="checkbox" checked onchange="markPermsDirty()" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+                </label>
+                <label class="flex items-center justify-between gap-2 text-body-sm cursor-pointer">
+                  <span class="text-light-on-surface">Monitoramento DOE</span>
+                  <input id="perm-doe" type="checkbox" checked onchange="markPermsDirty()" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+                </label>
+                <label class="flex items-center justify-between gap-2 text-body-sm cursor-pointer">
+                  <span class="text-light-on-surface">Acessos e Auditoria</span>
+                  <input id="perm-acessos" type="checkbox" checked onchange="markPermsDirty()" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+                </label>
+                <label class="flex items-center justify-between gap-2 text-body-sm cursor-pointer border-t border-light-outline-variant/60 pt-2">
+                  <span class="text-light-primary font-label">Monitorar Stakeholder</span>
+                  <input id="perm-stakeholder" type="checkbox" checked onchange="markPermsDirty()" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+                </label>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <button id="btn-save-perms" type="button" disabled onclick="confirmSavePermissions()" class="w-full py-2.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors shadow-sm disabled:opacity-45 disabled:cursor-not-allowed">Salvar permissões</button>
+              <div class="flex gap-gutter-sm">
+                <button type="button" onclick="openAccountModal(&#39;edit&#39;)" class="flex-1 py-2 rounded-md border border-light-primary/30 bg-light-surface-container-lowest text-light-primary font-label text-label-md hover:bg-light-secondary-container/40 transition-colors inline-flex items-center justify-center gap-1">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">edit</span>
+                  <span>Editar conta</span>
+                </button>
+                <button type="button" onclick="confirmToggleStatus()" class="flex-1 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors">Bloquear / Ativar</button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Block 2: Matriz de Perfis e Permissões -->
+      <section id="sec-permissoes" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant shadow-sm overflow-hidden">
+        <div class="bg-light-secondary-container/35 border-b border-light-outline-variant px-gutter-lg py-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-1 h-5 rounded-full bg-light-primary" aria-hidden="true"></span>
+            <div>
+              <h2 class="font-headline text-headline-sm text-light-on-surface">Matriz de perfis e permissões</h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant">Visão consolidada do que cada perfil pode visualizar, editar ou aprovar na plataforma.</p>
+            </div>
+          </div>
+          <a href="../prgd-v4-acesso-perfil-novo/PerfilPermissaoV4.html" class="px-3.5 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors shrink-0 inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">add_moderator</span>
+            <span>Novo perfil / Editar matriz</span>
+          </a>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-light-outline-variant bg-light-surface-container-low/60 font-label text-label-md text-light-on-surface-variant">
+                <th class="py-3 px-gutter-lg">Módulo do sistema</th>
+                <th class="py-3 px-4 text-center"><a href="../prgd-v4-acesso-perfil-novo/PerfilPermissaoV4.html?perfil=admin" class="hover:text-light-primary hover:underline">Administrador PRGD</a></th>
+                <th class="py-3 px-4 text-center"><a href="../prgd-v4-acesso-perfil-novo/PerfilPermissaoV4.html?perfil=gestor" class="hover:text-light-primary hover:underline">Gestor de Eventos</a></th>
+                <th class="py-3 px-4 text-center"><a href="../prgd-v4-acesso-perfil-novo/PerfilPermissaoV4.html?perfil=pontofocal" class="hover:text-light-primary hover:underline">Ponto Focal TIC</a></th>
+                <th class="py-3 px-4 text-center"><a href="../prgd-v4-acesso-perfil-novo/PerfilPermissaoV4.html?perfil=credenciamento" class="hover:text-light-primary hover:underline">Operador QR</a></th>
+                <th class="py-3 px-4 text-center"><a href="../prgd-v4-acesso-perfil-novo/PerfilPermissaoV4.html?perfil=ldap" class="hover:text-light-primary hover:underline">Somente Eventos</a></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-light-outline-variant/60 text-body-sm">
+              <tr>
+                <td class="py-3 px-gutter-lg font-title text-title-md text-light-on-surface">Eventos, Locais e Inscrições</td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-label text-label-sm">Total</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Gerenciar</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm">Leitura</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm">Leitura</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Eventos públicos</span></td>
+              </tr>
+              <tr>
+                <td class="py-3 px-gutter-lg font-title text-title-md text-light-on-surface">Credenciamento e Validador QR</td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-label text-label-sm">Total</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Operar</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Operar + Etiquetas</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito</span></td>
+              </tr>
+              <tr>
+                <td class="py-3 px-gutter-lg font-title text-title-md text-light-on-surface">Órgãos, Setores e Stakeholders</td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-label text-label-sm">Total</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm">Leitura</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Atualizar órgão</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito</span></td>
+              </tr>
+              <tr>
+                <td class="py-3 px-gutter-lg font-title text-title-md text-light-on-surface">Monitoramento DOE e Validação</td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-label text-label-sm">Total</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito (Delegável)</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito</span></td>
+              </tr>
+              <tr>
+                <td class="py-3 px-gutter-lg font-title text-title-md text-light-on-surface">Contas, Permissões e Auditoria</td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-label text-label-sm">Total</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito</span></td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Restrito</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Block 3: Meu Cadastro + Minhas Sessões (6+6) -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+        <div id="sec-cadastro" class="lg:col-span-6 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-1 h-5 rounded-full bg-light-primary" aria-hidden="true"></span>
+              <h2 class="font-headline text-headline-sm text-light-on-surface">Meu cadastro</h2>
+            </div>
+            <button id="btn-edit-my-profile" type="button" onclick="enableMyProfileEdit()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-light-primary/30 bg-light-surface-container-low text-light-primary font-label text-label-md hover:bg-light-secondary-container/40 transition-colors">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">edit</span>
+              <span>Editar</span>
+            </button>
+          </div>
+          <form id="my-profile-form" oninput="markMyProfileDirty()" onsubmit="event.preventDefault(); askConfirm(&#39;Salvar meu cadastro&#39;, &#39;Confirma a atualização dos seus dados cadastrais?&#39;, () =&gt; saveMyProfile())" class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <div class="flex flex-col gap-1"><label for="c-nome" class="font-label text-label-md">Nome completo</label><input id="c-nome" type="text" disabled value="Administração PRGD" class="my-prof-input rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-body-md disabled:opacity-90"></div>
+            <div class="flex flex-col gap-1"><label for="c-tel" class="font-label text-label-md">Telefone profissional</label><input id="c-tel" type="tel" maxlength="15" oninput="applyPhoneMask(this)" disabled value="(81) 3183-7700" placeholder="(81) 3183-0000" class="my-prof-input rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2 font-mono text-mono-sm disabled:opacity-90"></div>
+            <div class="flex flex-col gap-1"><label for="c-mail" class="font-label text-label-md">E-mail institucional</label><input id="c-mail" type="email" disabled value="admin.prgd@ati.pe.gov.br" class="my-prof-input rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-body-md disabled:opacity-90"></div>
+            <div class="flex flex-col gap-1"><label for="c-mat" class="font-label text-label-md">Matrícula</label><input id="c-mat" type="text" disabled value="104291-8" class="my-prof-input rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-body-md disabled:opacity-90"></div>
+            <div id="my-profile-actions" class="hidden sm:col-span-2 flex justify-end gap-gutter-sm pt-1">
+              <button type="button" onclick="requestCancelMyProfile()" class="px-4 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors">Cancelar</button>
+              <button id="btn-save-my-profile" type="submit" disabled class="px-5 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors disabled:opacity-45 disabled:cursor-not-allowed">Salvar cadastro</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="sec-sessoes" class="lg:col-span-6 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="w-1 h-5 rounded-full bg-light-primary" aria-hidden="true"></span>
+              <h2 class="font-headline text-headline-sm text-light-on-surface">Minhas sessões</h2>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">LDAP ATI · Ativo</span>
+          </div>
+
+          <div class="rounded-lg bg-light-secondary-container/35 border border-light-primary/20 p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-headline-sm text-light-primary" aria-hidden="true">computer</span>
+              <div>
+                <span class="font-title text-title-md text-light-on-surface block">Sessão atual · ATI-PE (Recife/PE)</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">Entrada: 10/12/2026 08:52 · Expira: 09:22</span>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-primary/10 text-light-primary font-label text-label-sm shrink-0">Ativa agora</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-gutter-sm pt-1">
+            <span class="font-body text-body-sm text-light-on-surface-variant">Nenhuma outra sessão suspeita detectada.</span>
+            <button type="button" onclick="askConfirm(&#39;Encerrar outras sessões&#39;, &#39;Deseja desconectar todos os outros dispositivos desta conta?&#39;, () =&gt; showToast(&#39;Outras sessões encerradas&#39;))" class="px-4 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-low text-light-on-surface font-label text-label-md hover:bg-light-surface-container-high transition-colors shrink-0">Encerrar outras sessões</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Block 4: Histórico de Ações (Auditoria) -->
+      <section id="sec-historico" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-1 h-5 rounded-full bg-light-primary" aria-hidden="true"></span>
+            <h2 class="font-headline text-headline-sm text-light-on-surface">Histórico de ações e auditoria</h2>
+          </div>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant">Últimos registros</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-sm">
+          <div class="p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-low/50 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between"><span class="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Evento</span><span class="font-mono text-mono-sm text-light-on-surface-variant">09/12 · 16:05</span></div>
+            <span class="font-title text-title-md text-light-on-surface">Programação do evento atualizada</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Administração PRGD · ATI</span>
+          </div>
+          <div class="p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-low/50 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between"><span class="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Publicação</span><span class="font-mono text-mono-sm text-light-on-surface-variant">09/12 · 14:24</span></div>
+            <span class="font-title text-title-md text-light-on-surface">Página do evento publicada</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Administração PRGD · ATI</span>
+          </div>
+          <div class="p-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-low/50 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between"><span class="px-2 py-0.5 rounded-full bg-light-primary/15 text-light-primary font-label text-label-sm">Permissão</span><span class="font-mono text-mono-sm text-light-on-surface-variant">09/12 · 11:02</span></div>
+            <span class="font-title text-title-md text-light-on-surface">Perfil de Gestor atualizado</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Livia Kelly · ATI</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Institutional Footer with Small ATI Logo -->
+    <footer class="border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+      <div class="max-w-7xl mx-auto px-page-margin py-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PRGD · Plataforma de Relacionamento do Governo Digital</span>
+        <div class="flex items-center gap-gutter-sm">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-label="ATI Pernambuco">
+            <rect x="2" y="10" width="8" height="10" rx="2" fill="#009FE3"></rect>
+            <rect x="11" y="7" width="4" height="13" rx="1.5" fill="#0A2558"></rect>
+            <rect x="17" y="9" width="4" height="11" rx="1.5" fill="#0A2558"></rect>
+            <rect x="13" y="3" width="2.5" height="2.5" rx="0.5" fill="#F59E0B"></rect>
+            <rect x="16" y="2" width="2.5" height="2.5" rx="0.5" fill="#84CC16"></rect>
+            <rect x="16" y="5" width="2.5" height="2.5" rx="0.5" fill="#EF4444"></rect>
+          </svg>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">ATI/PE · v0.1.0</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Modal: Criar / Editar Conta -->
+    <div id="modal-conta" class="hidden fixed inset-0 z-50 bg-gov-navy/60 backdrop-blur-xs flex items-center justify-center p-gutter-lg" role="dialog" aria-modal="true" aria-labelledby="modal-conta-title">
+      <div class="w-full max-w-lg rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant shadow-2xl overflow-hidden flex flex-col">
+        <div class="bg-gov-navy text-on-gov-navy px-gutter-xl py-gutter-md flex items-center justify-between">
+          <h2 id="modal-conta-title" class="font-headline text-headline-sm text-on-gov-navy">Editar conta</h2>
+          <button type="button" onclick="requestCloseAccountModal()" aria-label="Fechar" class="w-8 h-8 rounded-md bg-on-gov-navy/10 text-on-gov-navy hover:bg-on-gov-navy/20 flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <form id="modal-conta-form" oninput="markAccountModalDirty()" onchange="markAccountModalDirty()" onsubmit="event.preventDefault(); submitAccountModal()" class="p-gutter-xl flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-1">
+            <label for="m-acc-nome" class="font-label text-label-md">Nome completo</label>
+            <input id="m-acc-nome" type="text" required class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-body-md">
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="m-acc-email" class="font-label text-label-md">E-mail / Login institucional</label>
+            <input id="m-acc-email" type="text" required class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-body-md">
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <div class="flex flex-col gap-1">
+              <label for="m-acc-origem" class="font-label text-label-md">Origem de autenticação</label>
+              <select id="m-acc-origem" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-body-md">
+                <option value="LDAP · ATI">LDAP · ATI (Credenciais ATI)</option>
+                <option value="Padrão · Perfil">Padrão · Perfil (Local)</option>
+              </select>
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="m-acc-role" class="font-label text-label-md">Perfil atribuído</label>
+              <select id="m-acc-role" class="rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-body-md">
+                <option value="Administrador PRGD">Administrador PRGD</option>
+                <option value="Gestor de Eventos">Gestor de Eventos</option>
+                <option value="Ponto Focal TIC">Ponto Focal TIC</option>
+                <option value="Acesso Inicial LDAP">Acesso Inicial LDAP</option>
+                <option value="Usuário Padrão">Usuário Padrão</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="m-acc-provisional-box" class="hidden rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-sm flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-md text-light-on-surface">Senha provisória automática</span>
+              <span id="m-acc-provisional-pwd" class="px-2.5 py-0.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant font-mono text-mono-sm text-light-primary">PRGD_temp#2026</span>
+            </div>
+            <label class="flex items-center gap-2 text-body-sm cursor-pointer">
+              <input id="m-acc-send-email" type="checkbox" checked class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+              <span class="text-light-on-surface-variant">Enviar senha provisória por e-mail para o usuário cadastrado</span>
+            </label>
+          </div>
+
+          <label class="flex items-center justify-between gap-2 p-gutter-sm rounded-lg bg-light-secondary-container/35 border border-light-primary/20 cursor-pointer">
+            <span class="font-label text-label-md text-light-primary">Monitorar como Stakeholder de TIC</span>
+            <input id="m-acc-stakeholder" type="checkbox" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+          </label>
+          <div class="flex justify-end gap-gutter-sm pt-2 border-t border-light-outline-variant">
+            <button type="button" onclick="requestCloseAccountModal()" class="px-4 py-2 rounded-md border border-light-outline-variant font-label text-label-md">Cancelar</button>
+            <button id="btn-submit-acc-modal" type="submit" class="px-5 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md disabled:opacity-45 disabled:cursor-not-allowed">Salvar alterações</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: Confirmação obrigatória antes de concluir -->
+    <div id="modal-confirmacao" class="hidden fixed inset-0 z-50 bg-gov-navy/65 backdrop-blur-xs flex items-center justify-center p-gutter-lg" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="w-full max-w-md rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant shadow-2xl overflow-hidden flex flex-col">
+        <div class="bg-gov-navy text-on-gov-navy px-gutter-lg py-gutter-md flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-md text-light-secondary-container" aria-hidden="true">help</span>
+          <h2 id="confirm-title" class="font-headline text-title-md text-on-gov-navy">Confirmar ação</h2>
+        </div>
+        <div class="p-gutter-lg flex flex-col gap-gutter-md">
+          <p id="confirm-desc" class="font-body text-body-md text-light-on-surface-variant">Tem certeza que deseja concluir esta alteração?</p>
+          <div class="flex justify-end gap-gutter-sm pt-2 border-t border-light-outline-variant">
+            <button type="button" onclick="closeConfirm()" class="px-4 py-2 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low">Cancelar</button>
+            <button type="button" onclick="runConfirmed()" class="px-5 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container">Confirmar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-lg bg-gov-navy text-on-gov-navy font-label text-label-md shadow-xl flex items-center gap-gutter-sm" role="status" aria-live="polite">
+      <span class="material-symbols-outlined text-title-md text-accent-cyan" aria-hidden="true">check_circle</span>
+      <span id="toast-message" data-design-text-token="label-md">Ação concluída</span>
+    </div>
+  </div>
+
+  <script>
+    let fontScale = 0;
+    let currentAccId = 'joao';
+    let accountModalMode = 'edit';
+    let pendingConfirmFn = null;
+
+    const accounts = {
+      joao: {
+        avatar: 'JI',
+        nome: 'João Inácio',
+        email: 'joao.inacio@ati.pe.gov.br',
+        origem: 'LDAP · ATI',
+        lastLogin: 'Último login: Hoje, 08:52',
+        status: 'Liberada',
+        role: 'Administrador PRGD',
+        perms: { eventos: true, checkin: true, orgaos: true, doe: true, acessos: true, stakeholder: true }
+      },
+      marcos: {
+        avatar: 'MV',
+        nome: 'Marcos Vinicius',
+        email: 'marcos.vinicius@ati.pe.gov.br',
+        origem: 'LDAP · ATI',
+        lastLogin: 'Último login: Ontem, 17:14',
+        status: 'Liberada',
+        role: 'Somente Eventos',
+        perms: { eventos: true, checkin: false, orgaos: false, doe: false, acessos: false, stakeholder: false }
+      },
+      carla: {
+        avatar: 'CM',
+        nome: 'Carla Mendes',
+        email: 'carla.mendes@cprh.pe.gov.br',
+        origem: 'LDAP · ATI (Pré-delegado · Aguardando 1º login)',
+        lastLogin: 'Permissão pré-delegada · Ativa ao 1º login LDAP',
+        status: 'Liberada',
+        role: 'Ponto Focal TIC',
+        perms: { eventos: false, checkin: false, orgaos: true, doe: false, acessos: false, stakeholder: true }
+      },
+      livia: {
+        avatar: 'LK',
+        nome: 'Livia Kelly',
+        email: 'livia@ati.pe.gov.br',
+        origem: 'Usuário Padrão · Sem LDAP',
+        lastLogin: 'Conta manual local · Eventos e Agenda',
+        status: 'Liberada',
+        role: 'Gestor de Eventos',
+        perms: { eventos: true, checkin: true, orgaos: false, doe: false, acessos: false, stakeholder: false }
+      },
+      elisa: {
+        avatar: 'EG',
+        nome: 'Elisa Gomes',
+        email: 'elisa.gomes@camil.pe.gov.br',
+        origem: 'Usuário Padrão · Sem LDAP',
+        lastLogin: 'Conta manual local · Sem módulos admin',
+        status: 'Inativa',
+        role: 'Usuário Padrão',
+        perms: { eventos: false, checkin: false, orgaos: false, doe: false, acessos: false, stakeholder: false }
+      }
+    };
+
+    const rolePresets = {
+      'Administrador PRGD': { eventos: true, checkin: true, orgaos: true, doe: true, acessos: true, stakeholder: true },
+      'Gestor de Eventos': { eventos: true, checkin: true, orgaos: false, doe: false, acessos: false, stakeholder: false },
+      'Ponto Focal TIC': { eventos: false, checkin: false, orgaos: true, doe: false, acessos: false, stakeholder: true },
+      'Gestor de Setor': { eventos: false, checkin: false, orgaos: true, doe: false, acessos: false, stakeholder: false },
+      'Operador de Credenciamento': { eventos: false, checkin: true, orgaos: false, doe: false, acessos: false, stakeholder: false },
+      'Somente Eventos': { eventos: true, checkin: false, orgaos: false, doe: false, acessos: false, stakeholder: false },
+      'Usuário Padrão': { eventos: true, checkin: false, orgaos: false, doe: false, acessos: false, stakeholder: false }
+    };
+
+    function askConfirm(title, desc, fn) {
+      pendingConfirmFn = fn;
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-desc').textContent = desc;
+      document.getElementById('modal-confirmacao').classList.remove('hidden');
+    }
+    function closeConfirm() {
+      document.getElementById('modal-confirmacao').classList.add('hidden');
+      pendingConfirmFn = null;
+    }
+    function runConfirmed() {
+      const fn = pendingConfirmFn;
+      closeConfirm();
+      if (fn) fn();
+    }
+
+    function toggleDropdown(id, btn) {
+      document.querySelectorAll('.nav-dropdown').forEach(el => {
+        if (el.id !== id) el.classList.add('hidden');
+      });
+      const menu = document.getElementById(id);
+      const open = menu.classList.toggle('hidden') === false;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function closeDropdowns() {
+      document.querySelectorAll('.nav-dropdown').forEach(el => el.classList.add('hidden'));
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('nav')) closeDropdowns();
+    });
+
+    function scrollToSection(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function inspectAccount(id, btn) {
+      currentAccId = id;
+      const a = accounts[id];
+      document.querySelectorAll('.acc-card').forEach(c => {
+        c.classList.remove('border-2', 'border-light-primary', 'bg-light-secondary-container/40');
+        c.classList.add('border', 'border-light-outline-variant', 'bg-light-surface-container-lowest');
+      });
+      if (btn) {
+        btn.classList.remove('border', 'border-light-outline-variant', 'bg-light-surface-container-lowest');
+        btn.classList.add('border-2', 'border-light-primary', 'bg-light-secondary-container/40');
+      }
+      document.getElementById('acc-avatar').textContent = a.avatar;
+      document.getElementById('acc-nome').textContent = a.nome;
+      document.getElementById('acc-email').textContent = a.email;
+      document.getElementById('acc-origin-badge').textContent = a.origem;
+      document.getElementById('acc-last-login').textContent = a.lastLogin;
+      document.getElementById('acc-role-select').value = a.role;
+      document.getElementById('perm-eventos').checked = a.perms.eventos;
+      document.getElementById('perm-checkin').checked = Boolean(a.perms.checkin);
+      document.getElementById('perm-orgaos').checked = a.perms.orgaos;
+      document.getElementById('perm-doe').checked = a.perms.doe;
+      document.getElementById('perm-acessos').checked = a.perms.acessos;
+      document.getElementById('perm-stakeholder').checked = a.perms.stakeholder;
+      const savePermBtn = document.getElementById('btn-save-perms');
+      if (savePermBtn) savePermBtn.disabled = true;
+    }
+
+    function markPermsDirty() {
+      const savePermBtn = document.getElementById('btn-save-perms');
+      if (savePermBtn) savePermBtn.disabled = false;
+    }
+
+    function onRoleChange(role) {
+      const preset = rolePresets[role];
+      if (!preset) return;
+      document.getElementById('perm-eventos').checked = preset.eventos;
+      document.getElementById('perm-checkin').checked = preset.checkin;
+      document.getElementById('perm-orgaos').checked = preset.orgaos;
+      document.getElementById('perm-doe').checked = preset.doe;
+      document.getElementById('perm-acessos').checked = preset.acessos;
+      document.getElementById('perm-stakeholder').checked = preset.stakeholder;
+      markPermsDirty();
+    }
+
+    function confirmSavePermissions() {
+      const a = accounts[currentAccId];
+      askConfirm('Confirmar alterações de permissão', `Deseja salvar o perfil e as permissões de ${a.nome}?`, () => {
+        a.role = document.getElementById('acc-role-select').value;
+        a.perms = {
+          eventos: document.getElementById('perm-eventos').checked,
+          checkin: document.getElementById('perm-checkin').checked,
+          orgaos: document.getElementById('perm-orgaos').checked,
+          doe: document.getElementById('perm-doe').checked,
+          acessos: document.getElementById('perm-acessos').checked,
+          stakeholder: document.getElementById('perm-stakeholder').checked
+        };
+        const savePermBtn = document.getElementById('btn-save-perms');
+        if (savePermBtn) savePermBtn.disabled = true;
+        showToast(`Permissões de ${a.nome} salvas`);
+      });
+    }
+
+    function confirmToggleStatus() {
+      const a = accounts[currentAccId];
+      const next = a.status === 'Liberada' ? 'Inativa' : 'Liberada';
+      askConfirm('Alterar status da conta', `Deseja alterar o status de ${a.nome} para "${next}"?`, () => {
+        a.status = next;
+        showToast(`Conta de ${a.nome} marcada como ${next}`);
+      });
+    }
+
+    let isMyProfileDirty = false;
+    let initialMyProfileValues = {};
+
+    function enableMyProfileEdit() {
+      isMyProfileDirty = false;
+      initialMyProfileValues = {};
+      document.querySelectorAll('.my-prof-input').forEach((el) => {
+        initialMyProfileValues[el.id] = el.value;
+        el.disabled = false;
+        el.classList.remove('bg-light-surface-container-low');
+        el.classList.add('bg-light-surface-container-lowest');
+      });
+      document.getElementById('btn-save-my-profile').disabled = true;
+      document.getElementById('my-profile-actions').classList.remove('hidden');
+      document.getElementById('btn-edit-my-profile').classList.add('hidden');
+    }
+    function markMyProfileDirty() {
+      isMyProfileDirty = Array.from(document.querySelectorAll('.my-prof-input')).some((el) => el.value !== initialMyProfileValues[el.id]);
+      document.getElementById('btn-save-my-profile').disabled = !isMyProfileDirty;
+    }
+    function lockMyProfile() {
+      isMyProfileDirty = false;
+      document.querySelectorAll('.my-prof-input').forEach((el) => {
+        el.disabled = true;
+        el.classList.add('bg-light-surface-container-low');
+        el.classList.remove('bg-light-surface-container-lowest');
+      });
+      document.getElementById('my-profile-actions').classList.add('hidden');
+      document.getElementById('btn-edit-my-profile').classList.remove('hidden');
+    }
+    function requestCancelMyProfile() {
+      if (isMyProfileDirty) {
+        askConfirm('Descartar alterações?', 'Você editou dados do seu cadastro. Se cancelar agora, as informações alteradas serão perdidas.', () => {
+          document.querySelectorAll('.my-prof-input').forEach((el) => {
+            if (initialMyProfileValues[el.id] !== undefined) el.value = initialMyProfileValues[el.id];
+          });
+          lockMyProfile();
+        });
+      } else {
+        lockMyProfile();
+      }
+    }
+    function saveMyProfile() {
+      lockMyProfile();
+      showToast('Cadastro salvo com sucesso');
+    }
+
+    let isAccountModalDirty = false;
+
+    function openAccountModal(mode) {
+      accountModalMode = mode;
+      isAccountModalDirty = false;
+      const a = accounts[currentAccId];
+      document.getElementById('modal-conta-title').textContent = mode === 'create' ? 'Nova conta de acesso' : `Editar conta · ${a.nome}`;
+      document.getElementById('m-acc-nome').value = mode === 'create' ? '' : a.nome;
+      document.getElementById('m-acc-email').value = mode === 'create' ? '' : a.email;
+      document.getElementById('m-acc-origem').value = mode === 'create' ? 'Padrão · Perfil' : a.origem;
+      document.getElementById('m-acc-role').value = mode === 'create' ? 'Acesso Inicial LDAP' : a.role;
+      document.getElementById('m-acc-stakeholder').checked = mode === 'create' ? false : a.perms.stakeholder;
+      document.getElementById('m-acc-provisional-box').classList.toggle('hidden', mode !== 'create');
+      const submitBtn = document.getElementById('btn-submit-acc-modal');
+      submitBtn.textContent = mode === 'create' ? 'Criar conta e enviar senha' : 'Salvar alterações';
+      submitBtn.disabled = mode === 'edit';
+      document.getElementById('modal-conta').classList.remove('hidden');
+    }
+    function markAccountModalDirty() {
+      isAccountModalDirty = true;
+      if (accountModalMode === 'edit') {
+        document.getElementById('btn-submit-acc-modal').disabled = false;
+      }
+    }
+    function requestCloseAccountModal() {
+      if (isAccountModalDirty) {
+        askConfirm('Descartar alterações?', 'Você alterou informações desta conta. Se fechar agora sem salvar, as alterações serão perdidas.', () => {
+          closeAccountModal();
+        });
+      } else {
+        closeAccountModal();
+      }
+    }
+    function closeAccountModal() {
+      isAccountModalDirty = false;
+      document.getElementById('modal-conta').classList.add('hidden');
+    }
+    function submitAccountModal() {
+      if (accountModalMode === 'edit' && !isAccountModalDirty) return;
+      const nome = document.getElementById('m-acc-nome').value.trim();
+      const email = document.getElementById('m-acc-email').value.trim();
+      const origem = document.getElementById('m-acc-origem').value;
+      const role = document.getElementById('m-acc-role').value;
+      const sh = document.getElementById('m-acc-stakeholder').checked;
+      const sendEmail = document.getElementById('m-acc-send-email')?.checked;
+      const provPwd = document.getElementById('m-acc-provisional-pwd')?.textContent || 'PRGD_temp#2026';
+      closeAccountModal();
+      const title = accountModalMode === 'create' ? 'Confirmar criação de conta' : 'Confirmar edição da conta';
+      const desc = accountModalMode === 'create'
+        ? `Confirma a criação da conta ${nome} (${origem}) com perfil ${role}${sendEmail ? ` e envio da senha provisória (${provPwd}) para ${email}` : ''}?`
+        : `Confirma a atualização dos dados de ${nome}?`;
+      askConfirm(title, desc, () => {
+        if (accountModalMode === 'edit') {
+          const a = accounts[currentAccId];
+          a.nome = nome;
+          a.email = email;
+          a.origem = origem;
+          a.role = role;
+          a.perms.stakeholder = sh;
+          inspectAccount(currentAccId, null);
+        }
+        showToast(accountModalMode === 'create' ? `Conta ${nome} criada e senha provisória enviada para ${email}` : `Dados de ${nome} atualizados`);
+      });
+    }
+
+    function filterAccountsBy(filter, btn) {
+      document.querySelectorAll('.role-filter').forEach(b => {
+        b.className = 'role-filter px-3 py-1.5 rounded-md bg-light-surface-container-low text-light-on-surface-variant hover:text-light-primary font-label text-label-md';
+      });
+      btn.className = 'role-filter px-3 py-1.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-md';
+      document.querySelectorAll('.acc-card').forEach(c => {
+        const show = filter === 'all' || c.dataset.origin === filter || c.dataset.status === filter;
+        c.classList.toggle('hidden', !show);
+      });
+    }
+
+    function filterAccounts() {
+      const q = document.getElementById('search-acc').value.toLowerCase();
+      document.querySelectorAll('.acc-card').forEach(c => {
+        c.classList.toggle('hidden', !c.textContent.toLowerCase().includes(q));
+      });
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function adjustFontSize(delta) {
+      fontScale = delta === 0 ? 0 : Math.max(-2, Math.min(2, fontScale + delta));
+      document.documentElement.style.fontSize = (16 + fontScale) + 'px';
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+    const urlTab = new URLSearchParams(window.location.search).get('tab');
+    if (urlTab) {
+      const map = { contas: 'sec-contas', historico: 'sec-historico', cadastro: 'sec-cadastro', sessoes: 'sec-sessoes' };
+      if (map[urlTab]) setTimeout(() => scrollToSection(map[urlTab]), 100);
+    }
+    function formatPhoneBR(val) {
+      const d = (val || '').replace(/\D/g, '').slice(0, 11);
+      if (!d) return '';
+      if (d.length <= 2) return `(${d}`;
+      if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+      if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+      return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+    }
+    function applyPhoneMask(input) {
+      input.value = formatPhoneBR(input.value);
+    }
+  </script>
+
+
+</body></html>
