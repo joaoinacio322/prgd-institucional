@@ -9,7 +9,7 @@ import { seedDevelopment } from '../apps/api/src/db/seed.ts';
 import { createTestPools } from './pglite-pool.ts';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const { chromium } = require(process.env.PRGD_BROWSER_PACKAGE || 'playwright');
 const pools = await createTestPools();
 await migrate(pools.owner);
 await seedDevelopment(pools.owner);
@@ -25,11 +25,19 @@ const app = await buildApp(readConfig({
 await app.register(require('@fastify/static'), { root: resolve('apps/web/dist') });
 await app.listen({ host: '127.0.0.1', port: 3981 });
 const browser = await chromium.launch({
-  headless: true, executablePath: process.env.PRGD_BROWSER_EXECUTABLE || '/usr/bin/chromium',
+  headless: true, executablePath: process.env.PRGD_BROWSER_EXECUTABLE,
   args: ['--no-sandbox'],
 });
 
 try {
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await mobile.goto(base);
+  const ldapTab = mobile.getByRole('tab', { name: 'LDAP', exact: true });
+  await ldapTab.waitFor();
+  assert.ok(await mobile.getByRole('button', { name: 'Entrar com LDAP', exact: true }).isDisabled());
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await mobile.close();
+
   const admin = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await admin.goto(base);
   await admin.getByLabel('Conta de desenvolvimento').selectOption({ label: 'Administração PRGD' });

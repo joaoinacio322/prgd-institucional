@@ -369,7 +369,10 @@ export default function Access({
                     </div>
                   )}
 
-                  <fieldset className="stitch-fieldset" disabled={ldapBusy}>
+                  {!ldapAvailable && (
+                    <p className="stitch-helper-text">Acesso LDAP indisponível neste ambiente.</p>
+                  )}
+                  <fieldset className="stitch-fieldset" disabled={!ldapAvailable || ldapBusy}>
                     <div className="stitch-field">
                       <label htmlFor="ldap-user" className="stitch-label">
                         E-mail ou login LDAP
@@ -422,7 +425,7 @@ export default function Access({
                     <button
                       type="submit"
                       className="stitch-btn-primary stitch-btn-full stitch-btn-between"
-                      disabled={ldapBusy}
+                      disabled={!ldapAvailable || ldapBusy}
                     >
                       <span className="stitch-btn-inner">
                         <span className="material-symbols-outlined" aria-hidden="true">
