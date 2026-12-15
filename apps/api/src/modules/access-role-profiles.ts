@@ -48,6 +48,7 @@ const upsertProfileSchema = z
       .enum([
         'Global (Todos os órgãos)',
         'Somente órgão do usuário',
+        'Somente setor do usuário',
         'Público / Autoatendimento',
       ])
       .default('Somente órgão do usuário'),
@@ -511,5 +512,107 @@ export async function accessRoleProfileRoutes(
     });
 
     return reply.code(201).send(result);
+  });
+
+  // ---------------------------------------------------------------------------
+  // PUT /api/contas/:id/permissoes-v4 — salva perfil, módulos e monitoramento
+  // diretamente do inspetor da tela Acessos e Segurança (Stitch V4)
+  // ---------------------------------------------------------------------------
+  const updatePermissionsV4Schema = z
+    .object({
+      profileId: z.string().uuid(),
+      modules: z
+        .object({
+          eventos: z.boolean(),
+          checkin: z.boolean(),
+          orgaos: z.boolean(),
+          doe: z.boolean(),
+          acessos: z.boolean(),
+          stakeholder: z.boolean(),
+        })
+        .strict(),
+    })
+    .strict();
+
+  app.put('/api/contas/:id/permissoes-v4', async (req) => {
+    const ctx = await staffContext(db, req);
+    ensure(ctx.role === 'admin', 403, 'Apenas administradores podem alterar permissões de conta.');
+    const targetPersonId = z
+      .string()
+      .uuid()
+      .parse((req.params as { id: string }).id);
+    const body = updatePermissionsV4Schema.parse(req.body);
+
+    const acc = (
+      await db.query('SELECT person_id FROM access_accounts WHERE person_id = $1', [targetPersonId])
+    ).rows[0];
+    ensure(acc, 404, 'Conta não encontrada.');
+
+    const profile = (
+      await db.query(
+        'SELECT id, name, base_role FROM access_role_profiles WHERE id = $1',
+        [body.profileId],
+      )
+    ).rows[0] as { id: string; name: string; base_role: string } | undefined;
+    ensure(profile, 404, 'Perfil de acesso não encontrado.');
+
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE access_accounts
+         SET custom_profile_id = $1,
+             module_overrides = $2::jsonb
+         WHERE person_id = $3`,
+        [profile.id, JSON.stringify(body.modules), targetPersonId],
+      );
+
+      if (body.modules.stakeholder) {
+        const existingSt = (
+          await client.query('SELECT id FROM stakeholders WHERE person_id = $1 LIMIT 1', [
+            targetPersonId,
+          ])
+        ).rows[0] as { id: string } | undefined;
+        if (!existingSt) {
+          const orgRow = (
+            await client.query(
+              `SELECT COALESCE(
+                 (SELECT organization_id FROM memberships WHERE person_id = $1 AND status = 'active' ORDER BY valid_from DESC LIMIT 1),
+                 (SELECT organization_id FROM professional_profiles WHERE person_id = $1 LIMIT 1),
+                 $2::uuid
+               ) AS org_id`,
+              [targetPersonId, ctx.organizationId],
+            )
+          ).rows[0] as { org_id: string };
+          await client.query(
+            `INSERT INTO stakeholders (id, person_id, organization_id)
+             VALUES ($1, $2, $3)`,
+            [randomUUID(), targetPersonId, orgRow.org_id],
+          );
+        }
+      } else {
+        await client.query('DELETE FROM stakeholders WHERE person_id = $1', [targetPersonId]);
+      }
+
+      await audit(client, ctx, 'account.profile_changed', 'access_account', targetPersonId, {
+        customProfileId: profile.id,
+        customProfileName: profile.name,
+        modules: body.modules,
+      });
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+
+    return {
+      ok: true,
+      personId: targetPersonId,
+      profileId: profile.id,
+      profileName: profile.name,
+      modules: body.modules,
+    };
   });
 }

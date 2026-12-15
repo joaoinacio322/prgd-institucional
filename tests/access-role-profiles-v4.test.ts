@@ -77,7 +77,12 @@ void test('Nova Conta e Matriz de Permissões V4: perfis RBAC, edição da matri
   assert.equal(listRes.statusCode, 200, listRes.body);
   const listBody = listRes.json();
   assert.equal(listBody.canManage, true);
-  assert.equal(listBody.profiles.length, 6);
+  assert.equal(listBody.profiles.length, 8);
+  const nonAdminDoe = listBody.profiles.filter(
+    (p: { baseRole: string; matrix: { doe: boolean[] } }) =>
+      p.baseRole !== 'admin' && p.matrix.doe.some(Boolean),
+  );
+  assert.equal(nonAdminDoe.length, 0, 'Nenhum perfil padrão além do Admin deve ter DOE ativo');
   const gestorProfile = listBody.profiles.find((p: { slug: string }) => p.slug === 'gestor');
   assert.ok(gestorProfile);
 

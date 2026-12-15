@@ -283,9 +283,11 @@ export default function AccountGrantV4({
                     onChange={() => setAuthMode('ldap')}
                   />
                   <div className="v4-ap-radio-copy">
-                    <span className="v4-ap-radio-title">Autenticação LDAP · ATI</span>
+                    <span className="v4-ap-radio-title">Delegar para usuário LDAP · ATI</span>
                     <span className="v4-ap-radio-desc">
-                      Usuário utiliza login e senha corporativos do AD/LDAP estadual.
+                      Não exige cadastro prévio: você pode delegar permissões mesmo antes do 1º
+                      login LDAP. Ao acessar pela 1ª vez, ele completa os dados faltantes e já entra
+                      com as permissões.
                     </span>
                   </div>
                 </label>
@@ -299,9 +301,10 @@ export default function AccountGrantV4({
                     onChange={() => setAuthMode('padrao')}
                   />
                   <div className="v4-ap-radio-copy">
-                    <span className="v4-ap-radio-title">Conta Padrão · Local</span>
+                    <span className="v4-ap-radio-title">Criar Conta Padrão · Sem LDAP</span>
                     <span className="v4-ap-radio-desc">
-                      Gera senha provisória automática enviada ao e-mail institucional.
+                      Conta criada manualmente para quem não possui LDAP. Gera senha provisória
+                      local e não autentica via LDAP.
                     </span>
                   </div>
                 </label>
@@ -411,7 +414,9 @@ export default function AccountGrantV4({
               </div>
 
               <div className="v4-ap-two-col">
-                {profiles.map((p) => {
+                {profiles
+                  .filter((p) => (authMode === 'ldap' ? p.slug !== 'usuario-padrao' : true))
+                  .map((p) => {
                   const isSel = p.id === selectedProfileId;
                   return (
                     <label

@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import * as oidc from 'openid-client';
 import { hashToken, membershipsFor, viewerFor } from './access.js';
 import { createSession, SESSION_COOKIE } from './session.js';
+import { effectivePermissionsFor } from './permissions.js';
 import { verifiedMfa } from './mfa.js';
 import { institutionalAccount } from './institutional-account.js';
 import { googleAccount } from './google.js';
@@ -59,6 +60,10 @@ export async function authRoutes(
           )
         ).rows[0] ?? null)
       : null;
+    const activeMembership = memberships.find((m) => m.id === viewer?.membershipId);
+    const permissions = viewer
+      ? await effectivePermissionsFor(db, viewer.personId, activeMembership?.role ?? null)
+      : null;
     return {
       registrationStatus,
       authenticated: !!viewer,
@@ -75,6 +80,7 @@ export async function authRoutes(
       csrfToken: viewer?.csrfToken,
       memberships,
       activeMembershipId: viewer?.membershipId,
+      permissions,
       developmentUsers,
     };
   });

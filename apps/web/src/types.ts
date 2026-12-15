@@ -1,3 +1,20 @@
+export type ModulePermission = {
+  view: boolean;
+  edit: boolean;
+  approve: boolean;
+  export: boolean;
+};
+export type EffectivePermissions = {
+  profileSlug: string;
+  profileName: string;
+  scope: 'global' | 'organization' | 'public';
+  homeView: 'admin' | 'agency_manager' | 'sector_manager' | 'participant';
+  eventos: ModulePermission;
+  checkin: ModulePermission;
+  orgaos: ModulePermission;
+  doe: ModulePermission;
+  acessos: ModulePermission;
+};
 export type Membership = {
   id: string;
   organization_id: string;
@@ -21,6 +38,7 @@ export type Session = {
   csrfToken?: string;
   memberships: Membership[];
   activeMembershipId: string | null;
+  permissions?: EffectivePermissions | null;
   developmentUsers: { id: string; full_name: string }[];
 };
 export type Context = {
@@ -31,6 +49,7 @@ export type Context = {
   organizationName: string;
   sectorId: string | null;
   role: 'admin' | 'grgd' | 'manager';
+  permissions?: EffectivePermissions;
 };
 export type Organization = { id: string; code: string; name: string };
 export type Sector = {
@@ -176,6 +195,20 @@ export type AccessAccount = {
   status_changed_at: string;
   changed_by_name: string | null;
   change_reason: string;
+  last_login_at?: string | null;
+  custom_profile_id?: string | null;
+  custom_profile_name?: string | null;
+  module_overrides?: {
+    eventos?: boolean;
+    checkin?: boolean;
+    orgaos?: boolean;
+    doe?: boolean;
+    acessos?: boolean;
+    stakeholder?: boolean;
+  } | null;
+  organization_code?: string | null;
+  organization_name?: string | null;
+  stakeholder_monitored?: boolean;
 };
 export type AccountDetails = AccessAccount & {
   duplicate_login_email?: boolean;

@@ -1,43 +1,70 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { Context } from '../types';
+import type { EffectivePermissions } from '../types';
 
 type NavigationItem = {
   id: string;
   name: string;
   icon: string;
-  roles?: Context['role'][];
+  allow?: (p: EffectivePermissions) => boolean;
 };
 
 const workspace: NavigationItem[] = [
-  { id: 'overview', name: 'Visão geral', icon: 'grid_view' },
+  {
+    id: 'overview',
+    name: 'Visão geral',
+    icon: 'grid_view',
+    allow: (p) => p.scope !== 'public' || p.orgaos.view || p.doe.view || p.acessos.view,
+  },
 ];
 
 const monitoring: NavigationItem = {
   id: 'alertas-doe',
   name: 'Monitoramento DOE',
   icon: 'notifications_active',
-  roles: ['admin', 'grgd'],
+  allow: (p) => p.doe.view,
 };
 
 const events: NavigationItem[] = [
-  { id: 'eventos', name: 'Agenda de eventos', icon: 'event_note' },
-  { id: 'locais', name: 'Locais', icon: 'apartment', roles: ['admin', 'grgd'] },
-  { id: 'inscricoes', name: 'Inscrições', icon: 'badge' },
-  { id: 'relatorios', name: 'Relatórios', icon: 'analytics' },
-  { id: 'participantes', name: 'Participantes e Perfis', icon: 'groups' },
+  { id: 'eventos', name: 'Agenda de eventos', icon: 'event_note', allow: (p) => p.eventos.view },
+  { id: 'locais', name: 'Locais', icon: 'apartment', allow: (p) => p.eventos.edit },
+  {
+    id: 'inscricoes',
+    name: 'Inscrições',
+    icon: 'badge',
+    allow: (p) => p.eventos.view && p.scope !== 'public',
+  },
+  {
+    id: 'relatorios',
+    name: 'Relatórios',
+    icon: 'analytics',
+    allow: (p) => p.eventos.export || p.eventos.approve || p.checkin.view,
+  },
+  {
+    id: 'participantes',
+    name: 'Participantes e Perfis',
+    icon: 'groups',
+    allow: (p) => p.eventos.edit || p.orgaos.view,
+  },
 ];
 
 const organizations: NavigationItem[] = [
-  { id: 'orgaos', name: 'Cadastro de órgãos', icon: 'domain' },
-  { id: 'setores', name: 'Setores', icon: 'account_tree' },
-  { id: 'stakeholders', name: 'Stakeholders', icon: 'groups', roles: ['admin', 'grgd'] },
-  { id: 'colaboradores', name: 'Pessoas do órgão', icon: 'groups', roles: ['manager'] },
-  { id: 'revisoes', name: 'Revisões cadastrais', icon: 'fact_check', roles: ['admin', 'grgd'] },
+  { id: 'orgaos', name: 'Cadastro de órgãos', icon: 'domain', allow: (p) => p.orgaos.view },
+  { id: 'setores', name: 'Setores', icon: 'account_tree', allow: (p) => p.orgaos.view },
 ];
 
 const administration: NavigationItem[] = [
-  { id: 'contas', name: 'Contas de acesso', icon: 'manage_accounts', roles: ['admin', 'grgd'] },
-  { id: 'auditoria', name: 'Histórico de ações', icon: 'history', roles: ['admin'] },
+  {
+    id: 'contas',
+    name: 'Contas e permissões',
+    icon: 'manage_accounts',
+    allow: (p) => p.acessos.view,
+  },
+  {
+    id: 'acessos-perfis',
+    name: 'Perfis e matriz',
+    icon: 'tune',
+    allow: (p) => p.acessos.view,
+  },
 ];
 
 const personal: NavigationItem[] = [
@@ -76,11 +103,11 @@ export function navigationLocation(view: string) {
 }
 
 export default function SidebarNavigation({
-  role,
+  permissions,
   view,
   onNavigate,
 }: {
-  role: Context['role'];
+  permissions: EffectivePermissions;
   view: string;
   onNavigate: (view: string) => void;
 }) {
@@ -115,7 +142,12 @@ export default function SidebarNavigation({
   const submenuId = useId();
   const eventsId = useId();
   const organizationsId = useId();
-  const allowed = administration.filter((item) => item.roles?.includes(role));
+
+  const allowedWorkspace = workspace.filter((i) => !i.allow || i.allow(permissions));
+  const allowedEvents = events.filter((i) => !i.allow || i.allow(permissions));
+  const allowedOrgs = organizations.filter((i) => !i.allow || i.allow(permissions));
+  const allowedAdmin = administration.filter((i) => !i.allow || i.allow(permissions));
+  const showDoe = !monitoring.allow || monitoring.allow(permissions);
 
   function itemButton(item: NavigationItem, nested = false) {
     return (
@@ -139,57 +171,55 @@ export default function SidebarNavigation({
 
   return (
     <nav ref={nav} className="v4-nav" aria-label="Navegação principal">
-      {workspace
-        .filter((item) => !item.roles || item.roles.includes(role))
-        .map((item) => itemButton(item))}
+      {allowedWorkspace.map((item) => itemButton(item))}
 
-      <div className="v4-nav-group">
-        <button
-          type="button"
-          className={'v4-nav-group-btn' + (location.group === 'Eventos' ? ' group-active' : '')}
-          aria-expanded={eventsOpen}
-          aria-controls={eventsId}
-          onClick={() => toggle('events')}
-        >
-          <span className="material-symbols-outlined" aria-hidden="true">
-            calendar_month
-          </span>
-          <span>Eventos</span>
-          <span className="material-symbols-outlined" aria-hidden="true">
-            expand_more
-          </span>
-        </button>
-        <div id={eventsId} className="v4-nav-dropdown" hidden={!eventsOpen}>
-          {events
-            .filter((item) => !item.roles || item.roles.includes(role))
-            .map((item) => itemButton(item, true))}
+      {allowedEvents.length > 0 && (
+        <div className="v4-nav-group">
+          <button
+            type="button"
+            className={'v4-nav-group-btn' + (location.group === 'Eventos' ? ' group-active' : '')}
+            aria-expanded={eventsOpen}
+            aria-controls={eventsId}
+            onClick={() => toggle('events')}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              calendar_month
+            </span>
+            <span>Eventos</span>
+            <span className="material-symbols-outlined" aria-hidden="true">
+              expand_more
+            </span>
+          </button>
+          <div id={eventsId} className="v4-nav-dropdown" hidden={!eventsOpen}>
+            {allowedEvents.map((item) => itemButton(item, true))}
+          </div>
         </div>
-      </div>
+      )}
 
-      <div className="v4-nav-group">
-        <button
-          type="button"
-          className={'v4-nav-group-btn' + (location.group === 'Órgãos' ? ' group-active' : '')}
-          aria-expanded={organizationsOpen}
-          aria-controls={organizationsId}
-          onClick={() => toggle('organizations')}
-        >
-          <span className="material-symbols-outlined" aria-hidden="true">
-            account_balance
-          </span>
-          <span>Órgãos</span>
-          <span className="material-symbols-outlined" aria-hidden="true">
-            expand_more
-          </span>
-        </button>
-        <div id={organizationsId} className="v4-nav-dropdown" hidden={!organizationsOpen}>
-          {organizations
-            .filter((item) => !item.roles || item.roles.includes(role))
-            .map((item) => itemButton(item, true))}
+      {allowedOrgs.length > 0 && (
+        <div className="v4-nav-group">
+          <button
+            type="button"
+            className={'v4-nav-group-btn' + (location.group === 'Órgãos' ? ' group-active' : '')}
+            aria-expanded={organizationsOpen}
+            aria-controls={organizationsId}
+            onClick={() => toggle('organizations')}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              account_balance
+            </span>
+            <span>Órgãos</span>
+            <span className="material-symbols-outlined" aria-hidden="true">
+              expand_more
+            </span>
+          </button>
+          <div id={organizationsId} className="v4-nav-dropdown" hidden={!organizationsOpen}>
+            {allowedOrgs.map((item) => itemButton(item, true))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {monitoring.roles?.includes(role) && itemButton(monitoring)}
+      {showDoe && itemButton(monitoring)}
 
       <div className="v4-nav-group">
         <button
@@ -210,10 +240,10 @@ export default function SidebarNavigation({
           </span>
         </button>
         <div id={submenuId} className="v4-nav-dropdown" hidden={!accessOpen}>
-          {allowed.length > 0 && (
+          {allowedAdmin.length > 0 && (
             <>
               <span className="v4-nav-subsection">Administração</span>
-              {allowed.map((item) => itemButton(item, true))}
+              {allowedAdmin.map((item) => itemButton(item, true))}
             </>
           )}
           <span className="v4-nav-subsection">Minha conta</span>

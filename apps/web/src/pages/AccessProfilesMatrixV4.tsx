@@ -18,6 +18,7 @@ const MODULE_ROWS: Array<{ id: MatrixKey; label: string }> = [
 const SCOPE_OPTIONS = [
   'Global (Todos os órgãos)',
   'Somente órgão do usuário',
+  'Somente setor do usuário',
   'Público / Autoatendimento',
 ] as const;
 

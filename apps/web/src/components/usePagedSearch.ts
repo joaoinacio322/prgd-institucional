@@ -43,6 +43,12 @@ export function usePagedSearch<T, Meta = object>(url: string, revision = 0) {
   useEffect(() => {
     const ticket = ++generation.current;
     inFlight.current = false;
+    if (!url) {
+      setState({ url: '', meta: null, items: [], nextOffset: null, loading: false, error: '' });
+      return () => {
+        generation.current++;
+      };
+    }
     setState({ url, meta: null, items: [], nextOffset: null, loading: true, error: '' });
     const timer = setTimeout(() => void load(0, ticket), 250);
     return () => {

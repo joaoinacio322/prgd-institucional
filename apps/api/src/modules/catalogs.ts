@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { contextFor, viewerFor, isGrgd, assertScope, type AccessContext } from '../auth/access.js';
 import { SESSION_COOKIE } from '../auth/session.js';
+import { effectivePermissionsFor } from '../auth/permissions.js';
 import { transaction } from '../db/database.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
@@ -250,7 +251,8 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
   app.get('/api/me', async (req) => {
     const ctx = await current(db, req);
     const { tokenHash, ...publicContext } = ctx;
-    return publicContext;
+    const permissions = await effectivePermissionsFor(db, ctx.personId, ctx.role);
+    return { ...publicContext, permissions };
   });
   app.get('/api/orgaos', async (req) => {
     const ctx = await current(db, req),

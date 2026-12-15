@@ -348,17 +348,6 @@ export default function Access({
                 className="stitch-form"
               >
                 <form className="stitch-form" onSubmit={handleLdapSubmit} noValidate>
-                  <div className="stitch-info-box">
-                    <span className="material-symbols-outlined" aria-hidden="true">
-                      {ldapAvailable ? 'verified_user' : 'info'}
-                    </span>
-                    <p>
-                      {ldapAvailable
-                        ? 'Entre com seu e-mail ou login institucional via LDAP. Todo acesso autenticado via LDAP inicia com permissão padrão para eventos públicos.'
-                        : 'Autenticação LDAP da ATI aguardando configuração oficial do diretório. Todo acesso LDAP inicia com permissão padrão; enquanto isso, utilize a aba Padrão.'}
-                    </p>
-                  </div>
-
                   {loginErrorParam && (
                     <div className="stitch-alert stitch-alert-error" role="alert">
                       <span className="material-symbols-outlined" aria-hidden="true">
@@ -380,7 +369,7 @@ export default function Access({
                     </div>
                   )}
 
-                  <fieldset className="stitch-fieldset" disabled={!ldapAvailable || ldapBusy}>
+                  <fieldset className="stitch-fieldset" disabled={ldapBusy}>
                     <div className="stitch-field">
                       <label htmlFor="ldap-user" className="stitch-label">
                         E-mail ou login LDAP
@@ -433,7 +422,7 @@ export default function Access({
                     <button
                       type="submit"
                       className="stitch-btn-primary stitch-btn-full stitch-btn-between"
-                      disabled={!ldapAvailable || ldapBusy}
+                      disabled={ldapBusy}
                     >
                       <span className="stitch-btn-inner">
                         <span className="material-symbols-outlined" aria-hidden="true">
