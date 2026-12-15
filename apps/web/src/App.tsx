@@ -24,6 +24,7 @@ import FirstAccessLdapV4 from './pages/FirstAccessLdapV4';
 import AgencyManagerHomeV4 from './pages/AgencyManagerHomeV4';
 import SectorManagerHomeV4 from './pages/SectorManagerHomeV4';
 import ParticipantHomeV4 from './pages/ParticipantHomeV4';
+import CredentialingHomeV4 from './pages/CredentialingHomeV4';
 import {
   clearEventRegistrationDestination,
   eventRegistrationDestination,
@@ -356,7 +357,9 @@ export default function App() {
         >
           <main className="main-content">
             <ErrorNotice message={error} />
-            {view === 'overview' ? (
+            {permissions.homeView === 'operator' ? (
+              <CredentialingHomeV4 />
+            ) : view === 'overview' ? (
               renderHome()
             ) : view === 'alertas-doe' ? (
               permissions.doe.view ? (
@@ -373,13 +376,15 @@ export default function App() {
                 <ErrorNotice message="Acesso ao cadastro de locais não delegado para o seu perfil." />
               )
             ) : view === 'eventos' ? (
-              !ctx || permissions.homeView === 'participant' ? (
+              !permissions.eventos.view ? (
+                <ErrorNotice message="Agenda de eventos não delegada para o seu perfil." />
+              ) : !ctx || permissions.homeView === 'participant' ? (
                 <ParticipantHomeV4 key={unifiedCtx.personId} />
               ) : (
                 <Events key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
               )
             ) : view === 'relatorios' ? (
-              permissions.eventos.export || permissions.eventos.approve || permissions.checkin.view ? (
+              permissions.eventos.export || permissions.eventos.approve || permissions.checkin.export ? (
                 <AttendanceReport key={unifiedCtx.membershipId} onNavigate={navigate} />
               ) : (
                 <ErrorNotice message="Relatórios não delegados para o seu perfil." />

@@ -100,7 +100,25 @@ void test('autenticação LDAP simulada, segurança de sessão e indisponibilida
         password: 'SenhaLdapFicticia#2026',
       },
     ],
+    [
+      'predelegado.ficticio@ati.pe.gov.br',
+      {
+        uid: 'uid-real-diferente-do-email',
+        email: 'predelegado.ficticio@ati.pe.gov.br',
+        name: 'Pré-delegado Fictício',
+        password: 'SenhaLdapFicticia#2026',
+      },
+    ],
   ]);
+
+  const predelegatedPersonId = '21000000-0000-4000-8000-000000000010';
+  await owner.query('INSERT INTO people(id,full_name) VALUES($1,$2)', [predelegatedPersonId, 'Pré-delegado Fictício']);
+  await owner.query('INSERT INTO access_accounts(person_id) VALUES($1)', [predelegatedPersonId]);
+  await owner.query(
+    'INSERT INTO identities(id,person_id,issuer,subject,institutional_email) VALUES($1,$2,$3,$4,$5)',
+    ['31000000-0000-4000-8000-000000000010', predelegatedPersonId, LDAP_ISSUER,
+      'predelegacao:predelegado.ficticio@ati.pe.gov.br', 'predelegado.ficticio@ati.pe.gov.br'],
+  );
 
   const app = await buildApp(
     readConfig({
@@ -129,6 +147,17 @@ void test('autenticação LDAP simulada, segurança de sessão e indisponibilida
   try {
     const initialSession = (await app.inject({ url: '/api/session' })).json();
     assert.equal(initialSession.ldapEnabled, true);
+
+    const predelegatedLogin = await app.inject({
+      method: 'POST', url: '/auth/ldap', headers: { origin },
+      payload: { username: 'predelegado.ficticio@ati.pe.gov.br', password: 'SenhaLdapFicticia#2026' },
+    });
+    assert.equal(predelegatedLogin.statusCode, 200, predelegatedLogin.body);
+    const linked = (await owner.query(
+      'SELECT person_id FROM identities WHERE issuer=$1 AND subject=$2',
+      [LDAP_ISSUER, 'uid-real-diferente-do-email'],
+    )).rows;
+    assert.equal(linked[0]?.person_id, predelegatedPersonId);
 
     // Origem inválida rejeitada
     assert.equal(

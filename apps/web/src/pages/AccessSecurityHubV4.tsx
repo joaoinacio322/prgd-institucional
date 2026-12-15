@@ -230,6 +230,12 @@ function resolveProfileForAccount(a: AccessAccount, profiles: RoleProfileItem[])
   if (a.access_profiles.includes('nsi_manager') || a.access_profiles.includes('sector_manager')) {
     return profiles.find((p) => p.baseRole === 'manager') ?? profiles[0];
   }
+  if (a.login_methods?.includes('password')) {
+    return profiles.find((p) => p.slug === 'usuario-padrao') ?? profiles[0];
+  }
+  if (a.login_methods?.includes('institutional')) {
+    return profiles.find((p) => p.slug === 'ldap') ?? profiles[0];
+  }
   return profiles.find((p) => p.baseRole === 'none') ?? profiles[profiles.length - 1];
 }
 
@@ -291,6 +297,9 @@ export default function AccessSecurityHubV4({
   const [inspSaving, setInspSaving] = useState(false);
 
   // Account modals
+  const [confirmPermissions, setConfirmPermissions] = useState(false);
+  const [pendingEdit, setPendingEdit] = useState<{ fullName: string; profileId: string; modules: ModuleFlags } | null>(null);
+  const [editError, setEditError] = useState('');
   const [detail, setDetail] = useState<AccountDetails | null>(null);
   const [action, setAction] = useState<{
     account: AccessAccount;
@@ -411,6 +420,7 @@ export default function AccessSecurityHubV4({
   async function saveInspectorPermissions() {
     if (!activeAccount || !inspProfileId || inspSaving) return;
     setInspSaving(true);
+    setConfirmPermissions(false);
     setError('');
     try {
       await api(
@@ -432,9 +442,28 @@ export default function AccessSecurityHubV4({
     setError('');
     setBusy(true);
     try {
+      setEditError('');
+      setPendingEdit(null);
       setDetail(await api<AccountDetails>('/api/contas/' + account.person_id));
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmAccountEdit() {
+    if (!detail || !pendingEdit || busy) return;
+    setBusy(true);
+    setEditError('');
+    try {
+      await api(`/api/contas/${detail.person_id}/permissoes-v4`, pendingEdit, 'PUT');
+      setDetail(null);
+      setPendingEdit(null);
+      setRevision((value) => value + 1);
+      showToast('Alterações da conta salvas.');
+    } catch (error) {
+      setEditError((error as Error).message);
     } finally {
       setBusy(false);
     }
@@ -770,7 +799,11 @@ export default function AccessSecurityHubV4({
                     disabled={ctx.role !== 'admin'}
                     onChange={(e) => handleSelectProfile(e.target.value)}
                   >
-                    {profiles.map((p) => (
+                    {profiles.filter((p) =>
+                      activeAccount?.login_methods?.includes('password')
+                        ? !['ldap', 'padrao'].includes(p.slug)
+                        : !['padrao', 'usuario-padrao'].includes(p.slug),
+                    ).map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
                       </option>
@@ -827,7 +860,7 @@ export default function AccessSecurityHubV4({
                   type="button"
                   className={`v4-as-insp-save${inspDirty ? ' is-dirty' : ''}`}
                   disabled={ctx.role !== 'admin' || inspSaving || !inspProfileId}
-                  onClick={() => void saveInspectorPermissions()}
+                  onClick={() => setConfirmPermissions(true)}
                 >
                   {inspSaving ? 'Salvando…' : 'Salvar permissões'}
                 </button>
@@ -1115,23 +1148,76 @@ export default function AccessSecurityHubV4({
         </section>
       )}
 
-      {/* Modal: Detalhes / Editar conta */}
+      {confirmPermissions && activeAccount && (
+        <Modal title="Confirmar ação" onClose={() => setConfirmPermissions(false)}>
+          <p>Confirma a alteração das permissões de {activeAccount.full_name}?</p>
+          <div className="v4-as-insp-subactions">
+            <button type="button" className="v4-as-btn-outline"
+              onClick={() => setConfirmPermissions(false)}>Cancelar</button>
+            <button type="button" className="v4-as-btn-primary"
+              onClick={() => void saveInspectorPermissions()}>Confirmar</button>
+          </div>
+        </Modal>
+      )}
+
       {detail && (
-        <Modal title={`Conta · ${detail.full_name}`} onClose={() => setDetail(null)}>
-          <dl className="detail-list">
-            <dt>Nome completo</dt>
-            <dd>{detail.full_name}</dd>
-            <dt>E-mail principal</dt>
-            <dd>{primaryEmail(detail)}</dd>
-            <dt>Situação</dt>
-            <dd>{detail.status === 'active' ? 'Ativa' : 'Inativa / Bloqueada'}</dd>
-            <dt>Vínculos válidos</dt>
-            <dd>{detail.valid_memberships}</dd>
-            <dt>Sessões ativas</dt>
-            <dd>{detail.active_sessions}</dd>
-            <dt>Cadastrada em</dt>
-            <dd>{formatDate(detail.created_at)}</dd>
-          </dl>
+        <Modal title={pendingEdit ? 'Confirmar ação' : `Editar conta · ${detail.full_name}`}
+          onClose={() => { if (!busy) { setDetail(null); setPendingEdit(null); } }}>
+          <ErrorNotice message={editError} />
+          {pendingEdit ? (
+            <>
+              <p>Confirma as alterações desta conta?</p>
+              <div className="v4-as-insp-subactions">
+                <button type="button" className="v4-as-btn-outline" disabled={busy}
+                  onClick={() => setPendingEdit(null)}>Voltar</button>
+                <button type="button" className="v4-as-btn-primary" disabled={busy}
+                  onClick={() => void confirmAccountEdit()}>Confirmar</button>
+              </div>
+            </>
+          ) : (
+            <Form hideSubmit busy={busy} onSubmit={async (data) => {
+              const fullName = inputValue(data, 'fullName');
+              const profileId = inputValue(data, 'profileId');
+              const profile = profiles.find((item) => item.id === profileId);
+              const stakeholder = data.has('stakeholder');
+              const modules = profileId === inspProfileId
+                ? { ...inspFlags, stakeholder }
+                : flagsFromProfile(profile, stakeholder);
+              setPendingEdit({ fullName, profileId, modules });
+            }}>
+              <label className="v4-as-field">Nome completo
+                <input name="fullName" defaultValue={detail.full_name} required minLength={3}
+                  maxLength={150} readOnly={ctx.role !== 'admin'} />
+              </label>
+              <label className="v4-as-field">E-mail / Login institucional
+                <input value={primaryEmail(detail)} readOnly />
+              </label>
+              <label className="v4-as-field">Origem de autenticação
+                <input value={isLdapOrigin(detail) ? 'LDAP · ATI' : 'Padrão · Perfil local'} readOnly />
+              </label>
+              <label className="v4-as-field">Perfil atribuído
+                <select name="profileId" defaultValue={inspProfileId} required disabled={ctx.role !== 'admin'}>
+                  {profiles.filter((profile) => detail.login_methods?.includes('password')
+                    ? !['ldap', 'padrao'].includes(profile.slug)
+                    : !['padrao', 'usuario-padrao'].includes(profile.slug)
+                  ).map((profile) => (
+                    <option key={profile.id} value={profile.id}>{profile.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="checkbox">
+                <input type="checkbox" name="stakeholder" defaultChecked={inspFlags.stakeholder}
+                  disabled={ctx.role !== 'admin'} />
+                Monitorar como Stakeholder de TIC
+              </label>
+              <div className="v4-as-insp-subactions">
+                <button type="button" className="v4-as-btn-outline" onClick={() => setDetail(null)}>Cancelar</button>
+                {ctx.role === 'admin' && (
+                  <button type="submit" className="v4-as-btn-primary">Salvar alterações</button>
+                )}
+              </div>
+            </Form>
+          )}
         </Modal>
       )}
 

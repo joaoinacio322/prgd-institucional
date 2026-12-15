@@ -93,7 +93,7 @@ export default function ParticipantHomeV4() {
                   {ev.public_slug ? (
                     <a
                       className={idx === 0 ? 'v4-pv-btn-primary' : 'v4-pv-btn-outline'}
-                      href={idx === 0 ? `/evento/${ev.public_slug}/inscricao` : `/evento/${ev.public_slug}`}
+                      href={idx === 0 ? `/eventos/${ev.public_slug}/inscricao` : `/eventos/${ev.public_slug}`}
                     >
                       {idx === 0 ? 'Fazer inscrição' : 'Ver programação'}
                     </a>
@@ -134,7 +134,7 @@ export default function ParticipantHomeV4() {
                     <a
                       className="v4-pv-btn-primary"
                       style={{ width: '100%' }}
-                      href={`/comprovante/${r.receipt_token}`}
+                      href={`/inscricoes/${r.receipt_token}/comprovante`}
                     >
                       <span className="material-symbols-outlined" aria-hidden="true">
                         qr_code_2

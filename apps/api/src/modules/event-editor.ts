@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { requireModulePermission } from '../auth/permissions.js';
 import { staffContext } from '../auth/administration.js';
 import type { AccessContext } from '../auth/access.js';
 import { ensure } from '../shared/errors.js';
@@ -443,6 +444,7 @@ async function save(
 }
 export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
   async function create(client: PoolClient, ctx: AccessContext, data: Data, showcase?: z.infer<typeof initialShowcase>) {
+    await requireModulePermission(client, ctx, 'eventos', data.status === 'open' ? 'approve' : 'edit');
     ensure(!showcase || data.audience === 'all', 400, 'A página de divulgação está disponível para eventos públicos.');
     ensure(!showcase?.publish || data.status === 'open', 400, 'Publique o evento para divulgar a página.');
     const event = await save(client, ctx, data, randomUUID());
@@ -462,7 +464,8 @@ export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
     return catalogWrite(db, req, (client, ctx) => create(client, ctx, { ...data, status: 'open' }, showcase));
   });
   app.get('/api/eventos/:id/edicao', async (req) => {
-    await staffContext(db, req);
+    const ctx = await staffContext(db, req);
+    await requireModulePermission(db, ctx, 'eventos', 'edit');
     const id = z
         .string()
         .uuid()
@@ -488,6 +491,7 @@ export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
       db,
       req,
       async (client, ctx) => {
+        await requireModulePermission(client, ctx, 'eventos', 'edit');
         const before = await recordFor(client, id);
         ensure(before, 404, 'Evento não encontrado.');
         ensure(
@@ -520,6 +524,7 @@ export async function eventEditorRoutes(app: FastifyInstance, db: Pool) {
       db,
       req,
       async (client, ctx) => {
+        await requireModulePermission(client, ctx, 'eventos', 'approve');
         const before = await recordFor(client, id);
         ensure(before, 404, 'Evento não encontrado.');
         ensure(

@@ -109,7 +109,7 @@ export default function AgencyManagerHomeV4({
             <Empty>Nenhum evento disponível para o seu órgão no momento.</Empty>
           ) : (
             data.events.map((ev) => {
-              const restricted = ev.visibility !== 'public';
+              const restricted = ev.visibility !== 'all';
               return (
                 <article key={ev.id} className={`v4-pv-card${restricted ? ' is-featured' : ''}`}>
                   <div className="v4-pv-card-top">
@@ -131,10 +131,10 @@ export default function AgencyManagerHomeV4({
                   </p>
 
                   <div className="v4-pv-card-actions">
-                    {ev.public_slug ? (
+                    {!restricted && ev.public_slug ? (
                       <a
                         className={restricted ? 'v4-pv-btn-primary' : 'v4-pv-btn-outline'}
-                        href={`/evento/${ev.public_slug}`}
+                        href={`/eventos/${ev.public_slug}`}
                       >
                         {restricted ? 'Acessar e inscrever equipe' : 'Ver página do evento'}
                       </a>
@@ -149,7 +149,7 @@ export default function AgencyManagerHomeV4({
                     )}
 
                     {ev.my_receipt_token && (
-                      <a className="v4-pv-btn-outline" href={`/comprovante/${ev.my_receipt_token}`}>
+                      <a className="v4-pv-btn-outline" href={`/inscricoes/${ev.my_receipt_token}/comprovante`}>
                         Meu comprovante QR
                       </a>
                     )}

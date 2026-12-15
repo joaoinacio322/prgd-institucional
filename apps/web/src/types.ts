@@ -7,8 +7,8 @@ export type ModulePermission = {
 export type EffectivePermissions = {
   profileSlug: string;
   profileName: string;
-  scope: 'global' | 'organization' | 'public';
-  homeView: 'admin' | 'agency_manager' | 'sector_manager' | 'participant';
+  scope: 'global' | 'organization' | 'sector' | 'public';
+  homeView: 'admin' | 'agency_manager' | 'sector_manager' | 'operator' | 'participant';
   eventos: ModulePermission;
   checkin: ModulePermission;
   orgaos: ModulePermission;

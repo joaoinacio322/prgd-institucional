@@ -13,7 +13,7 @@ const workspace: NavigationItem[] = [
     id: 'overview',
     name: 'Visão geral',
     icon: 'grid_view',
-    allow: (p) => p.scope !== 'public' || p.orgaos.view || p.doe.view || p.acessos.view,
+    allow: (p) => p.homeView !== 'operator' && p.homeView !== 'participant',
   },
 ];
 
@@ -31,13 +31,13 @@ const events: NavigationItem[] = [
     id: 'inscricoes',
     name: 'Inscrições',
     icon: 'badge',
-    allow: (p) => p.eventos.view && p.scope !== 'public',
+    allow: (p) => p.eventos.view && p.homeView !== 'participant',
   },
   {
     id: 'relatorios',
     name: 'Relatórios',
     icon: 'analytics',
-    allow: (p) => p.eventos.export || p.eventos.approve || p.checkin.view,
+    allow: (p) => p.eventos.export || p.eventos.approve || p.checkin.export,
   },
   {
     id: 'participantes',
@@ -148,6 +148,17 @@ export default function SidebarNavigation({
   const allowedOrgs = organizations.filter((i) => !i.allow || i.allow(permissions));
   const allowedAdmin = administration.filter((i) => !i.allow || i.allow(permissions));
   const showDoe = !monitoring.allow || monitoring.allow(permissions);
+
+  if (permissions.homeView === 'operator') {
+    return (
+      <nav ref={nav} className="v4-nav" aria-label="Navegação principal">
+        <button type="button" className="v4-nav-item active" onClick={() => onNavigate('overview')}>
+          <span className="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>
+          <span>Validador</span>
+        </button>
+      </nav>
+    );
+  }
 
   function itemButton(item: NavigationItem, nested = false) {
     return (

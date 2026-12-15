@@ -5,6 +5,7 @@ import type { Pool, PoolClient } from 'pg';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { contextFor, isGrgd, viewerFor, type AccessContext } from '../auth/access.js';
+import { effectivePermissionsFor } from '../auth/permissions.js';
 import { staffContext } from '../auth/administration.js';
 import { SESSION_COOKIE } from '../auth/session.js';
 import type { Config } from '../config.js';
@@ -51,7 +52,7 @@ const operatorLoginSchema = z.strictObject({
 });
 
 type ValidatorActor =
-  | { kind: 'staff'; ctx: AccessContext }
+  | { kind: 'staff'; ctx: AccessContext; delegated?: true }
   | { kind: 'operator'; op: ValidatorOperatorSession };
 
 async function resolveValidatorActor(
@@ -64,8 +65,32 @@ async function resolveValidatorActor(
   if (req.cookies[SESSION_COOKIE]) {
     const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
     if (viewer) {
-      const ctx = await contextFor(db, viewer, lockStaff);
-      if (isGrgd(ctx)) return { kind: 'staff', ctx };
+      const ctx = viewer.membershipId ? await contextFor(db, viewer, lockStaff) : null;
+      const permissions = await effectivePermissionsFor(db, viewer.personId, ctx?.role);
+      if (permissions.checkin.edit && permissions.scope === 'global') {
+        if (ctx && isGrgd(ctx)) return { kind: 'staff', ctx };
+        const enabled = (await db.query(
+          "SELECT id FROM events WHERE id=$1 AND status='open' AND ticket_check_in_enabled",
+          [eventId],
+        )).rows[0];
+        if (enabled) {
+          return {
+            kind: 'staff',
+            delegated: true,
+            ctx: {
+              personId: viewer.personId,
+              name: viewer.name,
+              membershipId: '',
+              organizationId: '',
+              organizationName: '',
+              sectorId: null,
+              role: 'manager',
+              tokenHash: viewer.tokenHash,
+              authenticatedAt: viewer.authenticatedAt,
+            },
+          };
+        }
+      }
     }
   }
   const op = await readValidatorOperator(
@@ -585,7 +610,7 @@ export async function eventCredentialingRoutes(
                 email: actor.op.email,
                 csrfToken: actor.op.csrfToken,
               }
-            : { mode: 'staff' as const },
+            : { mode: actor.delegated ? 'delegated' as const : 'staff' as const },
         event: {
           id: event.id,
           title: event.title,
@@ -825,7 +850,11 @@ export async function eventCredentialingRoutes(
             : {}),
         };
         if (actor.kind === 'staff') {
-          await audit(client, actor.ctx, 'attendance.validator_confirmed', 'registration', reg.registration_id, auditDetails);
+          await audit(client, {
+            personId: actor.ctx.personId,
+            membershipId: actor.ctx.membershipId || null,
+            organizationId: actor.ctx.organizationId || null,
+          }, 'attendance.validator_confirmed', 'registration', reg.registration_id, auditDetails);
         } else {
           await client.query(
             `INSERT INTO audit_events(id,actor_id,action,resource_type,resource_id,details)

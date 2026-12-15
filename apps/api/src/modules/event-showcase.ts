@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { requireModulePermission } from '../auth/permissions.js';
 import { staffContext } from '../auth/administration.js';
 import type { AccessContext } from '../auth/access.js';
 import { ensure } from '../shared/errors.js';
@@ -209,13 +210,15 @@ export async function saveInitialShowcase(
 
 export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocoder: string) {
   app.post('/api/eventos/mapa/posicao', async (req) => {
-    await staffContext(db, req);
+    const ctx = await staffContext(db, req);
+    await requireModulePermission(db, ctx, 'eventos', 'edit');
     const { location, address } = editorMapSchema.parse(req.body);
     return resolveEventMap(db, geocoder, location, address, 'editor');
   });
 
   app.get<{ Params: { id: string } }>('/api/eventos/:id/divulgacao', async (req) => {
-    await staffContext(db, req);
+    const ctx = await staffContext(db, req);
+    await requireModulePermission(db, ctx, 'eventos', 'edit');
     return editorResponse(await pageFor(db, z.uuid().parse(req.params.id)));
   });
   app.post<{ Params: { id: string } }>(
@@ -228,6 +231,7 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocod
         db,
         req,
         async (client, ctx) => {
+          await requireModulePermission(client, ctx, 'eventos', edit.action === 'save' ? 'edit' : 'approve');
           const row = await pageFor(client, id);
           ensure(
             (row.revision ?? 0) === edit.expectedRevision,

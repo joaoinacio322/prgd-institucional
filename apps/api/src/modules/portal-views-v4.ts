@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { viewerFor } from '../auth/access.js';
+import { contextFor, viewerFor } from '../auth/access.js';
 import { effectivePermissionsFor } from '../auth/permissions.js';
 import { SESSION_COOKIE } from '../auth/session.js';
+import { managerAudience } from './event-audience.js';
 import { ensure } from '../shared/errors.js';
 
 async function requireViewer(db: Pool, cookie?: string) {
@@ -13,6 +14,24 @@ async function requireViewer(db: Pool, cookie?: string) {
 }
 
 export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
+  app.get('/api/portal/validador-eventos', async (req, reply) => {
+    const viewer = await requireViewer(db, req.cookies[SESSION_COOKIE]);
+    const ctx = viewer.membershipId ? await contextFor(db, viewer) : null;
+    const permissions = await effectivePermissionsFor(db, viewer.personId, ctx?.role);
+    ensure(
+      permissions.checkin.edit && permissions.scope === 'global',
+      403,
+      'O validador não foi delegado para esta conta.',
+    );
+    const { rows } = await db.query<{ id: string; title: string; starts_at: Date; location: string }>(
+      `SELECT id, title, starts_at, location FROM events
+       WHERE status = 'open' AND ticket_check_in_enabled
+       ORDER BY starts_at DESC LIMIT 50`,
+    );
+    reply.header('Cache-Control', 'private, no-store');
+    return { items: rows };
+  });
+
   // -------------------------------------------------------------------------
   // GET /api/portal/primeiro-acesso — dados do usuário para completar cadastro
   // -------------------------------------------------------------------------
@@ -84,19 +103,16 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
   // -------------------------------------------------------------------------
   app.get('/api/portal/gestor-orgao', async (req) => {
     const viewer = await requireViewer(db, req.cookies[SESSION_COOKIE]);
-    const scopeRow = (
-      await db.query(
-        `SELECT m.organization_id, m.role, o.code, o.name
-         FROM memberships m
-         JOIN organizations o ON o.id = m.organization_id
-         WHERE m.person_id = $1 AND m.status = 'active' AND o.active
-         ORDER BY m.valid_from DESC LIMIT 1`,
-        [viewer.personId],
-      )
-    ).rows[0] as { organization_id: string; role: string; code: string; name: string } | undefined;
-    ensure(scopeRow, 403, 'Vínculo institucional ativo não encontrado.');
+    const ctx = await contextFor(db, viewer);
+    const permissions = await effectivePermissionsFor(db, viewer.personId, ctx.role);
+    ensure(permissions.homeView === 'agency_manager' && permissions.orgaos.view && !ctx.sectorId,
+      403, 'Consulta restrita ao órgão delegado.');
+    const scopeRow = (await db.query(
+      'SELECT id AS organization_id, code, name FROM organizations WHERE id=$1',
+      [ctx.organizationId],
+    )).rows[0];
 
-    const [sectorsRes, eventsRes, permissions] = await Promise.all([
+    const [sectorsRes, eventsRes] = await Promise.all([
       db.query(
         `SELECT s.id, s.code, s.name, s.responsible_name, s.responsible_phone, s.responsible_email
          FROM sectors s
@@ -104,29 +120,21 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
          ORDER BY s.name ASC`,
         [scopeRow.organization_id],
       ),
-      db.query(
+      permissions.eventos.view ? db.query(
         `SELECT e.id, e.title, e.starts_at, e.ends_at, e.location, e.audience AS visibility, e.event_format,
-                COALESCE(epp.slug, es.slug) AS public_slug, e.status,
-                (SELECT r.ticket_credential FROM registrations r
+                CASE WHEN es.published IS NOT NULL THEN es.slug END AS public_slug, e.status,
+                (SELECT r.id FROM registrations r
                  JOIN participants pt ON pt.id = r.participant_id
                  WHERE r.event_id = e.id AND pt.person_id = $2 AND r.status = 'confirmed'
                  ORDER BY r.created_at DESC LIMIT 1) AS my_receipt_token
          FROM events e
-         LEFT JOIN event_public_pages epp ON epp.event_id = e.id
          LEFT JOIN event_showcases es ON es.event_id = e.id
-         WHERE e.status IN ('published', 'open')
-           AND (
-             e.audience = 'public'
-             OR EXISTS (
-               SELECT 1 FROM event_organizations eo
-               WHERE eo.event_id = e.id AND eo.organization_id = $1
-             )
-           )
+         WHERE e.status = 'open'
+           AND ${managerAudience('$1', 'NULL')}
          ORDER BY e.starts_at ASC
          LIMIT 30`,
         [scopeRow.organization_id, viewer.personId],
-      ),
-      effectivePermissionsFor(db, viewer.personId, scopeRow.role),
+      ) : Promise.resolve({ rows: [] }),
     ]);
 
     return {
@@ -146,57 +154,30 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
   // -------------------------------------------------------------------------
   app.get('/api/portal/gestor-setor', async (req) => {
     const viewer = await requireViewer(db, req.cookies[SESSION_COOKIE]);
-    const sectorRow = (
-      await db.query(
-        `SELECT s.id, s.code, s.name, s.responsible_name, s.responsible_phone, s.responsible_email,
-                o.id AS organization_id, o.code AS organization_code, o.name AS organization_name,
-                COALESCE(m.role, 'manager') AS role
-         FROM sectors s
-         JOIN organizations o ON o.id = s.organization_id
-         LEFT JOIN memberships m ON m.person_id = $1 AND m.status = 'active' AND (m.sector_id = s.id OR m.organization_id = o.id)
-         LEFT JOIN professional_profiles pp ON pp.person_id = $1
-         WHERE s.active AND (m.sector_id = s.id OR pp.sector_id = s.id OR m.organization_id = o.id)
-         ORDER BY (m.sector_id = s.id) DESC, (pp.sector_id = s.id) DESC, s.name ASC
-         LIMIT 1`,
-        [viewer.personId],
-      )
-    ).rows[0] as
-      | {
-          id: string;
-          code: string | null;
-          name: string;
-          responsible_name: string | null;
-          responsible_phone: string | null;
-          responsible_email: string | null;
-          organization_id: string;
-          organization_code: string;
-          organization_name: string;
-          role: string;
-        }
-      | undefined;
+    const ctx = await contextFor(db, viewer);
+    const permissions = await effectivePermissionsFor(db, viewer.personId, ctx.role);
+    ensure(permissions.homeView === 'sector_manager' && permissions.orgaos.view && ctx.sectorId,
+      403, 'Consulta restrita ao setor delegado.');
+    const sectorRow = (await db.query(
+      `SELECT s.id, s.code, s.name, s.responsible_name, s.responsible_phone, s.responsible_email,
+              o.id AS organization_id, o.code AS organization_code, o.name AS organization_name
+       FROM sectors s JOIN organizations o ON o.id = s.organization_id
+       WHERE s.id=$1 AND s.active`,
+      [ctx.sectorId],
+    )).rows[0];
     ensure(sectorRow, 404, 'Setor de lotação não encontrado.');
 
-    const [eventsRes, permissions] = await Promise.all([
-      db.query(
+    const eventsRes = permissions.eventos.view ? await db.query(
         `SELECT e.id, e.title, e.starts_at, e.location, e.audience AS visibility, e.event_format,
-                COALESCE(epp.slug, es.slug) AS public_slug
+                CASE WHEN es.published IS NOT NULL THEN es.slug END AS public_slug
          FROM events e
-         LEFT JOIN event_public_pages epp ON epp.event_id = e.id
          LEFT JOIN event_showcases es ON es.event_id = e.id
-         WHERE e.status IN ('published', 'open')
-           AND (
-             e.audience = 'public'
-             OR EXISTS (
-               SELECT 1 FROM event_organizations eo
-               WHERE eo.event_id = e.id AND eo.organization_id = $1
-             )
-           )
+         WHERE e.status = 'open'
+           AND ${managerAudience('$1', '$2')}
          ORDER BY e.starts_at ASC
          LIMIT 20`,
-        [sectorRow.organization_id],
-      ),
-      effectivePermissionsFor(db, viewer.personId, sectorRow.role),
-    ]);
+        [sectorRow.organization_id, sectorRow.id],
+      ) : { rows: [] };
 
     return {
       sector: {
@@ -220,32 +201,20 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
     const body = z
       .object({
         sectorId: z.string().uuid(),
-        responsiblePhone: z.string().trim().max(40).default(''),
+        responsiblePhone: z.string().trim().max(30).default(''),
         responsibleEmail: z.string().trim().max(200).default(''),
       })
       .strict()
       .parse(req.body);
 
-    const allowed = (
-      await db.query(
-        `SELECT s.id FROM sectors s
-         LEFT JOIN memberships m ON m.person_id = $1 AND m.status = 'active'
-         LEFT JOIN professional_profiles pp ON pp.person_id = $1
-         WHERE s.id = $2 AND s.active
-           AND (m.role IN ('admin','grgd') OR m.sector_id = s.id OR m.organization_id = s.organization_id OR pp.sector_id = s.id)
-         LIMIT 1`,
-        [viewer.personId, body.sectorId],
-      )
-    ).rows[0];
-    ensure(allowed, 403, 'Sem permissão para atualizar este setor.');
+    const ctx = await contextFor(db, viewer);
+    const permissions = await effectivePermissionsFor(db, viewer.personId, ctx.role);
+    ensure(permissions.orgaos.edit && permissions.homeView === 'sector_manager' &&
+      ctx.sectorId === body.sectorId, 403, 'Sem permissão para atualizar este setor.');
 
     await db.query(
-      `UPDATE sectors
-       SET responsible_phone = $1,
-           responsible_email = $2,
-           updated_at = now()
-       WHERE id = $3`,
-      [body.responsiblePhone || null, body.responsibleEmail || null, body.sectorId],
+      `UPDATE sectors SET responsible_phone = $1, responsible_email = $2 WHERE id = $3`,
+      [body.responsiblePhone, body.responsibleEmail, body.sectorId],
     );
 
     return { ok: true };
@@ -256,25 +225,26 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
   // -------------------------------------------------------------------------
   app.get('/api/portal/participante', async (req) => {
     const viewer = await requireViewer(db, req.cookies[SESSION_COOKIE]);
+    const ctx = viewer.membershipId ? await contextFor(db, viewer) : null;
+    const permissions = await effectivePermissionsFor(db, viewer.personId, ctx?.role);
+    ensure(permissions.eventos.view, 403, 'Agenda de eventos não delegada para esta conta.');
     const [eventsRes, regsRes] = await Promise.all([
       db.query(
         `SELECT e.id, e.title, e.starts_at, e.ends_at, e.location, e.event_format,
-                COALESCE(epp.slug, es.slug) AS public_slug, e.description AS summary
+                CASE WHEN es.published IS NOT NULL THEN es.slug END AS public_slug, e.description AS summary
          FROM events e
-         LEFT JOIN event_public_pages epp ON epp.event_id = e.id
          LEFT JOIN event_showcases es ON es.event_id = e.id
-         WHERE e.status IN ('published', 'open') AND e.audience = 'public'
+         WHERE e.status = 'open' AND e.audience = 'all' AND NOT e.organization_quota_enabled
          ORDER BY e.starts_at ASC
          LIMIT 30`,
       ),
       db.query(
         `SELECT r.id, r.event_id, e.title AS event_title, e.starts_at,
-                COALESCE(epp.slug, es.slug) AS public_slug,
-                r.status, r.ticket_credential AS receipt_token, r.created_at AS registered_at
+                CASE WHEN es.published IS NOT NULL THEN es.slug END AS public_slug,
+                r.status, r.id AS receipt_token, r.created_at AS registered_at
          FROM registrations r
          JOIN participants pt ON pt.id = r.participant_id
          JOIN events e ON e.id = r.event_id
-         LEFT JOIN event_public_pages epp ON epp.event_id = e.id
          LEFT JOIN event_showcases es ON es.event_id = e.id
          WHERE pt.person_id = $1 AND r.status = 'confirmed'
          ORDER BY e.starts_at ASC`,

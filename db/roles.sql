@@ -18,6 +18,7 @@ GRANT SELECT,INSERT ON access_change_requests TO prgd_app;
 GRANT UPDATE(status,reviewed_by,review_reason,reviewed_at,applied_data) ON access_change_requests TO prgd_app;
 GRANT SELECT,INSERT ON identities TO prgd_app;
 GRANT UPDATE(institutional_email) ON identities TO prgd_app;
+GRANT EXECUTE ON FUNCTION prgd_claim_ldap_reservation(text,text) TO prgd_app;
 GRANT EXECUTE ON FUNCTION prgd_move_password_login(uuid,uuid),prgd_move_institutional_login(uuid,uuid) TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON access_accounts TO prgd_app;
 GRANT SELECT,INSERT,UPDATE ON google_profiles TO prgd_app;
@@ -46,7 +47,7 @@ GRANT SELECT,INSERT,UPDATE ON event_venues TO prgd_app;
 REVOKE DELETE,TRUNCATE ON event_venues FROM prgd_app;
 
 -- Cadastro explícito de stakeholders e lista institucional de monitoramento.
-GRANT SELECT,INSERT ON stakeholders TO prgd_app;
+GRANT SELECT,INSERT,DELETE ON stakeholders TO prgd_app;
 
 GRANT SELECT, INSERT ON password_accounts TO prgd_app;
 GRANT UPDATE(credential_hash,invitation_expires_at,failed_attempts,locked_until,phone,registration_number,affiliation) ON password_accounts TO prgd_app;

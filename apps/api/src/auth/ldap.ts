@@ -169,6 +169,7 @@ export async function ldapAccount(
     })
     .parse(rawProfile);
 
+  ensure(!profile.uid.startsWith('predelegacao:'), 403, 'Identificador LDAP inválido.');
   return transaction(db, async (client) => {
     await lockInstitutionalIdentity(client, LDAP_ISSUER, profile.uid);
     if (profile.email) await lockLoginEmail(client, profile.email);
@@ -197,6 +198,42 @@ export async function ldapAccount(
         ]);
       }
       return { id: existing.id as string, person_id: existing.person_id as string };
+    }
+
+    // A delegação pode anteceder o primeiro login. O UID real só é conhecido
+    // depois que o LDAP autentica a pessoa; vincule a identidade reservada pelo e-mail.
+    if (profile.email) {
+      const predelegated = (
+        await client.query(
+          `SELECT i.id,i.person_id,i.active,p.active AS person_active,a.status
+           FROM identities i JOIN people p ON p.id=i.person_id
+           JOIN access_accounts a ON a.person_id=p.id
+           WHERE i.issuer=$1 AND i.institutional_email=$2
+             AND i.subject='predelegacao:' || $2`,
+          [LDAP_ISSUER, profile.email],
+        )
+      ).rows;
+      ensure(predelegated.length <= 1, 409, 'O e-mail LDAP possui mais de um cadastro; solicite revisão.');
+      const reserved = predelegated[0];
+      if (reserved) {
+        ensure(
+          reserved.active && reserved.person_active && reserved.status === 'active',
+          403,
+          'Conta bloqueada ou inativa.',
+          'ACCOUNT_BLOCKED',
+        );
+        const claimed = (await client.query(
+          'SELECT id, person_id FROM prgd_claim_ldap_reservation($1,$2)',
+          [profile.email, profile.uid],
+        )).rows[0];
+        ensure(claimed, 403, 'A reserva LDAP não está disponível.');
+        await audit(client,
+          { personId: reserved.person_id, membershipId: null, organizationId: null },
+          'account.ldap_linked', 'account', reserved.person_id,
+          { identityId: reserved.id },
+        );
+        return { id: reserved.id as string, person_id: reserved.person_id as string };
+      }
     }
 
     ensure(

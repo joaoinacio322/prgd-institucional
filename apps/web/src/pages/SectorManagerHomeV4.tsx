@@ -189,7 +189,7 @@ export default function SectorManagerHomeV4({
           ) : (
             <div className="v4-pv-col">
               {data.events.map((ev) => {
-                const restricted = ev.visibility !== 'public';
+                const restricted = ev.visibility !== 'all';
                 return (
                   <article key={ev.id} className="v4-pv-sector-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px' }}>
                     <div className="v4-pv-card-top">
@@ -199,8 +199,8 @@ export default function SectorManagerHomeV4({
                       <span className="v4-pv-date">{fmtDate(ev.starts_at)}</span>
                     </div>
                     <strong style={{ fontSize: '14.5px' }}>{ev.title}</strong>
-                    {ev.public_slug ? (
-                      <a className="v4-pv-link-btn" style={{ paddingLeft: 0 }} href={`/evento/${ev.public_slug}`}>
+                    {!restricted && ev.public_slug ? (
+                      <a className="v4-pv-link-btn" style={{ paddingLeft: 0 }} href={`/eventos/${ev.public_slug}`}>
                         Ver evento e inscrever-se →
                       </a>
                     ) : (

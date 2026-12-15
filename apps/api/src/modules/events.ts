@@ -12,6 +12,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { requireModulePermission } from '../auth/permissions.js';
 import { isGrgd, assertScope, type AccessContext } from '../auth/access.js';
 import { ensure } from '../shared/errors.js';
 import { audit } from '../shared/audit.js';
@@ -57,7 +58,9 @@ export function csvCell(value: unknown) {
 }
 export async function eventRoutes(app: FastifyInstance, db: Pool, receiptEmailEnabled: boolean) {
   app.get('/api/eventos', async (req) => {
-    const ctx = await current(db, req),
+    const ctx = await current(db, req);
+    await requireModulePermission(db, ctx, 'eventos', 'view');
+    const
       p = pagination
         .extend({
           ...agendaFields,
@@ -299,7 +302,9 @@ export async function eventRoutes(app: FastifyInstance, db: Pool, receiptEmailEn
     });
   });
   app.get('/api/inscricoes', async (req) => {
-    const ctx = await current(db, req),
+    const ctx = await current(db, req);
+    await requireModulePermission(db, ctx, 'eventos', 'view');
+    const
       p = registrationFilters
         .extend(pagination.pick({ limit: true, offset: true }).shape)
         .parse(req.query);

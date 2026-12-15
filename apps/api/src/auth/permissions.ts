@@ -1,4 +1,6 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
+import type { AccessContext } from './access.js';
+import { ensure } from '../shared/errors.js';
 
 export type ModulePermission = {
   view: boolean;
@@ -10,8 +12,8 @@ export type ModulePermission = {
 export type EffectivePermissions = {
   profileSlug: string;
   profileName: string;
-  scope: 'global' | 'organization' | 'public';
-  homeView: 'admin' | 'agency_manager' | 'sector_manager' | 'participant';
+  scope: 'global' | 'organization' | 'sector' | 'public';
+  homeView: 'admin' | 'agency_manager' | 'sector_manager' | 'operator' | 'participant';
   eventos: ModulePermission;
   checkin: ModulePermission;
   orgaos: ModulePermission;
@@ -105,7 +107,7 @@ function fallbackForRole(role?: string | null, hasSector = false): EffectivePerm
 }
 
 export async function effectivePermissionsFor(
-  db: Pool,
+  db: Pool | PoolClient,
   personId: string,
   role?: string | null,
 ): Promise<EffectivePermissions> {
@@ -125,7 +127,7 @@ export async function effectivePermissionsFor(
   ).rows[0] as
     | {
         custom_profile_id: string | null;
-        module_overrides: Record<string, boolean> | null;
+        module_overrides: Record<string, boolean | string> | null;
         profile_slug: string | null;
         profile_name: string | null;
         scope_label: string | null;
@@ -141,22 +143,16 @@ export async function effectivePermissionsFor(
           const scope =
             row.scope_label === 'Global (Todos os órgãos)'
               ? ('global' as const)
+              : row.scope_label === 'Somente setor do usuário'
+                ? ('sector' as const)
               : row.scope_label === 'Somente órgão do usuário'
                 ? ('organization' as const)
                 : ('public' as const);
-          const homeView: EffectivePermissions['homeView'] =
-            slug === 'gestor-de-setor'
-              ? 'sector_manager'
-              : scope === 'organization'
-                ? 'agency_manager'
-                : scope === 'public'
-                  ? 'participant'
-                  : 'admin';
           return {
             profileSlug: slug,
             profileName: row.profile_name || 'Perfil personalizado',
             scope,
-            homeView,
+            homeView: 'participant' as const,
             eventos: fromTuple(row.matrix.eventos),
             checkin: fromTuple(row.matrix.checkin),
             orgaos: fromTuple(row.matrix.orgaos),
@@ -167,14 +163,39 @@ export async function effectivePermissionsFor(
       : fallbackForRole(role, Boolean(row?.has_sector_membership));
 
   const ov = row?.module_overrides;
-  if (!ov || typeof ov !== 'object') return base;
-
-  return {
+  const effective = !ov || typeof ov !== 'object' ? base : {
     ...base,
-    eventos: applyOverride(base.eventos, ov.eventos),
-    checkin: applyOverride(base.checkin, ov.checkin),
-    orgaos: applyOverride(base.orgaos, ov.orgaos),
-    doe: applyOverride(base.doe, ov.doe),
-    acessos: applyOverride(base.acessos, ov.acessos),
+    scope: ov.scope === 'global' || ov.scope === 'organization' || ov.scope === 'sector' ? ov.scope : base.scope,
+    eventos: applyOverride(base.eventos, typeof ov.eventos === 'boolean' ? ov.eventos : undefined),
+    checkin: applyOverride(base.checkin, typeof ov.checkin === 'boolean' ? ov.checkin : undefined),
+    orgaos: applyOverride(base.orgaos, typeof ov.orgaos === 'boolean' ? ov.orgaos : undefined),
+    doe: applyOverride(base.doe, typeof ov.doe === 'boolean' ? ov.doe : undefined),
+    acessos: applyOverride(base.acessos, typeof ov.acessos === 'boolean' ? ov.acessos : undefined),
   };
+  if (!row?.custom_profile_id) return effective;
+  if (effective.checkin.view && (row.profile_slug === 'credenciamento' || !effective.eventos.view) && !effective.orgaos.view &&
+      !effective.doe.view && !effective.acessos.view) {
+    return { ...effective, homeView: 'operator' };
+  }
+  if (effective.scope === 'public' ||
+      (!effective.orgaos.view && !effective.doe.view && !effective.acessos.view &&
+       !effective.eventos.edit && !effective.eventos.approve && !effective.eventos.export)) {
+    return { ...effective, homeView: 'participant' };
+  }
+  if (effective.scope === 'sector') return { ...effective, homeView: 'sector_manager' };
+  if (effective.scope === 'organization') {
+    return { ...effective, homeView: row.profile_slug === 'gestor-de-setor' ? 'sector_manager' : 'agency_manager' };
+  }
+  return { ...effective, homeView: 'admin' };
+}
+
+export async function requireModulePermission(
+  db: Pool | PoolClient,
+  ctx: AccessContext,
+  module: 'eventos' | 'checkin' | 'orgaos' | 'doe' | 'acessos',
+  action: keyof ModulePermission,
+) {
+  const permissions = await effectivePermissionsFor(db, ctx.personId, ctx.role);
+  ensure(permissions[module][action], 403, 'Esta ação não foi delegada para a sua conta.');
+  return permissions;
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { ErrorNotice } from '../components/Interface';
 import { formatPhone } from '../components/LocalizedInputs';
-import type { Organization, Page } from '../types';
+import type { Organization, Page, Sector } from '../types';
 import './access-permissions-v4.css';
 
 export type AccessRoleProfile = {
@@ -37,13 +37,21 @@ type GrantResponse = {
 
 function modulesFromProfile(p: AccessRoleProfile) {
   return {
-    eventos: Boolean(p.matrix.eventos?.[1] || p.matrix.eventos?.[2] || p.slug === 'ldap'),
-    checkin: Boolean(p.matrix.checkin?.[1] || p.matrix.checkin?.[0]),
-    orgaos: Boolean(p.matrix.orgaos?.[1] || p.matrix.orgaos?.[2]),
-    doe: Boolean(p.matrix.doe?.[0] || p.matrix.doe?.[1]),
-    acessos: Boolean(p.matrix.acessos?.[0] || p.matrix.acessos?.[1]),
+    eventos: p.slug === 'credenciamento' ? false : (p.matrix.eventos?.some(Boolean) ?? false),
+    checkin: p.matrix.checkin?.some(Boolean) ?? false,
+    orgaos: p.matrix.orgaos?.some(Boolean) ?? false,
+    doe: p.matrix.doe?.some(Boolean) ?? false,
+    acessos: p.matrix.acessos?.some(Boolean) ?? false,
     stakeholder: p.slug === 'admin' || p.slug === 'pontofocal',
   };
+}
+
+function availableProfiles(profiles: AccessRoleProfile[], authMode: 'ldap' | 'padrao') {
+  return profiles.filter((profile) =>
+    authMode === 'ldap'
+      ? !['ldap', 'padrao', 'usuario-padrao'].includes(profile.slug)
+      : !['ldap', 'padrao'].includes(profile.slug),
+  );
 }
 
 export default function AccountGrantV4({
@@ -54,6 +62,7 @@ export default function AccountGrantV4({
   onOpenProfilesMatrix: () => void;
 }) {
   const [orgs, setOrgs] = useState<Organization[]>([]);
+  const [sectors, setSectors] = useState<Sector[]>([]);
   const [profiles, setProfiles] = useState<AccessRoleProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -64,11 +73,12 @@ export default function AccountGrantV4({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [organizationId, setOrganizationId] = useState('');
+  const [sectorId, setSectorId] = useState('');
   const [phone, setPhone] = useState('');
   const [sendEmail, setSendEmail] = useState(true);
 
   const [selectedProfileId, setSelectedProfileId] = useState('');
-  const [scope, setScope] = useState<'global' | 'organization'>('global');
+  const [scope, setScope] = useState<'global' | 'organization' | 'sector'>('global');
   const [modules, setModules] = useState({
     eventos: true,
     checkin: true,
@@ -105,11 +115,13 @@ export default function AccountGrantV4({
         }
         setProfiles(profRes.profiles);
         const defaultProf =
-          profRes.profiles.find((p) => p.slug === 'gestor') ?? profRes.profiles[0];
+          availableProfiles(profRes.profiles, authMode).find((p) => p.slug === 'gestor') ??
+          availableProfiles(profRes.profiles, authMode)[0];
         if (defaultProf) {
           setSelectedProfileId(defaultProf.id);
           setScope(
-            defaultProf.scopeLabel.toLowerCase().includes('global') ? 'global' : 'organization',
+            defaultProf.scopeLabel.toLowerCase().includes('global') ? 'global' :
+            defaultProf.scopeLabel.toLowerCase().includes('setor') ? 'sector' : 'organization',
           );
           setModules(modulesFromProfile(defaultProf));
         }
@@ -125,6 +137,19 @@ export default function AccountGrantV4({
     };
   }, []);
 
+  useEffect(() => {
+    if (!organizationId) return;
+    let active = true;
+    api<Page<Sector>>(`/api/setores?organizationId=${encodeURIComponent(organizationId)}&limit=100`)
+      .then((result) => {
+        if (!active) return;
+        setSectors(result.items);
+        setSectorId((old) => result.items.some((sector) => sector.id === old) ? old : (result.items[0]?.id ?? ''));
+      })
+      .catch(() => { if (active) { setSectors([]); setSectorId(''); } });
+    return () => { active = false; };
+  }, [organizationId]);
+
   const selectedOrg = useMemo(
     () => orgs.find((o) => o.id === organizationId) ?? null,
     [orgs, organizationId],
@@ -136,8 +161,17 @@ export default function AccountGrantV4({
 
   function handleSelectProfile(p: AccessRoleProfile) {
     setSelectedProfileId(p.id);
-    setScope(p.scopeLabel.toLowerCase().includes('global') ? 'global' : 'organization');
+    setScope(p.scopeLabel.toLowerCase().includes('global') ? 'global' :
+      p.scopeLabel.toLowerCase().includes('setor') ? 'sector' : 'organization');
     setModules(modulesFromProfile(p));
+  }
+
+  function handleAuthMode(mode: 'ldap' | 'padrao') {
+    setAuthMode(mode);
+    const compatible = availableProfiles(profiles, mode);
+    const next = compatible.find((p) => p.slug === (mode === 'ldap' ? 'gestor' : 'usuario-padrao'))
+      ?? compatible[0];
+    if (next) handleSelectProfile(next);
   }
 
   const enabledModuleLabels = useMemo(() => {
@@ -153,7 +187,7 @@ export default function AccountGrantV4({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!selectedProfileId || !organizationId || saving) return;
+    if (!selectedProfileId || !organizationId || (scope === 'sector' && !sectorId) || saving) return;
     setSaving(true);
     setError('');
     setGrantedResult(null);
@@ -163,6 +197,7 @@ export default function AccountGrantV4({
         fullName: fullName.trim(),
         email: email.trim(),
         organizationId,
+        ...(scope === 'sector' ? { sectorId } : {}),
         phone: phone.trim(),
         profileId: selectedProfileId,
         scope,
@@ -226,8 +261,10 @@ export default function AccountGrantV4({
           {grantedResult.provisionalCode ? (
             <>
               <span>
-                O serviço SMTP não está configurado neste ambiente. Compartilhe o código provisório
-                abaixo (uso único, válido por 24h) para o primeiro acesso:
+                {sendEmail
+                  ? 'Não foi possível enviar o convite por e-mail. Compartilhe o código provisório abaixo para o primeiro acesso:'
+                  : 'Envio por e-mail desmarcado. Compartilhe o código provisório abaixo para o primeiro acesso:'}
+                {' '}Uso único, válido por 24h.
               </span>
               <div className="v4-ap-success-code">
                 <span>{grantedResult.provisionalCode}</span>
@@ -280,7 +317,7 @@ export default function AccountGrantV4({
                     name="auth-mode"
                     value="ldap"
                     checked={authMode === 'ldap'}
-                    onChange={() => setAuthMode('ldap')}
+                    onChange={() => handleAuthMode('ldap')}
                   />
                   <div className="v4-ap-radio-copy">
                     <span className="v4-ap-radio-title">Delegar para usuário LDAP · ATI</span>
@@ -298,7 +335,7 @@ export default function AccountGrantV4({
                     name="auth-mode"
                     value="padrao"
                     checked={authMode === 'padrao'}
-                    onChange={() => setAuthMode('padrao')}
+                    onChange={() => handleAuthMode('padrao')}
                   />
                   <div className="v4-ap-radio-copy">
                     <span className="v4-ap-radio-title">Criar Conta Padrão · Sem LDAP</span>
@@ -373,6 +410,16 @@ export default function AccountGrantV4({
                     onChange={(e) => setPhone(formatPhone(e.target.value))}
                   />
                 </div>
+                {scope === 'sector' && (
+                  <div className="v4-ap-field v4-ap-col-6">
+                    <label htmlFor="u-setor">Setor de lotação</label>
+                    <select id="u-setor" className="v4-ap-select" value={sectorId}
+                      onChange={(e) => setSectorId(e.target.value)} required>
+                      {sectors.length === 0 && <option value="">Nenhum setor ativo neste órgão</option>}
+                      {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
+                    </select>
+                  </div>
+                )}
               </div>
 
               {authMode === 'padrao' && (
@@ -414,8 +461,7 @@ export default function AccountGrantV4({
               </div>
 
               <div className="v4-ap-two-col">
-                {profiles
-                  .filter((p) => (authMode === 'ldap' ? p.slug !== 'usuario-padrao' : true))
+                {availableProfiles(profiles, authMode)
                   .map((p) => {
                   const isSel = p.id === selectedProfileId;
                   return (
@@ -453,10 +499,11 @@ export default function AccountGrantV4({
                     aria-label="Escopo da concessão"
                     className="v4-ap-select"
                     value={scope}
-                    onChange={(e) => setScope(e.target.value as 'global' | 'organization')}
+                    onChange={(e) => setScope(e.target.value as 'global' | 'organization' | 'sector')}
                   >
                     <option value="global">Escopo: Global (Todos os órgãos)</option>
                     <option value="organization">Escopo: Somente órgão de lotação</option>
+                    <option value="sector">Escopo: Somente setor de lotação</option>
                   </select>
                   <span className="material-symbols-outlined" aria-hidden="true">
                     expand_more
@@ -577,7 +624,7 @@ export default function AccountGrantV4({
 
                 <span className="v4-ap-summary-email">
                   Escopo:{' '}
-                  {scope === 'global' ? 'Global (Todos os órgãos)' : 'Somente órgão de lotação'}
+                  {scope === 'global' ? 'Global (Todos os órgãos)' : scope === 'sector' ? 'Somente setor de lotação' : 'Somente órgão de lotação'}
                 </span>
 
                 <div className="v4-ap-summary-section">
@@ -601,7 +648,7 @@ export default function AccountGrantV4({
               <button
                 type="submit"
                 className="v4-ap-btn-primary"
-                disabled={saving || !selectedProfileId || !organizationId}
+                disabled={saving || !selectedProfileId || !organizationId || (scope === 'sector' && !sectorId)}
               >
                 <span className="material-symbols-outlined" aria-hidden="true">
                   verified_user

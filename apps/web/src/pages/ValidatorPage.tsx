@@ -25,7 +25,7 @@ type ValidatorRecentItem = {
 
 type ValidatorSummaryResponse = {
   operatorSession?:
-    | { mode: 'staff' }
+    | { mode: 'staff' | 'delegated' }
     | {
         mode: 'operator';
         station: string;
@@ -720,6 +720,10 @@ export default function ValidatorPage({ eventId }: { eventId: string }) {
       setVisor({ kind: 'idle' });
       setRecentLog([]);
       setReloadNonce((n) => n + 1);
+      return;
+    }
+    if (summary?.operatorSession?.mode === 'delegated') {
+      window.location.assign('/');
       return;
     }
     window.location.assign(`/#eventos/${summary?.event.id ?? eventId}/visao-geral`);

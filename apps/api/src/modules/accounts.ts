@@ -6,6 +6,7 @@ import type { Config } from '../config.js';
 import { adminContext, changeAccess, staffContext } from '../auth/administration.js';
 import { institutionalSubject, lockInstitutionalIdentity } from '../auth/institutional-account.js';
 import { ensure } from '../shared/errors.js';
+import { requireModulePermission } from '../auth/permissions.js';
 import { audit } from '../shared/audit.js';
 import { accountConsolidation, consolidateAccount } from './account-consolidation.js';
 import { page, pagination } from './catalogs.js';
@@ -82,7 +83,8 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
     };
   });
   app.get('/api/contas', async (req) => {
-    await staffContext(db, req);
+    const ctx = await staffContext(db, req);
+    await requireModulePermission(db, ctx, 'acessos', 'view');
     const f = pagination
       .extend({
         status: z.enum(['active', 'blocked']).optional(),
@@ -115,6 +117,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
   });
   app.get('/api/contas/:id', async (req) => {
     const ctx = await staffContext(db, req);
+    await requireModulePermission(db, ctx, 'acessos', 'view');
     const id = z
       .string()
       .uuid()

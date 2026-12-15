@@ -8,6 +8,7 @@ import { LDAP_ISSUER } from '../auth/ldap.js';
 import { lockLoginEmail } from '../auth/login-email.js';
 import type { SendInvitation } from '../auth/password-routes.js';
 import type { Config } from '../config.js';
+import { requireModulePermission } from '../auth/permissions.js';
 import { audit } from '../shared/audit.js';
 import { ensure } from '../shared/errors.js';
 import { smtpTransport } from '../shared/smtp.js';
@@ -21,12 +22,7 @@ async function hashSecret(secret: string, pepper: string, salt = randomBytes(16)
 }
 
 function generateProvisionalCode(): string {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let part = '';
-  for (let i = 0; i < 6; i++) {
-    part += alphabet[randomInt(0, alphabet.length)];
-  }
-  return `PRGD-${part}`;
+  return randomInt(100_000_000).toString().padStart(8, '0');
 }
 
 const permTuple = z.tuple([z.boolean(), z.boolean(), z.boolean(), z.boolean()]);
@@ -66,7 +62,8 @@ const grantAccountSchema = z
     organizationId: z.string().uuid('Selecione um órgão de lotação.'),
     phone: z.string().trim().max(30).default(''),
     profileId: z.string().uuid(),
-    scope: z.enum(['global', 'organization']).default('global'),
+    scope: z.enum(['global', 'organization', 'sector']).default('global'),
+    sectorId: z.string().uuid().optional(),
     modules: z
       .object({
         eventos: z.boolean(),
@@ -103,6 +100,26 @@ function inferBaseRole(
   return 'none';
 }
 
+type GrantedModules = z.infer<typeof grantAccountSchema>['modules'];
+
+// Vínculos legados ainda autorizam rotas antigas por papel. Só os criamos quando
+// a concessão cobre integralmente o papel; uma seleção parcial fica na matriz V4.
+function legacyMembershipRole(
+  profile: { slug: string; base_role: string },
+  scope: string,
+  modules: GrantedModules,
+): 'admin' | 'grgd' | 'manager' | null {
+  if (profile.slug === 'admin' && profile.base_role === 'admin' && scope === 'global' &&
+      modules.eventos && modules.checkin && modules.orgaos && modules.doe && modules.acessos)
+    return 'admin';
+  if (profile.slug === 'gestor' && profile.base_role === 'grgd' && scope === 'global' &&
+      modules.eventos && modules.checkin && modules.orgaos)
+    return 'grgd';
+  if (profile.base_role === 'manager' && ['pontofocal', 'gestor-de-setor'].includes(profile.slug) && (scope === 'sector' || scope === 'organization') && modules.eventos && modules.orgaos)
+    return 'manager';
+  return null;
+}
+
 export async function accessRoleProfileRoutes(
   app: FastifyInstance,
   db: Pool,
@@ -111,6 +128,7 @@ export async function accessRoleProfileRoutes(
 ) {
   app.get('/api/perfis-acesso', async (req, reply) => {
     const ctx = await staffContext(db, req);
+    await requireModulePermission(db, ctx, 'acessos', 'view');
 
     const { rows } = await db.query<{
       id: string;
@@ -335,6 +353,14 @@ export async function accessRoleProfileRoutes(
         [body.organizationId],
       );
       ensure(org, 400, 'Órgão de lotação inexistente ou inativo.');
+      if (body.scope === 'sector') {
+        ensure(body.sectorId, 400, 'Selecione o setor de lotação.');
+        const sector = (await client.query(
+          'SELECT id FROM sectors WHERE id=$1 AND organization_id=$2 AND active',
+          [body.sectorId, org.id],
+        )).rows[0];
+        ensure(sector, 400, 'O setor selecionado não pertence ao órgão de lotação.');
+      }
 
       const {
         rows: [profile],
@@ -348,6 +374,13 @@ export async function accessRoleProfileRoutes(
         [body.profileId],
       );
       ensure(profile, 400, 'Perfil de acesso selecionado não foi encontrado.');
+      ensure(
+        body.authMode === 'ldap'
+          ? !['ldap', 'padrao', 'usuario-padrao'].includes(profile.slug)
+          : !['ldap', 'padrao'].includes(profile.slug),
+        400,
+        'O perfil escolhido não é compatível com a origem de autenticação.',
+      );
 
       await lockLoginEmail(client, normalizedEmail);
 
@@ -381,12 +414,7 @@ export async function accessRoleProfileRoutes(
       let emailSent = false;
 
       if (body.authMode === 'ldap') {
-        const baseUid = normalizedEmail.split('@')[0].slice(0, 60);
-        const { rows: uidConflict } = await client.query(
-          `SELECT 1 FROM identities WHERE issuer = $1 AND subject = $2 LIMIT 1`,
-          [LDAP_ISSUER, baseUid],
-        );
-        const ldapSubject = uidConflict.length === 0 ? baseUid : normalizedEmail;
+        const ldapSubject = `predelegacao:${normalizedEmail}`;
         await client.query(
           `INSERT INTO identities (id, person_id, issuer, subject, institutional_email, active)
            VALUES ($1, $2, $3, $4, $5, true)`,
@@ -412,14 +440,7 @@ export async function accessRoleProfileRoutes(
       }
 
       // Cria vínculo administrativo (membership) coerente com o perfil/permissões
-      let membershipRole: 'admin' | 'grgd' | 'manager' | null = null;
-      if (profile.base_role === 'admin' || body.modules.acessos) {
-        membershipRole = 'admin';
-      } else if (profile.base_role === 'grgd' || (body.modules.eventos && body.scope === 'global')) {
-        membershipRole = 'grgd';
-      } else if (profile.base_role === 'manager' || body.modules.orgaos) {
-        membershipRole = 'manager';
-      }
+      const membershipRole = legacyMembershipRole(profile, body.scope, body.modules);
 
       if (membershipRole) {
         await client.query(
@@ -427,8 +448,8 @@ export async function accessRoleProfileRoutes(
              id, person_id, organization_id, sector_id, role, status,
              approved_by, valid_from
            )
-           VALUES ($1, $2, $3, NULL, $4, 'active', $5, now())`,
-          [randomUUID(), personId, org.id, membershipRole, ctx.personId],
+           VALUES ($1, $2, $3, $4, $5, 'active', $6, now())`,
+          [randomUUID(), personId, org.id, body.scope === 'sector' ? body.sectorId : null, membershipRole, ctx.personId],
         );
       }
 
@@ -439,7 +460,7 @@ export async function accessRoleProfileRoutes(
         `SELECT id FROM sectors WHERE organization_id = $1 AND active ORDER BY name ASC LIMIT 1`,
         [org.id],
       );
-      if (firstSector) {
+      if (firstSector || body.sectorId) {
         await client.query(
           `INSERT INTO professional_profiles (
              person_id, full_name, phone, work_email, registration_number,
@@ -447,7 +468,7 @@ export async function accessRoleProfileRoutes(
            )
            VALUES ($1, $2, $3, $4, '', $5, $6, $7, now())
            ON CONFLICT (person_id) DO NOTHING`,
-          [personId, body.fullName, body.phone, normalizedEmail, org.id, firstSector.id, profile.name],
+          [personId, body.fullName, body.phone, normalizedEmail, org.id, body.sectorId ?? firstSector?.id, profile.name],
         );
       }
 
@@ -521,6 +542,7 @@ export async function accessRoleProfileRoutes(
   const updatePermissionsV4Schema = z
     .object({
       profileId: z.string().uuid(),
+      fullName: z.string().trim().min(3).max(150).optional(),
       modules: z
         .object({
           eventos: z.boolean(),
@@ -535,37 +557,98 @@ export async function accessRoleProfileRoutes(
     .strict();
 
   app.put('/api/contas/:id/permissoes-v4', async (req) => {
-    const ctx = await staffContext(db, req);
-    ensure(ctx.role === 'admin', 403, 'Apenas administradores podem alterar permissões de conta.');
     const targetPersonId = z
       .string()
       .uuid()
       .parse((req.params as { id: string }).id);
     const body = updatePermissionsV4Schema.parse(req.body);
-
-    const acc = (
-      await db.query('SELECT person_id FROM access_accounts WHERE person_id = $1', [targetPersonId])
-    ).rows[0];
-    ensure(acc, 404, 'Conta não encontrada.');
-
-    const profile = (
-      await db.query(
-        'SELECT id, name, base_role FROM access_role_profiles WHERE id = $1',
+    return changeAccess(db, req, async (client, ctx) => {
+      const acc = (await client.query<{
+        custom_profile_id: string | null;
+        module_overrides: Record<string, boolean | string> | null;
+      }>(
+        'SELECT custom_profile_id, module_overrides FROM access_accounts WHERE person_id = $1 FOR UPDATE',
+        [targetPersonId],
+      )).rows[0];
+      ensure(acc, 404, 'Conta não encontrada.');
+      const profile = (await client.query<{
+        id: string; name: string; slug: string; base_role: string; scope_label: string;
+      }>(
+        'SELECT id, name, slug, base_role, scope_label FROM access_role_profiles WHERE id = $1 FOR SHARE',
         [body.profileId],
-      )
-    ).rows[0] as { id: string; name: string; base_role: string } | undefined;
-    ensure(profile, 404, 'Perfil de acesso não encontrado.');
+      )).rows[0];
+      ensure(profile, 404, 'Perfil de acesso não encontrado.');
+      const passwordAccount = (await client.query(
+        'SELECT 1 FROM password_accounts WHERE person_id=$1', [targetPersonId],
+      )).rows.length > 0;
+      ensure(
+        passwordAccount ? !['ldap', 'padrao'].includes(profile.slug)
+          : !['padrao', 'usuario-padrao'].includes(profile.slug),
+        400,
+        'O perfil escolhido não é compatível com a origem de autenticação.',
+      );
 
-    const client = await db.connect();
-    try {
-      await client.query('BEGIN');
+      if (body.fullName) {
+        await client.query('UPDATE people SET full_name=$2 WHERE id=$1', [targetPersonId, body.fullName]);
+        await client.query('UPDATE professional_profiles SET full_name=$2 WHERE person_id=$1', [
+          targetPersonId, body.fullName,
+        ]);
+      }
+
+      const scope = acc.custom_profile_id === profile.id ? acc.module_overrides?.scope : undefined;
+      const profileScope = profile.scope_label === 'Global (Todos os órgãos)' ? 'global'
+        : profile.scope_label === 'Somente setor do usuário' ? 'sector'
+          : profile.scope_label === 'Somente órgão do usuário' ? 'organization' : 'public';
+      const effectiveScope = scope === 'global' || scope === 'organization' || scope === 'sector'
+        ? scope : profileScope;
+      const desiredRole = legacyMembershipRole(profile, effectiveScope, body.modules);
+      ensure(targetPersonId !== ctx.personId || desiredRole === 'admin', 409,
+        'Peça a outro administrador para reduzir as permissões da sua própria conta.');
       await client.query(
         `UPDATE access_accounts
          SET custom_profile_id = $1,
              module_overrides = $2::jsonb
          WHERE person_id = $3`,
-        [profile.id, JSON.stringify(body.modules), targetPersonId],
+        [profile.id, JSON.stringify({ ...body.modules, scope: effectiveScope }), targetPersonId],
       );
+
+      const activeMemberships = (await client.query<{
+        id: string; role: string; organization_id: string; sector_id: string | null;
+      }>(
+        "SELECT id, role, organization_id, sector_id FROM memberships WHERE person_id=$1 AND status='active' FOR UPDATE",
+        [targetPersonId],
+      )).rows;
+      const matching = activeMemberships.find((m) => m.role === desiredRole &&
+        (effectiveScope === 'sector' ? m.sector_id !== null : m.sector_id === null));
+      const stale = activeMemberships.filter((m) => m.id !== matching?.id);
+      for (const membership of stale) {
+        await client.query("UPDATE memberships SET status='revoked' WHERE id=$1", [membership.id]);
+      }
+      if (stale.length) {
+        await client.query(
+          'UPDATE sessions SET active_membership_id=NULL WHERE person_id=$1 AND active_membership_id=ANY($2::uuid[])',
+          [targetPersonId, stale.map((m) => m.id)],
+        );
+      }
+      if (desiredRole && !matching) {
+        const organizationId = activeMemberships[0]?.organization_id ??
+          (await client.query<{ organization_id: string }>(
+            'SELECT organization_id FROM professional_profiles WHERE person_id=$1',
+            [targetPersonId],
+          )).rows[0]?.organization_id;
+        ensure(organizationId, 400, 'Defina uma lotação antes de conceder este perfil.');
+        const sectorId = effectiveScope === 'sector'
+          ? activeMemberships[0]?.sector_id ?? (await client.query<{ sector_id: string }>(
+            'SELECT sector_id FROM professional_profiles WHERE person_id=$1', [targetPersonId],
+          )).rows[0]?.sector_id
+          : null;
+        ensure(effectiveScope !== 'sector' || sectorId, 400, 'Defina o setor de lotação antes de conceder este perfil.');
+        await client.query(
+          `INSERT INTO memberships (id,person_id,organization_id,sector_id,role,status,approved_by,valid_from)
+           VALUES ($1,$2,$3,$4,$5,'active',$6,now())`,
+          [randomUUID(), targetPersonId, organizationId, sectorId, desiredRole, ctx.personId],
+        );
+      }
 
       if (body.modules.stakeholder) {
         const existingSt = (
@@ -590,7 +673,7 @@ export async function accessRoleProfileRoutes(
             [randomUUID(), targetPersonId, orgRow.org_id],
           );
         }
-      } else {
+      } else if (acc.module_overrides?.stakeholder === true) {
         await client.query('DELETE FROM stakeholders WHERE person_id = $1', [targetPersonId]);
       }
 
@@ -598,21 +681,15 @@ export async function accessRoleProfileRoutes(
         customProfileId: profile.id,
         customProfileName: profile.name,
         modules: body.modules,
+        nameUpdated: Boolean(body.fullName),
       });
-      await client.query('COMMIT');
-    } catch (e) {
-      await client.query('ROLLBACK');
-      throw e;
-    } finally {
-      client.release();
-    }
-
-    return {
-      ok: true,
-      personId: targetPersonId,
-      profileId: profile.id,
-      profileName: profile.name,
-      modules: body.modules,
-    };
+      return {
+        ok: true,
+        personId: targetPersonId,
+        profileId: profile.id,
+        profileName: profile.name,
+        modules: body.modules,
+      };
+    });
   });
 }
