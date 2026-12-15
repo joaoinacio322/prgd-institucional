@@ -112,7 +112,7 @@ export default function PasswordAccess({
     if (unavailable || busy) return;
     const data = new FormData(event.currentTarget);
     const cleanEmail = email.trim();
-    const cleanCode = code.replace(/\D/g, '');
+    const cleanCode = code.trim().toUpperCase();
     const phone = String(data.get('phone') ?? '').trim();
     const cleanAffiliation = affiliation.trim();
 
@@ -120,8 +120,8 @@ export default function PasswordAccess({
       setError('Informe o e-mail institucional cadastrado no convite.');
       return;
     }
-    if (!/^\d{8}$/.test(cleanCode)) {
-      setError('Informe o código provisório de 8 dígitos enviado por e-mail.');
+    if (!/^(?:PRGD-[A-Z0-9]{4}-[A-Z]{2}|[0-9]{8})$/.test(cleanCode)) {
+      setError('Informe o código provisório enviado por e-mail.');
       return;
     }
     if (password.length < 12) {
@@ -461,7 +461,7 @@ export default function PasswordAccess({
           </div>
 
           <p className="stitch-helper-text">
-            Informe seu e-mail institucional, o código provisório de 8 dígitos enviado pela equipe
+            Informe seu e-mail institucional, o código provisório enviado pela equipe
             PRGD e defina sua senha definitiva.
           </p>
 
@@ -506,14 +506,14 @@ export default function PasswordAccess({
                 id="prov-code"
                 name="code"
                 type="text"
-                inputMode="numeric"
-                pattern="[0-9]{8}"
-                maxLength={8}
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={12}
                 required
                 autoComplete="one-time-code"
-                placeholder="00000000"
+                placeholder="PRGD-0000-PE"
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
                 className="stitch-input stitch-input-mono"
               />
             </div>

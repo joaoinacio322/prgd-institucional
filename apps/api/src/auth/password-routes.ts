@@ -40,7 +40,7 @@ const strongPassword = z
 const activation = z
   .object({
     email,
-    code: z.string().regex(/^\d{8}$/),
+    code: z.string().trim().toUpperCase().regex(/^(?:PRGD-[A-Z0-9]{4}-[A-Z]{2}|[0-9]{8})$/),
     password: strongPassword,
     phone: z
       .string()
@@ -65,7 +65,15 @@ const invitation = z.discriminatedUnion('mode', [
 ]);
 export type SendInvitation = (email: string, code: string) => Promise<void>;
 export type SendPasswordReset = (email: string, resetUrl: string) => Promise<void>;
-function smtpSender(config: Config): SendInvitation {
+export function generateProvisionalCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const body = Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join('');
+  const suffix = Array.from({ length: 2 }, () => letters[randomInt(letters.length)]).join('');
+  return `PRGD-${body}-${suffix}`;
+}
+
+export function smtpInvitationSender(config: Config): SendInvitation {
   const smtp = smtpTransport(config);
   return async (to, code) => {
     const result = await smtp.sendMail({
@@ -124,7 +132,7 @@ export async function passwordRoutes(
 ) {
   if (!config.PASSWORD_LOGIN) return;
   const pepper = config.PASSWORD_PEPPER!;
-  const deliver = send ?? smtpSender(config);
+  const deliver = send ?? smtpInvitationSender(config);
   const deliverReset = sendReset ?? (config.SMTP_HOST && config.SMTP_FROM ? smtpResetSender(config) : undefined);
   const limited = { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } };
 
@@ -194,7 +202,7 @@ export async function passwordRoutes(
           [target, identityId, address],
         );
       }
-      const code = randomInt(100_000_000).toString().padStart(8, '0');
+      const code = generateProvisionalCode();
       await client.query(
         `UPDATE password_accounts SET credential_hash=$2,invitation_expires_at=now()+interval '24 hours',
          failed_attempts=0,locked_until=NULL WHERE person_id=$1`,

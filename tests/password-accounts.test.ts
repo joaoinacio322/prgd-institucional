@@ -31,7 +31,7 @@ void test('convite por senha, primeiro acesso e coexistência com a identidade e
     async sendMail(message: SendMailOptions) {
       const to = String(message.to);
       if (to.startsWith('falha')) throw Error('Transporte simulado indisponível');
-      const code = String(message.text).match(/^Seu código provisório: (\d{8})$/m)?.[1];
+      const code = String(message.text).match(/^Seu código provisório: (PRGD-[A-Z0-9]{4}-[A-Z]{2})$/m)?.[1];
       assert.ok(code);
       sent.set(to, code);
       messages.set(to, message);
@@ -80,7 +80,7 @@ void test('convite por senha, primeiro acesso e coexistência com a identidade e
     const personId = delivery.json().personId;
     assert.deepEqual(Object.keys(delivery.json()), ['personId']);
     const code = sent.get(email)!;
-    assert.match(code, /^\d{8}$/);
+    assert.match(code, /^PRGD-[A-Z0-9]{4}-[A-Z]{2}$/);
     const message = messages.get(email)!;
     assert.equal(message.subject, 'Convite para o primeiro acesso ao PRGD');
     assert.equal(message.from, 'prgd@example.test');

@@ -436,7 +436,7 @@ export default function AccountGrantV4({
                       <span>Enviar instruções de primeiro acesso por e-mail</span>
                     </label>
                   </div>
-                  <span className="v4-ap-prov-code">Código único · 24h</span>
+                  <span className="v4-ap-prov-code" aria-label="Exemplo de código provisório">PRGD-0000-PE</span>
                 </div>
               )}
             </div>

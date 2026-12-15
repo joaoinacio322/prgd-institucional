@@ -30,6 +30,7 @@ void test('Nova Conta e Matriz de Permissões V4: perfis RBAC, edição da matri
       connectionString: process.env.DATABASE_URL,
       options: '-c role=prgd_app',
     });
+  const invitations = new Map<string, string>();
   const app = await buildApp(
     readConfig({
       NODE_ENV: 'test',
@@ -42,6 +43,7 @@ void test('Nova Conta e Matriz de Permissões V4: perfis RBAC, edição da matri
       SMTP_FROM: 'prgd@example.test',
     }),
     runtime,
+    async (email, code) => { invitations.set(email, code); },
   );
   t.after(async () => {
     await app.close();
@@ -195,13 +197,17 @@ void test('Nova Conta e Matriz de Permissões V4: perfis RBAC, edição da matri
         acessos: false,
         stakeholder: false,
       },
-      sendEmail: false,
+      sendEmail: true,
     },
   });
   assert.equal(grantPadrao.statusCode, 201, grantPadrao.body);
   const padraoBody = grantPadrao.json();
   assert.equal(padraoBody.authMode, 'padrao');
-  assert.match(padraoBody.provisionalCode, /^\d{8}$/);
+  assert.equal(padraoBody.emailSent, true);
+  assert.equal(padraoBody.provisionalCode, undefined);
+  const emailedCode = invitations.get('lucas.barbosa@sefaz.pe.gov.br');
+  assert.ok(emailedCode);
+  assert.match(emailedCode, /^PRGD-[A-Z0-9]{4}-[A-Z]{2}$/);
 
   const activation = await app.inject({
     method: 'POST',
@@ -209,7 +215,7 @@ void test('Nova Conta e Matriz de Permissões V4: perfis RBAC, edição da matri
     headers: { origin },
     payload: {
       email: 'lucas.barbosa@sefaz.pe.gov.br',
-      code: padraoBody.provisionalCode,
+      code: emailedCode,
       password: 'Senha definitiva fictícia 2026!',
       phone: '(81) 99455-1190',
       affiliation: 'Órgão fictício',

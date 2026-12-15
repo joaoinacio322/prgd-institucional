@@ -13,7 +13,7 @@ Enquanto as VMs solicitadas aguardam liberação, a conferência de envio usa a 
 ## Criar a conta e concluir o primeiro acesso
 
 1. Com Admin ou Equipe GRGD, abra **Acessos e segurança → Contas de acesso → Criar usuário padrão**. Informe o nome e o e-mail e envie o convite.
-2. A pessoa recebe um código provisório de oito dígitos. Em **Primeiro acesso com código provisório**, informa o código, escolhe a senha definitiva e preenche telefone, empresa ou órgão e matrícula opcional. Esses dados são declarados pela pessoa. O cadastro profissional de eventos reaproveita o telefone, o e-mail e a matrícula e permite selecionar um órgão e setor cadastrados.
+2. A pessoa recebe um código provisório no formato mostrado no Stitch, como `PRGD-0000-PE`. Em **Primeiro acesso com código provisório**, informa o código, escolhe a senha definitiva e preenche telefone, empresa ou órgão e matrícula opcional. Esses dados são declarados pela pessoa. O cadastro profissional de eventos reaproveita o telefone, o e-mail e a matrícula e permite selecionar um órgão e setor cadastrados.
 3. Em **Contas de acesso**, use **Reenviar convite** para um primeiro acesso pendente. O novo código substitui o anterior. O código é de uso único, expira em 24 horas e é invalidado após cinco erros. A conta ativada usa somente a senha definitiva.
 4. Para uma conta LDAP ou PRGD, use **Monitorar como stakeholder** e selecione um órgão. A pessoa entra no cadastro que o monitor usará como fonte. A consulta automática segue como etapa da integração entre os sistemas.
 

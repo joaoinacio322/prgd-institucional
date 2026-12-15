@@ -47,6 +47,7 @@ try {
   await admin.getByRole('button', { name: 'Nova conta', exact: true }).click();
   await admin.getByRole('heading', { name: 'Nova conta e concessão de permissões' }).waitFor();
   await admin.getByRole('radio', { name: /Criar Conta Padrão/ }).check();
+  assert.equal(await admin.getByText('PRGD-0000-PE', { exact: true }).isVisible(), true);
   assert.equal(await admin.getByRole('radio', { name: /Acesso Inicial LDAP/ }).count(), 0);
   assert.equal(await admin.getByRole('radio', { name: /Usuário Padrão \(Sem LDAP\)/ }).isChecked(), true);
   await admin.locator('#u-nome').fill('Pessoa Padrão de Teste');
@@ -56,14 +57,14 @@ try {
   const codeElement = admin.locator('.v4-ap-success-code span');
   await codeElement.waitFor();
   const code = (await codeElement.textContent())?.trim() ?? '';
-  assert.match(code, /^\d{8}$/);
+  assert.match(code, /^PRGD-[A-Z0-9]{4}-[A-Z]{2}$/);
 
   const person = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await person.goto(base);
   await person.getByRole('tab', { name: 'Padrão' }).click();
   await person.getByRole('button', { name: 'Primeiro acesso com código provisório' }).click();
   await person.locator('#prov-email').fill('padrao.browser@example.test');
-  await person.locator('#prov-code').fill(code);
+  await person.getByPlaceholder('PRGD-0000-PE').fill(code);
   await person.locator('#prov-password').fill('Senha Padrão de Teste 2026!');
   await person.locator('#prov-phone').fill('(81) 99999-0000');
   await person.locator('#prov-affiliation').fill('ATI fictícia');

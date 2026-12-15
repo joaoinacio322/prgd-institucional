@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomInt, randomUUID, scrypt } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID, scrypt } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
@@ -6,12 +6,11 @@ import { z } from 'zod';
 import { changeAccess, staffContext } from '../auth/administration.js';
 import { LDAP_ISSUER } from '../auth/ldap.js';
 import { lockLoginEmail } from '../auth/login-email.js';
-import type { SendInvitation } from '../auth/password-routes.js';
+import { generateProvisionalCode, smtpInvitationSender, type SendInvitation } from '../auth/password-routes.js';
 import type { Config } from '../config.js';
 import { requireModulePermission } from '../auth/permissions.js';
 import { audit } from '../shared/audit.js';
 import { ensure } from '../shared/errors.js';
-import { smtpTransport } from '../shared/smtp.js';
 
 const derive = promisify(scrypt);
 const PASSWORD_ISSUER = 'urn:prgd:password';
@@ -19,10 +18,6 @@ const PASSWORD_ISSUER = 'urn:prgd:password';
 async function hashSecret(secret: string, pepper: string, salt = randomBytes(16).toString('hex')) {
   const input = createHmac('sha256', pepper).update(secret).digest();
   return salt + ':' + ((await derive(input, salt, 64)) as Buffer).toString('hex');
-}
-
-function generateProvisionalCode(): string {
-  return randomInt(100_000_000).toString().padStart(8, '0');
 }
 
 const permTuple = z.tuple([z.boolean(), z.boolean(), z.boolean(), z.boolean()]);
@@ -495,23 +490,10 @@ export async function accessRoleProfileRoutes(
       // Envio opcional de e-mail se SMTP/callback estiver configurado
       if (body.authMode === 'padrao' && body.sendEmail && provisionalCode) {
         try {
-          if (sendInvitation) {
-            await sendInvitation(normalizedEmail, provisionalCode);
-            emailSent = true;
-          } else if (config.SMTP_HOST && config.SMTP_FROM) {
-            const smtp = smtpTransport(config);
-            await smtp.sendMail({
-              from: config.SMTP_FROM,
-              to: normalizedEmail,
-              subject: 'Convite para o primeiro acesso ao PRGD',
-              text: [
-                `Olá, ${body.fullName}!`,
-                '',
-                'Sua conta no PRGD foi criada.',
-                `Código provisório (válido por 24h): ${provisionalCode}`,
-                `Acesse: ${config.APP_ORIGIN}`,
-              ].join('\n'),
-            });
+          const deliver = sendInvitation ??
+            (config.SMTP_HOST && config.SMTP_FROM ? smtpInvitationSender(config) : undefined);
+          if (deliver) {
+            await deliver(normalizedEmail, provisionalCode);
             emailSent = true;
           }
         } catch {
