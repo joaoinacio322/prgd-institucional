@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { membershipsFor } from '../auth/access.js';
 import { signedIn as personal } from '../auth/signed-in.js';
+import { LDAP_ISSUER } from '../auth/ldap.js';
 import { SESSION_COOKIE } from '../auth/session.js';
 import { adminContext, changeAccess } from '../auth/administration.js';
 import { transaction } from '../db/database.js';
@@ -145,46 +147,80 @@ export async function registrationRequestRoutes(app: FastifyInstance, db: Pool) 
     ).rows;
     return page(rows, f.limit, f.offset);
   });
-  app.post('/api/meu-cadastro/salvar', async (req) => {
-    const b = registration
-      .omit({ requestedKind: true, justification: true })
-      .strict()
-      .parse(req.body);
-    return transaction(db, async (client) => {
-      const v = await personal(client, req.cookies[SESSION_COOKIE], true);
-      await activeSector(client, b.organizationId, b.sectorId);
-      await client.query(
-        `INSERT INTO professional_profiles(person_id,full_name,phone,work_email,registration_number,job_title,organization_id,sector_id)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(person_id) DO UPDATE SET full_name=EXCLUDED.full_name,phone=EXCLUDED.phone,work_email=EXCLUDED.work_email,registration_number=EXCLUDED.registration_number,job_title=EXCLUDED.job_title,organization_id=EXCLUDED.organization_id,sector_id=EXCLUDED.sector_id,updated_at=clock_timestamp()`,
-        [
-          v.personId,
-          b.name,
-          b.phone,
-          b.workEmail.toLowerCase(),
-          b.registrationNumber,
-          b.jobTitle,
-          b.organizationId,
-          b.sectorId,
+  const profileFields = registration.omit({ requestedKind: true, justification: true });
+
+  async function saveProfile(client: PoolClient, personId: string, b: z.infer<typeof profileFields>) {
+    await activeSector(client, b.organizationId, b.sectorId);
+    await client.query(
+      `INSERT INTO professional_profiles(person_id,full_name,phone,work_email,registration_number,job_title,organization_id,sector_id)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(person_id) DO UPDATE SET full_name=EXCLUDED.full_name,phone=EXCLUDED.phone,work_email=EXCLUDED.work_email,registration_number=EXCLUDED.registration_number,job_title=EXCLUDED.job_title,organization_id=EXCLUDED.organization_id,sector_id=EXCLUDED.sector_id,updated_at=clock_timestamp()`,
+      [
+        personId,
+        b.name,
+        b.phone,
+        b.workEmail.toLowerCase(),
+        b.registrationNumber,
+        b.jobTitle,
+        b.organizationId,
+        b.sectorId,
+      ],
+    );
+    await client.query('UPDATE people SET full_name=$2 WHERE id=$1', [personId, b.name]);
+    await audit(
+      client,
+      { personId, membershipId: null, organizationId: b.organizationId },
+      'profile.updated',
+      'account',
+      personId,
+      {
+        fields: [
+          'name',
+          'phone',
+          'workEmail',
+          'registrationNumber',
+          'organizationId',
+          'sectorId',
         ],
+      },
+    );
+  }
+
+  app.post('/api/meu-cadastro/salvar', async (req) => {
+    const body = profileFields.parse(req.body);
+    return transaction(db, async (client) => {
+      const viewer = await personal(client, req.cookies[SESSION_COOKIE], true);
+      await saveProfile(client, viewer.personId, body);
+      return { ok: true };
+    });
+  });
+
+  app.post('/api/portal/primeiro-acesso', async (req) => {
+    const body = profileFields.pick({ phone: true, organizationId: true, sectorId: true })
+      .extend({ jobTitle: z.string().trim().min(1).max(120) }).parse(req.body);
+    return transaction(db, async (client) => {
+      const viewer = await personal(client, req.cookies[SESSION_COOKIE], true);
+      ensure(viewer.issuer === LDAP_ISSUER, 403, 'Esta etapa é exclusiva do acesso LDAP.');
+      const identity = (await client.query<{ institutional_email: string | null }>(
+        'SELECT institutional_email FROM identities WHERE id=$1',
+        [viewer.identityId],
+      )).rows[0];
+      ensure(identity?.institutional_email, 409, 'O diretório não informou seu e-mail institucional.');
+      const profile = (await client.query<{ registration_number: string }>(
+        'SELECT registration_number FROM professional_profiles WHERE person_id=$1',
+        [viewer.personId],
+      )).rows[0];
+      const membership = (await membershipsFor(client, viewer.personId)).find(
+        (item) => item.id === viewer.membershipId,
       );
-      await client.query('UPDATE people SET full_name=$2 WHERE id=$1', [v.personId, b.name]);
-      await audit(
-        client,
-        { personId: v.personId, membershipId: null, organizationId: b.organizationId },
-        'profile.updated',
-        'account',
-        v.personId,
-        {
-          fields: [
-            'name',
-            'phone',
-            'workEmail',
-            'registrationNumber',
-            'organizationId',
-            'sectorId',
-          ],
-        },
-      );
+      ensure(!membership || (membership.organization_id === body.organizationId &&
+        (!membership.sector_id || membership.sector_id === body.sectorId)),
+        403, 'Use a lotação do seu vínculo institucional.');
+      await saveProfile(client, viewer.personId, profileFields.parse({
+        ...body,
+        name: viewer.name,
+        workEmail: identity.institutional_email,
+        registrationNumber: profile?.registration_number ?? '',
+      }));
       return { ok: true };
     });
   });

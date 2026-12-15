@@ -25,6 +25,7 @@ export type Membership = {
   valid_until: string | null;
 };
 export type Session = {
+  needsLdapProfile?: boolean;
   registrationStatus?: { status: string; approved_kind: string | null } | null;
   authenticated: boolean;
   expiresInSeconds: number | null;

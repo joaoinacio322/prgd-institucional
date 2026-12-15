@@ -60,7 +60,7 @@ void test('visão geral e busca global respeitam escopo de perfil (admin, grgd e
     assert.equal(typeof adminBody.kpis.events, 'number');
     assert.equal(typeof adminBody.kpis.participants, 'number');
     assert.equal(typeof adminBody.kpis.doeAlerts, 'number');
-    assert.ok(Array.isArray(adminBody.activeEvents));
+    assert.ok(adminBody.activeEvents.some((event: { id: string }) => event.id === ids.event));
     assert.ok(Array.isArray(adminBody.recentDoeAlerts));
     assert.ok(Array.isArray(adminBody.recentAudit));
 

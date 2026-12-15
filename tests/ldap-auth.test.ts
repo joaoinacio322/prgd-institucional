@@ -206,6 +206,29 @@ void test('autenticação LDAP simulada, segurança de sessão e indisponibilida
     assert.equal(session.person.name, 'Servidora Fictícia LDAP');
     assert.equal(session.memberships.length, 0);
 
+    assert.equal(session.needsLdapProfile, true);
+    const firstAccess = await app.inject({ url: '/api/portal/primeiro-acesso', headers: { cookie } });
+    assert.equal(firstAccess.statusCode, 200, firstAccess.body);
+    assert.equal(firstAccess.json().email, 'servidora.ficticia@ati.pe.gov.br');
+    const profile = {
+      phone: '(81) 99999-0000',
+      jobTitle: 'Analista de TIC',
+      organizationId: ids.aurora,
+      sectorId: ids.sectorA,
+    };
+    const save = (sectorId: string) => app.inject({
+      method: 'POST',
+      url: '/api/portal/primeiro-acesso',
+      headers: { origin, cookie, 'x-csrf-token': session.csrfToken },
+      payload: { ...profile, sectorId },
+    });
+    assert.equal((await save(ids.sectorB)).statusCode, 400);
+    const saved = await save(ids.sectorA);
+    assert.equal(saved.statusCode, 200, saved.body);
+    const completed = (await app.inject({ url: '/api/session', headers: { cookie } })).json();
+    assert.equal(completed.needsLdapProfile, false);
+    assert.equal(completed.memberships.length, 0);
+
     // Confirma que a identidade foi gravada com LDAP_ISSUER e sem senha em password_accounts
     const idRow = (
       await owner.query('SELECT * FROM identities WHERE issuer=$1 AND subject=$2', [

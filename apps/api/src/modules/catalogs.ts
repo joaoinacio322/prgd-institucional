@@ -69,43 +69,44 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
   app.get('/api/visao-geral', async (req) => {
     const ctx = await current(db, req),
       staff = isGrgd(ctx);
-    const participants = Number(
+    const permissions = await effectivePermissionsFor(db, ctx.personId, ctx.role);
+    const participants = permissions.orgaos.view || permissions.eventos.edit ? Number(
       (
         await db.query(
           'SELECT count(*) FROM participants t JOIN people p ON p.id=t.person_id JOIN sectors s ON s.id=t.sector_id JOIN organizations o ON o.id=t.organization_id WHERE t.active AND p.active AND s.active AND o.active AND($1::boolean OR(t.organization_id=$2 AND($3::uuid IS NULL OR t.sector_id=$3)))',
           [staff, ctx.organizationId, ctx.sectorId],
         )
       ).rows[0].count,
-    );
-    const events = Number(
+    ) : null;
+    const events = permissions.eventos.view ? Number(
       (
         await db.query(
           `SELECT count(*) FROM events e WHERE($1::boolean OR ${managerAudience('$2', '$3', '$4')}) AND($1::boolean OR ${eventUpcomingSql})`,
           [staff, ctx.organizationId, ctx.sectorId, ctx.role],
         )
       ).rows[0].count,
-    );
-    const registrations = Number(
+    ) : null;
+    const registrations = permissions.eventos.view ? Number(
       (
         await db.query(
           `SELECT count(*) FROM registrations r JOIN events e ON e.id=r.event_id JOIN participants t ON t.id=r.participant_id WHERE r.status='confirmed' AND($1::boolean OR(r.organization_id=$2 AND($3::uuid IS NULL OR r.sector_id=$3))) AND ${historicalRows('$1', '$4')}`,
           [staff, ctx.organizationId, ctx.sectorId, ctx.personId],
         )
       ).rows[0].count,
-    );
-    const activeEventsRows = (
+    ) : null;
+    const activeEventsRows = permissions.eventos.view ? (
       await db.query(
         `SELECT e.id,e.title,e.starts_at,e.location,e.status,e.capacity,
           (SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.status='confirmed') AS occupied
          FROM events e
-         WHERE e.status IN ('published','draft')
+         WHERE e.status IN ('open','draft')
            AND ($1::boolean OR ${managerAudience('$2', '$3', '$4')})
            AND ($1::boolean OR ${eventUpcomingSql})
          ORDER BY CASE WHEN e.starts_at >= now() THEN 0 ELSE 1 END, e.starts_at ASC
          LIMIT 5`,
         [staff, ctx.organizationId, ctx.sectorId, ctx.role],
       )
-    ).rows;
+    ).rows : [];
     const activeEvents = activeEventsRows.map((row) => {
       const capacity = row.capacity == null ? null : Number(row.capacity);
       const occupied = Number(row.occupied ?? 0);
@@ -132,7 +133,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       published_at: string | null;
       unread: boolean;
     }[] = [];
-    if (staff) {
+    if (staff && permissions.doe.view) {
       doeAlerts = Number(
         (
           await db.query(
@@ -165,7 +166,7 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
       created_at: string;
       actor_name: string | null;
     }[] = [];
-    if (ctx.role === 'admin') {
+    if (ctx.role === 'admin' && permissions.acessos.view) {
       recentAudit = (
         await db.query(
           `SELECT a.id,a.action,a.resource_type,a.created_at,p.full_name AS actor_name
@@ -193,9 +194,11 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
     if (q.length < 2) {
       return { events: [], organizations: [], participants: [], doeAlerts: [] };
     }
+    const permissions = await effectivePermissionsFor(db, ctx.personId, ctx.role);
+    const empty = { rows: [] };
     const like = '%' + q + '%';
     const [eventsRes, orgsRes, partRes, doeRes] = await Promise.all([
-      db.query(
+      permissions.eventos.view ? db.query(
         `SELECT e.id,e.title,e.starts_at,e.location,e.status
          FROM events e
          WHERE (e.title ILIKE $1 OR e.location ILIKE $1)
@@ -204,17 +207,17 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
          ORDER BY e.starts_at DESC
          LIMIT 5`,
         [like, staff, ctx.organizationId, ctx.sectorId, ctx.role],
-      ),
-      db.query(
+      ) : empty,
+      permissions.orgaos.view ? db.query(
         `SELECT id,code,name
          FROM organizations
          WHERE active AND ($1::boolean OR id=$2) AND (name ILIKE $3 OR code ILIKE $3)
          ORDER BY name
          LIMIT 5`,
         [staff, ctx.organizationId, like],
-      ),
-      db.query(
-        `SELECT t.id,p.full_name,t.work_email,o.name AS organization_name
+      ) : empty,
+      permissions.orgaos.view || permissions.eventos.edit ? db.query(
+        `SELECT t.id,t.person_id,p.full_name,t.work_email,o.name AS organization_name
          FROM participants t
          JOIN people p ON p.id=t.person_id
          JOIN organizations o ON o.id=t.organization_id
@@ -225,8 +228,8 @@ export async function catalogRoutes(app: FastifyInstance, db: Pool) {
          ORDER BY p.full_name
          LIMIT 5`,
         [staff, ctx.organizationId, ctx.sectorId, like],
-      ),
-      staff
+      ) : empty,
+      staff && permissions.doe.view
         ? db.query(
             `SELECT o.id,
               COALESCE(NULLIF(o.search_data->>'pessoa',''), 'Ocorrência DOE') AS person_name,

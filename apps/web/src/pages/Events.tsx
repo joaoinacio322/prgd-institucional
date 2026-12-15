@@ -66,9 +66,9 @@ export default function Events({
   const [participantSearch, setParticipantSearch] = useState('');
   const [registrationsRevision, refreshRegistrations] = useState(0);
   const requestKeys = useRef(new Map<string, string>());
-  const staff = ['admin', 'grgd'].includes(ctx.role);
+  const staff = ['admin', 'grgd'].includes(ctx.role) && (ctx.permissions?.eventos.edit ?? true);
   function go(target = '') {
-    const url = location.pathname + location.search + (target ? '#eventos/' + target : '');
+    const url = location.pathname + location.search + (target ? '#eventos/' + target : '#eventos');
     if (url !== location.pathname + location.search + location.hash)
       history.pushState(null, '', url);
     setRoute(eventOrganizerRoute());

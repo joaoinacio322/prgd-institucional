@@ -44,7 +44,7 @@ export default function DoeWorkspace() {
     } else {
       setHistoryRevision((previous) => previous + 1);
     }
-    showToast('Verificação do DOE-PE atualizada');
+    showToast('Atualizando a leitura do DOE-PE…');
   }
 
   return (

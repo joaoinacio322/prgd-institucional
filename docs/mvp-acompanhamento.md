@@ -673,3 +673,11 @@ A validação local usou build, PostgreSQL embarcado e Chromium com dados fictí
 O [PR #72](https://github.com/joaoinacio322/prgd-institucional/pull/72) registra o lote em revisão. O GitHub executa a suíte com PostgreSQL nativo e o roteiro de navegador como verificações do PR.
 
 João pediu que o primeiro acesso siga o formato visual do Stitch com envio por e-mail. A criação e a ativação agora exibem `PRGD-0000-PE` como exemplo. Os dois fluxos de convite usam o mesmo emissor e geram códigos exclusivos no formato `PRGD-XXXX-XX`. Os grupos são aleatórios, o código expira em 24 horas e só pode ser usado uma vez. Códigos numéricos emitidos antes da mudança continuam aceitos até expirar. A validação com o SMTP institucional permanece pendente no PR #72.
+
+#### Revisão de rotas e remoção de telas antigas
+
+A conferência cruzou as telas HTML exportadas com as entradas atuais da aplicação. O login LDAP agora encaminha a pessoa com cadastro incompleto para a tela de primeiro acesso do Stitch. O formulário usa nome e e-mail da sessão LDAP, grava os campos complementares no cadastro profissional e respeita a lotação já delegada. Quando o diretório e o PRGD ainda não identificaram o órgão, a pessoa declara a lotação pelo catálogo. A declaração não cria vínculo nem concede permissões.
+
+As rotas da aplicação agora preservam o módulo ao atualizar a página. A busca da Visão geral abre a ficha atual do participante e o radar reconhece o estado de eventos publicados usado pelo banco. O painel e a busca respeitam as permissões de exibição dos módulos. A agenda e o catálogo usam as permissões de edição para expor os controles. O componente antigo de cartões de gestor e seus estilos foram removidos. As páginas de gestor de órgão e de setor já fornecem a navegação para a agenda.
+
+A versão permanece no [PR #72](https://github.com/joaoinacio322/prgd-institucional/pull/72), em revisão. Build, testes de API direcionados e o roteiro Chromium conferem o cadastro LDAP simulado, o login Padrão e a navegação para Setores e Participantes. A revisão encontrou testes antigos de navegador que ainda usam nomes e fluxos anteriores ao Stitch. Os contratos de API com consumidores ativos e as migrações históricas foram preservados. A paridade visual integral requer conferência em cada tela, incluindo credenciamento, recibos, PDF, páginas públicas, relatórios e locais.

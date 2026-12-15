@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { ErrorNotice, roleLabel } from '../components/Interface';
-import ManagerEventCards from '../components/ManagerEventCards';
 import type { Context } from '../types';
 
 type ActiveEventItem = {
@@ -34,9 +33,9 @@ type AuditItem = {
 
 type OverviewData = {
   kpis: {
-    events: number;
-    participants: number;
-    registrations: number;
+    events: number | null;
+    participants: number | null;
+    registrations: number | null;
     doeAlerts: number | null;
   };
   activeEvents: ActiveEventItem[];
@@ -47,7 +46,7 @@ type OverviewData = {
 type SearchData = {
   events: { id: string; title: string; starts_at: string; location: string; status: string }[];
   organizations: { id: string; code: string; name: string }[];
-  participants: { id: string; full_name: string; work_email: string; organization_name: string }[];
+  participants: { id: string; person_id: string; full_name: string; work_email: string; organization_name: string }[];
   doeAlerts: {
     id: string;
     person_name: string;
@@ -115,6 +114,7 @@ export default function Overview({
   navigate: (view: string, eventHash?: string) => void;
 }) {
   const staff = ctx.role === 'admin' || ctx.role === 'grgd';
+  const canEditEvents = staff && (ctx.permissions?.eventos.edit ?? true);
   const [data, setData] = useState<OverviewData | null>(null);
   const [error, setError] = useState('');
   const [flowStep, setFlowStep] = useState<1 | 2 | 3>(1);
@@ -189,7 +189,7 @@ export default function Overview({
       desc: staff
         ? 'Cadastre setores, pontos focais e valide vínculos institucionais antes da abertura das inscrições.'
         : 'Mantenha atualizados os colaboradores e setores do seu órgão para agilizar inscrições.',
-      action: () => navigate(staff ? 'stakeholders' : 'colaboradores'),
+      action: () => navigate('participantes'),
     },
     2: {
       title: staff ? 'Configure o evento e a identidade visual' : 'Escolha um evento na agenda',
@@ -236,7 +236,7 @@ export default function Overview({
             </span>
             <span>Agenda de eventos</span>
           </button>
-          {staff && (
+          {canEditEvents && (
             <button
               type="button"
               className="v4-btn-primary"
@@ -289,7 +289,7 @@ export default function Overview({
                           className="v4-search-item"
                           onClick={() => {
                             setSearchResults(null);
-                            navigate('eventos', staff ? `${ev.id}/visao-geral` : undefined);
+                            navigate('eventos', canEditEvents ? `${ev.id}/visao-geral` : undefined);
                           }}
                         >
                           <span>
@@ -337,7 +337,7 @@ export default function Overview({
                           className="v4-search-item"
                           onClick={() => {
                             setSearchResults(null);
-                            navigate(staff ? 'stakeholders' : 'colaboradores');
+                            navigate('participantes', p.person_id);
                           }}
                         >
                           <span>
@@ -390,7 +390,7 @@ export default function Overview({
           <button
             type="button"
             className="v4-kpi-pill"
-            onClick={() => navigate(staff ? 'stakeholders' : 'colaboradores')}
+            onClick={() => navigate('participantes')}
           >
             <span className="v4-kpi-value">{data?.kpis.participants ?? '—'}</span>
             <span className="v4-kpi-label">Equipe</span>
@@ -408,10 +408,6 @@ export default function Overview({
           )}
         </div>
       </section>
-
-      {ctx.role === 'manager' && (
-        <ManagerEventCards ctx={ctx} onOpenEvents={() => navigate('eventos')} />
-      )}
 
       {/* Two-Column 8+4 Workspace */}
       <section className="v4-bento-grid">
@@ -449,7 +445,7 @@ export default function Overview({
                         </span>
                       </div>
                       <div className="v4-event-actions">
-                        {staff ? (
+                        {canEditEvents ? (
                           <>
                             <button
                               type="button"

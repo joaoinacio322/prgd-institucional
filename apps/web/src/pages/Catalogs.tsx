@@ -65,7 +65,7 @@ export default function Catalogs({
   ctx: Context;
   onNavigate?: (view: string) => void;
 }) {
-  const staff = ctx.role === 'admin' || ctx.role === 'grgd';
+  const staff = (ctx.role === 'admin' || ctx.role === 'grgd') && (ctx.permissions?.orgaos.edit ?? true);
   const [rows, setRows] = useState<CatalogRow[]>([]),
     [next, setNext] = useState<number | null>(null),
     [search, setSearch] = useState(''),

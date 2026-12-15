@@ -55,22 +55,29 @@ function participantIdFromHash(hash: string): string | null {
   return m ? m[1] : null;
 }
 
-function viewFromHash(hash: string): string | null {
-  if (hash === '#primeiro-acesso') return 'primeiro-acesso';
+const workspaceRoutes = {
+  overview: '',
+  eventos: '#eventos',
+  locais: '#locais',
+  inscricoes: '#inscricoes',
+  relatorios: '#relatorios',
+  participantes: '#participantes',
+  orgaos: '#orgaos',
+  setores: '#setores',
+  'setores-novo': '#setores/novo',
+  'alertas-doe': '#alertas-doe',
+  contas: '#acessos',
+  'acessos-nova': '#acessos/nova-conta',
+  'acessos-perfis': '#acessos/perfis',
+  cadastro: '#cadastro',
+  sessoes: '#sessoes',
+  auditoria: '#auditoria',
+} as const;
+
+function viewFromHash(hash: string): string {
   if (hash.startsWith('#eventos/')) return 'eventos';
-  if (hash === '#eventos') return 'eventos';
-  if (hash === '#relatorios') return 'relatorios';
-  if (hash === '#participantes' || hash.startsWith('#participantes/')) return 'participantes';
-  if (hash === '#acessos/nova-conta') return 'acessos-nova';
-  if (hash === '#acessos/perfis') return 'acessos-perfis';
-  if (hash === '#acessos') return 'contas';
-  if (hash === '#setores/novo') return 'setores-novo';
-  if (hash === '#setores') return 'setores';
-  if (hash === '#orgaos') return 'orgaos';
-  if (hash === '#locais') return 'locais';
-  if (hash === '#cadastro') return 'cadastro';
-  if (hash === '#sessoes') return 'sessoes';
-  return null;
+  if (participantIdFromHash(hash)) return 'participantes';
+  return Object.entries(workspaceRoutes).find(([, route]) => route === hash)?.[0] ?? 'overview';
 }
 
 export default function App() {
@@ -81,7 +88,7 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
     [view, setView] = useState(() =>
-      !registrationTarget ? (viewFromHash(location.hash) ?? 'overview') : 'overview',
+      !registrationTarget ? viewFromHash(location.hash) : 'overview',
     ),
     [selectedParticipantId, setSelectedParticipantId] = useState<string | null>(() =>
       !registrationTarget ? participantIdFromHash(location.hash) : null,
@@ -119,7 +126,7 @@ export default function App() {
     function onHashChange() {
       const target = viewFromHash(location.hash);
       setSelectedParticipantId(participantIdFromHash(location.hash));
-      if (target) setView(target);
+      setView(target);
     }
     window.addEventListener('prgd:access-changed', accessChanged);
     window.addEventListener('hashchange', onHashChange);
@@ -165,43 +172,12 @@ export default function App() {
   }
 
   function navigate(value: string, subHash?: string) {
-    if (value === 'eventos' && subHash) {
-      history.replaceState(null, '', location.pathname + location.search + '#eventos/' + subHash);
-      setSelectedParticipantId(null);
-      window.dispatchEvent(new Event('hashchange'));
-    } else if (value === 'participantes') {
-      const hash = subHash ? `#participantes/${subHash}` : '#participantes';
-      history.replaceState(null, '', location.pathname + location.search + hash);
-      setSelectedParticipantId(subHash ?? null);
-    } else if (value === 'relatorios') {
-      history.replaceState(null, '', location.pathname + location.search + '#relatorios');
-      setSelectedParticipantId(null);
-    } else if (value === 'acessos-nova') {
-      history.replaceState(null, '', location.pathname + location.search + '#acessos/nova-conta');
-      setSelectedParticipantId(null);
-    } else if (value === 'acessos-perfis') {
-      history.replaceState(null, '', location.pathname + location.search + '#acessos/perfis');
-      setSelectedParticipantId(null);
-    } else if (value === 'contas') {
-      history.replaceState(null, '', location.pathname + location.search + '#acessos');
-      setSelectedParticipantId(null);
-    } else if (value === 'setores-novo') {
-      history.replaceState(null, '', location.pathname + location.search + '#setores/novo');
-      setSelectedParticipantId(null);
-    } else if (value === 'setores') {
-      history.replaceState(null, '', location.pathname + location.search + '#setores');
-      setSelectedParticipantId(null);
-    } else if (value === 'primeiro-acesso') {
-      history.replaceState(null, '', location.pathname + location.search + '#primeiro-acesso');
-      setSelectedParticipantId(null);
-    } else if (location.hash) {
-      history.replaceState(null, '', location.pathname + location.search);
-      setSelectedParticipantId(null);
-      window.dispatchEvent(new Event('hashchange'));
-    } else {
-      setSelectedParticipantId(null);
-    }
-    setView(value);
+    const route = workspaceRoutes[value as keyof typeof workspaceRoutes] ?? '';
+    const hash = subHash && (value === 'eventos' || value === 'participantes')
+      ? `${route}/${subHash}`
+      : route;
+    history.replaceState(null, '', location.pathname + location.search + hash);
+    window.dispatchEvent(new Event('hashchange'));
   }
 
   function leaveAttendance() {
@@ -298,7 +274,7 @@ export default function App() {
           onBack={leaveAttendance}
           onLogout={logout}
         />
-      ) : view === 'primeiro-acesso' ? (
+      ) : session.needsLdapProfile ? (
         <FirstAccessLdapV4
           onCompleted={async () => {
             await reload();
@@ -409,10 +385,10 @@ export default function App() {
                 <ErrorNotice message="Acesso a participantes não delegado para o seu perfil." />
               )
             ) : view === 'inscricoes' ? (
-              ctx ? (
+              permissions.eventos.view && permissions.homeView !== 'participant' && ctx ? (
                 <Registrations key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
               ) : (
-                <ParticipantHomeV4 key={unifiedCtx.personId} />
+                <ErrorNotice message="Acesso à gestão de inscrições não delegado." />
               )
             ) : view === 'acessos-nova' && permissions.acessos.edit ? (
               <AccountGrantV4
@@ -448,7 +424,7 @@ export default function App() {
               ) : (
                 <ErrorNotice message="Acesso ao módulo de setores não delegado para o seu perfil." />
               )
-            ) : permissions.orgaos.view && ctx ? (
+            ) : view === 'orgaos' && permissions.orgaos.view && ctx ? (
               <Catalogs key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
             ) : (
               renderHome()

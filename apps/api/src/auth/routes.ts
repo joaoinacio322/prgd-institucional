@@ -12,6 +12,7 @@ import { institutionalAccount } from './institutional-account.js';
 import { googleAccount } from './google.js';
 import {
   createLdapAuthenticator,
+  LDAP_ISSUER,
   ldapAccount,
   type LdapAuthenticator,
 } from './ldap.js';
@@ -64,8 +65,19 @@ export async function authRoutes(
     const permissions = viewer
       ? await effectivePermissionsFor(db, viewer.personId, activeMembership?.role ?? null)
       : null;
+    const needsLdapProfile = viewer?.issuer === LDAP_ISSUER && permissions?.homeView !== 'operator'
+      ? Boolean((await db.query(
+          `SELECT 1 FROM identities i WHERE i.id=$1 AND NULLIF(trim(i.institutional_email),'') IS NOT NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM professional_profiles p WHERE p.person_id=$2
+             AND trim(p.phone) <> '' AND trim(p.job_title) <> ''
+           )`,
+          [viewer.identityId, viewer.personId],
+        )).rows[0])
+      : false;
     return {
       registrationStatus,
+      needsLdapProfile,
       authenticated: !!viewer,
       mfaVerified: viewer?.assurance === 'pwd_otp',
       identityPilot: config.OIDC_LOCAL_PILOT,

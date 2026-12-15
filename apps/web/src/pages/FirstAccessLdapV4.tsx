@@ -2,20 +2,19 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { ErrorNotice } from '../components/Interface';
 import { PhoneInput } from '../components/LocalizedInputs';
-import type { EffectivePermissions } from '../types';
+import { usePagedSearch } from '../components/usePagedSearch';
+import type { Organization, Sector } from '../types';
 import './portal-views-v4.css';
 
 type FirstAccessData = {
-  personId: string;
   fullName: string;
   email: string;
   phone: string;
   jobTitle: string;
-  organization: { id: string; code: string; name: string } | null;
+  organization: Organization | null;
   sectorId: string;
-  sectors: { id: string; code: string | null; name: string }[];
-  permissions: EffectivePermissions;
-  hasPreDelegation: boolean;
+  sectorName: string | null;
+  sectorLocked: boolean;
 };
 
 export default function FirstAccessLdapV4({
@@ -29,6 +28,8 @@ export default function FirstAccessLdapV4({
   const [phone, setPhone] = useState('');
   const [jobTitle, setJobTitle] = useState('');
   const [sectorId, setSectorId] = useState('');
+  const [organizationId, setOrganizationId] = useState('');
+  const [orgSearch, setOrgSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -41,7 +42,8 @@ export default function FirstAccessLdapV4({
         setData(res);
         setPhone(res.phone || '');
         setJobTitle(res.jobTitle || '');
-        setSectorId(res.sectorId || res.sectors[0]?.id || '');
+        setSectorId(res.sectorId);
+        setOrganizationId(res.organization?.id ?? '');
       })
       .catch((e) => active && setError((e as Error).message))
       .finally(() => active && setLoading(false));
@@ -50,23 +52,25 @@ export default function FirstAccessLdapV4({
     };
   }, []);
 
+  const organizations = usePagedSearch<Organization>(
+    data && !data.organization ? `/api/meu-cadastro/orgaos?q=${encodeURIComponent(orgSearch)}` : '',
+  );
+  const sectors = usePagedSearch<Sector>(
+    organizationId ? `/api/meu-cadastro/setores?organizationId=${organizationId}` : '',
+  );
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!data || saving) return;
     setSaving(true);
     setError('');
     try {
-      await api(
-        '/api/meu-cadastro',
-        {
-          fullName: data.fullName,
-          phone: phone.trim(),
-          jobTitle: jobTitle.trim(),
-          organizationId: data.organization?.id ?? null,
-          sectorId: sectorId || null,
-        },
-        'PUT',
-      );
+      await api('/api/portal/primeiro-acesso', {
+        phone: phone.trim(),
+        jobTitle: jobTitle.trim(),
+        organizationId,
+        sectorId,
+      });
       await onCompleted();
     } catch (err) {
       setError((err as Error).message || 'Não foi possível concluir o cadastro.');
@@ -92,7 +96,7 @@ export default function FirstAccessLdapV4({
         </div>
 
         <form className="v4-fa-body" onSubmit={handleSubmit}>
-          <ErrorNotice message={error} />
+          <ErrorNotice message={error || organizations.error || sectors.error} />
 
           {loading ? (
             <p className="v4-pv-sub">Carregando dados institucionais…</p>
@@ -118,18 +122,34 @@ export default function FirstAccessLdapV4({
                         readOnly
                       />
                     </div>
-                    <div className="v4-pv-field is-full">
-                      <label htmlFor="fa-org">Órgão de lotação (LDAP)</label>
-                      <input
-                        id="fa-org"
-                        value={
-                          data.organization
-                            ? `${data.organization.code} — ${data.organization.name}`
-                            : 'Não vinculado no diretório'
-                        }
-                        readOnly
-                      />
-                    </div>
+                    {data.organization ? (
+                      <div className="v4-pv-field is-full">
+                        <label htmlFor="fa-org">Órgão de lotação</label>
+                        <input id="fa-org" readOnly value={`${data.organization.code} — ${data.organization.name}`} />
+                      </div>
+                    ) : (
+                      <div className="v4-pv-field is-full">
+                        <label htmlFor="fa-org-search">Buscar órgão de lotação</label>
+                        <input id="fa-org-search" value={orgSearch} onChange={(e) => {
+                          setOrgSearch(e.target.value);
+                          setOrganizationId('');
+                          setSectorId('');
+                        }} />
+                        <label htmlFor="fa-org">Órgão de lotação</label>
+                        <select id="fa-org" required value={organizationId} onChange={(e) => {
+                          setOrganizationId(e.target.value);
+                          setSectorId('');
+                        }}>
+                          <option value="">Selecione seu órgão…</option>
+                          {organizations.items.map((org) => (
+                            <option key={org.id} value={org.id}>{org.code} — {org.name}</option>
+                          ))}
+                        </select>
+                        {organizations.nextOffset !== null && (
+                          <button type="button" onClick={organizations.loadMore}>Carregar mais órgãos</button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -164,17 +184,23 @@ export default function FirstAccessLdapV4({
                       <label htmlFor="fa-sector">Setor / Unidade de atuação</label>
                       <select
                         id="fa-sector"
+                        required
+                        disabled={!organizationId || data.sectorLocked}
                         value={sectorId}
                         onChange={(e) => setSectorId(e.target.value)}
                       >
                         <option value="">Selecione seu setor…</option>
-                        {data.sectors.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                            {s.code ? ` (${s.code})` : ''}
-                          </option>
+                        {sectorId && sectorId === data.sectorId && data.sectorName &&
+                          !sectors.items.some((sector) => sector.id === sectorId) && (
+                            <option value={sectorId}>{data.sectorName}</option>
+                          )}
+                        {sectors.items.map((sector) => (
+                          <option key={sector.id} value={sector.id}>{sector.name}</option>
                         ))}
                       </select>
+                      {sectors.nextOffset !== null && (
+                        <button type="button" onClick={sectors.loadMore}>Carregar mais setores</button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -187,7 +213,7 @@ export default function FirstAccessLdapV4({
                         Sair
                       </button>
                     )}
-                    <button type="submit" className="v4-pv-btn-primary" disabled={saving}>
+                    <button type="submit" className="v4-pv-btn-primary" disabled={saving || !sectorId || !organizationId}>
                       <span>{saving ? 'Salvando…' : 'Concluir cadastro e entrar'}</span>
                       <span className="material-symbols-outlined" aria-hidden="true">
                         arrow_forward

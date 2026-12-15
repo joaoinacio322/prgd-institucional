@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { contextFor, viewerFor } from '../auth/access.js';
+import { contextFor, membershipsFor, viewerFor } from '../auth/access.js';
 import { effectivePermissionsFor } from '../auth/permissions.js';
+import { LDAP_ISSUER } from '../auth/ldap.js';
 import { SESSION_COOKIE } from '../auth/session.js';
 import { managerAudience } from './event-audience.js';
 import { ensure } from '../shared/errors.js';
@@ -35,66 +36,34 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
   // -------------------------------------------------------------------------
   // GET /api/portal/primeiro-acesso — dados do usuário para completar cadastro
   // -------------------------------------------------------------------------
-  app.get('/api/portal/primeiro-acesso', async (req) => {
+  app.get('/api/portal/primeiro-acesso', async (req, reply) => {
     const viewer = await requireViewer(db, req.cookies[SESSION_COOKIE]);
-    const personRow = (
-      await db.query(
-        `SELECT p.id, p.full_name,
-                pp.phone, pp.job_title, pp.organization_id, pp.sector_id,
-                (SELECT min(i.institutional_email) FROM identities i WHERE i.person_id = p.id AND i.active) AS email,
-                (SELECT m.organization_id FROM memberships m WHERE m.person_id = p.id AND m.status = 'active' ORDER BY m.valid_from DESC LIMIT 1) AS membership_org_id,
-                (SELECT m.role FROM memberships m WHERE m.person_id = p.id AND m.status = 'active' ORDER BY m.valid_from DESC LIMIT 1) AS membership_role
-         FROM people p
-         LEFT JOIN professional_profiles pp ON pp.person_id = p.id
-         WHERE p.id = $1`,
-        [viewer.personId],
-      )
-    ).rows[0] as
-      | {
-          id: string;
-          full_name: string;
-          phone: string | null;
-          job_title: string | null;
-          organization_id: string | null;
-          sector_id: string | null;
-          email: string | null;
-          membership_org_id: string | null;
-          membership_role: string | null;
-        }
-      | undefined;
-    ensure(personRow, 404, 'Cadastro não encontrado.');
-
-    const orgId = personRow.organization_id || personRow.membership_org_id;
-    const [orgRow, sectorsRes, permissions] = await Promise.all([
-      orgId
-        ? db
-            .query('SELECT id, code, name FROM organizations WHERE id = $1 AND active', [orgId])
-            .then((r) => r.rows[0] ?? null)
-        : Promise.resolve(null),
-      orgId
-        ? db.query(
-            'SELECT id, code, name FROM sectors WHERE organization_id = $1 AND active ORDER BY name ASC LIMIT 100',
-            [orgId],
-          )
-        : db.query('SELECT id, code, name FROM sectors WHERE active ORDER BY name ASC LIMIT 50'),
-      effectivePermissionsFor(db, viewer.personId, personRow.membership_role),
-    ]);
-
+    ensure(viewer.issuer === LDAP_ISSUER, 403, 'Esta etapa é exclusiva do acesso LDAP.');
+    const profile = (await db.query(
+      `SELECT pp.phone, pp.job_title, pp.organization_id, pp.sector_id, s.name AS sector_name, i.institutional_email
+       FROM identities i LEFT JOIN professional_profiles pp ON pp.person_id=i.person_id
+       LEFT JOIN sectors s ON s.id=pp.sector_id
+       WHERE i.id=$1`,
+      [viewer.identityId],
+    )).rows[0];
+    ensure(profile?.institutional_email, 409, 'O diretório não informou seu e-mail institucional.');
+    const membership = (await membershipsFor(db, viewer.personId)).find(
+      (item) => item.id === viewer.membershipId,
+    );
+    const orgId = membership?.organization_id ?? profile.organization_id;
+    const organization = orgId
+      ? (await db.query('SELECT id, code, name FROM organizations WHERE id=$1 AND active', [orgId])).rows[0]
+      : null;
+    reply.header('Cache-Control', 'private, no-store');
     return {
-      personId: personRow.id,
-      fullName: personRow.full_name,
-      email: personRow.email || '',
-      phone: personRow.phone || '',
-      jobTitle: personRow.job_title || '',
-      organization: orgRow,
-      sectorId: personRow.sector_id || '',
-      sectors: sectorsRes.rows,
-      permissions,
-      hasPreDelegation:
-        permissions.scope !== 'public' ||
-        permissions.orgaos.view ||
-        permissions.doe.view ||
-        permissions.acessos.view,
+      fullName: viewer.name,
+      email: profile.institutional_email,
+      phone: profile.phone ?? '',
+      jobTitle: profile.job_title ?? '',
+      organization: organization ?? null,
+      sectorId: membership?.sector_id ?? (profile.organization_id === orgId ? profile.sector_id : null) ?? '',
+      sectorName: membership?.sector_id ? membership.sector_name : profile.sector_name,
+      sectorLocked: Boolean(membership?.sector_id),
     };
   });
 

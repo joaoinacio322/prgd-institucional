@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { buildApp } from '../apps/api/src/app.ts';
 import { readConfig } from '../apps/api/src/config.ts';
 import { migrate } from '../apps/api/src/db/migrate.ts';
-import { seedDevelopment } from '../apps/api/src/db/seed.ts';
+import { ids, seedDevelopment } from '../apps/api/src/db/seed.ts';
 import { createTestPools } from './pglite-pool.ts';
 
 const require = createRequire(import.meta.url);
@@ -21,7 +21,13 @@ const app = await buildApp(readConfig({
   DATABASE_URL: 'postgresql://unused@localhost/prgd_browser_test',
   PASSWORD_LOGIN: 'true', PASSWORD_PEPPER: 'a'.repeat(64),
   SMTP_HOST: 'unused.example', SMTP_FROM: 'prgd@example.test',
-}), pools.runtime);
+  LDAP_ENABLED: 'true', LDAP_URL: 'ldaps://ldap.example.test', LDAP_BASE_DN: 'dc=example,dc=test',
+}), pools.runtime, undefined, {
+  ldapAuth: async (username, password) =>
+    username === 'ldap.browser@example.test' && password === 'Senha LDAP de teste!'
+      ? { uid: 'ldap-browser', email: username, name: 'Servidora LDAP de Teste' }
+      : null,
+});
 await app.register(require('@fastify/static'), { root: resolve('apps/web/dist') });
 await app.listen({ host: '127.0.0.1', port: 3981 });
 const browser = await chromium.launch({
@@ -31,6 +37,10 @@ const browser = await chromium.launch({
 
 try {
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await mobile.route('**/api/session', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), ldapEnabled: false } });
+  });
   await mobile.goto(base);
   const ldapTab = mobile.getByRole('tab', { name: 'LDAP', exact: true });
   await ldapTab.waitFor();
@@ -86,7 +96,35 @@ try {
   await admin.getByRole('button', { name: 'Salvar alterações' }).click();
   await admin.getByRole('dialog').getByRole('button', { name: 'Confirmar', exact: true }).click();
   await admin.getByRole('region', { name: 'Contas e permissões' }).getByRole('button', { name: /Pessoa Editada de Teste/ }).waitFor();
-  console.log('PASSOU: criação Padrão, perfil compatível, ativação, login por senha, acesso restrito e edição confirmada.');
+  const ldap = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await ldap.goto(base);
+  await ldap.getByLabel('E-mail ou login LDAP', { exact: true }).fill('ldap.browser@example.test');
+  await ldap.locator('#ldap-password').fill('Senha LDAP de teste!');
+  await ldap.getByRole('button', { name: 'Entrar com LDAP' }).click();
+  await ldap.getByRole('heading', { name: 'Bem-vindo ao PRGD! Complete seu cadastro' }).waitFor();
+  await ldap.locator('#fa-phone').fill('81999990000');
+  await ldap.locator('#fa-job').fill('Analista de TIC');
+  await ldap.locator('#fa-org-search').fill('Aurora');
+  await ldap.locator('#fa-org').selectOption(ids.aurora);
+  await ldap.locator('#fa-sector').selectOption(ids.sectorA);
+  await ldap.getByRole('button', { name: 'Concluir cadastro e entrar' }).click();
+  await ldap.getByRole('heading', { name: 'Eventos públicos e inscrições' }).waitFor();
+  await ldap.reload();
+  await ldap.getByRole('heading', { name: 'Eventos públicos e inscrições' }).waitFor();
+
+  await admin.goto(base + '/#setores');
+  await admin.getByRole('heading', { name: 'Setores cadastrados' }).waitFor();
+  await admin.reload();
+  await admin.getByRole('heading', { name: 'Setores cadastrados' }).waitFor();
+
+  await admin.goto(base + '/');
+  await admin.getByRole('searchbox', { name: 'Buscar evento, órgão, participante ou alerta DOE' }).fill('Ana Martins');
+  await admin.getByRole('region', { name: 'Resultados da busca' })
+    .getByRole('button', { name: /Ana Martins/ }).click();
+  await admin.getByRole('heading', { name: 'Ana Martins', exact: true }).waitFor();
+  assert.match(new URL(admin.url()).hash, /^#participantes\/[0-9a-f-]{36}$/);
+
+  console.log('PASSOU: criação Padrão, perfil compatível, ativação, login por senha, acesso restrito, edição confirmada, primeiro acesso LDAP e links de setores e participantes.');
 } finally {
   await browser.close();
   await app.close();
