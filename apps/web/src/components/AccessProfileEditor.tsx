@@ -1,0 +1,127 @@
+import { DateInput, localDateTimeInputValue } from './LocalizedInputs';
+import { useEffect, useState } from 'react';
+import { catalogItems } from '../api';
+import type { AccessProfile, Organization, ProfileProposal } from '../types';
+import { ErrorNotice } from './Interface';
+import { activeProfileLabels, commonProfile, profileLabels } from './AccessProfiles';
+export default function AccessProfileEditor({
+  value,
+  onChange,
+  label = 'Novo perfil',
+}: {
+  value: ProfileProposal;
+  onChange: (v: ProfileProposal) => void;
+  label?: string;
+}) {
+  const [orgs, setOrgs] = useState<Organization[]>([]),
+    [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    catalogItems<Organization>('/api/orgaos')
+      .then((rows) => active && setOrgs(rows))
+      .catch((e) => active && setError(e.message));
+    return () => {
+      active = false;
+    };
+  }, []);
+  return (
+    <>
+      <ErrorNotice message={error} />
+      <label>
+        {label}
+        <select
+          aria-label={label}
+          value={value.profile}
+          onChange={(e) => {
+            const profile = e.target.value as AccessProfile;
+            onChange(
+              profile === 'common'
+                ? { ...commonProfile }
+                : {
+                    ...value,
+                    profile,
+                    sectorId: null,
+                    designation: profile === 'nsi_manager' ? 'titular' : null,
+                    validUntil: profile === 'admin' ? null : value.validUntil,
+                  },
+            );
+          }}
+        >
+          {value.profile === 'sector_manager' && (
+            <option value="sector_manager" disabled>
+              {profileLabels.sector_manager}
+            </option>
+          )}
+          {Object.entries(activeProfileLabels).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {value.profile === 'common' ? (
+        <p className="notice">
+          A pessoa continuará entrando pelo mesmo login e acessará somente a área de eventos
+          públicos.
+        </p>
+      ) : (
+        <>
+          <label>
+            Órgão autorizado
+            <select
+              aria-label="Órgão autorizado"
+              required
+              value={value.organizationId || ''}
+              onChange={(e) =>
+                onChange({ ...value, organizationId: e.target.value || null, sectorId: null })
+              }
+            >
+              <option value="">Selecione o órgão</option>
+              {orgs.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.code} · {o.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {value.profile === 'nsi_manager' && (
+            <label>
+              Indicação
+              <select
+                aria-label="Indicação"
+                value={value.designation || 'titular'}
+                onChange={(e) =>
+                  onChange({ ...value, designation: e.target.value as 'titular' | 'substituto' })
+                }
+              >
+                <option value="titular">Titular</option>
+                <option value="substituto">Substituto</option>
+              </select>
+            </label>
+          )}
+          {value.profile !== 'admin' && (
+            <label>
+              Validade do acesso (opcional)
+              <DateInput
+                withTime
+                value={localDateTimeInputValue(value.validUntil)}
+                onValueChange={(next) =>
+                  onChange({
+                    ...value,
+                    validUntil: next ? new Date(next).toISOString() : null,
+                  })
+                }
+              />
+            </label>
+          )}
+          {(value.profile === 'admin' || value.profile === 'grgd') && (
+            <p className="field-help">
+              O órgão identifica o vínculo institucional. O perfil permite atuação em todos os
+              órgãos, conforme suas funções.
+            </p>
+          )}
+        </>
+      )}
+    </>
+  );
+}

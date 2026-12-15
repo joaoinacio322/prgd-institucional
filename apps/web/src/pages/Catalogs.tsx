@@ -60,9 +60,11 @@ function OrgAvatar({
 
 export default function Catalogs({
   ctx,
+  canOpenOrganizationRecords,
   onNavigate,
 }: {
   ctx: Context;
+  canOpenOrganizationRecords: boolean;
   onNavigate?: (view: string) => void;
 }) {
   const staff = ctx.role === 'admin' || ctx.role === 'grgd';
@@ -225,6 +227,7 @@ export default function Catalogs({
       <OrganizationsSubNav
         active="orgaos"
         role={ctx.role}
+        canOpenOrganizationRecords={canOpenOrganizationRecords}
         onNavigate={onNavigate}
         action={
           ctx.role !== 'manager' ? (

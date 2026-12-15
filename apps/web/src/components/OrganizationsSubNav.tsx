@@ -1,29 +1,37 @@
 import type { ReactNode } from 'react';
+import type { Context } from '../types';
 
-export type OrganizationTab = 'orgaos' | 'setores';
+export type OrganizationTab = 'orgaos' | 'setores' | 'stakeholders' | 'revisoes';
 
 const tabTitles: Record<OrganizationTab, string> = {
   orgaos: 'Órgãos',
   setores: 'Setores',
+  stakeholders: 'Stakeholders',
+  revisoes: 'Revisões cadastrais',
 };
 
 export default function OrganizationsSubNav({
   active,
+  role,
+  canOpenOrganizationRecords = role !== 'manager',
   onNavigate,
   action,
   toolbarRight,
-  subtitle = 'Consulte secretarias, entidades estaduais e setores vinculados no catálogo institucional.',
+  subtitle = 'Consulte secretarias, setores vinculados, stakeholders de TIC e revisões cadastrais.',
 }: {
   active: OrganizationTab;
-  role?: string;
+  role: Context['role'];
+  canOpenOrganizationRecords?: boolean;
   onNavigate?: (view: string) => void;
   action?: ReactNode;
   toolbarRight?: ReactNode;
   subtitle?: string;
 }) {
-  const tabs: { id: OrganizationTab; label: string }[] = [
-    { id: 'orgaos', label: 'Órgãos' },
-    { id: 'setores', label: 'Setores' },
+  const tabs: { id: OrganizationTab; label: string; show: boolean }[] = [
+    { id: 'orgaos', label: 'Órgãos', show: true },
+    { id: 'setores', label: 'Setores', show: true },
+    { id: 'stakeholders', label: 'Stakeholders', show: canOpenOrganizationRecords },
+    { id: 'revisoes', label: 'Revisões cadastrais', show: canOpenOrganizationRecords },
   ];
 
   return (
@@ -42,17 +50,19 @@ export default function OrganizationsSubNav({
 
       <div className="v4-agenda-toolbar">
         <nav className="v4-agenda-tabs" aria-label="Cadastros de órgãos">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className="v4-agenda-tab"
-              aria-pressed={active === t.id}
-              onClick={() => onNavigate?.(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
+          {tabs
+            .filter((t) => t.show)
+            .map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className="v4-agenda-tab"
+                aria-pressed={active === t.id}
+                onClick={() => onNavigate?.(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
         </nav>
         {toolbarRight && <div className="v4-agenda-toolbar-right">{toolbarRight}</div>}
       </div>

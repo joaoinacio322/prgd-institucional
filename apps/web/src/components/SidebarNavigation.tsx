@@ -50,6 +50,8 @@ const events: NavigationItem[] = [
 const organizations: NavigationItem[] = [
   { id: 'orgaos', name: 'Cadastro de órgãos', icon: 'domain', allow: (p) => p.orgaos.view },
   { id: 'setores', name: 'Setores', icon: 'account_tree', allow: (p) => p.orgaos.view },
+  { id: 'stakeholders', name: 'Stakeholders', icon: 'groups' },
+  { id: 'revisoes', name: 'Revisões cadastrais', icon: 'fact_check' },
 ];
 
 const administration: NavigationItem[] = [
@@ -104,10 +106,12 @@ export function navigationLocation(view: string) {
 
 export default function SidebarNavigation({
   permissions,
+  canOpenOrganizationRecords,
   view,
   onNavigate,
 }: {
   permissions: EffectivePermissions;
+  canOpenOrganizationRecords: boolean;
   view: string;
   onNavigate: (view: string) => void;
 }) {
@@ -145,7 +149,9 @@ export default function SidebarNavigation({
 
   const allowedWorkspace = workspace.filter((i) => !i.allow || i.allow(permissions));
   const allowedEvents = events.filter((i) => !i.allow || i.allow(permissions));
-  const allowedOrgs = organizations.filter((i) => !i.allow || i.allow(permissions));
+  const allowedOrgs = organizations.filter((i) =>
+    i.allow ? i.allow(permissions) : canOpenOrganizationRecords,
+  );
   const allowedAdmin = administration.filter((i) => !i.allow || i.allow(permissions));
   const showDoe = !monitoring.allow || monitoring.allow(permissions);
 

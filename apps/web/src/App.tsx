@@ -10,6 +10,8 @@ import type { Session, Context, EffectivePermissions } from './types';
 import { GovernmentBar, ErrorNotice, roleLabel } from './components/Interface';
 import Access from './pages/Access';
 import Catalogs from './pages/Catalogs';
+import CatalogRevisions from './pages/CatalogRevisions';
+import Stakeholders from './pages/Stakeholders';
 import Events from './pages/Events';
 import Registrations from './pages/Registrations';
 import AttendanceReport from './pages/AttendanceReport';
@@ -66,6 +68,8 @@ function viewFromHash(hash: string): string | null {
   if (hash === '#setores/novo') return 'setores-novo';
   if (hash === '#setores') return 'setores';
   if (hash === '#orgaos') return 'orgaos';
+  if (hash === '#orgaos/stakeholders') return 'stakeholders';
+  if (hash === '#orgaos/revisoes') return 'revisoes';
   if (hash === '#locais') return 'locais';
   if (hash === '#cadastro') return 'cadastro';
   if (hash === '#sessoes') return 'sessoes';
@@ -184,6 +188,10 @@ export default function App() {
     } else if (value === 'contas') {
       history.replaceState(null, '', location.pathname + location.search + '#acessos');
       setSelectedParticipantId(null);
+    } else if (value === 'orgaos' || value === 'stakeholders' || value === 'revisoes') {
+      const path = value === 'orgaos' ? '#orgaos' : `#orgaos/${value}`;
+      history.replaceState(null, '', location.pathname + location.search + path);
+      setSelectedParticipantId(null);
     } else if (value === 'setores-novo') {
       history.replaceState(null, '', location.pathname + location.search + '#setores/novo');
       setSelectedParticipantId(null);
@@ -243,6 +251,10 @@ export default function App() {
 
   const permissions: EffectivePermissions =
     ctx?.permissions ?? session?.permissions ?? DEFAULT_PARTICIPANT_PERMISSIONS;
+
+  const canOpenOrganizationRecords = Boolean(
+    ctx && ctx.role !== 'manager' && permissions.orgaos.view && permissions.scope === 'global',
+  );
 
   const unifiedCtx: Context | null =
     ctx ??
@@ -309,7 +321,12 @@ export default function App() {
         <WorkspaceLayout
           navigate={navigate}
           renderNavigation={(go) => (
-            <SidebarNavigation permissions={permissions} view={view} onNavigate={go} />
+            <SidebarNavigation
+              permissions={permissions}
+              canOpenOrganizationRecords={canOpenOrganizationRecords}
+              view={view}
+              onNavigate={go}
+            />
           )}
           account={
             <div className="v4-account-area">
@@ -443,8 +460,23 @@ export default function App() {
               ) : (
                 <ErrorNotice message="Acesso ao módulo de setores não delegado para o seu perfil." />
               )
+            ) : view === 'stakeholders' || view === 'revisoes' ? (
+              !ctx || !canOpenOrganizationRecords ? (
+                <ErrorNotice message="Acesso a esta área de Órgãos não delegado." />
+              ) : view === 'stakeholders' ? (
+                <Stakeholders
+                  key={ctx.membershipId}
+                  ctx={ctx}
+                  authMode={session.authMode}
+                  passwordLogin={session.passwordLogin}
+                  onPeople={() => navigate('participantes')}
+                  onNavigate={navigate}
+                />
+              ) : (
+                <CatalogRevisions key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
+              )
             ) : permissions.orgaos.view && ctx ? (
-              <Catalogs key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
+              <Catalogs key={ctx.membershipId} ctx={ctx} canOpenOrganizationRecords={canOpenOrganizationRecords} onNavigate={navigate} />
             ) : (
               renderHome()
             )}
