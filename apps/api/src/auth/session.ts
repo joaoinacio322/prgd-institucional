@@ -115,4 +115,5 @@ export async function createSession(
     secure: config.NODE_ENV === 'production',
     maxAge: config.SESSION_TTL_MINUTES * 60,
   });
+  return { csrfToken: csrf };
 }

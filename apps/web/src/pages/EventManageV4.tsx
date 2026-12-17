@@ -1218,7 +1218,7 @@ export default function EventManageV4({
                     onChange={(e) => setVisibilityMode(e.target.value as VisibilityMode)}
                   >
                     <option value="public_open">Público · Inscrições abertas</option>
-                    <option value="private_open">Privado · Inscrições abertas</option>
+                    <option value="private_open">Restrito · Apenas órgãos selecionados</option>
                     <option value="closed">Inscrições encerradas</option>
                     {event.status === 'draft' && (
                       <option value="draft">Não publicado (Rascunho)</option>
@@ -1456,7 +1456,7 @@ export default function EventManageV4({
 
               {visibilityMode === 'private_open' && (
                 <div className="v4-col-12 v4-evcreate-restricted-box">
-                  <strong>Órgãos autorizados ({orgIds.length})</strong>
+                  <strong>Órgãos autorizados a visualizar este evento ({orgIds.length})</strong>
                   <div className="v4-evcreate-org-chips">
                     {organizations.map((org) => {
                       const checked = orgIds.includes(org.id);

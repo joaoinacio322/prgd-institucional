@@ -10,7 +10,9 @@ import type { Session, Context, EffectivePermissions } from './types';
 import { GovernmentBar, ErrorNotice, roleLabel } from './components/Interface';
 import Access from './pages/Access';
 import Catalogs from './pages/Catalogs';
+import CatalogRevisions from './pages/CatalogRevisions';
 import Events from './pages/Events';
+import Stakeholders from './pages/Stakeholders';
 import Registrations from './pages/Registrations';
 import AttendanceReport from './pages/AttendanceReport';
 import ParticipantsProfilesV4 from './pages/ParticipantsProfilesV4';
@@ -58,6 +60,8 @@ function viewFromHash(hash: string): string | null {
   if (hash === '#primeiro-acesso') return 'primeiro-acesso';
   if (hash.startsWith('#eventos/')) return 'eventos';
   if (hash === '#eventos') return 'eventos';
+  if (hash === '#minhas-inscricoes') return 'minhas-inscricoes';
+  if (hash === '#inscricoes') return 'inscricoes';
   if (hash === '#relatorios') return 'relatorios';
   if (hash === '#participantes' || hash.startsWith('#participantes/')) return 'participantes';
   if (hash === '#acessos/nova-conta') return 'acessos-nova';
@@ -65,6 +69,8 @@ function viewFromHash(hash: string): string | null {
   if (hash === '#acessos') return 'contas';
   if (hash === '#setores/novo') return 'setores-novo';
   if (hash === '#setores') return 'setores';
+  if (hash === '#stakeholders') return 'stakeholders';
+  if (hash === '#revisoes') return 'revisoes';
   if (hash === '#orgaos') return 'orgaos';
   if (hash === '#locais') return 'locais';
   if (hash === '#cadastro') return 'cadastro';
@@ -189,6 +195,12 @@ export default function App() {
       setSelectedParticipantId(null);
     } else if (value === 'setores') {
       history.replaceState(null, '', location.pathname + location.search + '#setores');
+      setSelectedParticipantId(null);
+    } else if (value === 'stakeholders') {
+      history.replaceState(null, '', location.pathname + location.search + '#stakeholders');
+      setSelectedParticipantId(null);
+    } else if (value === 'revisoes') {
+      history.replaceState(null, '', location.pathname + location.search + '#revisoes');
       setSelectedParticipantId(null);
     } else if (value === 'primeiro-acesso') {
       history.replaceState(null, '', location.pathname + location.search + '#primeiro-acesso');
@@ -403,6 +415,8 @@ export default function App() {
               ) : (
                 <ErrorNotice message="Acesso a participantes não delegado para o seu perfil." />
               )
+            ) : view === 'minhas-inscricoes' ? (
+              <ParticipantHomeV4 key={unifiedCtx.personId} />
             ) : view === 'inscricoes' ? (
               ctx ? (
                 <Registrations key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
@@ -435,6 +449,17 @@ export default function App() {
                 onRefreshAccess={reload}
                 onNavigate={navigate}
               />
+            ) : view === 'stakeholders' && permissions.orgaos.view && permissions.scope === 'global' && ctx ? (
+              <Stakeholders
+                key={ctx.membershipId}
+                ctx={ctx}
+                authMode={session.authMode}
+                passwordLogin={Boolean(session.passwordLogin)}
+                onPeople={() => navigate('participantes')}
+                onNavigate={navigate}
+              />
+            ) : view === 'revisoes' && permissions.orgaos.edit && permissions.scope === 'global' && ctx ? (
+              <CatalogRevisions key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
             ) : view === 'setores-novo' && permissions.orgaos.edit ? (
               <SectorCreateV4 key={unifiedCtx.membershipId} onBack={() => navigate('setores')} />
             ) : view === 'setores' ? (

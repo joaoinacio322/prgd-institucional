@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, exportRegistrations, catalogItems } from '../api';
+import { api, catalogItems, downloadFile, exportRegistrations } from '../api';
 import type { Event, Registration, Context } from '../types';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
+import CustomExportModal, { type CustomExportSelection } from '../components/CustomExportModal';
 import { Modal, ErrorNotice, Success } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
 import RegistrationReceiptActions from '../components/RegistrationReceiptActions';
+import EventRegistrationsPdfPreview, {
+  type RegistrationsPdfPreviewData,
+} from './EventRegistrationsPdfPreview';
 
 type TabFilter = 'all' | 'confirmed' | 'checkin' | 'cancelled';
 
@@ -78,6 +83,9 @@ export default function Registrations({
   const [busy, setBusy] = useState(false);
   const [rowBusyId, setRowBusyId] = useState<string | null>(null);
   const [standalonePublicSlug, setStandalonePublicSlug] = useState<string | null>(null);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState<RegistrationsPdfPreviewData | null>(null);
+  const [lastExportPayload, setLastExportPayload] = useState<Record<string, unknown> | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
   const isStaff = ['admin', 'grgd'].includes(ctx.role);
@@ -116,7 +124,9 @@ export default function Registrations({
   const registrations = usePagedSearch<Registration, RegistrationMeta>(
     '/api/inscricoes?' + new URLSearchParams(filters),
     revision,
+    100,
   );
+  const regPag = usePagination(registrations.items, [eventId, tab, query, revision], 10);
 
   const waitingForEmail =
     registrations.meta?.receiptEmailEnabled &&
@@ -192,12 +202,71 @@ export default function Registrations({
     }
   }
 
-  async function handleExport() {
+  function handleExportClick() {
+    if (eventId) {
+      setExportModalOpen(true);
+      return;
+    }
+    void (async () => {
+      setBusy(true);
+      setError('');
+      try {
+        await exportRegistrations(filters);
+        showToast('Lista exportada em CSV');
+      } catch (cause) {
+        setError((cause as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    })();
+  }
+
+  async function handleCustomExport(selection: CustomExportSelection) {
+    if (!eventId) return;
+    setBusy(true);
+    setError('');
+    const basePayload = {
+      columns: selection.columns,
+      attendanceFilter: selection.filterValue as 'all' | 'present' | 'absent',
+      sortBy: selection.sortBy as 'name' | 'registered_at' | 'organization',
+      groupByOrganization: selection.groupByOrganization,
+    };
+    try {
+      if (selection.format === 'pdf') {
+        const preview = await api<RegistrationsPdfPreviewData>(
+          `/api/eventos/${eventId}/inscritos/exportar`,
+          { ...basePayload, format: 'preview' },
+        );
+        setLastExportPayload(basePayload);
+        setExportModalOpen(false);
+        setPdfPreview(preview);
+      } else {
+        await downloadFile(
+          `/api/eventos/${eventId}/inscritos/exportar`,
+          { ...basePayload, format: selection.format },
+          `inscritos-evento.${selection.format}`,
+        );
+        setExportModalOpen(false);
+        showToast(`Lista exportada em ${selection.format.toUpperCase()}`);
+      }
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDownloadPdfFromPreview() {
+    if (!eventId || !lastExportPayload) return;
     setBusy(true);
     setError('');
     try {
-      await exportRegistrations(filters);
-      showToast('Lista exportada em CSV');
+      await downloadFile(
+        `/api/eventos/${eventId}/inscritos/exportar`,
+        { ...lastExportPayload, format: 'pdf' },
+        'inscritos-evento.pdf',
+      );
+      showToast('PDF baixado com sucesso');
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -254,6 +323,17 @@ export default function Registrations({
       ? 'Eventos com cota por órgão recebem inscrições via gestores de TIC.'
       : 'As inscrições deste evento não estão abertas no momento.'
     : undefined;
+
+  if (pdfPreview) {
+    return (
+      <EventRegistrationsPdfPreview
+        preview={pdfPreview}
+        downloading={busy}
+        onBack={() => setPdfPreview(null)}
+        onDownloadPdf={handleDownloadPdfFromPreview}
+      />
+    );
+  }
 
   return (
     <div className="v4-evatt-page">
@@ -357,7 +437,7 @@ export default function Registrations({
               type="button"
               className="v4-evatt-btn-outline"
               disabled={busy}
-              onClick={() => void handleExport()}
+              onClick={handleExportClick}
             >
               <span className="material-symbols-outlined v4-evatt-icon-primary" aria-hidden="true">
                 download
@@ -542,7 +622,7 @@ export default function Registrations({
               </tr>
             </thead>
             <tbody>
-              {registrations.items.map((r) => {
+              {regPag.pageItems.map((r) => {
                 const isCheckedIn = r.status === 'confirmed' && Boolean(r.attended_at);
                 const isCancelled = r.status === 'cancelled';
                 const canManualCheckin =
@@ -686,18 +766,17 @@ export default function Registrations({
           </div>
         )}
 
-        {registrations.nextOffset !== null && (
-          <div className="v4-evatt-more-wrap">
-            <button
-              type="button"
-              className="v4-evatt-btn-outline"
-              disabled={registrations.loading}
-              onClick={registrations.loadMore}
-            >
-              Carregar mais inscritos
-            </button>
-          </div>
-        )}
+        <PaginationBar
+          id="att-pagination"
+          variant="footer"
+          page={regPag.page}
+          total={regPag.total}
+          onPageChange={regPag.setPage}
+          emptyText="Nenhum inscrito encontrado"
+          hasMore={registrations.nextOffset !== null}
+          loadingMore={registrations.loading}
+          onLoadMore={registrations.loadMore}
+        />
       </section>
 
       {cancel && (
@@ -729,6 +808,36 @@ export default function Registrations({
             </button>
           </div>
         </Modal>
+      )}
+
+      {exportModalOpen && (
+        <CustomExportModal
+          title="Exportar lista de inscritos"
+          subtitle="Selecione os atributos, filtros, ordenação e formato institucional."
+          columns={[
+            { key: 'name', label: 'Nome' },
+            { key: 'organization', label: 'Órgão' },
+            { key: 'email', label: 'E-mail' },
+            { key: 'phone', label: 'Telefone' },
+            { key: 'registered_at', label: 'Data da inscrição' },
+            { key: 'attendance', label: 'Presença' },
+          ]}
+          filterLabel="Filtro de público"
+          filterOptions={[
+            { value: 'all', label: 'Todos os inscritos' },
+            { value: 'present', label: 'Apenas presentes' },
+            { value: 'absent', label: 'Apenas não presentes' },
+          ]}
+          sortOptions={[
+            { value: 'name', label: 'Ordem alfabética (A–Z)' },
+            { value: 'registered_at', label: 'Ordem de inscrição' },
+            { value: 'organization', label: 'Por órgão (A–Z)' },
+          ]}
+          defaultGroupByOrg
+          busy={busy}
+          onClose={() => setExportModalOpen(false)}
+          onConfirm={handleCustomExport}
+        />
       )}
 
       {toast && (

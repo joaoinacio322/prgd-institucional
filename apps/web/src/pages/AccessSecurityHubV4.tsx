@@ -4,7 +4,8 @@ import { Empty, ErrorNotice, Form, Modal, Success, formatDate, inputValue } from
 import { PhoneInput } from '../components/LocalizedInputs';
 import Reauthentication from '../components/Reauthentication';
 import { usePagedSearch } from '../components/usePagedSearch';
-import type { AccessAccount, AccessSession, AccountDetails, Audit, Context, Session } from '../types';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
+import type { AccessAccount, AccessSession, Audit, Context, Session } from '../types';
 import './access-security-v4.css';
 
 type SectionKey = 'contas' | 'auditoria' | 'cadastro' | 'sessoes';
@@ -60,7 +61,9 @@ const actionLabels: Record<string, string> = {
   'attendance.finalized': 'Presença encerrada',
   'attendance.pdf_exported': 'PDF institucional exportado',
   'account.profile_changed': 'Perfil de acesso atualizado',
+  'account.updated': 'Conta de acesso atualizada',
   'account.created': 'Conta de acesso criada',
+  'account.granted': 'Conta e permissões concedidas',
   'account.blocked': 'Conta bloqueada',
   'account.reactivated': 'Conta reativada',
   'account.sessions_ended': 'Sessões encerradas',
@@ -166,7 +169,7 @@ function matrixCellBadge(
   }
   if (modKey === 'doe') {
     if (!view && !createEdit && !approve && !exportData) {
-      if (profile.slug === 'ponto-focal-tic' || profile.baseRole === 'manager') {
+      if (profile.slug === 'pontofocal' || profile.slug === 'ponto-focal-tic' || profile.baseRole === 'manager') {
         return { text: 'Restrito (Delegável)', tone: 'muted' };
       }
       return { text: 'Restrito', tone: 'muted' };
@@ -177,7 +180,7 @@ function matrixCellBadge(
   }
   if (modKey === 'eventos') {
     if (createEdit || approve) return { text: 'Gerenciar', tone: 'active' };
-    if (profile.slug === 'acesso-inicial-ldap' || profile.baseRole === 'none') {
+    if (profile.slug === 'ldap' || profile.slug === 'acesso-inicial-ldap' || profile.baseRole === 'none') {
       return { text: 'Eventos públicos', tone: 'active' };
     }
     return { text: 'Leitura', tone: 'muted' };
@@ -291,7 +294,23 @@ export default function AccessSecurityHubV4({
   const [inspSaving, setInspSaving] = useState(false);
 
   // Account modals
-  const [detail, setDetail] = useState<AccountDetails | null>(null);
+  const [editModal, setEditModal] = useState<{
+    personId: string;
+    originLabel: string;
+    initialName: string;
+    initialEmail: string;
+    initialProfileId: string;
+    initialStakeholder: boolean;
+    fullName: string;
+    email: string;
+    profileId: string;
+    stakeholder: boolean;
+  } | null>(null);
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    desc: string;
+    onConfirm: () => void | Promise<void>;
+  } | null>(null);
   const [action, setAction] = useState<{
     account: AccessAccount;
     operation: 'bloquear' | 'reativar';
@@ -330,6 +349,7 @@ export default function AccessSecurityHubV4({
   const accountsResult = usePagedSearch<AccessAccount>(
     canViewAccounts ? '/api/contas?' + query.toString() : '',
     revision,
+    100,
   );
 
   // Load real role profiles, my profile, my sessions, and recent audit logs
@@ -351,7 +371,7 @@ export default function AccessSecurityHubV4({
       .then((res) => active && setSessions(res.items || []))
       .catch(() => {});
     if (canViewAccounts && ctx.role === 'admin') {
-      api<{ items: Audit[] }>('/api/auditoria?limit=6')
+      api<{ items: Audit[] }>('/api/auditoria?limit=60')
         .then((res) => active && setAudits(res.items || []))
         .catch(() => {});
     }
@@ -371,8 +391,11 @@ export default function AccessSecurityHubV4({
     return true;
   });
 
+  const accPag = usePagination(filteredItems, [q, originFilter, revision], 10);
+  const auditPag = usePagination(audits, [revision], 10);
+
   const activeAccount =
-    filteredItems.find((a) => a.person_id === selectedId) ?? filteredItems[0] ?? null;
+    filteredItems.find((a) => a.person_id === selectedId) ?? accPag.pageItems[0] ?? filteredItems[0] ?? null;
 
   // Sync inspector controls whenever selected account or profiles change
   useEffect(() => {
@@ -428,13 +451,72 @@ export default function AccessSecurityHubV4({
     }
   }
 
-  async function openAccountDetails(account: AccessAccount) {
+  function openEditAccountModal(account: AccessAccount) {
     setError('');
+    const resolved = resolveProfileForAccount(account, profiles);
+    const profId = resolved?.id ?? profiles[0]?.id ?? '';
+    const email = primaryEmail(account);
+    const initialEmail = email === 'E-mail não informado' ? '' : email;
+    const stakeholder = Boolean(account.stakeholder_monitored);
+    setEditModal({
+      personId: account.person_id,
+      originLabel: isLdapOrigin(account) ? 'LDAP · ATI (Credenciais ATI)' : 'Padrão · Perfil (Local)',
+      initialName: account.full_name,
+      initialEmail,
+      initialProfileId: profId,
+      initialStakeholder: stakeholder,
+      fullName: account.full_name,
+      email: initialEmail,
+      profileId: profId,
+      stakeholder,
+    });
+  }
+
+  const editModalDirty = Boolean(
+    editModal &&
+      (editModal.fullName.trim() !== editModal.initialName.trim() ||
+        editModal.email.trim().toLowerCase() !== editModal.initialEmail.trim().toLowerCase() ||
+        editModal.profileId !== editModal.initialProfileId ||
+        editModal.stakeholder !== editModal.initialStakeholder),
+  );
+
+  function requestCloseEditModal() {
+    if (!editModal) return;
+    if (editModalDirty) {
+      setConfirmModal({
+        title: 'Descartar alterações?',
+        desc: 'Você alterou informações desta conta. Se fechar agora sem salvar, as alterações serão perdidas.',
+        onConfirm: () => {
+          setConfirmModal(null);
+          setEditModal(null);
+        },
+      });
+    } else {
+      setEditModal(null);
+    }
+  }
+
+  async function submitEditAccountConfirmed(payload: NonNullable<typeof editModal>) {
     setBusy(true);
+    setError('');
     try {
-      setDetail(await api<AccountDetails>('/api/contas/' + account.person_id));
+      await api(
+        `/api/contas/${payload.personId}/editar-v4`,
+        {
+          fullName: payload.fullName.trim(),
+          email: payload.email.trim().toLowerCase(),
+          profileId: payload.profileId,
+          stakeholder: payload.stakeholder,
+        },
+        'PUT',
+      );
+      setConfirmModal(null);
+      setEditModal(null);
+      setRevision((r) => r + 1);
+      showToast(`Dados de ${payload.fullName.trim()} atualizados`);
     } catch (e) {
-      setError((e as Error).message);
+      setConfirmModal(null);
+      setError((e as Error).message || 'Não foi possível atualizar a conta.');
     } finally {
       setBusy(false);
     }
@@ -515,12 +597,12 @@ export default function AccessSecurityHubV4({
 
   const currentSession = sessions.find((s) => s.is_current) ?? sessions[0] ?? null;
   const otherSessionsCount = sessions.filter((s) => !s.is_current).length;
-  const preferredOrder = ['admin', 'gestor', 'ponto-focal-tic', 'operador-credenciamento', 'acesso-inicial-ldap'];
+  const preferredOrder = ['admin', 'gestor', 'pontofocal', 'credenciamento', 'ldap'];
   const matrixProfiles = [
     ...preferredOrder
       .map((slug) => profiles.find((p) => p.slug === slug))
       .filter((p): p is RoleProfileItem => Boolean(p)),
-    ...profiles.filter((p) => !preferredOrder.includes(p.slug)),
+    ...profiles.filter((p) => !preferredOrder.includes(p.slug) && p.slug !== 'padrao'),
   ].slice(0, 5);
 
   const authBadgeText =
@@ -562,7 +644,7 @@ export default function AccessSecurityHubV4({
       </header>
 
       <Success message={success} />
-      {!action && !detail && <ErrorNotice message={error} />}
+      {!action && !editModal && <ErrorNotice message={error} />}
 
       {canViewAccounts && (
         <>
@@ -658,7 +740,7 @@ export default function AccessSecurityHubV4({
           ) : !filteredItems.length ? (
             <Empty>Nenhuma conta encontrada para os filtros aplicados.</Empty>
           ) : (
-            filteredItems.map((acc) => {
+            accPag.pageItems.map((acc) => {
               const selected = activeAccount?.person_id === acc.person_id;
               const ldap = isLdapOrigin(acc);
               const roleBadge = accountPrimaryRoleBadge(acc);
@@ -709,16 +791,17 @@ export default function AccessSecurityHubV4({
             })
           )}
 
-          {accountsResult.nextOffset !== null && (
-            <button
-              type="button"
-              className="v4-as-btn-outline"
-              onClick={accountsResult.loadMore}
-              disabled={accountsResult.loading}
-            >
-              Carregar mais contas
-            </button>
-          )}
+          <PaginationBar
+            id="acc-pagination"
+            variant="card"
+            page={accPag.page}
+            total={accPag.total}
+            onPageChange={accPag.setPage}
+            emptyText="Nenhuma conta encontrada"
+            hasMore={accountsResult.nextOffset !== null}
+            loadingMore={accountsResult.loading}
+            onLoadMore={accountsResult.loadMore}
+          />
         </div>
 
         {/* Sticky Inspector: Perfil e permissões */}
@@ -826,7 +909,7 @@ export default function AccessSecurityHubV4({
                 <button
                   type="button"
                   className={`v4-as-insp-save${inspDirty ? ' is-dirty' : ''}`}
-                  disabled={ctx.role !== 'admin' || inspSaving || !inspProfileId}
+                  disabled={ctx.role !== 'admin' || inspSaving || !inspProfileId || !inspDirty}
                   onClick={() => void saveInspectorPermissions()}
                 >
                   {inspSaving ? 'Salvando…' : 'Salvar permissões'}
@@ -836,8 +919,8 @@ export default function AccessSecurityHubV4({
                   <button
                     type="button"
                     className="v4-as-btn-outline"
-                    disabled={busy}
-                    onClick={() => void openAccountDetails(activeAccount)}
+                    disabled={ctx.role !== 'admin' || busy}
+                    onClick={() => openEditAccountModal(activeAccount)}
                   >
                     <span className="material-symbols-outlined" aria-hidden="true">
                       edit
@@ -900,11 +983,13 @@ export default function AccessSecurityHubV4({
                 <th>Módulo do sistema</th>
                 {matrixProfiles.map((p) => (
                   <th key={p.id}>
-                    {p.slug === 'acesso-inicial-ldap'
+                    {p.slug === 'ldap' || p.slug === 'acesso-inicial-ldap'
                       ? 'Somente Eventos'
-                      : p.slug === 'operador-credenciamento'
+                      : p.slug === 'credenciamento' || p.slug === 'operador-credenciamento'
                         ? 'Operador QR'
-                        : p.name}
+                        : p.slug === 'pontofocal' || p.slug === 'ponto-focal-tic'
+                          ? 'Ponto Focal TIC'
+                          : p.name}
                   </th>
                 ))}
               </tr>
@@ -1091,48 +1176,218 @@ export default function AccessSecurityHubV4({
           {!audits.length ? (
             <Empty>Nenhum registro de auditoria recente.</Empty>
           ) : (
-            <div className="v4-as-audit-grid">
-              {audits.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  className="v4-as-audit-card"
-                  onClick={() => void openAuditDetail(a)}
-                >
-                  <div className="v4-as-audit-top">
-                    <span className="v4-as-audit-cat">{auditCategory(a.action)}</span>
-                    <span className="v4-as-audit-time">{formatAuditStamp(a.created_at)}</span>
-                  </div>
-                  <strong>{actionLabels[a.action] || a.action}</strong>
-                  <small>
-                    {a.actor_name || 'Sistema'}
-                    {a.organization_name ? ` · ${a.organization_name}` : ''}
-                  </small>
-                </button>
-              ))}
-            </div>
+            <>
+              <div className="v4-as-audit-grid">
+                {auditPag.pageItems.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className="v4-as-audit-card"
+                    onClick={() => void openAuditDetail(a)}
+                  >
+                    <div className="v4-as-audit-top">
+                      <span className="v4-as-audit-cat">{auditCategory(a.action)}</span>
+                      <span className="v4-as-audit-time">{formatAuditStamp(a.created_at)}</span>
+                    </div>
+                    <strong>{actionLabels[a.action] || a.action}</strong>
+                    <small>
+                      {a.actor_name || 'Sistema'}
+                      {a.organization_name ? ` · ${a.organization_name}` : ''}
+                    </small>
+                  </button>
+                ))}
+              </div>
+              <PaginationBar
+                id="audit-pagination"
+                variant="compact"
+                page={auditPag.page}
+                total={auditPag.total}
+                onPageChange={auditPag.setPage}
+                emptyText="Nenhum registro de auditoria"
+              />
+            </>
           )}
         </section>
       )}
 
-      {/* Modal: Detalhes / Editar conta */}
-      {detail && (
-        <Modal title={`Conta · ${detail.full_name}`} onClose={() => setDetail(null)}>
-          <dl className="detail-list">
-            <dt>Nome completo</dt>
-            <dd>{detail.full_name}</dd>
-            <dt>E-mail principal</dt>
-            <dd>{primaryEmail(detail)}</dd>
-            <dt>Situação</dt>
-            <dd>{detail.status === 'active' ? 'Ativa' : 'Inativa / Bloqueada'}</dd>
-            <dt>Vínculos válidos</dt>
-            <dd>{detail.valid_memberships}</dd>
-            <dt>Sessões ativas</dt>
-            <dd>{detail.active_sessions}</dd>
-            <dt>Cadastrada em</dt>
-            <dd>{formatDate(detail.created_at)}</dd>
-          </dl>
-        </Modal>
+      {/* Modal: Editar conta (Stitch V4) */}
+      {editModal && (
+        <div
+          id="modal-conta"
+          className="v4-as-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-conta-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busy) requestCloseEditModal();
+          }}
+        >
+          <div className="v4-as-modal">
+            <div className="v4-as-modal-head">
+              <h2 id="modal-conta-title">Editar conta · {editModal.initialName}</h2>
+              <button
+                type="button"
+                className="v4-as-modal-close"
+                onClick={requestCloseEditModal}
+                disabled={busy}
+                aria-label="Fechar"
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+
+            <form
+              className="v4-as-modal-body"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!editModalDirty || busy) return;
+                const snapshot = editModal;
+                setConfirmModal({
+                  title: 'Confirmar edição da conta',
+                  desc: `Confirma a atualização dos dados de ${snapshot.fullName.trim()}?`,
+                  onConfirm: () => submitEditAccountConfirmed(snapshot),
+                });
+              }}
+            >
+              <div className="v4-as-modal-field">
+                <label htmlFor="m-acc-nome">Nome completo</label>
+                <input
+                  id="m-acc-nome"
+                  type="text"
+                  required
+                  minLength={3}
+                  value={editModal.fullName}
+                  onChange={(e) =>
+                    setEditModal((prev) => (prev ? { ...prev, fullName: e.target.value } : prev))
+                  }
+                />
+              </div>
+
+              <div className="v4-as-modal-field">
+                <label htmlFor="m-acc-email">E-mail / Login institucional</label>
+                <input
+                  id="m-acc-email"
+                  type="text"
+                  required
+                  minLength={3}
+                  value={editModal.email}
+                  onChange={(e) =>
+                    setEditModal((prev) => (prev ? { ...prev, email: e.target.value } : prev))
+                  }
+                />
+              </div>
+
+              <div className="v4-as-modal-grid">
+                <div className="v4-as-modal-field">
+                  <label htmlFor="m-acc-origem">Origem de autenticação</label>
+                  <select id="m-acc-origem" value={editModal.originLabel} disabled>
+                    <option value={editModal.originLabel}>{editModal.originLabel}</option>
+                  </select>
+                </div>
+
+                <div className="v4-as-modal-field">
+                  <label htmlFor="m-acc-role">Perfil atribuído</label>
+                  <select
+                    id="m-acc-role"
+                    value={editModal.profileId}
+                    onChange={(e) =>
+                      setEditModal((prev) =>
+                        prev ? { ...prev, profileId: e.target.value } : prev,
+                      )
+                    }
+                  >
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <label className="v4-as-modal-stakeholder">
+                <span>Monitorar como Stakeholder de TIC</span>
+                <input
+                  id="m-acc-stakeholder"
+                  type="checkbox"
+                  checked={editModal.stakeholder}
+                  onChange={(e) =>
+                    setEditModal((prev) =>
+                      prev ? { ...prev, stakeholder: e.target.checked } : prev,
+                    )
+                  }
+                />
+              </label>
+
+              <div className="v4-as-modal-foot">
+                <button
+                  type="button"
+                  className="v4-as-btn-outline"
+                  onClick={requestCloseEditModal}
+                  disabled={busy}
+                >
+                  Cancelar
+                </button>
+                <button
+                  id="btn-submit-acc-modal"
+                  type="submit"
+                  className="v4-as-btn-primary"
+                  disabled={!editModalDirty || busy}
+                >
+                  {busy ? 'Salvando…' : 'Salvar alterações'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Confirmação obrigatória (Stitch V4) */}
+      {confirmModal && (
+        <div
+          id="modal-confirmacao"
+          className="v4-as-modal-backdrop is-confirm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busy) setConfirmModal(null);
+          }}
+        >
+          <div className="v4-as-modal is-confirm">
+            <div className="v4-as-modal-head is-confirm">
+              <div className="v4-as-confirm-head-left">
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  help
+                </span>
+                <h2 id="confirm-title">{confirmModal.title}</h2>
+              </div>
+            </div>
+            <div className="v4-as-modal-body">
+              <p className="v4-as-confirm-desc">{confirmModal.desc}</p>
+              <div className="v4-as-modal-foot">
+                <button
+                  type="button"
+                  className="v4-as-btn-outline"
+                  onClick={() => setConfirmModal(null)}
+                  disabled={busy}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="v4-as-btn-primary"
+                  onClick={() => void confirmModal.onConfirm()}
+                  disabled={busy}
+                >
+                  {busy ? 'Confirmando…' : 'Confirmar'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal: Bloquear / Reativar conta */}

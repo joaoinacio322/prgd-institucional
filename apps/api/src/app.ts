@@ -37,6 +37,7 @@ import { accessChangeRoutes } from './modules/access-changes.js';
 import { catalogRoutes } from './modules/catalogs.js';
 import { sectorCatalogV4Routes } from './modules/sector-catalog-v4.js';
 import { portalViewsV4Routes } from './modules/portal-views-v4.js';
+import { exportsV4Routes } from './modules/exports-v4.js';
 import { catalogChangeRoutes } from './modules/catalog-changes.js';
 import { eventShowcaseRoutes } from './modules/event-showcase.js';
 import { eventProgramRoutes } from './modules/event-program.js';
@@ -171,6 +172,8 @@ export async function buildApp(
         ![
           '/auth/development',
           '/auth/ldap',
+          '/auth/identificar',
+          '/auth/cadastro-publico',
           '/auth/senha',
           '/auth/primeiro-acesso',
           '/auth/esqueci-senha',
@@ -225,6 +228,7 @@ export async function buildApp(
   await catalogRoutes(app, db);
   await sectorCatalogV4Routes(app, db);
   await portalViewsV4Routes(app, db);
+  await exportsV4Routes(app, db);
   await catalogChangeRoutes(app, db);
   await membershipRoutes(app, db);
   await accountRoutes(app, db, config);

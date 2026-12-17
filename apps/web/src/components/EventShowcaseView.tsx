@@ -6,6 +6,7 @@ import type { ContactEntry } from './ContactsRepeater';
 import EventProgramView from './EventProgramView';
 import type { ProgramItem } from './event-program';
 import { eventMapEmbed, type EventPin } from './event-map';
+import PublicRegistrationModal from './PublicRegistrationModal';
 import { api } from '../api';
 import './event-showcase.css';
 
@@ -291,6 +292,7 @@ export default function EventShowcaseView({
   registrationId,
   preview = false,
   publicSlug,
+  onRegistered,
 }: {
   event: ShowcaseEvent;
   page: ShowcasePage;
@@ -298,10 +300,12 @@ export default function EventShowcaseView({
   registrationId?: string;
   preview?: boolean;
   publicSlug?: string;
+  onRegistered?: (registrationId: string) => void;
 }) {
   const surface = useRef<HTMLDivElement>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const [toast, setToast] = useState('');
+  const [regModalOpen, setRegModalOpen] = useState(false);
   const [dark, setDark] = useState(
     () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark',
   );
@@ -412,6 +416,13 @@ export default function EventShowcaseView({
 
           {!preview && (
             <div className="v4-pub-top-actions">
+              <a href="/#minhas-inscricoes" className="v4-pub-my-regs-btn">
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  qr_code_2
+                </span>
+                <span className="v4-pub-my-regs-desktop">Minhas inscrições</span>
+                <span className="v4-pub-my-regs-mobile">Inscrições</span>
+              </a>
               <button
                 type="button"
                 className="v4-pub-theme-btn"
@@ -549,6 +560,22 @@ export default function EventShowcaseView({
         {/* Right Column: Sticky Registration & Summary Card */}
         <aside className="v4-pub-aside" aria-label="Informações e inscrição">
           <article className="v4-pub-aside-card">
+            <div className="v4-pub-mobile-summary-head">
+              <div className="v4-pub-mobile-badges">
+                {event.event_format && formats[event.event_format] && (
+                  <span className="v4-pub-format-pill">{formats[event.event_format]}</span>
+                )}
+                <span className="v4-pub-mobile-status-pill" role="status">
+                  <span
+                    className={'v4-pub-status-dot' + (statusMeta.open ? ' is-open' : '')}
+                    aria-hidden="true"
+                  />
+                  <span>{statusMeta.heroLabel}</span>
+                </span>
+              </div>
+              <p className="v4-pub-mobile-title">{event.title}</p>
+            </div>
+
             <div className="v4-pub-aside-head">
               <span className="v4-pub-aside-title">Informações e inscrição</span>
               <span className="v4-pub-aside-pill">{statusMeta.cardLabel}</span>
@@ -601,13 +628,24 @@ export default function EventShowcaseView({
                       arrow_forward
                     </span>
                   </span>
-                ) : (
+                ) : registered && registrationId ? (
                   <a href={ctaHref} className="v4-pub-cta-btn">
                     <span>{ctaLabel}</span>
                     <span className="material-symbols-outlined" aria-hidden="true">
                       arrow_forward
                     </span>
                   </a>
+                ) : (
+                  <button
+                    type="button"
+                    className="v4-pub-cta-btn"
+                    onClick={() => setRegModalOpen(true)}
+                  >
+                    <span>{ctaLabel}</span>
+                    <span className="material-symbols-outlined" aria-hidden="true">
+                      arrow_forward
+                    </span>
+                  </button>
                 )
               ) : (
                 <button type="button" className="v4-pub-cta-btn" disabled>
@@ -736,6 +774,16 @@ export default function EventShowcaseView({
           )}
         </div>
       </footer>
+
+      {!preview && (
+        <PublicRegistrationModal
+          open={regModalOpen}
+          event={event}
+          onClose={() => setRegModalOpen(false)}
+          onRegistered={(id) => onRegistered?.(id)}
+          onToast={showToast}
+        />
+      )}
 
       {toast && (
         <div className="v4-pub-toast" role="status" aria-live="polite">

@@ -7,7 +7,7 @@ VALUES
     '51000000-0000-4000-8000-000000000007',
     'gestor-de-setor',
     'Gestor de Setor',
-    'Somente setor do usuário',
+    'Somente órgão do usuário',
     'Acessa apenas o próprio setor e eventos públicos ou atribuídos. Sem DOE por padrão.',
     'manager',
     true,

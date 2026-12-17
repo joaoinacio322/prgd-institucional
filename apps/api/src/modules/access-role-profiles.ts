@@ -615,4 +615,199 @@ export async function accessRoleProfileRoutes(
       modules: body.modules,
     };
   });
+
+  const editAccountV4Schema = z
+    .object({
+      fullName: z.string().trim().min(3).max(150),
+      email: z.string().trim().min(3).max(254),
+      profileId: z.string().uuid(),
+      stakeholder: z.boolean(),
+    })
+    .strict();
+
+  app.put('/api/contas/:id/editar-v4', async (req) => {
+    const ctx = await staffContext(db, req);
+    ensure(ctx.role === 'admin', 403, 'Apenas administradores podem editar contas de acesso.');
+    const targetPersonId = z
+      .string()
+      .uuid()
+      .parse((req.params as { id: string }).id);
+    const body = editAccountV4Schema.parse(req.body);
+    const cleanEmail = body.email.trim().toLowerCase();
+
+    const acc = (
+      await db.query(
+        `SELECT a.person_id, a.custom_profile_id, a.module_overrides
+         FROM access_accounts a
+         JOIN people p ON p.id = a.person_id
+         WHERE a.person_id = $1`,
+        [targetPersonId],
+      )
+    ).rows[0] as
+      | {
+          person_id: string;
+          custom_profile_id: string | null;
+          module_overrides: Record<string, boolean> | null;
+        }
+      | undefined;
+    ensure(acc, 404, 'Conta não encontrada.');
+
+    const profile = (
+      await db.query(
+        'SELECT id, name, base_role, permissions FROM access_role_profiles WHERE id = $1',
+        [body.profileId],
+      )
+    ).rows[0] as
+      | {
+          id: string;
+          name: string;
+          base_role: string;
+          permissions: Record<string, [boolean, boolean, boolean, boolean]>;
+        }
+      | undefined;
+    ensure(profile, 404, 'Perfil de acesso não encontrado.');
+
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('UPDATE people SET full_name = $1 WHERE id = $2', [
+        body.fullName,
+        targetPersonId,
+      ]);
+
+      if (cleanEmail.includes('@')) {
+        const hasPwd = (
+          await client.query('SELECT 1 FROM password_accounts WHERE person_id = $1 LIMIT 1', [
+            targetPersonId,
+          ])
+        ).rows[0];
+        if (hasPwd) {
+          const pwdConflict = (
+            await client.query(
+              'SELECT 1 FROM password_accounts WHERE lower(email) = $1 AND person_id <> $2 LIMIT 1',
+              [cleanEmail, targetPersonId],
+            )
+          ).rows[0];
+          ensure(!pwdConflict, 409, 'Este e-mail já está em uso em outra conta padrão.');
+          const idConflict = (
+            await client.query(
+              'SELECT 1 FROM identities WHERE lower(institutional_email) = $1 AND person_id <> $2 LIMIT 1',
+              [cleanEmail, targetPersonId],
+            )
+          ).rows[0];
+          ensure(!idConflict, 409, 'Este e-mail já está vinculado a outra identidade institucional.');
+          await client.query('UPDATE password_accounts SET email = $1 WHERE person_id = $2', [
+            cleanEmail,
+            targetPersonId,
+          ]);
+        }
+
+        const hasLdap = (
+          await client.query(
+            "SELECT 1 FROM identities WHERE person_id = $1 AND issuer = 'urn:prgd:ldap' LIMIT 1",
+            [targetPersonId],
+          )
+        ).rows[0];
+        if (hasLdap) {
+          const ldapConflict = (
+            await client.query(
+              'SELECT 1 FROM identities WHERE lower(institutional_email) = $1 AND person_id <> $2 LIMIT 1',
+              [cleanEmail, targetPersonId],
+            )
+          ).rows[0];
+          ensure(!ldapConflict, 409, 'Este e-mail institucional já está vinculado a outra conta.');
+          await client.query(
+            "UPDATE identities SET institutional_email = $1 WHERE person_id = $2 AND issuer = 'urn:prgd:ldap'",
+            [cleanEmail, targetPersonId],
+          );
+        }
+
+        await client.query(
+          `UPDATE professional_profiles
+           SET full_name = $1, work_email = $2, updated_at = clock_timestamp()
+           WHERE person_id = $3`,
+          [body.fullName, cleanEmail, targetPersonId],
+        );
+      } else {
+        await client.query(
+          `UPDATE professional_profiles
+           SET full_name = $1, updated_at = clock_timestamp()
+           WHERE person_id = $2`,
+          [body.fullName, targetPersonId],
+        );
+      }
+
+      const matrix = profile.permissions ?? {};
+      const sameProfile = acc.custom_profile_id === profile.id && acc.module_overrides;
+      const modules = sameProfile
+        ? { ...acc.module_overrides, stakeholder: body.stakeholder }
+        : {
+            eventos: Array.isArray(matrix.eventos) ? matrix.eventos.some(Boolean) : true,
+            checkin: Array.isArray(matrix.checkin) ? matrix.checkin.some(Boolean) : false,
+            orgaos: Array.isArray(matrix.orgaos) ? matrix.orgaos.some(Boolean) : false,
+            doe: Array.isArray(matrix.doe) ? matrix.doe.some(Boolean) : false,
+            acessos: Array.isArray(matrix.acessos) ? matrix.acessos.some(Boolean) : false,
+            stakeholder: body.stakeholder,
+          };
+
+      await client.query(
+        `UPDATE access_accounts
+         SET custom_profile_id = $1,
+             module_overrides = $2::jsonb
+         WHERE person_id = $3`,
+        [profile.id, JSON.stringify(modules), targetPersonId],
+      );
+
+      if (body.stakeholder) {
+        const existingSt = (
+          await client.query('SELECT id FROM stakeholders WHERE person_id = $1 LIMIT 1', [
+            targetPersonId,
+          ])
+        ).rows[0] as { id: string } | undefined;
+        if (!existingSt) {
+          const orgRow = (
+            await client.query(
+              `SELECT COALESCE(
+                 (SELECT organization_id FROM memberships WHERE person_id = $1 AND status = 'active' ORDER BY valid_from DESC LIMIT 1),
+                 (SELECT organization_id FROM professional_profiles WHERE person_id = $1 LIMIT 1),
+                 $2::uuid
+               ) AS org_id`,
+              [targetPersonId, ctx.organizationId],
+            )
+          ).rows[0] as { org_id: string };
+          await client.query(
+            `INSERT INTO stakeholders (id, person_id, organization_id)
+             VALUES ($1, $2, $3)`,
+            [randomUUID(), targetPersonId, orgRow.org_id],
+          );
+        }
+      } else {
+        await client.query('DELETE FROM stakeholders WHERE person_id = $1', [targetPersonId]);
+      }
+
+      await audit(client, ctx, 'account.updated', 'access_account', targetPersonId, {
+        fullName: body.fullName,
+        email: cleanEmail,
+        profileId: profile.id,
+        profileName: profile.name,
+        stakeholder: body.stakeholder,
+      });
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+
+    return {
+      ok: true,
+      personId: targetPersonId,
+      fullName: body.fullName,
+      email: cleanEmail,
+      profileId: profile.id,
+      profileName: profile.name,
+      stakeholder: body.stakeholder,
+    };
+  });
 }

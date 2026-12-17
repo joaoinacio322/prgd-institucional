@@ -340,4 +340,29 @@ export async function eventShowcaseRoutes(app: FastifyInstance, db: Pool, geocod
       logo,
     };
   });
+
+  app.get('/api/divulgacao/orgaos', async () => {
+    const rows = (
+      await db.query(
+        'SELECT id,code,name FROM organizations WHERE active ORDER BY name,id LIMIT 200',
+      )
+    ).rows;
+    return { items: rows };
+  });
+
+  app.get('/api/divulgacao/setores', async (req) => {
+    const { organizationId } = z.object({ organizationId: z.string().uuid() }).parse(req.query);
+    const rows = (
+      await db.query(
+        `SELECT s.id,s.name,s.organization_id
+         FROM sectors s
+         JOIN organizations o ON o.id=s.organization_id
+         WHERE s.organization_id=$1 AND s.active AND o.active
+         ORDER BY s.name,s.id
+         LIMIT 200`,
+        [organizationId],
+      )
+    ).rows;
+    return { items: rows };
+  });
 }

@@ -21,6 +21,7 @@ import RegistrationReceiptActions from '../components/RegistrationReceiptActions
 import { participantEventState } from '../components/participant-event-state';
 import { profileLabels } from '../components/AccessProfiles';
 import { api } from '../api';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
 import type { Context, Event, Participant, Page } from '../types';
 import {
   Modal,
@@ -38,8 +39,11 @@ export default function Events({
   ctx: Context;
   onNavigate?: (view: string) => void;
 }) {
+  const staff = ['admin', 'grgd'].includes(ctx.role);
   const [events, setEvents] = useState<Event[]>([]),
-    [publication, setPublication] = useState<'all' | 'published' | 'unpublished'>('all'),
+    [publication, setPublication] = useState<'all' | 'published' | 'unpublished'>(() =>
+      staff ? 'published' : 'all',
+    ),
     [loading, setLoading] = useState(false),
     [next, setNext] = useState<number | null>(null),
     [error, setError] = useState(''),
@@ -59,14 +63,15 @@ export default function Events({
       reason: string;
       registration: { id: string; status: string } | null;
     } | null>(null);
-  const [agenda, setAgenda] = useState(defaultAgenda);
+  const [agenda, setAgenda] = useState(() =>
+    staff ? { ...defaultAgenda, period: 'upcoming' } : defaultAgenda,
+  );
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const listRequest = useRef(0);
   const [participantSearch, setParticipantSearch] = useState('');
   const [registrationsRevision, refreshRegistrations] = useState(0);
   const requestKeys = useRef(new Map<string, string>());
-  const staff = ['admin', 'grgd'].includes(ctx.role);
   function go(target = '') {
     const url = location.pathname + location.search + (target ? '#eventos/' + target : '');
     if (url !== location.pathname + location.search + location.hash)
@@ -146,7 +151,7 @@ export default function Events({
     }
     try {
       const d = await api<Page<Event>>(
-        '/api/eventos?limit=50&offset=' +
+        '/api/eventos?limit=100&offset=' +
           offset +
           '&publication=' +
           publication +
@@ -174,6 +179,7 @@ export default function Events({
       listRequest.current++;
     };
   }, [query, publication, agenda]);
+  const evPag = usePagination(events, [query, publication, agenda], 10);
   async function open(event: Event) {
     setError('');
     setParticipants([]);
@@ -309,27 +315,36 @@ export default function Events({
   }
   if (staff) {
     const views = [
-      { label: 'Todos', period: 'all', publication: 'all' },
       { label: 'Próximos', period: 'upcoming', publication: 'published' },
-      { label: 'Não publicados', period: 'all', publication: 'unpublished' },
-      { label: 'Encerrados', period: 'finished', publication: 'published' },
+      { label: 'Concluídos', period: 'finished', publication: 'published' },
+      { label: 'Rascunhos', period: 'all', publication: 'unpublished' },
+      { label: 'Todos', period: 'all', publication: 'all' },
     ] as const;
+
+    const isCapacityFull = (ev: Event) =>
+      ev.capacity != null && Number(ev.capacity) > 0 && Number(ev.occupied ?? 0) >= Number(ev.capacity);
+
+    const statusKind = (ev: Event): 'open' | 'closed' | 'muted' => {
+      if (ev.status === 'draft' || ev.lifecycle === 'cancelled' || ev.lifecycle === 'finished') {
+        return 'muted';
+      }
+      if (ev.lifecycle === 'in_progress') return 'open';
+      if (openNow(ev) && !isCapacityFull(ev)) return 'open';
+      return 'closed';
+    };
 
     const statusLabel = (ev: Event) =>
       ev.status === 'draft'
-        ? 'Não publicado'
+        ? 'Rascunho'
         : ev.lifecycle === 'cancelled'
           ? 'Cancelado'
           : ev.lifecycle === 'finished'
-            ? 'Encerrado'
+            ? 'Concluído'
             : ev.lifecycle === 'in_progress'
               ? 'Em andamento'
-              : openNow(ev)
+              : openNow(ev) && !isCapacityFull(ev)
                 ? 'Inscrições abertas'
-                : 'Agendado';
-
-    const isMutedStatus = (ev: Event) =>
-      ev.status === 'draft' || ev.lifecycle === 'cancelled' || ev.lifecycle === 'finished';
+                : 'Inscrições encerradas';
 
     const dayAndMonth = (iso: string) => {
       const d = new Date(iso);
@@ -341,7 +356,12 @@ export default function Events({
       return { day, month };
     };
 
-    const daysCount = (ev: Event) => 1 + (ev.additional_days?.length ?? 0);
+    const startTime = (iso: string) => {
+      const d = new Date(iso);
+      return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(d);
+    };
+
+    const isUpcomingTab = agenda.period === 'upcoming' && publication === 'published';
 
     const publicUrl =
       inspectedShowcase?.published && inspectedShowcase.slug
@@ -366,12 +386,14 @@ export default function Events({
             <div className="v4-editorial-badges">
               <span className="v4-org-pill">Eventos · Agenda</span>
               <span className="v4-role-label">
-                {events.length} {events.length === 1 ? 'evento encontrado' : 'eventos encontrados'}
+                {isUpcomingTab
+                  ? `${events.length} ${events.length === 1 ? 'próximo evento' : 'próximos eventos'}`
+                  : `${events.length} ${events.length === 1 ? 'evento encontrado' : 'eventos encontrados'}`}
               </span>
             </div>
             <h1 className="v4-editorial-title">Agenda de eventos</h1>
             <p className="v4-editorial-subtitle">
-              Selecione um evento para inspecionar vagas, copiar o link público ou abrir o
+              Acompanhe os próximos eventos, status de inscrição e acesse rapidamente o
               gerenciamento.
             </p>
           </div>
@@ -434,50 +456,33 @@ export default function Events({
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-
-            <details className="v4-agenda-filters-details">
-              <summary>
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  tune
-                </span>
-                <span>Filtros</span>
-              </summary>
-              <div className="v4-agenda-filters-popover" role="group" aria-label="Filtros da agenda">
-                <AgendaFilters
-                  includeFinished
-                  value={agenda}
-                  onChange={(filters) => {
-                    setAgenda(filters);
-                    if (filters.period !== agenda.period) {
-                      setPublication(filters.period === 'all' ? 'all' : 'published');
-                    }
-                  }}
-                />
-                <button type="button" className="v4-text-link" onClick={clearFilters}>
-                  Limpar filtros
-                </button>
-              </div>
-            </details>
           </div>
         </div>
 
         {/* Two-Column 8+4 Master-Detail Grid */}
         <div className="v4-bento-grid" aria-busy={loading}>
-          {/* Left (8 cols): Interactive Event Rows */}
+          {/* Left (8 cols): Lean Event Rows */}
           <div className="v4-agenda-list">
-            {events.map((event) => {
+            {evPag.pageItems.map((event) => {
               const { day, month } = dayAndMonth(event.starts_at);
-              const muted = isMutedStatus(event);
+              const kind = statusKind(event);
+              const isFinishedOrCancelled =
+                event.lifecycle === 'finished' || event.lifecycle === 'cancelled';
+              const dateBoxClass =
+                kind === 'open'
+                  ? 'v4-date-box'
+                  : isFinishedOrCancelled
+                    ? 'v4-date-box is-muted'
+                    : 'v4-date-box is-soft';
+              const pillClass =
+                kind === 'open'
+                  ? 'v4-status-pill'
+                  : kind === 'closed'
+                    ? 'v4-status-pill is-closed'
+                    : 'v4-status-pill is-muted';
               const selectedRow = inspectedEvent?.id === event.id;
               const occupied = Number(event.occupied ?? 0);
               const capacity = event.capacity == null ? null : Number(event.capacity);
-              const pct =
-                capacity && capacity > 0
-                  ? Math.min(100, Math.round((occupied / capacity) * 100))
-                  : occupied > 0
-                    ? 100
-                    : 0;
-              const days = daysCount(event);
               return (
                 <button
                   key={event.id}
@@ -487,35 +492,38 @@ export default function Events({
                   onClick={() => setInspectedId(event.id)}
                 >
                   <div className="v4-agenda-row-main">
-                    <div className={'v4-date-box' + (muted ? ' is-muted' : '')}>
+                    <div className={dateBoxClass}>
                       <span className="v4-date-day">{day}</span>
                       <span className="v4-date-month">{month}</span>
                     </div>
                     <div className="v4-event-info">
                       <div className="v4-agenda-badges">
-                        <span className={'v4-status-pill' + (muted ? ' is-muted' : '')}>
-                          {statusLabel(event)}
-                        </span>
-                        <span className="v4-vis-label">
-                          {event.audience === 'all' ? 'Público' : 'Privado'}
-                        </span>
+                        <span className={pillClass}>{statusLabel(event)}</span>
                       </div>
                       <h2 id={'agenda-event-' + event.id} className="v4-agenda-row-title">
                         {event.title}
                       </h2>
                       <span className="v4-event-meta">
-                        {event.location || 'Local ainda não informado'} · {days}{' '}
-                        {days === 1 ? 'dia' : 'dias'}
+                        {event.location || 'Local ainda não informado'} · {startTime(event.starts_at)}
                       </span>
                     </div>
                   </div>
                   <div className="v4-agenda-row-right">
-                    <span className="v4-mono-meta">
-                      {capacity != null ? `${occupied} / ${capacity}` : `${occupied} inscritos`}
+                    <span
+                      className={
+                        'v4-mono-meta' +
+                        (kind === 'open'
+                          ? ' is-primary'
+                          : kind === 'muted'
+                            ? ' is-muted'
+                            : '')
+                      }
+                    >
+                      {capacity != null ? `${occupied} / ${capacity}` : `${occupied}`}
                     </span>
-                    <div className="v4-agenda-mini-track">
-                      <div className="v4-progress-fill" style={{ width: `${pct}%` }} />
-                    </div>
+                    <span className="v4-agenda-vagas-label">
+                      {capacity != null ? 'vagas' : 'inscritos'}
+                    </span>
                   </div>
                 </button>
               );
@@ -525,16 +533,16 @@ export default function Events({
             {!loading && !error && !events.length && (
               <Empty>Nenhum evento encontrado com esses filtros no seu escopo.</Empty>
             )}
-            {next !== null && (
-              <button
-                type="button"
-                className="v4-btn-secondary"
-                disabled={loading}
-                onClick={() => load(next)}
-              >
-                Carregar mais eventos
-              </button>
-            )}
+            <PaginationBar
+              id="events-pagination"
+              variant="card"
+              page={evPag.page}
+              total={evPag.total}
+              onPageChange={evPag.setPage}
+              hasMore={next !== null}
+              loadingMore={loading}
+              onLoadMore={() => next !== null && void load(next)}
+            />
           </div>
 
           {/* Right (4 cols): Sticky Event Inspector */}
@@ -674,7 +682,7 @@ export default function Events({
         </button>
       </PageFilters>
       <div className="event-grid">
-        {events.map((e, index) => (
+        {evPag.pageItems.map((e, index) => (
           <article className="event-card" key={e.id}>
             <div className={'event-cover cover-' + (index % 3)}>
               {e.cover_image ? (
@@ -766,11 +774,16 @@ export default function Events({
       {!loading && !error && !events.length && (
         <Empty>Nenhum evento encontrado com esses filtros no seu escopo.</Empty>
       )}
-      {next !== null && (
-        <button className="secondary more" disabled={loading} onClick={() => load(next)}>
-          Carregar mais eventos
-        </button>
-      )}
+      <PaginationBar
+        id="events-pagination"
+        variant="card"
+        page={evPag.page}
+        total={evPag.total}
+        onPageChange={evPag.setPage}
+        hasMore={next !== null}
+        loadingMore={loading}
+        onLoadMore={() => next !== null && void load(next)}
+      />
       {participationDialogs()}
     </>
   );

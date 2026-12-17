@@ -8,6 +8,7 @@ import { Empty, ErrorNotice, Success } from '../components/Interface';
 import OrganizationFormV4 from '../components/OrganizationFormV4';
 import OrganizationProfileV4 from '../components/OrganizationProfileV4';
 import OrganizationsSubNav from '../components/OrganizationsSubNav';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
 import type { Context, Page } from '../types';
 
 type CatalogRow = Record<string, string | number | null | undefined>;
@@ -87,7 +88,7 @@ export default function Catalogs({
     setError('');
     setLoading(true);
     try {
-      const query = new URLSearchParams({ limit: '50', offset: String(offset), q: search });
+      const query = new URLSearchParams({ limit: '100', offset: String(offset), q: search });
       const data = await api<Page<CatalogRow>>('/api/orgaos?' + query);
       if (ticket !== generation.current) return;
       setRows((old) => (offset ? [...old, ...data.items] : data.items));
@@ -108,7 +109,8 @@ export default function Catalogs({
     };
   }, [search, revision]);
 
-  const activeRow = rows.find((r) => str(r.id) === selectedId) ?? rows[0] ?? null;
+  const orgPag = usePagination(rows, [search, revision], 10);
+  const activeRow = rows.find((r) => str(r.id) === selectedId) ?? orgPag.pageItems[0] ?? rows[0] ?? null;
   const activeRowId = str(activeRow?.id);
   const activeOrgName = str(activeRow?.name);
   const activeOrgCode = str(activeRow?.code);
@@ -267,7 +269,7 @@ export default function Catalogs({
       <div className="v4-bento-grid" aria-busy={loading}>
         {/* Left (8 cols): Interactive List */}
         <div className="v4-agenda-list">
-          {rows.map((r) => {
+          {orgPag.pageItems.map((r) => {
             const id = str(r.id);
             const selected = id === activeRowId;
             const code = str(r.code);
@@ -317,16 +319,16 @@ export default function Catalogs({
             </p>
           )}
           {!loading && !error && !rows.length && <Empty>Nenhum registro encontrado.</Empty>}
-          {next !== null && (
-            <button
-              type="button"
-              className="v4-btn-secondary"
-              disabled={loading}
-              onClick={() => void load(next)}
-            >
-              Carregar mais
-            </button>
-          )}
+          <PaginationBar
+            id="orgaos-pagination"
+            variant="card"
+            page={orgPag.page}
+            total={orgPag.total}
+            onPageChange={orgPag.setPage}
+            hasMore={next !== null}
+            loadingMore={loading}
+            onLoadMore={() => next !== null && void load(next)}
+          />
         </div>
 
         {/* Right (4 cols): Sticky Ficha Institucional */}

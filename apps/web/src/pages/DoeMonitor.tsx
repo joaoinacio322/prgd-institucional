@@ -3,6 +3,7 @@ import { api } from '../api';
 import { DateInput } from '../components/LocalizedInputs';
 import { Empty, ErrorNotice, Modal, formatDate } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
 import DoeMonitorReviews from './DoeMonitorReviews';
 
 type Status =
@@ -564,7 +565,8 @@ export default function DoeMonitor({
   const query = new URLSearchParams({ data, situacao, resultados });
   if (de) query.set('de', de);
   if (ate) query.set('ate', ate);
-  const history = usePagedSearch<Run>('/api/monitoramento-doe/execucoes?' + query);
+  const history = usePagedSearch<Run>('/api/monitoramento-doe/execucoes?' + query, 0, 100);
+  const runsPag = usePagination(history.items, [data, situacao, resultados, de, ate], 10);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -764,7 +766,7 @@ export default function DoeMonitor({
         aria-label="Histórico do acompanhamento"
         style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
       >
-        {history.items.map((run) => (
+        {runsPag.pageItems.map((run) => (
           <article className="v4-doe-monitor-card doe-monitor-run" key={run.id}>
             <h3 style={{ margin: 0 }}>Consulta para {date(run.dataAlvo)}</h3>
             <RunHeading run={run} />
@@ -805,17 +807,16 @@ export default function DoeMonitor({
         )}
       </section>
 
-      {history.nextOffset !== null && (
-        <button
-          type="button"
-          className="v4-doe-btn-outline"
-          style={{ width: 'fit-content' }}
-          disabled={history.loading}
-          onClick={history.loadMore}
-        >
-          Carregar mais execuções
-        </button>
-      )}
+      <PaginationBar
+        variant="card"
+        page={runsPag.page}
+        total={runsPag.total}
+        onPageChange={runsPag.setPage}
+        emptyText="Nenhuma execução encontrada"
+        hasMore={history.nextOffset !== null}
+        loadingMore={history.loading}
+        onLoadMore={history.loadMore}
+      />
 
       {selected && (
         <Modal

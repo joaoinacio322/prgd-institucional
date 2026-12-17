@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, exportAttendance } from '../api';
 import { ErrorNotice } from '../components/Interface';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
 import './reports-v4.css';
 
 type DashboardEventRow = {
@@ -92,7 +93,7 @@ export default function AttendanceReport({
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => {
+  return () => {
       active = false;
     };
   }, [period]);
@@ -114,7 +115,7 @@ export default function AttendanceReport({
   const chartEvents = useMemo(() => {
     if (!data) return [];
     const withRegs = data.events.filter((e) => e.registered > 0);
-    return (withRegs.length > 0 ? withRegs : data.events).slice(0, 4);
+  return (withRegs.length > 0 ? withRegs : data.events).slice(0, 4);
   }, [data]);
 
   const yMax = useMemo(() => {
@@ -132,6 +133,9 @@ export default function AttendanceReport({
   const advancePct =
     totals && totals.registered > 0 ? Math.round((totals.advance * 1000) / totals.registered) / 10 : 0;
   const sameDayPct = totals && totals.registered > 0 ? Math.max(0, Math.round((100 - advancePct) * 10) / 10) : 0;
+
+  const repEvents = data?.events ?? [];
+  const repPag = usePagination(repEvents, [period], 10);
 
   return (
     <div className="v4-rep-page">
@@ -282,7 +286,7 @@ export default function AttendanceReport({
                       {[0, 1, 2, 3, 4].map((tick) => {
                         const y = 200 - tick * 45;
                         const labelVal = Math.round((yMax * tick) / 4);
-                        return (
+  return (
                           <g key={tick}>
                             <line
                               x1="44"
@@ -313,13 +317,13 @@ export default function AttendanceReport({
                           { val: ev.notPresent, color: 'var(--v4-rep-series-rust)' },
                           { val: ev.sameDay, color: 'var(--v4-rep-series-slate)' },
                         ];
-                        return (
+  return (
                           <g key={ev.id}>
                             {bars.map((b, bi) => {
                               const h = yMax > 0 ? Math.max(b.val > 0 ? 4 : 0, (b.val / yMax) * 180) : 0;
                               const x = startX + bi * (barW + gap);
                               const y = 200 - h;
-                              return (
+  return (
                                 <g key={bi}>
                                   <rect x={x} y={y} width={barW} height={h} rx="3" fill={b.color} />
                                   <text
@@ -507,7 +511,7 @@ export default function AttendanceReport({
                       </tr>
                     </thead>
                     <tbody>
-                      {data.events.map((ev) => (
+                      {repPag.pageItems.map((ev) => (
                         <tr key={ev.id}>
                           <td style={{ fontWeight: 600 }}>{ev.title}</td>
                           <td>{FORMAT_LABELS[ev.eventFormat] ?? 'Presencial'}</td>
@@ -535,6 +539,14 @@ export default function AttendanceReport({
                   </table>
                 </div>
               )}
+              <PaginationBar
+                id="rel-pagination"
+                variant="footer"
+                page={repPag.page}
+                total={repPag.total}
+                onPageChange={repPag.setPage}
+                emptyText="Nenhum evento no período"
+              />
             </section>
           </>
         )

@@ -105,18 +105,19 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
         [scopeRow.organization_id],
       ),
       db.query(
-        `SELECT e.id, e.title, e.starts_at, e.ends_at, e.location, e.audience AS visibility, e.event_format,
-                COALESCE(epp.slug, es.slug) AS public_slug, e.status,
+        `SELECT e.id, e.title, e.starts_at, e.ends_at, e.location,
+                CASE WHEN e.audience = 'all' THEN 'public' ELSE 'restricted' END AS visibility,
+                e.event_format,
+                CASE WHEN es.published IS NOT NULL THEN es.slug ELSE NULL END AS public_slug, e.status,
                 (SELECT r.ticket_credential FROM registrations r
                  JOIN participants pt ON pt.id = r.participant_id
                  WHERE r.event_id = e.id AND pt.person_id = $2 AND r.status = 'confirmed'
                  ORDER BY r.created_at DESC LIMIT 1) AS my_receipt_token
          FROM events e
-         LEFT JOIN event_public_pages epp ON epp.event_id = e.id
          LEFT JOIN event_showcases es ON es.event_id = e.id
          WHERE e.status IN ('published', 'open')
            AND (
-             e.audience = 'public'
+             e.audience = 'all'
              OR EXISTS (
                SELECT 1 FROM event_organizations eo
                WHERE eo.event_id = e.id AND eo.organization_id = $1
@@ -178,14 +179,15 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
 
     const [eventsRes, permissions] = await Promise.all([
       db.query(
-        `SELECT e.id, e.title, e.starts_at, e.location, e.audience AS visibility, e.event_format,
-                COALESCE(epp.slug, es.slug) AS public_slug
+        `SELECT e.id, e.title, e.starts_at, e.location,
+                CASE WHEN e.audience = 'all' THEN 'public' ELSE 'restricted' END AS visibility,
+                e.event_format,
+                CASE WHEN es.published IS NOT NULL THEN es.slug ELSE NULL END AS public_slug
          FROM events e
-         LEFT JOIN event_public_pages epp ON epp.event_id = e.id
          LEFT JOIN event_showcases es ON es.event_id = e.id
          WHERE e.status IN ('published', 'open')
            AND (
-             e.audience = 'public'
+             e.audience = 'all'
              OR EXISTS (
                SELECT 1 FROM event_organizations eo
                WHERE eo.event_id = e.id AND eo.organization_id = $1
@@ -259,22 +261,20 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
     const [eventsRes, regsRes] = await Promise.all([
       db.query(
         `SELECT e.id, e.title, e.starts_at, e.ends_at, e.location, e.event_format,
-                COALESCE(epp.slug, es.slug) AS public_slug, e.description AS summary
+                CASE WHEN es.published IS NOT NULL THEN es.slug ELSE NULL END AS public_slug, e.description AS summary
          FROM events e
-         LEFT JOIN event_public_pages epp ON epp.event_id = e.id
          LEFT JOIN event_showcases es ON es.event_id = e.id
-         WHERE e.status IN ('published', 'open') AND e.audience = 'public'
+         WHERE e.status IN ('published', 'open') AND e.audience = 'all'
          ORDER BY e.starts_at ASC
          LIMIT 30`,
       ),
       db.query(
         `SELECT r.id, r.event_id, e.title AS event_title, e.starts_at,
-                COALESCE(epp.slug, es.slug) AS public_slug,
+                CASE WHEN es.published IS NOT NULL THEN es.slug ELSE NULL END AS public_slug,
                 r.status, r.ticket_credential AS receipt_token, r.created_at AS registered_at
          FROM registrations r
          JOIN participants pt ON pt.id = r.participant_id
          JOIN events e ON e.id = r.event_id
-         LEFT JOIN event_public_pages epp ON epp.event_id = e.id
          LEFT JOIN event_showcases es ON es.event_id = e.id
          WHERE pt.person_id = $1 AND r.status = 'confirmed'
          ORDER BY e.starts_at ASC`,

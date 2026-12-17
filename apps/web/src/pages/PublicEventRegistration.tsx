@@ -294,7 +294,7 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
     setAuthBusy(true);
     setAuthError('');
     try {
-      await api('/auth/password', { email: pwdEmail.trim(), password: pwdPass, reauth: false });
+      await api('/auth/senha', { email: pwdEmail.trim(), password: pwdPass, reauth: false });
       setPwdPass('');
       await refreshSessionAndProfile(event?.id);
       showToast('Sessão autenticada com sucesso');

@@ -3,6 +3,7 @@ import { api, downloadFile } from '../api';
 import { ErrorNotice, formatDate } from '../components/Interface';
 import { formatPhone } from '../components/LocalizedInputs';
 import { usePagedSearch } from '../components/usePagedSearch';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
 import VenueFormV4, { type VenueOptions, type VenueRecord } from './VenueFormV4';
 
 type Venue = VenueRecord;
@@ -133,7 +134,8 @@ export default function Venues() {
     resources: resources.join(','),
   };
   const query = new URLSearchParams(filters).toString();
-  const list = usePagedSearch<Venue>('/api/locais?' + query, revision);
+  const list = usePagedSearch<Venue>('/api/locais?' + query, revision, 100);
+  const venuePag = usePagination(list.items, [query, revision], 10);
 
   useEffect(() => setSelected(new Set()), [query, revision]);
 
@@ -464,7 +466,7 @@ export default function Venues() {
         aria-label="Locais cadastrados"
         aria-busy={list.loading}
       >
-        {list.items.map((v) => {
+        {venuePag.pageItems.map((v) => {
           const count = v.event_count ?? 0;
           const badgeVariant =
             v.status === 'inativo'
@@ -586,18 +588,17 @@ export default function Venues() {
         </div>
       )}
 
-      {list.nextOffset !== null && (
-        <div className="v4-venues-more">
-          <button
-            type="button"
-            className="v4-venues-btn-subtle"
-            disabled={list.loading}
-            onClick={list.loadMore}
-          >
-            Carregar mais locais
-          </button>
-        </div>
-      )}
+      <PaginationBar
+        id="venues-pagination"
+        variant="card"
+        page={venuePag.page}
+        total={venuePag.total}
+        onPageChange={venuePag.setPage}
+        emptyText="Nenhum local encontrado"
+        hasMore={list.nextOffset !== null}
+        loadingMore={list.loading}
+        onLoadMore={list.loadMore}
+      />
 
       {detail && options && (
         <VenueDetailModal

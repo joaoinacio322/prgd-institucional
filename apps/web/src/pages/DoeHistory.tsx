@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { ErrorNotice } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
 import DoeMonitor from './DoeMonitor';
 import DoeMonitorReviews from './DoeMonitorReviews';
 
@@ -226,7 +227,8 @@ export default function DoeHistory({
   const [expandedNames, setExpandedNames] = useState<string | null>(null);
   const [execution, setExecution] = useState<string | null>(null);
   const executionButton = useRef<HTMLButtonElement>(null);
-  const history = usePagedSearch<Day>('/api/monitoramento-doe/dias?' + period);
+  const history = usePagedSearch<Day>('/api/monitoramento-doe/dias?' + period, 0, 100);
+  const daysPag = usePagination(history.items, [period], 10);
 
   return (
     <section
@@ -310,7 +312,7 @@ export default function DoeHistory({
                   <th>Pessoas</th>
                 </tr>
               </thead>
-              {history.items.map((day) => {
+              {daysPag.pageItems.map((day) => {
                 const open = selected === day.date;
                 const allNames = expandedNames === day.date;
                 return (
@@ -390,17 +392,16 @@ export default function DoeHistory({
         </div>
       )}
 
-      {history.nextOffset !== null && (
-        <button
-          type="button"
-          className="v4-doe-btn-outline"
-          style={{ width: 'fit-content' }}
-          disabled={history.loading}
-          onClick={history.loadMore}
-        >
-          Carregar mais dias
-        </button>
-      )}
+      <PaginationBar
+        variant="card"
+        page={daysPag.page}
+        total={daysPag.total}
+        onPageChange={daysPag.setPage}
+        emptyText="Nenhum dia registrado"
+        hasMore={history.nextOffset !== null}
+        loadingMore={history.loading}
+        onLoadMore={history.loadMore}
+      />
 
       <section
         className="doe-history-execution"

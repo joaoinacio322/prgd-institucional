@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../api';
+import { api, downloadFile } from '../api';
+import CustomExportModal, { type CustomExportSelection } from '../components/CustomExportModal';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
 import { ErrorNotice } from '../components/Interface';
 import { formatPhone } from '../components/LocalizedInputs';
 import './participants-profiles-v4.css';
@@ -66,6 +68,8 @@ export default function ParticipantsProfilesV4({
   const [search, setSearch] = useState('');
   const [orgFilter, setOrgFilter] = useState('');
   const [eventFilter, setEventFilter] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
 
@@ -89,7 +93,34 @@ export default function ParticipantsProfilesV4({
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => {
+    async function handleExportParticipants(selection: CustomExportSelection) {
+    setExportBusy(true);
+    setError('');
+    try {
+      await downloadFile(
+        '/api/participantes-perfis/exportar',
+        {
+          columns: selection.columns,
+          scopeFilter: selection.filterValue,
+          q: search.trim() || undefined,
+          organizationId: orgFilter || undefined,
+          eventId: eventFilter || undefined,
+          sortBy: selection.sortBy,
+          groupByOrganization: selection.groupByOrganization,
+          format: selection.format,
+        },
+        `participantes-prgd.${selection.format}`,
+      );
+      setExportOpen(false);
+      showToast(`Base de participantes exportada em ${selection.format.toUpperCase()}.`);
+    } catch (err) {
+      setError((err as Error).message || 'Não foi possível exportar a base de participantes.');
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  return () => {
       active = false;
     };
   }, []);
@@ -124,6 +155,7 @@ export default function ParticipantsProfilesV4({
     });
   }, [data, search, orgFilter, eventFilter]);
 
+  const partPag = usePagination(filtered, [search, orgFilter, eventFilter], 10);
   const totals = data?.totals;
 
   function handleOpenPublicLdapFlow() {
@@ -132,6 +164,33 @@ export default function ParticipantsProfilesV4({
     } else {
       showToast('Nenhum evento público aberto no momento.');
       onNavigate('eventos');
+    }
+  }
+
+  async function handleExportParticipants(selection: CustomExportSelection) {
+    setExportBusy(true);
+    setError('');
+    try {
+      await downloadFile(
+        '/api/participantes-perfis/exportar',
+        {
+          columns: selection.columns,
+          scopeFilter: selection.filterValue,
+          q: search.trim() || undefined,
+          organizationId: orgFilter || undefined,
+          eventId: eventFilter || undefined,
+          sortBy: selection.sortBy,
+          groupByOrganization: selection.groupByOrganization,
+          format: selection.format,
+        },
+        `participantes-prgd.${selection.format}`,
+      );
+      setExportOpen(false);
+      showToast(`Base de participantes exportada em ${selection.format.toUpperCase()}.`);
+    } catch (err) {
+      setError((err as Error).message || 'Não foi possível exportar a base de participantes.');
+    } finally {
+      setExportBusy(false);
     }
   }
 
@@ -168,16 +227,29 @@ export default function ParticipantsProfilesV4({
           </p>
         </div>
 
-        <button
-          type="button"
-          className="v4-pp-btn-outline"
-          onClick={handleOpenPublicLdapFlow}
-        >
-          <span className="material-symbols-outlined" aria-hidden="true">
-            verified_user
-          </span>
-          <span>Ver fluxo público LDAP</span>
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+          <button
+            type="button"
+            className="v4-pp-btn-outline"
+            onClick={() => setExportOpen(true)}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              download
+            </span>
+            <span>Exportar lista</span>
+          </button>
+
+          <button
+            type="button"
+            className="v4-pp-btn-outline"
+            onClick={handleOpenPublicLdapFlow}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              verified_user
+            </span>
+            <span>Ver fluxo público LDAP</span>
+          </button>
+        </div>
       </section>
 
       <ErrorNotice message={error} />
@@ -311,10 +383,37 @@ export default function ParticipantsProfilesV4({
           </div>
         ) : (
           <div className="v4-pp-grid">
-            {filtered.map((p) => {
+            {partPag.pageItems.map((p) => {
               const formattedPhone = p.phone ? formatPhone(p.phone) : '';
               const orgBadge = p.organizationCode || p.organizationName || 'PRGD';
-              return (
+              async function handleExportParticipants(selection: CustomExportSelection) {
+    setExportBusy(true);
+    setError('');
+    try {
+      await downloadFile(
+        '/api/participantes-perfis/exportar',
+        {
+          columns: selection.columns,
+          scopeFilter: selection.filterValue,
+          q: search.trim() || undefined,
+          organizationId: orgFilter || undefined,
+          eventId: eventFilter || undefined,
+          sortBy: selection.sortBy,
+          groupByOrganization: selection.groupByOrganization,
+          format: selection.format,
+        },
+        `participantes-prgd.${selection.format}`,
+      );
+      setExportOpen(false);
+      showToast(`Base de participantes exportada em ${selection.format.toUpperCase()}.`);
+    } catch (err) {
+      setError((err as Error).message || 'Não foi possível exportar a base de participantes.');
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  return (
                 <article key={p.personId} className="v4-pp-card">
                   <div className="v4-pp-card-body">
                     <div className="v4-pp-card-top">
@@ -378,7 +477,46 @@ export default function ParticipantsProfilesV4({
             })}
           </div>
         )}
+        <PaginationBar
+          id="participants-pagination"
+          variant="card"
+          page={partPag.page}
+          total={partPag.total}
+          onPageChange={partPag.setPage}
+          emptyText="Nenhum participante encontrado"
+        />
       </section>
+
+      {exportOpen && (
+        <CustomExportModal
+          title="Exportar base de participantes"
+          subtitle="Configure colunas, escopo, ordenação e formato da exportação."
+          columns={[
+            { key: 'name', label: 'Nome' },
+            { key: 'organization', label: 'Órgão' },
+            { key: 'job_title', label: 'Cargo / Função' },
+            { key: 'email', label: 'E-mail' },
+            { key: 'phone', label: 'Telefone' },
+            { key: 'account_type', label: 'Tipo de conta (LDAP/Padrão)' },
+            { key: 'events_count', label: 'Eventos participados' },
+          ]}
+          filterLabel="Filtro de escopo"
+          filterOptions={[
+            { value: 'all', label: 'Todos os participantes' },
+            { value: 'current', label: 'Apenas os filtros atuais da tela' },
+            { value: 'ldap', label: 'Apenas contas LDAP/SOGo' },
+            { value: 'padrao', label: 'Apenas cadastro padrão' },
+          ]}
+          sortOptions={[
+            { value: 'name', label: 'Ordem alfabética (A–Z)' },
+            { value: 'organization', label: 'Por órgão (A–Z)' },
+            { value: 'events_count', label: 'Mais eventos participados' },
+          ]}
+          busy={exportBusy}
+          onClose={() => setExportOpen(false)}
+          onConfirm={handleExportParticipants}
+        />
+      )}
 
       {toast && (
         <div className="v4-pp-toast" role="status" aria-live="polite">

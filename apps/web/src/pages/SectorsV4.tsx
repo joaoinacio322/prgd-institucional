@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { ErrorNotice } from '../components/Interface';
 import { formatPhone } from '../components/LocalizedInputs';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
 import './sectors-v4.css';
 
 export type SectorAgencyLink = {
@@ -109,6 +110,10 @@ export default function SectorsV4({
     if (!data || data.sectors.length === 0) return null;
     return data.sectors.find((s) => s.id === activeId) ?? data.sectors[0];
   }, [data, activeId]);
+
+  const sectorPag = usePagination(filteredSectors, [search], 10);
+  const activeLinks = activeSector?.links ?? [];
+  const agencyPag = usePagination(activeLinks, [activeSector?.id], 10);
 
   function openEditModal() {
     if (!activeSector) return;
@@ -374,7 +379,7 @@ export default function SectorsV4({
             {filteredSectors.length === 0 ? (
               <div className="v4-sec-empty">Nenhum setor encontrado para "{search}".</div>
             ) : (
-              filteredSectors.map((sec) => {
+              sectorPag.pageItems.map((sec) => {
                 const isSelected = activeSector?.id === sec.id;
                 const count = sec.links.length;
                 const respCount = sec.links.filter((l) => l.responsibleName.trim().length > 0).length;
@@ -406,6 +411,14 @@ export default function SectorsV4({
                 );
               })
             )}
+            <PaginationBar
+              id="sector-catalog-pagination"
+              variant="card"
+              page={sectorPag.page}
+              total={sectorPag.total}
+              onPageChange={sectorPag.setPage}
+              emptyText="Nenhum setor encontrado"
+            />
           </div>
 
           {/* Right (7 cols): Sector Detail + Stakeholder Differentiation per Agency */}
@@ -515,8 +528,9 @@ export default function SectorsV4({
                     )}
                   </div>
                 ) : (
-                  <div className="v4-sec-agencies-grid">
-                    {activeSector.links.map((link) => {
+                  <>
+                    <div className="v4-sec-agencies-grid">
+                      {agencyPag.pageItems.map((link) => {
                       const hasResp = link.responsibleName.trim().length > 0;
                       const isCedido = link.employmentType === 'cedido';
                       return (
@@ -647,7 +661,16 @@ export default function SectorsV4({
                         </div>
                       );
                     })}
-                  </div>
+                    </div>
+                    <PaginationBar
+                      id="sector-agencies-pagination"
+                      variant="compact"
+                      page={agencyPag.page}
+                      total={agencyPag.total}
+                      onPageChange={agencyPag.setPage}
+                      emptyText="Nenhum órgão vinculado"
+                    />
+                  </>
                 )}
               </div>
             </aside>

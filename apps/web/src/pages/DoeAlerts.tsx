@@ -3,6 +3,7 @@ import { api } from '../api';
 import { DateInput } from '../components/LocalizedInputs';
 import { Empty, ErrorNotice, formatDate } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
 import DoeReviewControls, { doeStatusLabel, type DoeReview } from './DoeReviewControls';
 
 const types = [
@@ -142,7 +143,12 @@ export default function DoeAlerts({
   const history = usePagedSearch<
     Summary,
     { counts: Record<string, number>; readingCounts: Record<string, number> }
-  >('/api/alertas-doe?' + query, revision);
+  >('/api/alertas-doe?' + query, revision, 100);
+  const doePag = usePagination(
+    history.items,
+    [q, situacao, leitura, data, documentHash, publicationFilter?.person, tipo, de, ate, pendencias, revision],
+    10,
+  );
 
   // Auto-select first alert in queue so the Live Publication Reader stays populated
   useEffect(() => {
@@ -425,7 +431,7 @@ export default function DoeAlerts({
           aria-label="Histórico de alertas DOE"
           aria-busy={history.loading}
         >
-          {history.items.map((item) => {
+          {doePag.pageItems.map((item) => {
             const isSelected = selected === item.id;
             const dateStr = publication(item.documento.dataPublicacao);
             const subtitleParts = [capitalize(item.tipo), item.orgao || item.tema].filter(Boolean);
@@ -532,17 +538,17 @@ export default function DoeAlerts({
             </div>
           )}
 
-          {history.nextOffset !== null && (
-            <button
-              type="button"
-              className="v4-doe-btn-outline"
-              style={{ width: '100%', marginTop: '4px' }}
-              disabled={history.loading}
-              onClick={history.loadMore}
-            >
-              Carregar mais alertas
-            </button>
-          )}
+          <PaginationBar
+            id="doe-pagination"
+            variant="card"
+            page={doePag.page}
+            total={doePag.total}
+            onPageChange={doePag.setPage}
+            emptyText="Nenhuma ocorrência encontrada"
+            hasMore={history.nextOffset !== null}
+            loadingMore={history.loading}
+            onLoadMore={history.loadMore}
+          />
         </div>
 
         {/* Right (7 cols): Live Publication Reader */}

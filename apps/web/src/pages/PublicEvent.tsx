@@ -59,6 +59,10 @@ export default function PublicEvent({ slug }: { slug: string }) {
         registered={registered}
         registrationId={registrationId ?? undefined}
         publicSlug={slug}
+        onRegistered={(id) => {
+          setRegistered(true);
+          setRegistrationId(id);
+        }}
       />
     );
   }

@@ -843,8 +843,8 @@ export default function EventCreateV4({
                       if (next === 'all') setQuotaEnabled(false);
                     }}
                   >
-                    <option value="all">Público — visível na página do PRGD</option>
-                    <option value="restricted">Privado — acesso restrito a órgãos selecionados</option>
+                    <option value="all">Público — visível para todos</option>
+                    <option value="restricted">Restrito — apenas órgãos selecionados</option>
                   </select>
                   <span className="material-symbols-outlined" aria-hidden="true">
                     expand_more
@@ -890,7 +890,7 @@ export default function EventCreateV4({
                 <div className="v4-col-12 v4-evcreate-restricted-box">
                   <div className="v4-evcreate-restricted-head">
                     <div>
-                      <strong>Público restrito · Órgãos autorizados ({orgIds.length})</strong>
+                      <strong>Órgãos autorizados a visualizar este evento ({orgIds.length})</strong>
                       <p className="v4-event-meta">
                         Selecione os órgãos estaduais que podem visualizar e inscrever participantes
                         neste evento privado.

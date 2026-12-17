@@ -50,6 +50,18 @@ const events: NavigationItem[] = [
 const organizations: NavigationItem[] = [
   { id: 'orgaos', name: 'Cadastro de órgãos', icon: 'domain', allow: (p) => p.orgaos.view },
   { id: 'setores', name: 'Setores', icon: 'account_tree', allow: (p) => p.orgaos.view },
+  {
+    id: 'stakeholders',
+    name: 'Stakeholders',
+    icon: 'groups',
+    allow: (p) => p.orgaos.view && p.scope === 'global',
+  },
+  {
+    id: 'revisoes',
+    name: 'Revisões cadastrais',
+    icon: 'fact_check',
+    allow: (p) => p.orgaos.edit && p.scope === 'global',
+  },
 ];
 
 const administration: NavigationItem[] = [

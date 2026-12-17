@@ -280,7 +280,17 @@ export default function AccountGrantV4({
                     name="auth-mode"
                     value="ldap"
                     checked={authMode === 'ldap'}
-                    onChange={() => setAuthMode('ldap')}
+                    onChange={() => {
+                      setAuthMode('ldap');
+                      const cur = profiles.find((p) => p.id === selectedProfileId);
+                      if (cur?.slug === 'padrao') {
+                        const fallback =
+                          profiles.find((p) => p.slug === 'gestor') ??
+                          profiles.find((p) => p.slug === 'ldap') ??
+                          profiles.find((p) => p.slug !== 'padrao');
+                        if (fallback) handleSelectProfile(fallback);
+                      }
+                    }}
                   />
                   <div className="v4-ap-radio-copy">
                     <span className="v4-ap-radio-title">Delegar para usuário LDAP · ATI</span>

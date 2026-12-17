@@ -128,6 +128,50 @@ export async function authRoutes(
     ]);
     return { ok: true };
   });
+  const identifySchema = z.object({ identifier: z.string().trim().min(2).max(200) }).strict();
+  app.post(
+    '/auth/identificar',
+    { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } },
+    async (req) => {
+      const { identifier } = identifySchema.parse(req.body);
+      const raw = identifier.trim().toLowerCase();
+      const ldapMatch = (
+        await db.query(
+          `SELECT 1 FROM identities i
+           JOIN people p ON p.id=i.person_id
+           JOIN access_accounts a ON a.person_id=p.id
+           WHERE i.issuer='urn:prgd:ldap' AND i.active AND p.active AND a.status='active'
+             AND (lower(i.subject)=$1 OR lower(i.institutional_email)=$1)
+           LIMIT 1`,
+          [raw],
+        )
+      ).rows[0];
+      if (ldapMatch || !raw.includes('@')) {
+        return {
+          mode: 'ldap' as const,
+          ldapEnabled: config.LDAP_ENABLED,
+          passwordLogin: config.PASSWORD_LOGIN,
+        };
+      }
+      const passwordMatch = (
+        await db.query(
+          `SELECT 1 FROM password_accounts w
+           JOIN people p ON p.id=w.person_id
+           JOIN access_accounts a ON a.person_id=p.id
+           JOIN identities i ON i.id=w.identity_id
+           WHERE w.email=$1 AND w.invitation_expires_at IS NULL
+             AND p.active AND a.status='active' AND i.active
+           LIMIT 1`,
+          [raw],
+        )
+      ).rows[0];
+      return {
+        mode: passwordMatch ? ('password' as const) : ('signup' as const),
+        ldapEnabled: config.LDAP_ENABLED,
+        passwordLogin: config.PASSWORD_LOGIN,
+      };
+    },
+  );
   const ldapLoginSchema = z
     .object({
       username: z.string().trim().min(1).max(254),

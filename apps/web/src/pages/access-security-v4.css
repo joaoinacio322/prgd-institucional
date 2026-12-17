@@ -1002,3 +1002,217 @@
     align-items: flex-start;
   }
 }
+
+/* ==========================================================================
+   Modal: Editar Conta & Confirmação (Stitch V4)
+   ========================================================================== */
+.v4-as-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background-color: rgba(7, 26, 63, 0.6);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.v4-as-modal-backdrop.is-confirm {
+  z-index: 1150;
+  background-color: rgba(7, 26, 63, 0.68);
+}
+
+.v4-as-modal {
+  width: 100%;
+  max-width: 512px;
+  border-radius: 16px;
+  background-color: var(--v4-surface-lowest);
+  border: 1px solid var(--v4-outline-variant);
+  box-shadow: 0 24px 48px rgba(7, 26, 63, 0.28);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.v4-as-modal.is-confirm {
+  max-width: 448px;
+}
+
+.v4-as-modal-head {
+  background-color: #071A3F;
+  color: #FFFFFF;
+  padding: 16px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.v4-as-modal-head.is-confirm {
+  padding: 16px 24px;
+  justify-content: flex-start;
+}
+
+.v4-as-modal-head h2 {
+  margin: 0;
+  font-family: var(--v4-font-display);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.v4-as-confirm-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v4-as-confirm-head-left .material-symbols-outlined {
+  font-size: 20px;
+  color: #DBE1FF;
+}
+
+.v4-as-confirm-head-left h2 {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.v4-as-modal-close {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease-out;
+}
+
+.v4-as-modal-close:hover {
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.v4-as-modal-body {
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.v4-as-modal.is-confirm .v4-as-modal-body {
+  padding: 22px 24px;
+}
+
+.v4-as-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.v4-as-modal-field label {
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--v4-on-surface);
+}
+
+.v4-as-modal-field input,
+.v4-as-modal-field select {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid var(--v4-outline-variant);
+  background-color: var(--v4-surface-low);
+  color: var(--v4-on-surface);
+  padding: 9px 12px;
+  font-family: var(--v4-font-body);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.v4-as-modal-field input:focus,
+.v4-as-modal-field select:focus {
+  outline: none;
+  border-color: var(--v4-primary);
+  background-color: var(--v4-surface-lowest);
+}
+
+.v4-as-modal-field select:disabled {
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+
+.v4-as-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.v4-as-modal-stakeholder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: rgba(219, 225, 255, 0.35);
+  border: 1px solid rgba(10, 37, 88, 0.2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--v4-primary);
+  cursor: pointer;
+}
+
+[data-theme='dark'] .v4-as-modal-stakeholder {
+  background-color: rgba(49, 70, 131, 0.35);
+  border-color: rgba(180, 197, 255, 0.25);
+}
+
+.v4-as-modal-stakeholder input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--v4-primary);
+  cursor: pointer;
+}
+
+.v4-as-confirm-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--v4-on-surface-variant);
+}
+
+.v4-as-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--v4-outline-variant);
+}
+
+.v4-as-modal-foot button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .v4-as-modal-backdrop {
+    padding: 16px;
+  }
+  .v4-as-modal-head,
+  .v4-as-modal-body {
+    padding: 16px;
+  }
+  .v4-as-modal-grid {
+    grid-template-columns: 1fr;
+  }
+}

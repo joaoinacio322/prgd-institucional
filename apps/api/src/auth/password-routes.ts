@@ -470,4 +470,107 @@ export async function passwordRoutes(
     });
     return { ok: true };
   });
+
+  const publicSignupSchema = z
+    .object({
+      name: z.string().trim().min(3).max(150),
+      email,
+      phone: z
+        .string()
+        .trim()
+        .min(8)
+        .max(30)
+        .regex(/^[+0-9() .-]+$/)
+        .refine((v) => v.replace(/\D/g, '').length >= 8),
+      password: strongPassword,
+      organizationId: z.string().uuid(),
+      sectorId: z.string().uuid(),
+      jobTitle: z.string().trim().max(120).default(''),
+    })
+    .strict();
+
+  app.post(
+    '/auth/cadastro-publico',
+    { config: { rateLimit: { max: 8, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const started = new Date();
+      const input = publicSignupSchema.parse(req.body);
+      const { personId, identityId } = await transaction(db, async (client) => {
+        await lockLoginEmail(client, input.email);
+        ensure(
+          !(await institutionalEmailExists(client, input.email)),
+          409,
+          'Já existe uma conta institucional para este e-mail. Use o acesso existente.',
+          'INSTITUTIONAL_EMAIL_IN_USE',
+        );
+        ensure(
+          !(await client.query('SELECT 1 FROM password_accounts WHERE email=$1', [input.email])).rows[0],
+          409,
+          'Já existe uma conta cadastrada com este e-mail. Entre com sua senha.',
+          'EMAIL_ALREADY_REGISTERED',
+        );
+        const orgRow = (
+          await client.query<{ org_name: string }>(
+            `SELECT o.name AS org_name
+             FROM sectors s
+             JOIN organizations o ON o.id=s.organization_id
+             WHERE s.id=$1 AND s.organization_id=$2 AND s.active AND o.active
+             FOR SHARE OF s,o`,
+            [input.sectorId, input.organizationId],
+          )
+        ).rows[0];
+        ensure(orgRow, 400, 'Selecione um órgão e setor ativos.');
+        const nextPersonId = randomUUID();
+        const nextIdentityId = randomUUID();
+        const credentialHash = await hash(input.password, pepper);
+        await client.query('INSERT INTO people(id,full_name) VALUES($1,$2)', [
+          nextPersonId,
+          input.name,
+        ]);
+        await client.query('INSERT INTO access_accounts(person_id) VALUES($1)', [nextPersonId]);
+        await client.query(
+          'INSERT INTO identities(id,person_id,issuer,subject) VALUES($1,$2,$3,$4)',
+          [nextIdentityId, nextPersonId, issuer, nextIdentityId],
+        );
+        await client.query(
+          `INSERT INTO password_accounts(person_id,identity_id,email,credential_hash,invitation_expires_at,phone,affiliation)
+           VALUES($1,$2,$3,$4,NULL,$5,$6)`,
+          [nextPersonId, nextIdentityId, input.email, credentialHash, input.phone, orgRow.org_name],
+        );
+        await client.query(
+          `INSERT INTO professional_profiles(person_id,full_name,phone,work_email,registration_number,job_title,organization_id,sector_id)
+           VALUES($1,$2,$3,$4,'',$5,$6,$7)`,
+          [
+            nextPersonId,
+            input.name,
+            input.phone,
+            input.email,
+            input.jobTitle,
+            input.organizationId,
+            input.sectorId,
+          ],
+        );
+        await audit(
+          client,
+          { personId: nextPersonId, membershipId: null, organizationId: input.organizationId },
+          'account.public_registered',
+          'account',
+          nextPersonId,
+        );
+        return { personId: nextPersonId, identityId: nextIdentityId };
+      });
+      const session = await createSession(
+        db,
+        reply,
+        config,
+        personId,
+        identityId,
+        new Date(),
+        req.cookies[SESSION_COOKIE],
+        started,
+        'local_password',
+      );
+      return reply.code(201).send({ ok: true, csrfToken: session.csrfToken });
+    },
+  );
 }

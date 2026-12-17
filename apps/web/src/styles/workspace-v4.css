@@ -1302,7 +1302,7 @@
 
 .v4-agenda-row-main {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 14px;
   min-width: 0;
 }
@@ -1318,6 +1318,11 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.v4-date-box.is-soft {
+  background-color: var(--v4-surface-low);
+  color: var(--v4-primary);
 }
 
 .v4-date-box.is-muted {
@@ -1363,6 +1368,16 @@
   color: var(--v4-on-surface-variant);
 }
 
+.v4-status-pill.is-closed {
+  background-color: #FFDAD6;
+  color: #93000A;
+}
+
+:root[data-theme='dark'] .v4-status-pill.is-closed {
+  background-color: rgba(147, 0, 10, 0.45);
+  color: #FFB4AB;
+}
+
 .v4-vis-label {
   font-size: 12px;
   font-weight: 600;
@@ -1382,8 +1397,27 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 2px;
   flex-shrink: 0;
+}
+
+.v4-agenda-row-right .v4-mono-meta {
+  font-variant-numeric: tabular-nums;
+  color: var(--v4-on-surface);
+}
+
+.v4-agenda-row-right .v4-mono-meta.is-primary {
+  color: var(--v4-primary);
+}
+
+.v4-agenda-row-right .v4-mono-meta.is-muted {
+  color: var(--v4-on-surface-variant);
+}
+
+.v4-agenda-vagas-label {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--v4-on-surface-variant);
 }
 
 .v4-agenda-mini-track {
@@ -2490,9 +2524,17 @@
 }
 
 .v4-form-field label {
+  margin: 0;
   font-size: 12px;
   font-weight: 600;
+  line-height: 16px;
   color: var(--v4-on-surface);
+}
+
+.v4-form-field .v4-field-input,
+.v4-form-field .v4-field-textarea,
+.v4-form-field .v4-field-select {
+  margin-top: 0;
 }
 
 .v4-field-input {
@@ -2505,6 +2547,7 @@
   font-family: var(--v4-font-body);
   font-size: 14px;
   line-height: 20px;
+  margin-top: 0;
 }
 
 .v4-org-hub select.v4-field-select {
@@ -7465,7 +7508,7 @@
 .v4-contacts-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .v4-contact-row {
@@ -7473,10 +7516,22 @@
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 10px;
   align-items: end;
-  padding: 12px;
-  border-radius: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
   background-color: var(--v4-surface-low);
   border: 1px solid var(--v4-outline-variant);
+}
+
+.v4-contact-row .v4-form-field {
+  gap: 4px;
+}
+
+.v4-contact-row .v4-form-field label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--v4-on-surface-variant);
 }
 
 .v4-contact-col-name {
@@ -7499,16 +7554,20 @@
 }
 
 .v4-contact-row .v4-field-input {
+  margin-top: 0;
+  padding: 8px 12px;
+  min-height: 38px;
+  border-radius: 8px;
   background-color: var(--v4-surface-lowest);
 }
 
 .v4-contact-del-btn {
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
   padding: 0;
   margin: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--v4-on-surface-variant);
@@ -7646,6 +7705,24 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+
+.v4-vform-page .v4-field-input,
+.v4-vform-page .v4-field-textarea,
+.v4-vform-page .v4-field-select {
+  margin-top: 0;
+  border-radius: 8px;
+  background-color: var(--v4-surface-lowest);
+}
+
+:root[data-theme='dark'] .v4-vform-page .v4-field-input,
+:root[data-theme='dark'] .v4-vform-page .v4-field-textarea,
+:root[data-theme='dark'] .v4-vform-page .v4-field-select {
+  background-color: var(--v4-surface-low);
+}
+
+:root[data-theme='dark'] .v4-vform-page .v4-contact-row .v4-field-input {
+  background-color: var(--v4-surface-lowest);
 }
 
 .v4-vform-head {

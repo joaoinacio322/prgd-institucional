@@ -141,11 +141,12 @@ export async function effectivePermissionsFor(
           const scope =
             row.scope_label === 'Global (Todos os órgãos)'
               ? ('global' as const)
-              : row.scope_label === 'Somente órgão do usuário'
+              : row.scope_label === 'Somente órgão do usuário' ||
+                  row.scope_label === 'Somente setor do usuário'
                 ? ('organization' as const)
                 : ('public' as const);
           const homeView: EffectivePermissions['homeView'] =
-            slug === 'gestor-de-setor'
+            slug === 'gestor-de-setor' || row.scope_label === 'Somente setor do usuário'
               ? 'sector_manager'
               : scope === 'organization'
                 ? 'agency_manager'

@@ -77,7 +77,7 @@ void test('Nova Conta e Matriz de Permissões V4: perfis RBAC, edição da matri
   assert.equal(listRes.statusCode, 200, listRes.body);
   const listBody = listRes.json();
   assert.equal(listBody.canManage, true);
-  assert.equal(listBody.profiles.length, 8);
+  assert.equal(listBody.profiles.length, 7);
   const nonAdminDoe = listBody.profiles.filter(
     (p: { baseRole: string; matrix: { doe: boolean[] } }) =>
       p.baseRole !== 'admin' && p.matrix.doe.some(Boolean),
@@ -219,4 +219,56 @@ void test('Nova Conta e Matriz de Permissões V4: perfis RBAC, edição da matri
     },
   });
   assert.equal(forbiddenRes.statusCode, 403);
+
+  // 7. PUT /api/contas/:id/editar-v4: edita nome, e-mail, perfil e stakeholder
+  const editAccountRes = await app.inject({
+    method: 'PUT',
+    url: `/api/contas/${padraoBody.personId}/editar-v4`,
+    headers: { origin, 'x-csrf-token': admin.csrf },
+    cookies: { prgd_session: admin.cookie },
+    payload: {
+      fullName: 'Lucas Oliveira Atualizado',
+      email: 'lucas.atualizado@sefaz.pe.gov.br',
+      profileId: customProfile.id,
+      stakeholder: true,
+    },
+  });
+  assert.equal(editAccountRes.statusCode, 200, editAccountRes.body);
+  const editAccountBody = editAccountRes.json();
+  assert.equal(editAccountBody.fullName, 'Lucas Oliveira Atualizado');
+  assert.equal(editAccountBody.email, 'lucas.atualizado@sefaz.pe.gov.br');
+  assert.equal(editAccountBody.stakeholder, true);
+
+  const contasAfter = await app.inject({
+    method: 'GET',
+    url: '/api/contas?q=lucas.atualizado@sefaz.pe.gov.br',
+    cookies: { prgd_session: admin.cookie },
+  });
+  assert.equal(contasAfter.statusCode, 200);
+  const editedAcc = contasAfter.json().items.find((a: { person_id: string }) => a.person_id === padraoBody.personId);
+  assert.ok(editedAcc);
+  assert.equal(editedAcc.full_name, 'Lucas Oliveira Atualizado');
+  assert.equal(editedAcc.stakeholder_monitored, true);
+
+  const auditRow = (
+    await owner.query(
+      "SELECT action FROM audit_events WHERE action = 'account.updated' AND resource_id = $1 LIMIT 1",
+      [padraoBody.personId],
+    )
+  ).rows[0];
+  assert.ok(auditRow);
+
+  const forbiddenEdit = await app.inject({
+    method: 'PUT',
+    url: `/api/contas/${padraoBody.personId}/editar-v4`,
+    headers: { origin, 'x-csrf-token': grgd.csrf },
+    cookies: { prgd_session: grgd.cookie },
+    payload: {
+      fullName: 'Tentativa Indevida',
+      email: 'lucas.atualizado@sefaz.pe.gov.br',
+      profileId: customProfile.id,
+      stakeholder: false,
+    },
+  });
+  assert.equal(forbiddenEdit.statusCode, 403);
 });

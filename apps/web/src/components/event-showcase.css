@@ -127,6 +127,40 @@
   flex-shrink: 0;
 }
 
+.v4-pub-my-regs-btn {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  background-color: var(--v4-surface-low);
+  color: var(--v4-primary);
+  font-family: var(--v4-font-body);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background-color 150ms ease-out;
+}
+
+.v4-pub-my-regs-btn:hover {
+  background-color: var(--v4-secondary-container);
+}
+
+.v4-pub-my-regs-btn .material-symbols-outlined {
+  font-size: 17px;
+}
+
+.v4-pub-my-regs-mobile {
+  display: none;
+}
+
+.v4-pub-mobile-summary-head {
+  display: none;
+}
+
 .v4-pub-shell button.v4-pub-theme-btn {
   width: 34px;
   height: 34px;
@@ -1065,6 +1099,7 @@
 
 @media (max-width: 640px) {
   .v4-pub-topbar-inner {
+    height: 48px;
     padding: 0 16px;
   }
 
@@ -1072,6 +1107,93 @@
   .v4-pub-vsep,
   .v4-pub-prgd-sub {
     display: none;
+  }
+
+  .v4-pub-my-regs-desktop {
+    display: none;
+  }
+
+  .v4-pub-my-regs-mobile {
+    display: inline;
+  }
+
+  .v4-pub-my-regs-btn {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 10px;
+  }
+
+  .v4-pub-shell button.v4-pub-share-btn {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .v4-pub-hero {
+    margin: 16px 16px 0;
+    border-radius: 16px;
+    border: 1px solid var(--v4-outline-variant);
+    aspect-ratio: 16 / 9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .v4-pub-hero:not(:has(.v4-pub-hero-img)) {
+    display: none;
+  }
+
+  .v4-pub-hero-img {
+    object-fit: contain;
+    background-color: #071A3F;
+  }
+
+  .v4-pub-hero-scrim,
+  .v4-pub-hero-inner {
+    display: none;
+  }
+
+  .v4-pub-aside-head {
+    display: none;
+  }
+
+  .v4-pub-mobile-summary-head {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--v4-outline-variant);
+  }
+
+  .v4-pub-mobile-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .v4-pub-mobile-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 9999px;
+    background-color: var(--v4-surface-low);
+    color: var(--v4-primary);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+  }
+
+  .v4-pub-mobile-title {
+    margin: 0;
+    font-family: var(--v4-font-display);
+    font-size: 28px;
+    line-height: 36px;
+    letter-spacing: -0.5px;
+    font-weight: 700;
+    color: var(--v4-on-surface);
+    text-wrap: balance;
   }
 
   .v4-pub-map-head {
@@ -1093,7 +1215,8 @@
   }
 
   .v4-pub-main {
-    padding: 20px 16px 48px;
+    padding: 16px 16px 48px;
+    gap: 16px;
   }
 
   .v4-pub-card {
@@ -1102,6 +1225,23 @@
 
   .v4-pub-footer-inner {
     padding: 24px 16px;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .v4-pub-org-box {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .v4-pub-contact-box {
+    width: 100%;
+    align-items: center;
+  }
+
+  .v4-pub-contact-links {
+    justify-content: center;
   }
 
   .v4-pub-toast {

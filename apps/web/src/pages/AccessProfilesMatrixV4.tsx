@@ -97,9 +97,11 @@ export default function AccessProfilesMatrixV4({
       );
       setCanManage(res.canManage);
       setProfiles(res.profiles);
+      const visible = res.profiles.filter((p) => p.slug !== 'padrao');
       const target =
-        (selectId ? res.profiles.find((p) => p.id === selectId) : null) ??
-        res.profiles.find((p) => p.slug === 'gestor') ??
+        (selectId ? visible.find((p) => p.id === selectId) : null) ??
+        visible.find((p) => p.slug === 'gestor') ??
+        visible[0] ??
         res.profiles[0];
       if (target) applyProfileToForm(target);
     } catch (err) {
@@ -208,7 +210,9 @@ export default function AccessProfilesMatrixV4({
           {/* Left (4 cols): User Profile Types */}
           <div className="v4-ap-profiles-col">
             <span className="v4-ap-profiles-label">Tipos de perfis cadastrados</span>
-            {profiles.map((p) => {
+            {profiles
+              .filter((p) => p.slug !== 'padrao')
+              .map((p) => {
               const selected = !isNewMode && p.id === activeId;
               return (
                 <button
@@ -336,13 +340,18 @@ export default function AccessProfilesMatrixV4({
                           <td className="v4-ap-matrix-mod-name">{row.label}</td>
                           {[0, 1, 2, 3].map((idx) => (
                             <td key={idx} className="is-center">
-                              <input
-                                type="checkbox"
-                                aria-label={`${row.label} — ${['Visualizar', 'Criar / Editar', 'Publicar / Aprovar', 'Exportar / Auditar'][idx]}`}
-                                disabled={!canManage}
-                                checked={Boolean(matrix[row.id]?.[idx])}
-                                onChange={() => toggleCell(row.id, idx)}
-                              />
+                              <label className="v4-ap-matrix-check">
+                                <input
+                                  type="checkbox"
+                                  aria-label={`${row.label} — ${['Visualizar', 'Criar / Editar', 'Publicar / Aprovar', 'Exportar / Auditar'][idx]}`}
+                                  disabled={!canManage}
+                                  checked={Boolean(matrix[row.id]?.[idx])}
+                                  onChange={() => toggleCell(row.id, idx)}
+                                />
+                                <span className="v4-ap-matrix-circle" aria-hidden="true">
+                                  <span className="material-symbols-outlined">check</span>
+                                </span>
+                              </label>
                             </td>
                           ))}
                         </tr>

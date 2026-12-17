@@ -477,8 +477,7 @@
   color: var(--v4-on-surface-variant);
 }
 
-.v4-ap-mod-card input[type='checkbox'],
-.v4-ap-matrix-table input[type='checkbox'] {
+.v4-ap-mod-card input[type='checkbox'] {
   width: 17px;
   height: 17px;
   min-height: 17px;
@@ -487,6 +486,54 @@
   accent-color: var(--v4-primary);
   flex-shrink: 0;
   cursor: pointer;
+}
+
+.v4-ap-matrix-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin: 0;
+}
+
+.v4-ap-matrix-check input[type='checkbox'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.v4-ap-matrix-circle {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1.5px solid #b5c2d9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: transparent;
+  transition: all 0.15s ease;
+}
+
+.v4-ap-matrix-circle .material-symbols-outlined {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.v4-ap-matrix-check input[type='checkbox']:checked + .v4-ap-matrix-circle {
+  background: var(--v4-primary);
+  border-color: var(--v4-primary);
+  color: var(--v4-on-primary);
+}
+
+.v4-ap-matrix-check input[type='checkbox']:focus-visible + .v4-ap-matrix-circle {
+  outline: 2px solid var(--v4-primary);
+  outline-offset: 2px;
 }
 
 /* Sticky Right Summary Sidebar (Nova Conta) */
