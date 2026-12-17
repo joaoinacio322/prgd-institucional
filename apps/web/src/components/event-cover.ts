@@ -1,9 +1,9 @@
 export async function prepareEventCover(file: File) {
   if (
     !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-    file.size > 10 * 1024 * 1024
+    file.size > 5 * 1024 * 1024
   )
-    throw new Error('Escolha uma imagem JPG, PNG ou WebP de até 10 MB.');
+    throw new Error('Escolha uma imagem JPG, PNG ou WEBP de até 5 MB.');
 
   const image = await createImageBitmap(file);
   try {

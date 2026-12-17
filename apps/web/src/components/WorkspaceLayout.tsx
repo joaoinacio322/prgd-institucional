@@ -1,4 +1,3 @@
-import BrandLogo from './BrandLogo';
 import {
   createContext,
   useCallback,
@@ -12,7 +11,8 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Menu, SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
+import grgdLogo from '../assets/grgd-logo.png';
 
 const FilterContext = createContext<{
   target: HTMLDivElement | null;
@@ -52,6 +52,7 @@ export default function WorkspaceLayout({
     return () => setFilterCount((n) => n - 1);
   }, []);
   const context = useMemo(() => ({ target, register }), [target, register]);
+
   useEffect(() => {
     if (!mobile) return;
     function close(event: KeyboardEvent | MouseEvent) {
@@ -72,64 +73,84 @@ export default function WorkspaceLayout({
       document.removeEventListener('click', close);
     };
   }, [mobile]);
+
   function go(view: string) {
     setMobile(false);
     navigate(view);
   }
+
   return (
     <FilterContext.Provider value={context}>
       <div
         className={
-          'app-shell adaptive-workspace ' +
+          'v4-workspace-shell ' +
           (hasFilters ? 'with-filters ' : 'without-filters ') +
           className
         }
       >
-        <header className="app-header workspace-header">
-          <button
-            ref={trigger}
-            className="menu-toggle icon"
-            aria-label={mobile ? 'Recolher menu' : 'Abrir menu'}
-            aria-expanded={mobile}
-            aria-controls={menuId}
-            onClick={() => setMobile((v) => !v)}
-          >
-            <Menu aria-hidden="true" />
-          </button>
-          <a
-            href="#"
-            className="workspace-brand"
-            onClick={(e) => {
-              e.preventDefault();
-              go('overview');
-            }}
-          >
-            <BrandLogo />
-            <span>
-              <strong>PRGD</strong>
-              <small>Relacionamento do Governo Digital</small>
-            </span>
-          </a>
-          <div
-            ref={menu}
-            id={menuId}
-            className={'workspace-navigation horizontal ' + (mobile ? 'open' : '')}
-            role="group"
-            aria-label="Menu superior"
-          >
-            {renderNavigation(go)}
+        <header className="v4-header">
+          <div className="v4-header-inner">
+            <div className="v4-header-left">
+              <button
+                ref={trigger}
+                type="button"
+                className="v4-menu-toggle"
+                aria-label={mobile ? 'Recolher menu' : 'Abrir menu'}
+                aria-expanded={mobile}
+                aria-controls={menuId}
+                onClick={() => setMobile((v) => !v)}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  {mobile ? 'close' : 'menu'}
+                </span>
+              </button>
+
+              <a
+                href="#"
+                className="v4-brand-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  go('overview');
+                }}
+              >
+                <span className="v4-brand-pill">
+                  <img
+                    src={grgdLogo}
+                    width={322}
+                    height={216}
+                    alt="GRGD — Gerência de Relacionamento do Governo Digital"
+                  />
+                </span>
+                <span className="v4-brand-text">
+                  <strong>PRGD</strong>
+                  <small>Relacionamento do Governo Digital</small>
+                </span>
+              </a>
+
+              <div
+                ref={menu}
+                id={menuId}
+                className={'v4-nav-wrap workspace-navigation ' + (mobile ? 'open' : '')}
+                role="group"
+                aria-label="Menu superior"
+              >
+                {renderNavigation(go)}
+              </div>
+            </div>
+
+            {account}
           </div>
-          {account}
         </header>
-        <div className="content-shell">
-          <div className="page-body">
+
+        <div className="v4-content-shell">
+          <div className="v4-page-body">
             <aside className="page-filter-rail" aria-label="Filtros da página" hidden={!hasFilters}>
               <h2>
                 <SlidersHorizontal size={18} aria-hidden="true" /> Filtrar
               </h2>
               <div ref={setTarget} />
             </aside>
-            <div className="page-workspace-content">{children}</div>
+            <div className="v4-workspace-content">{children}</div>
           </div>
         </div>
       </div>

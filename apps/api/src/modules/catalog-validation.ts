@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { eventImage } from './event-image.js';
 
 export function validCnpj(value: string) {
   if (!/^[A-Z0-9]{12}\d{2}$/.test(value) || /^(.)\1{13}$/.test(value)) return false;
@@ -68,6 +69,16 @@ export const sectorData = z
     type: z.enum(['diretoria', 'gerencia', 'coordenacao']).nullable().default(null),
   })
   .strict();
+export const organizationContact = z
+  .object({
+    name: z.string().trim().max(150).default(''),
+    phone: phone(false),
+    email: z
+      .union([z.literal(''), z.string().trim().email().max(200)])
+      .default('')
+      .transform((v) => v.toLowerCase()),
+  })
+  .strict();
 export const organizationData = z
   .object({
     name: catalogName(160).refine((v) => v.length >= 3),
@@ -77,6 +88,28 @@ export const organizationData = z
     address: z.string().trim().max(300).default(''),
     latitude: z.number().finite().min(-90).max(90).nullable().default(null),
     longitude: z.number().finite().min(-180).max(180).nullable().default(null),
+    legal_nature: z.string().trim().max(80).default(''),
+    email: z
+      .union([z.literal(''), z.string().trim().email().max(200)])
+      .default('')
+      .transform((v) => v.toLowerCase()),
+    website: z.string().trim().max(200).default(''),
+    siafe_code: z.string().trim().max(30).default(''),
+    cep: z.string().trim().max(12).default(''),
+    street: z.string().trim().max(200).default(''),
+    address_number: z.string().trim().max(30).default(''),
+    address_complement: z.string().trim().max(160).default(''),
+    neighborhood: z.string().trim().max(120).default(''),
+    city: z.string().trim().max(120).default(''),
+    state: z
+      .string()
+      .trim()
+      .max(2)
+      .default('')
+      .transform((v) => v.toUpperCase()),
+    reference_point: z.string().trim().max(200).default(''),
+    contacts: z.array(organizationContact).max(20).default([]),
+    logo_image: eventImage.nullable().default(null),
   })
   .strict()
   .refine(

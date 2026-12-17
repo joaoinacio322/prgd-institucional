@@ -35,6 +35,7 @@ export default function DoeMonitorReviews({
     revision,
   );
   const counts = result.meta;
+
   async function complete(id: string, form: FormData) {
     setBusy(true);
     setError('');
@@ -54,15 +55,19 @@ export default function DoeMonitorReviews({
       setBusy(false);
     }
   }
+
   return (
-    <section aria-label="Conferência manual">
-      <h4>Conferência manual</h4>
+    <section
+      aria-label="Conferência manual"
+      style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+    >
+      <h4 style={{ margin: 0, fontSize: '15px' }}>Conferência manual</h4>
       <ErrorNotice message={result.error || error} />
       <Success message={success} />
       {result.loading && !counts && <p role="status">Carregando casos de conferência…</p>}
       {counts && (
         <>
-          <p>
+          <p style={{ margin: 0, fontSize: '13px', color: 'var(--v4-on-surface-variant)' }}>
             {counts.total} recebidos · {counts.total - counts.concluidas} pendentes ·{' '}
             {counts.concluidas} concluídos
           </p>
@@ -71,51 +76,61 @@ export default function DoeMonitorReviews({
               O monitor informou {reported} revisões. Parte dos detalhes ainda não chegou ao PRGD.
             </p>
           )}
-          {counts.total === 0 && <p>Nenhum caso detalhado recebido.</p>}
+          {counts.total === 0 && <p style={{ margin: 0 }}>Nenhum caso detalhado recebido.</p>}
         </>
       )}
       {result.items.map(({ id, payload, conclusao }) => (
-        <article className="panel" key={id}>
-          <h5>{conclusao ? 'Conferência concluída' : 'Conferência pendente'}</h5>
-          <p>
-            <strong>Motivo da dúvida</strong> {payload.motivo}
+        <article className="v4-doe-monitor-card" key={id}>
+          <h5 style={{ margin: 0, fontSize: '14px' }}>
+            {conclusao ? 'Conferência concluída' : 'Conferência pendente'}
+          </h5>
+          <p style={{ margin: 0, fontSize: '13.5px' }}>
+            <strong>Motivo da dúvida:</strong> {payload.motivo}
           </p>
           {payload.segmentos.map((segment, index) => (
-            <div key={index}>
-              <a
-                href={payload.documento.fonte + '#page=' + segment.pagina}
-                target="_blank"
-                rel="noopener noreferrer"
-                referrerPolicy="no-referrer"
-              >
-                Abrir PDF oficial na página {segment.pagina}
-              </a>
-              {segment.coluna && <span> · Coluna {segment.coluna}</span>}
-              <blockquote style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                {segment.trechoLiteral}
-              </blockquote>
+            <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <a
+                  className="v4-doe-source-link"
+                  href={payload.documento.fonte + '#page=' + segment.pagina}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  referrerPolicy="no-referrer"
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    picture_as_pdf
+                  </span>
+                  <span>Abrir PDF oficial na página {segment.pagina}</span>
+                </a>
+                {segment.coluna && (
+                  <span style={{ fontSize: '12.5px', color: 'var(--v4-on-surface-variant)' }}>
+                    Coluna {segment.coluna}
+                  </span>
+                )}
+              </div>
+              <blockquote className="v4-doe-excerpt">{segment.trechoLiteral}</blockquote>
             </div>
           ))}
           {conclusao ? (
-            <>
-              <p>
+            <div className="v4-doe-decision-item">
+              <strong>
                 Registrada por {conclusao.autor} em {formatDate(conclusao.em)}.
-              </p>
-              {conclusao.observacao && <p>{conclusao.observacao}</p>}
-            </>
+              </strong>
+              {conclusao.observacao && <span>{conclusao.observacao}</span>}
+            </div>
           ) : selected === id ? (
             <Form
               busy={busy}
               onSubmit={(form) => complete(id, form)}
               submitLabel="Confirmar conclusão"
             >
-              <label>
+              <label className="v4-form-field">
                 Observação (opcional)
-                <textarea name="observacao" maxLength={500} rows={2} />
+                <textarea className="v4-field-input" name="observacao" maxLength={500} rows={2} />
               </label>
               <button
                 type="button"
-                className="secondary"
+                className="v4-doe-btn-outline"
                 disabled={busy}
                 onClick={() => setSelected(null)}
               >
@@ -123,14 +138,27 @@ export default function DoeMonitorReviews({
               </button>
             </Form>
           ) : (
-            <button className="secondary" disabled={busy} onClick={() => setSelected(id)}>
-              Registrar conclusão
-            </button>
+            <div>
+              <button
+                type="button"
+                className="v4-doe-btn-outline"
+                disabled={busy}
+                onClick={() => setSelected(id)}
+              >
+                Registrar conclusão
+              </button>
+            </div>
           )}
         </article>
       ))}
       {result.nextOffset !== null && (
-        <button className="secondary" onClick={result.loadMore} disabled={result.loading || busy}>
+        <button
+          type="button"
+          className="v4-doe-btn-outline"
+          style={{ width: 'fit-content' }}
+          onClick={result.loadMore}
+          disabled={result.loading || busy}
+        >
           Carregar mais casos
         </button>
       )}

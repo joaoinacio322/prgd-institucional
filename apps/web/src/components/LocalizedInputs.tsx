@@ -134,6 +134,11 @@ export function formatPhone(value: string) {
   );
 }
 
+export function formatCep(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 8);
+  return digits.length > 5 ? digits.slice(0, 5) + '-' + digits.slice(5) : digits;
+}
+
 export function PhoneInput({
   value,
   defaultValue = '',
@@ -147,7 +152,8 @@ export function PhoneInput({
       {...props}
       type="tel"
       inputMode="tel"
-      placeholder={fixed ? '(00) 0000-0000' : '(00) 00000-0000'}
+      maxLength={15}
+      placeholder={props.placeholder ?? (fixed ? '(00) 0000-0000' : '(00) 00000-0000')}
       pattern={
         fixed
           ? String.raw`\([1-9][0-9]\) [0-9]{4}-[0-9]{4}`

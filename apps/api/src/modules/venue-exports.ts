@@ -52,7 +52,7 @@ const location = (r: Venue) =>
     .filter(Boolean)
     .join(' · ');
 const address = (r: Venue) => {
-  const street = [r.address, r.address_number].filter(Boolean).join(', ');
+  const street = [r.address, r.address_number, r.address_complement].filter(Boolean).join(', ');
   const cep = r.postal_code?.replace(/^(\d{5})(\d{3})$/, '$1-$2');
   return (
     [street, location(r), cep, r.address_reference].filter(Boolean).join(' · ') || 'Não informado'

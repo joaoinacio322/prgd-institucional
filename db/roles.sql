@@ -46,9 +46,27 @@ GRANT SELECT,INSERT,UPDATE ON event_venues TO prgd_app;
 REVOKE DELETE,TRUNCATE ON event_venues FROM prgd_app;
 
 -- Cadastro explícito de stakeholders e lista institucional de monitoramento.
-GRANT SELECT,INSERT ON stakeholders TO prgd_app;
+GRANT SELECT,INSERT,DELETE ON stakeholders TO prgd_app;
 
 GRANT SELECT, INSERT ON password_accounts TO prgd_app;
-GRANT UPDATE(credential_hash,invitation_expires_at,failed_attempts,locked_until,phone,registration_number,affiliation) ON password_accounts TO prgd_app;
+GRANT UPDATE(email,credential_hash,invitation_expires_at,failed_attempts,locked_until,phone,registration_number,affiliation) ON password_accounts TO prgd_app;
 
 GRANT SELECT,INSERT ON doe_monitor_cases,doe_monitor_case_completions TO prgd_app;
+
+GRANT SELECT,INSERT,UPDATE ON event_showcases TO prgd_app;
+
+GRANT SELECT,INSERT,UPDATE ON event_map_cache TO prgd_app;
+
+GRANT SELECT,INSERT,UPDATE ON event_programs,event_receipt_deliveries TO prgd_app;
+
+GRANT SELECT,INSERT,UPDATE,DELETE ON password_reset_tokens TO prgd_app;
+
+GRANT SELECT,INSERT,UPDATE ON event_credentialing_operators TO prgd_app;
+REVOKE DELETE,TRUNCATE ON event_credentialing_operators FROM prgd_app;
+
+GRANT SELECT,INSERT ON event_checkin_events TO prgd_app;
+REVOKE UPDATE,DELETE,TRUNCATE ON event_checkin_events FROM prgd_app;
+
+GRANT SELECT,INSERT,UPDATE,DELETE ON access_role_profiles TO prgd_app;
+
+GRANT SELECT,INSERT,UPDATE ON sector_catalog_definitions TO prgd_app;

@@ -1,3 +1,20 @@
+export type ModulePermission = {
+  view: boolean;
+  edit: boolean;
+  approve: boolean;
+  export: boolean;
+};
+export type EffectivePermissions = {
+  profileSlug: string;
+  profileName: string;
+  scope: 'global' | 'organization' | 'public';
+  homeView: 'admin' | 'agency_manager' | 'sector_manager' | 'participant';
+  eventos: ModulePermission;
+  checkin: ModulePermission;
+  orgaos: ModulePermission;
+  doe: ModulePermission;
+  acessos: ModulePermission;
+};
 export type Membership = {
   id: string;
   organization_id: string;
@@ -14,11 +31,14 @@ export type Session = {
   mfaVerified: boolean;
   identityPilot: boolean;
   passwordLogin?: boolean;
-  authMode: 'disabled' | 'development' | 'oidc' | 'google';
+  ldapEnabled?: boolean;
+  emailConfigured?: boolean;
+  authMode: 'disabled' | 'development' | 'oidc' | 'google' | 'ldap';
   person: { id: string; name: string } | null;
   csrfToken?: string;
   memberships: Membership[];
   activeMembershipId: string | null;
+  permissions?: EffectivePermissions | null;
   developmentUsers: { id: string; full_name: string }[];
 };
 export type Context = {
@@ -29,6 +49,7 @@ export type Context = {
   organizationName: string;
   sectorId: string | null;
   role: 'admin' | 'grgd' | 'manager';
+  permissions?: EffectivePermissions;
 };
 export type Organization = { id: string; code: string; name: string };
 export type Sector = {
@@ -52,11 +73,17 @@ export type Participant = {
   sector_name: string;
 };
 export type Event = {
+  event_format?: 'presencial' | 'online' | 'hibrido' | null;
+  ticket_check_in_enabled?: boolean;
+  rotating_attendance_enabled?: boolean;
+  presence_button_enabled?: boolean;
   additional_days?: string[];
   day_schedule?: { startsAt: string; endsAt: string | null }[] | null;
   venue_id?: string | null;
   venue_address?: string | null;
+  stream_url?: string | null;
   cover_image?: string | null;
+  public_slug?: string | null;
   effective_ends_at?: string;
   registration_id?: string | null;
   registration_status?: string | null;
@@ -72,6 +99,12 @@ export type Event = {
   location: string;
   capacity?: number | null;
   organization_quota_enabled?: boolean;
+  organization_quotas?: {
+    organizationId: string;
+    organizationName: string;
+    capacity: number;
+    occupied: number;
+  }[];
   release_mode?: 'shared' | 'sector' | null;
   quota_capacity?: number | null;
   quota_occupied?: number;
@@ -87,20 +120,27 @@ export type Event = {
 };
 export type Registration = {
   person_id: string;
+  rotating_attendance_enabled?: boolean;
   attended_at: string | null;
+  attended_by_code?: boolean;
+  attendance_finalized?: boolean;
   attendance_closed: boolean;
   id: string;
   event_id: string;
   event_title: string;
+  event_status: string;
+  receipt_email_status: ReceiptEmailStatus | null;
   participant_id: string;
   participant_name: string;
   work_email: string;
   organization_name: string;
+  organization_code?: string;
   sector_name: string;
   status: string;
   operator_name: string;
   created_at: string;
 };
+export type ReceiptEmailStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'unavailable';
 export type EffectiveStatus =
   | 'account_blocked'
   | 'active'
@@ -155,6 +195,20 @@ export type AccessAccount = {
   status_changed_at: string;
   changed_by_name: string | null;
   change_reason: string;
+  last_login_at?: string | null;
+  custom_profile_id?: string | null;
+  custom_profile_name?: string | null;
+  module_overrides?: {
+    eventos?: boolean;
+    checkin?: boolean;
+    orgaos?: boolean;
+    doe?: boolean;
+    acessos?: boolean;
+    stakeholder?: boolean;
+  } | null;
+  organization_code?: string | null;
+  organization_name?: string | null;
+  stakeholder_monitored?: boolean;
 };
 export type AccountDetails = AccessAccount & {
   duplicate_login_email?: boolean;
@@ -229,33 +283,4 @@ export type AccessSession = {
   organization_name: string | null;
   role: Membership['role'] | null;
   is_current: boolean;
-};
-
-export type RegistrationKind = 'participant' | 'manager' | 'grgd';
-export type RegistrationScope = 'participant' | 'sector' | 'organization' | 'global';
-export type RegistrationRequest = {
-  id: string;
-  person_id: string;
-  full_name: string;
-  phone: string;
-  work_email: string;
-  registration_number: string;
-  organization_id: string;
-  organization_name: string;
-  sector_id: string;
-  sector_name: string;
-  google_email: string | null;
-  requested_kind: RegistrationKind;
-  justification: string;
-  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
-  created_at: string;
-  reviewed_at: string | null;
-  reviewer_name: string | null;
-  review_reason: string | null;
-  approved_kind: RegistrationKind | null;
-  approved_scope: RegistrationScope | null;
-  valid_until: string | null;
-  participant_id: string | null;
-  membership_id: string | null;
-  participant_email: string | null;
 };

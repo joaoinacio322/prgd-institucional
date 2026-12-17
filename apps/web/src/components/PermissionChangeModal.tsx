@@ -49,24 +49,30 @@ export default function PermissionChangeModal({
 }) {
   const [state, setState] = useState<ProfileState | null>(null),
     [proposal, setProposal] = useState<ProfileProposal>({ ...commonProfile }),
+    [initialSnapshot, setInitialSnapshot] = useState<string | null>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [confirmation, setConfirmation] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     setState(null);
+    setInitialSnapshot(null);
     setError('');
     api<ProfileState>('/api/contas/' + personId + '/permissoes')
       .then((s) => {
         if (!active) return;
+        const init = initialProposal(s);
         setState(s);
-        setProposal(initialProposal(s));
+        setProposal(init);
+        setInitialSnapshot(JSON.stringify(init));
       })
       .catch((e) => active && setError(e.message));
     return () => {
       active = false;
     };
   }, [personId]);
+  const isProposalDirty =
+    initialSnapshot !== null && JSON.stringify(proposal) !== initialSnapshot;
   async function save(reason: string) {
     if (!state || busy) return;
     setConfirmation(null);
@@ -109,7 +115,7 @@ export default function PermissionChangeModal({
           {self && <p className="notice">Outro administrador deve revisar seu próprio perfil.</p>}
           <Form
             busy={busy}
-            disabled={self}
+            disabled={self || !isProposalDirty}
             onSubmit={async (data) => setConfirmation(inputValue(data, 'reason'))}
             submitLabel={
               ctx.role === 'admin' ? 'Confirmar troca de perfil' : 'Enviar para aprovação'

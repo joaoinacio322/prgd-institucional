@@ -1,130 +1,99 @@
 import DoeWorkspace from './pages/DoeWorkspace';
 import BrandLogo from './components/BrandLogo';
+import Overview from './pages/Overview';
+import atiLogo from './assets/ati-logo.png';
 import { lazy, Suspense, useEffect, useState } from 'react';
 const Venues = lazy(() => import('./pages/Venues'));
-import {
-  CalendarDays,
-  Users,
-  ClipboardList,
-  ShieldCheck,
-  LogOut,
-  ArrowRight,
-  Settings,
-} from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { api, setCsrf } from './api';
-import type { Session, Context, Page, Event } from './types';
+import type { Session, Context, EffectivePermissions } from './types';
 import { GovernmentBar, ErrorNotice, roleLabel } from './components/Interface';
 import Access from './pages/Access';
 import Catalogs from './pages/Catalogs';
 import CatalogRevisions from './pages/CatalogRevisions';
 import Events from './pages/Events';
+import Stakeholders from './pages/Stakeholders';
 import Registrations from './pages/Registrations';
 import AttendanceReport from './pages/AttendanceReport';
-import AuditHistory from './pages/AuditHistory';
-import Accounts from './pages/Accounts';
-import Collaborators from './pages/Collaborators';
-import Sessions from './pages/Sessions';
-import MyRegistration from './pages/MyRegistration';
-import EventArea from './pages/EventArea';
-import CommonWorkspace from './components/CommonWorkspace';
+import ParticipantsProfilesV4 from './pages/ParticipantsProfilesV4';
+import ParticipantProfileDetailV4 from './pages/ParticipantProfileDetailV4';
+import AccessSecurityHubV4 from './pages/AccessSecurityHubV4';
+import AccountGrantV4 from './pages/AccountGrantV4';
+import AccessProfilesMatrixV4 from './pages/AccessProfilesMatrixV4';
+import SectorsV4 from './pages/SectorsV4';
+import SectorCreateV4 from './pages/SectorCreateV4';
+import FirstAccessLdapV4 from './pages/FirstAccessLdapV4';
+import AgencyManagerHomeV4 from './pages/AgencyManagerHomeV4';
+import SectorManagerHomeV4 from './pages/SectorManagerHomeV4';
+import ParticipantHomeV4 from './pages/ParticipantHomeV4';
+import {
+  clearEventRegistrationDestination,
+  eventRegistrationDestination,
+} from './components/event-registration-destination';
 import AttendanceProjection from './pages/AttendanceProjection';
 import AttendanceLanding from './pages/AttendanceLanding';
 import {
   attendanceDestination,
   clearAttendanceDestination,
 } from './components/attendance-destination';
-import Stakeholders from './pages/Stakeholders';
 import WorkspaceLayout from './components/WorkspaceLayout';
-import ManagerEventCards from './components/ManagerEventCards';
 import SidebarNavigation from './components/SidebarNavigation';
-function Overview({ ctx, navigate }: { ctx: Context; navigate: (view: string) => void }) {
-  const [summary, setSummary] = useState<{
-      participants: number;
-      events: number;
-      registrations: number;
-    } | null>(null),
-    [error, setError] = useState('');
-  useEffect(() => {
-    api<{ participants: number; events: number; registrations: number }>('/api/resumo')
-      .then(setSummary)
-      .catch((e) => setError(e.message));
-  }, []);
-  return (
-    <>
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">RELACIONAMENTO DO GOVERNO DIGITAL</span>
-          <h1>Bem-vindo à PRGD</h1>
-        </div>
-        <button className="primary" onClick={() => navigate('eventos')}>
-          Explorar eventos
-          <ArrowRight size={17} />
-        </button>
-      </div>
-      <ErrorNotice message={error} />
-      <div className="metrics">
-        {[
-          { label: 'Eventos no seu escopo', value: summary?.events, icon: CalendarDays },
-          { label: 'Colaboradores ativos', value: summary?.participants, icon: Users },
-          { label: 'Inscrições confirmadas', value: summary?.registrations, icon: ClipboardList },
-        ].map((x) => (
-          <div className="metric" key={x.label}>
-            <span className="metric-label">
-              <x.icon size={21} />
-              {x.label}
-            </span>
-            <strong>{x.value ?? '—'}</strong>
-          </div>
-        ))}
-      </div>
-      {ctx.role === 'manager' && (
-        <ManagerEventCards ctx={ctx} onOpenEvents={() => navigate('eventos')} />
-      )}
-      <section className="welcome-panel">
-        <div>
-          <span className="eyebrow">SEU ESPAÇO INSTITUCIONAL</span>
-          <h2>{ctx.organizationName}</h2>
-          <p>
-            O vínculo aprovado determina quais informações você pode consultar e gerenciar. O
-            servidor confere essas permissões em cada operação.
-          </p>
-          <div className="badge green">
-            <ShieldCheck size={14} />
-            {roleLabel[ctx.role]}
-          </div>
-        </div>
-        <ol>
-          <li>
-            <b>1</b>
-            <span>
-              <strong>Organize os colaboradores</strong>Cadastre as pessoas e seus setores.
-            </span>
-          </li>
-          <li>
-            <b>2</b>
-            <span>
-              <strong>Escolha um evento</strong>Confira o público e o período de inscrição.
-            </span>
-          </li>
-          <li>
-            <b>3</b>
-            <span>
-              <strong>Acompanhe a participação</strong>Consulte os inscritos e o responsável pela
-              inscrição.
-            </span>
-          </li>
-        </ol>
-      </section>
-    </>
-  );
+
+const DEFAULT_PARTICIPANT_PERMISSIONS: EffectivePermissions = {
+  profileSlug: 'acesso-inicial-ldap',
+  profileName: 'Somente Eventos',
+  scope: 'public',
+  homeView: 'participant',
+  eventos: { view: true, edit: false, approve: false, export: false },
+  checkin: { view: false, edit: false, approve: false, export: false },
+  orgaos: { view: false, edit: false, approve: false, export: false },
+  doe: { view: false, edit: false, approve: false, export: false },
+  acessos: { view: false, edit: false, approve: false, export: false },
+};
+
+function participantIdFromHash(hash: string): string | null {
+  const m = /^#participantes\/([0-9a-f-]{36})$/i.exec(hash.trim());
+  return m ? m[1] : null;
 }
+
+function viewFromHash(hash: string): string | null {
+  if (hash === '#primeiro-acesso') return 'primeiro-acesso';
+  if (hash.startsWith('#eventos/')) return 'eventos';
+  if (hash === '#eventos') return 'eventos';
+  if (hash === '#minhas-inscricoes') return 'minhas-inscricoes';
+  if (hash === '#inscricoes') return 'inscricoes';
+  if (hash === '#relatorios') return 'relatorios';
+  if (hash === '#participantes' || hash.startsWith('#participantes/')) return 'participantes';
+  if (hash === '#acessos/nova-conta') return 'acessos-nova';
+  if (hash === '#acessos/perfis') return 'acessos-perfis';
+  if (hash === '#acessos') return 'contas';
+  if (hash === '#setores/novo') return 'setores-novo';
+  if (hash === '#setores') return 'setores';
+  if (hash === '#stakeholders') return 'stakeholders';
+  if (hash === '#revisoes') return 'revisoes';
+  if (hash === '#orgaos') return 'orgaos';
+  if (hash === '#locais') return 'locais';
+  if (hash === '#cadastro') return 'cadastro';
+  if (hash === '#sessoes') return 'sessoes';
+  return null;
+}
+
 export default function App() {
-  const [attendanceTarget, setAttendanceTarget] = useState(attendanceDestination);
+  const [registrationTarget, setRegistrationTarget] = useState(eventRegistrationDestination);
+  const [attendanceTarget, setAttendanceTarget] = useState(() =>
+    registrationTarget ? null : attendanceDestination(),
+  );
   const [session, setSession] = useState<Session | null>(null),
     [ctx, setCtx] = useState<Context | null>(null),
-    [view, setView] = useState('overview'),
+    [view, setView] = useState(() =>
+      !registrationTarget ? (viewFromHash(location.hash) ?? 'overview') : 'overview',
+    ),
+    [selectedParticipantId, setSelectedParticipantId] = useState<string | null>(() =>
+      !registrationTarget ? participantIdFromHash(location.hash) : null,
+    ),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true);
+
   async function reload() {
     setLoading(true);
     setError('');
@@ -133,14 +102,16 @@ export default function App() {
       setSession(s);
       setCsrf(s.csrfToken);
       setCtx(null);
-      if (s.authenticated && s.memberships.some((m) => m.id === s.activeMembershipId))
+      if (s.authenticated && s.memberships.some((m) => m.id === s.activeMembershipId)) {
         setCtx(await api<Context>('/api/me'));
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setLoading(false);
     }
   }
+
   useEffect(() => {
     const theme = localStorage.getItem('prgd-theme');
     if (theme) document.documentElement.dataset.theme = theme;
@@ -150,43 +121,105 @@ export default function App() {
       setView('overview');
       void reload();
     }
+    function onHashChange() {
+      const target = viewFromHash(location.hash);
+      setSelectedParticipantId(participantIdFromHash(location.hash));
+      if (target) setView(target);
+    }
     window.addEventListener('prgd:access-changed', accessChanged);
-    return () => window.removeEventListener('prgd:access-changed', accessChanged);
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('prgd:access-changed', accessChanged);
+      window.removeEventListener('hashchange', onHashChange);
+    };
   }, []);
+
   useEffect(() => {
     if (!session?.authenticated || session.expiresInSeconds == null) return;
-    // O servidor informa o prazo restante; a tela não depende do relógio local.
     const timer = window.setTimeout(
       () => window.dispatchEvent(new Event('prgd:access-changed')),
       Math.max(1, session.expiresInSeconds) * 1000,
     );
     return () => window.clearTimeout(timer);
   }, [session]);
+
+  useEffect(() => {
+    if (session?.authenticated && registrationTarget) clearEventRegistrationDestination();
+  }, [session?.authenticated, registrationTarget]);
+
   async function logout() {
     try {
       await api('/auth/logout', {});
+      setRegistrationTarget(undefined);
       setView('overview');
       await reload();
     } catch (e) {
       setError((e as Error).message);
     }
   }
+
   async function choose(membershipId: string) {
     try {
       await api('/api/context', { membershipId });
+      setRegistrationTarget(undefined);
       setView('overview');
       await reload();
     } catch (e) {
       setError((e as Error).message);
     }
   }
-  function navigate(value: string) {
+
+  function navigate(value: string, subHash?: string) {
+    if (value === 'eventos' && subHash) {
+      history.replaceState(null, '', location.pathname + location.search + '#eventos/' + subHash);
+      setSelectedParticipantId(null);
+      window.dispatchEvent(new Event('hashchange'));
+    } else if (value === 'participantes') {
+      const hash = subHash ? `#participantes/${subHash}` : '#participantes';
+      history.replaceState(null, '', location.pathname + location.search + hash);
+      setSelectedParticipantId(subHash ?? null);
+    } else if (value === 'relatorios') {
+      history.replaceState(null, '', location.pathname + location.search + '#relatorios');
+      setSelectedParticipantId(null);
+    } else if (value === 'acessos-nova') {
+      history.replaceState(null, '', location.pathname + location.search + '#acessos/nova-conta');
+      setSelectedParticipantId(null);
+    } else if (value === 'acessos-perfis') {
+      history.replaceState(null, '', location.pathname + location.search + '#acessos/perfis');
+      setSelectedParticipantId(null);
+    } else if (value === 'contas') {
+      history.replaceState(null, '', location.pathname + location.search + '#acessos');
+      setSelectedParticipantId(null);
+    } else if (value === 'setores-novo') {
+      history.replaceState(null, '', location.pathname + location.search + '#setores/novo');
+      setSelectedParticipantId(null);
+    } else if (value === 'setores') {
+      history.replaceState(null, '', location.pathname + location.search + '#setores');
+      setSelectedParticipantId(null);
+    } else if (value === 'stakeholders') {
+      history.replaceState(null, '', location.pathname + location.search + '#stakeholders');
+      setSelectedParticipantId(null);
+    } else if (value === 'revisoes') {
+      history.replaceState(null, '', location.pathname + location.search + '#revisoes');
+      setSelectedParticipantId(null);
+    } else if (value === 'primeiro-acesso') {
+      history.replaceState(null, '', location.pathname + location.search + '#primeiro-acesso');
+      setSelectedParticipantId(null);
+    } else if (location.hash) {
+      history.replaceState(null, '', location.pathname + location.search);
+      setSelectedParticipantId(null);
+      window.dispatchEvent(new Event('hashchange'));
+    } else {
+      setSelectedParticipantId(null);
+    }
     setView(value);
   }
+
   function leaveAttendance() {
     clearAttendanceDestination();
     setAttendanceTarget(null);
   }
+
   if (!loading && session?.authenticated && attendanceTarget?.mode === 'projector') {
     if (ctx && ctx.role !== 'manager')
       return <AttendanceProjection eventId={attendanceTarget.eventId} onBack={leaveAttendance} />;
@@ -212,9 +245,49 @@ export default function App() {
       </main>
     );
   }
+
+  const isLoginScreen =
+    !loading &&
+    !!session &&
+    (!session.authenticated ||
+      ((session.passwordLogin || session.ldapEnabled) &&
+        new URLSearchParams(location.search).has('reconfirmar')));
+
+  const permissions: EffectivePermissions =
+    ctx?.permissions ?? session?.permissions ?? DEFAULT_PARTICIPANT_PERMISSIONS;
+
+  const unifiedCtx: Context | null =
+    ctx ??
+    (session?.authenticated && session.person
+      ? {
+          personId: session.person.id,
+          name: session.person.name,
+          membershipId: 'participant',
+          organizationId: '',
+          organizationName: 'PRGD',
+          sectorId: null,
+          role: 'manager',
+          permissions,
+        }
+      : null);
+
+  function renderHome() {
+    if (!unifiedCtx) return null;
+    if (permissions.homeView === 'agency_manager' && ctx) {
+      return <AgencyManagerHomeV4 key={unifiedCtx.membershipId} onNavigate={navigate} />;
+    }
+    if (permissions.homeView === 'sector_manager' && ctx) {
+      return <SectorManagerHomeV4 key={unifiedCtx.membershipId} onNavigate={navigate} />;
+    }
+    if (permissions.homeView === 'participant' || !ctx) {
+      return <ParticipantHomeV4 key={unifiedCtx.personId} />;
+    }
+    return <Overview key={ctx.membershipId} ctx={ctx} navigate={navigate} />;
+  }
+
   return (
     <>
-      <GovernmentBar />
+      {!isLoginScreen && <GovernmentBar />}
       {loading ? (
         <div className="loading">
           <BrandLogo />
@@ -227,16 +300,8 @@ export default function App() {
             Tentar novamente
           </button>
         </div>
-      ) : !session.authenticated ||
-        (session.passwordLogin && new URLSearchParams(location.search).has('reconfirmar')) ? (
-        <>
-          <Access session={session} reload={reload} />
-          {new URLSearchParams(location.search).has('loginError') && (
-            <div className="login-message">
-              <ErrorNotice message="Não foi possível concluir o login ou sua identidade ainda não está vinculada. Procure a administração da PRGD." />
-            </div>
-          )}
-        </>
+      ) : isLoginScreen ? (
+        <Access session={session} reload={reload} />
       ) : attendanceTarget?.mode === 'participant' ? (
         <AttendanceLanding
           eventId={attendanceTarget.eventId}
@@ -244,39 +309,26 @@ export default function App() {
           onBack={leaveAttendance}
           onLogout={logout}
         />
-      ) : !ctx ? (
-        <CommonWorkspace name={session.person!.name} view={view} navigate={setView} logout={logout}>
-          {view === 'cadastro' ? (
-            <main className="onboarding-page">
-              <MyRegistration onRefreshAccess={reload} />
-            </main>
-          ) : view === 'sessoes' ? (
-            <main className="membership-page">
-              <Sessions authMode={session.authMode} onCurrentEnded={reload} />
-            </main>
-          ) : (
-            <EventArea
-              session={session}
-              tab={view === 'minhas-inscricoes' ? 'mine' : 'events'}
-              onProfile={() => setView('cadastro')}
-              onSessions={() => setView('sessoes')}
-              onChoose={choose}
-              onLogout={logout}
-            />
-          )}
-        </CommonWorkspace>
-      ) : (
+      ) : view === 'primeiro-acesso' ? (
+        <FirstAccessLdapV4
+          onCompleted={async () => {
+            await reload();
+            navigate('overview');
+          }}
+          onLogout={logout}
+        />
+      ) : unifiedCtx ? (
         <WorkspaceLayout
           navigate={navigate}
           renderNavigation={(go) => (
-            <SidebarNavigation role={ctx.role} view={view} onNavigate={go} />
+            <SidebarNavigation permissions={permissions} view={view} onNavigate={go} />
           )}
           account={
-            <div className="user-menu">
-              <span>
-                <strong>{ctx.name}</strong>
-                <small>{roleLabel[ctx.role]}</small>
-              </span>
+            <div className="v4-account-area">
+              <div className="v4-account-info">
+                <strong>{unifiedCtx.name}</strong>
+                <small>{permissions.profileName}</small>
+              </div>
               {session.memberships.length > 1 && (
                 <details className="common-settings">
                   <summary aria-label="Alterar acesso" title="Alterar acesso">
@@ -285,7 +337,7 @@ export default function App() {
                   <nav aria-label="Escolha de acesso">
                     <select
                       aria-label="Alterar vínculo institucional"
-                      value={ctx.membershipId}
+                      value={ctx?.membershipId ?? ''}
                       onChange={(e) => {
                         e.currentTarget.closest('details')?.removeAttribute('open');
                         void choose(e.target.value);
@@ -300,8 +352,16 @@ export default function App() {
                   </nav>
                 </details>
               )}
-              <button className="icon" onClick={logout} aria-label="Sair do sistema">
-                <LogOut size={18} />
+              <button
+                type="button"
+                className="v4-icon-btn"
+                onClick={logout}
+                aria-label="Sair do sistema"
+                title="Sair do sistema"
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  logout
+                </span>
               </button>
             </div>
           }
@@ -309,78 +369,129 @@ export default function App() {
           <main className="main-content">
             <ErrorNotice message={error} />
             {view === 'overview' ? (
-              <Overview key={ctx.membershipId} ctx={ctx} navigate={navigate} />
+              renderHome()
             ) : view === 'alertas-doe' ? (
-              ctx.role !== 'manager' ? (
-                <DoeWorkspace key={ctx.membershipId} />
+              permissions.doe.view ? (
+                <DoeWorkspace key={unifiedCtx.membershipId} />
               ) : (
-                <ErrorNotice message="Acesso restrito à administração e GRGD." />
+                <ErrorNotice message="Monitoramento DOE não delegado para o seu perfil." />
               )
             ) : view === 'locais' ? (
-              ['admin', 'grgd'].includes(ctx.role) ? (
+              permissions.eventos.edit ? (
                 <Suspense fallback={<p role="status">Carregando locais…</p>}>
-                  <Venues key={ctx.membershipId} />
+                  <Venues key={unifiedCtx.membershipId} />
                 </Suspense>
               ) : (
-                <ErrorNotice message="Acesso restrito à administração e GRGD." />
+                <ErrorNotice message="Acesso ao cadastro de locais não delegado para o seu perfil." />
               )
             ) : view === 'eventos' ? (
-              <Events key={ctx.membershipId} ctx={ctx} />
-            ) : view === 'revisoes' ? (
-              <CatalogRevisions key={ctx.membershipId} ctx={ctx} />
+              !ctx || permissions.homeView === 'participant' ? (
+                <ParticipantHomeV4 key={unifiedCtx.personId} />
+              ) : (
+                <Events key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
+              )
             ) : view === 'relatorios' ? (
-              <AttendanceReport key={ctx.membershipId} />
+              permissions.eventos.export || permissions.eventos.approve || permissions.checkin.view ? (
+                <AttendanceReport key={unifiedCtx.membershipId} onNavigate={navigate} />
+              ) : (
+                <ErrorNotice message="Relatórios não delegados para o seu perfil." />
+              )
+            ) : view === 'participantes' ? (
+              permissions.eventos.edit || permissions.orgaos.view ? (
+                selectedParticipantId ? (
+                  <ParticipantProfileDetailV4
+                    key={`${unifiedCtx.membershipId}-${selectedParticipantId}`}
+                    personId={selectedParticipantId}
+                    onBack={() => navigate('participantes')}
+                    onNavigate={navigate}
+                  />
+                ) : (
+                  <ParticipantsProfilesV4
+                    key={unifiedCtx.membershipId}
+                    onNavigate={navigate}
+                    onSelectPerson={(pid) => navigate('participantes', pid)}
+                  />
+                )
+              ) : (
+                <ErrorNotice message="Acesso a participantes não delegado para o seu perfil." />
+              )
+            ) : view === 'minhas-inscricoes' ? (
+              <ParticipantHomeV4 key={unifiedCtx.personId} />
             ) : view === 'inscricoes' ? (
-              <Registrations key={ctx.membershipId} ctx={ctx} />
-            ) : view === 'contas' ? (
-              <Accounts
-                key={ctx.membershipId}
-                ctx={ctx}
-                personId={ctx.personId}
+              ctx ? (
+                <Registrations key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
+              ) : (
+                <ParticipantHomeV4 key={unifiedCtx.personId} />
+              )
+            ) : view === 'acessos-nova' && permissions.acessos.edit ? (
+              <AccountGrantV4
+                key={unifiedCtx.membershipId}
+                onBack={() => navigate('contas')}
+                onOpenProfilesMatrix={() => navigate('acessos-perfis')}
+              />
+            ) : view === 'acessos-perfis' && permissions.acessos.view ? (
+              <AccessProfilesMatrixV4
+                key={unifiedCtx.membershipId}
+                onBack={() => navigate('contas')}
+              />
+            ) : view === 'contas' ||
+              view === 'auditoria' ||
+              view === 'cadastro' ||
+              view === 'sessoes' ? (
+              <AccessSecurityHubV4
+                key={unifiedCtx.membershipId}
+                ctx={unifiedCtx}
+                personId={unifiedCtx.personId}
                 authMode={session.authMode}
                 passwordLogin={session.passwordLogin}
+                initialSection={view}
+                canViewAccounts={permissions.acessos.view}
+                onRefreshAccess={reload}
+                onNavigate={navigate}
               />
-            ) : view === 'cadastro' ? (
-              <MyRegistration key={ctx.personId} onRefreshAccess={reload} />
-            ) : view === 'stakeholders' && ctx.role !== 'manager' ? (
+            ) : view === 'stakeholders' && permissions.orgaos.view && permissions.scope === 'global' && ctx ? (
               <Stakeholders
                 key={ctx.membershipId}
                 ctx={ctx}
                 authMode={session.authMode}
-                passwordLogin={session.passwordLogin}
-                onPeople={() => navigate('colaboradores')}
+                passwordLogin={Boolean(session.passwordLogin)}
+                onPeople={() => navigate('participantes')}
+                onNavigate={navigate}
               />
-            ) : view === 'colaboradores' ? (
-              <>
-                {ctx.role !== 'manager' && (
-                  <button className="text-button" onClick={() => navigate('stakeholders')}>
-                    Voltar para Stakeholders
-                  </button>
-                )}
-                <Collaborators key={ctx.membershipId} ctx={ctx} />
-              </>
-            ) : view === 'sessoes' ? (
-              <Sessions
-                key={ctx.membershipId}
-                authMode={session.authMode}
-                onCurrentEnded={reload}
-              />
-            ) : view === 'auditoria' ? (
-              <AuditHistory key={ctx.membershipId} />
+            ) : view === 'revisoes' && permissions.orgaos.edit && permissions.scope === 'global' && ctx ? (
+              <CatalogRevisions key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
+            ) : view === 'setores-novo' && permissions.orgaos.edit ? (
+              <SectorCreateV4 key={unifiedCtx.membershipId} onBack={() => navigate('setores')} />
+            ) : view === 'setores' ? (
+              permissions.orgaos.view ? (
+                <SectorsV4 key={unifiedCtx.membershipId} onNavigate={navigate} />
+              ) : (
+                <ErrorNotice message="Acesso ao módulo de setores não delegado para o seu perfil." />
+              )
+            ) : permissions.orgaos.view && ctx ? (
+              <Catalogs key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
             ) : (
-              <Catalogs
-                key={view + ctx.membershipId}
-                kind={view as 'orgaos' | 'setores'}
-                ctx={ctx}
-              />
+              renderHome()
             )}
-            <footer className="page-footer">
-              <span>PRGD · Plataforma de Relacionamento do Governo Digital</span>
-              <span>ATI/PE · v0.1.0</span>
+            <footer className="v4-footer">
+              <div className="v4-footer-inner">
+                <span className="v4-footer-text">
+                  PRGD · Plataforma de Relacionamento do Governo Digital
+                </span>
+                <div className="v4-footer-right">
+                  <img
+                    src={atiLogo}
+                    width={191}
+                    height={222}
+                    alt="ATI — Agência Estadual de Tecnologia da Informação"
+                  />
+                  <span className="v4-footer-version">ATI/PE · v0.1.0</span>
+                </div>
+              </div>
             </footer>
           </main>
         </WorkspaceLayout>
-      )}
+      ) : null}
     </>
   );
 }

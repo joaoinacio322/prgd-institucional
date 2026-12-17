@@ -49,10 +49,28 @@ const accountsQuery = `WITH ${personAccessCtes}, accounts AS (
       WHERE m.person_id=p.id AND m.status='active' AND m.approved_by IS NOT NULL
       AND m.valid_from<=now() AND(m.valid_until IS NULL OR m.valid_until>now())
       AND o.active AND(s.id IS NULL OR s.active)) AS valid_memberships,
-    (SELECT count(*)::integer FROM sessions se WHERE se.person_id=p.id AND se.expires_at>now()) AS active_sessions
+    (SELECT count(*)::integer FROM sessions se WHERE se.person_id=p.id AND se.expires_at>now()) AS active_sessions,
+    GREATEST(
+      (SELECT max(g.last_login_at) FROM google_profiles g JOIN identities i ON i.id=g.identity_id WHERE i.person_id=p.id),
+      (SELECT max(se.created_at) FROM sessions se WHERE se.person_id=p.id)
+    ) AS last_login_at,
+    arp.name AS custom_profile_name,
+    COALESCE(org_m.code, org_p.code) AS organization_code,
+    COALESCE(org_m.name, org_p.name) AS organization_name,
+    EXISTS(SELECT 1 FROM stakeholders st WHERE st.person_id=p.id) AS stakeholder_monitored
   FROM access_accounts a JOIN people p ON p.id=a.person_id JOIN person_access pa ON pa.person_id=p.id
   LEFT JOIN password_accounts w ON w.person_id=p.id
   LEFT JOIN people changer ON changer.id=a.status_changed_by
+  LEFT JOIN access_role_profiles arp ON arp.id=a.custom_profile_id
+  LEFT JOIN LATERAL (
+    SELECT o.code, o.name FROM memberships m JOIN organizations o ON o.id=m.organization_id
+    WHERE m.person_id=p.id AND m.status='active' AND o.active
+    ORDER BY m.valid_from DESC LIMIT 1
+  ) org_m ON true
+  LEFT JOIN LATERAL (
+    SELECT o.code, o.name FROM professional_profiles pp JOIN organizations o ON o.id=pp.organization_id
+    WHERE pp.person_id=p.id AND o.active LIMIT 1
+  ) org_p ON true
 )`;
 
 export async function accountRoutes(app: FastifyInstance, db: Pool, config: Config) {
@@ -75,7 +93,7 @@ export async function accountRoutes(app: FastifyInstance, db: Pool, config: Conf
       .parse(req.query);
     const rows = (
       await db.query(
-        `${accountsQuery} SELECT * FROM accounts WHERE consolidated_into IS NULL AND (full_name ILIKE $1 OR google_email ILIKE $1 OR institutional_email ILIKE $1 OR password_email ILIKE $1)
+        `${accountsQuery} SELECT * FROM accounts WHERE consolidated_into IS NULL AND (full_name ILIKE $1 OR google_email ILIKE $1 OR institutional_email ILIKE $1 OR password_email ILIKE $1 OR COALESCE(organization_code,'') ILIKE $1 OR COALESCE(organization_name,'') ILIKE $1)
        AND($2::text IS NULL OR status=$2)
        AND($3::boolean IS NULL OR (valid_memberships>0)=$3)
        AND($6::text IS NULL OR $6=ANY(access_profiles))

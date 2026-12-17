@@ -1,0 +1,186 @@
+.registration-ticket-dialog {
+  width: min(620px, calc(100% - 2rem));
+}
+.registration-ticket-actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: 0.65rem;
+  padding-top: 0.8rem;
+  background: var(--panel);
+}
+.registration-ticket {
+  overflow: hidden;
+  border: 1px solid #d9e5ef;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 14px 35px rgb(17 52 91 / 9%);
+}
+.registration-ticket-cover {
+  display: block;
+  width: 100%;
+  max-height: 13rem;
+  object-fit: contain;
+  background: #edf4fa;
+}
+.registration-ticket-heading {
+  padding: 1.4rem 1.5rem 1.3rem;
+  color: #fff;
+  background: linear-gradient(115deg, #103962, #0b6268);
+}
+.registration-ticket-cover + .registration-ticket-heading {
+  background: #fff;
+  color: #132c48;
+  border-bottom: 1px solid #e5edf5;
+}
+.registration-ticket-heading p {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.65rem;
+  color: #c9e8ee;
+  font-size: 0.82rem;
+  font-weight: 750;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+.registration-ticket-cover + .registration-ticket-heading p {
+  color: #1353ae;
+}
+.registration-ticket-heading h3 {
+  margin: 0;
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.registration-ticket-details {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+}
+.registration-ticket-details > div {
+  display: flex;
+  gap: 0.65rem;
+  line-height: 1.45;
+}
+.registration-ticket-details svg {
+  flex: none;
+  margin-top: 0.12rem;
+  color: #1458a7;
+}
+.registration-ticket-details ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.registration-ticket-details li + li {
+  margin-top: 0.25rem;
+}
+.registration-ticket-details small {
+  display: block;
+  margin-top: 0.22rem;
+  color: #60758e;
+}
+.registration-ticket-holder {
+  position: relative;
+  padding: 1.5rem;
+  border-top: 1px dashed #b8c9d9;
+  background: linear-gradient(180deg, #fff, #f5f9fd);
+}
+.registration-ticket-holder::before,
+.registration-ticket-holder::after {
+  position: absolute;
+  top: -11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--panel);
+  content: '';
+}
+.registration-ticket-holder::before {
+  left: -10px;
+}
+.registration-ticket-holder::after {
+  right: -10px;
+}
+.registration-ticket-person {
+  display: grid;
+  justify-items: start;
+  gap: 0.3rem;
+  margin-bottom: 1.2rem;
+}
+.registration-ticket-person strong {
+  color: #132c48;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.registration-ticket-label {
+  display: block;
+  color: #58718b;
+  font-size: 0.73rem;
+  font-weight: 750;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+.registration-ticket-confirmed {
+  margin-top: 0.2rem;
+  padding: 0.24rem 0.55rem;
+  border-radius: 99px;
+  background: #e4f5ef;
+  color: #0b6550;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.registration-ticket-credential {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+.registration-ticket-credential img {
+  flex: none;
+  width: 168px;
+  height: 168px;
+  padding: 5px;
+  border: 1px solid #dce6f1;
+  border-radius: 9px;
+  background: #fff;
+}
+.registration-ticket-credential > div {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.registration-ticket-id,
+.registration-ticket-credential code {
+  margin-bottom: 0.5rem;
+  color: #132c48;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 450px) {
+  .registration-ticket-details,
+  .registration-ticket-holder {
+    padding-inline: 1rem;
+  }
+  .registration-ticket-credential {
+    align-items: flex-start;
+    gap: 0.8rem;
+  }
+  .registration-ticket-credential img {
+    width: 124px;
+    height: 124px;
+  }
+  .registration-ticket-id,
+  .registration-ticket-credential code {
+    font-size: 0.68rem;
+  }
+}
+@media (max-width: 360px) {
+  .registration-ticket-credential {
+    flex-direction: column;
+  }
+  .registration-ticket-credential img {
+    width: 168px;
+    height: 168px;
+  }
+}

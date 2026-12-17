@@ -11,9 +11,9 @@ export class ApiError extends Error {
     super(message);
   }
 }
-async function request(path: string, body?: unknown) {
+async function request(path: string, body?: unknown, method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE') {
   const response = await fetch(path, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: method ?? (body === undefined ? 'GET' : 'POST'),
     credentials: 'same-origin',
     headers:
       body === undefined
@@ -42,8 +42,12 @@ async function request(path: string, body?: unknown) {
   }
   return response;
 }
-export async function api<T>(path: string, body?: unknown): Promise<T> {
-  return (await request(path, body)).json();
+export async function api<T>(
+  path: string,
+  body?: unknown,
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+): Promise<T> {
+  return (await request(path, body, method)).json();
 }
 export async function exportRegistrations(body: Record<string, string>) {
   const response = await request('/api/inscricoes/exportar', body);
