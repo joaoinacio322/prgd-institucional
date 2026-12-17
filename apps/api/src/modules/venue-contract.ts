@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { eventImage } from './event-image.js';
 export const venueResources = {
   cadeiras: 'Cadeiras',
   iluminacao: 'Iluminação',
@@ -11,6 +12,8 @@ export const venueResources = {
   acessibilidade: 'Acessibilidade',
   palco: 'Palco',
   tela: 'Tela de projeção',
+  passador: 'Passador de slides',
+  cabo_p2: 'Cabo P2',
   coffee_break: 'Espaço para coffee break',
   operador: 'Operador de equipamentos',
   mesas: 'Mesas',
@@ -59,6 +62,33 @@ const contactPhone = z
   .regex(/^[0-9]{10,11}$/, 'Informe o DDD e o número de telefone, com 10 ou 11 dígitos.')
   .nullable()
   .default(null);
+export const venueContact = z
+  .object({
+    name: venueText(150).default(''),
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .default('')
+      .refine((v) => /^[+\d\s().-]*$/.test(v), 'Telefone inválido.')
+      .transform((v) => {
+        let n = v.replace(/\D/g, '');
+        if ((n.length === 12 || n.length === 13) && n.startsWith('55')) n = n.slice(2);
+        return n;
+      })
+      .refine(
+        (v) => !v || /^[1-9]\d{9,10}$/.test(v),
+        'Informe o DDD e o número de telefone, com 10 ou 11 dígitos.',
+      ),
+    email: z
+      .string()
+      .trim()
+      .max(254)
+      .default('')
+      .refine((v) => !v || z.email().safeParse(v).success, 'Informe um e-mail válido.')
+      .transform((v) => v.toLowerCase()),
+  })
+  .strict();
 const quantity = z.number().int().min(0).max(1000000).nullable().default(null);
 const resources = z
   .object(
@@ -92,7 +122,11 @@ export const venueFields = z
       .nullable()
       .default(null),
     address_number: optionalText(30),
+    address_complement: optionalText(160),
     address_reference: optionalText(250),
+    space_type: optionalText(80),
+    organization_id: z.string().uuid().nullable().default(null),
+    unavailable_reason: optionalText(500),
     capacity: quantity,
     nature: z
       .enum(
@@ -126,6 +160,8 @@ export const venueFields = z
       'Informe um e-mail válido.',
     ),
     notes: optionalText(4000),
+    contacts: z.array(venueContact).max(20).default([]),
+    photos: z.array(eventImage).max(12).default([]),
     resources,
   })
   .strict();

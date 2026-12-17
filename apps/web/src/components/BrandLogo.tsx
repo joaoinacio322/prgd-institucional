@@ -5,8 +5,8 @@ export default function BrandLogo() {
     <img
       className="grgd-logo"
       src={logo}
-      width={2048}
-      height={745}
+      width={322}
+      height={216}
       alt="GRGD — Gerência de Relacionamento do Governo Digital"
     />
   );

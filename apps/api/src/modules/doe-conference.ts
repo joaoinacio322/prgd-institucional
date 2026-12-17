@@ -13,6 +13,7 @@ const statuses = ['pendente', 'validado', 'descartado'] as const;
 const filters = pagination
   .extend({
     tipo: z.enum(doeTypes).optional(),
+    pessoa: z.string().min(1).max(300).optional(),
     documentoHash: z
       .string()
       .regex(/^[a-f0-9]{64}$/)
@@ -65,6 +66,8 @@ export async function doeConferenceRoutes(app: FastifyInstance, db: Pool) {
       SELECT ${columns} ${joins}
       WHERE ($12::text IS NULL OR EXISTS(SELECT 1 FROM audit_events receipt WHERE receipt.resource_id=o.id AND receipt.resource_type='doe_occurrence' AND receipt.action='doe.occurrence_received' AND receipt.details->>'documentSha256'=$12)) AND (o.search_data->>'pessoa' ILIKE $2 OR o.search_data->>'orgao' ILIKE $2
         OR o.search_data->>'ato' ILIKE $2 OR o.search_data->>'tema' ILIKE $2)
+      AND ($13::text IS NULL OR lower(normalize(btrim(regexp_replace(
+        o.search_data->>'pessoa','[[:space:]]+',' ','g')))) = lower(normalize($13)))
       AND ($3::text IS NULL OR o.search_data->>'tipo'=$3)
       AND ($4::text IS NULL OR ($4='com' AND (o.search_data->>'totalPendencias')::int>0)
         OR ($4='sem' AND (o.search_data->>'totalPendencias')::int=0))
@@ -99,6 +102,7 @@ export async function doeConferenceRoutes(app: FastifyInstance, db: Pool) {
           f.limit + 1,
           f.offset,
           f.documentoHash ?? null,
+          f.pessoa ?? null,
         ],
       )
     ).rows[0];

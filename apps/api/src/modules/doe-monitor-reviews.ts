@@ -7,6 +7,8 @@ import { transaction } from '../db/database.js';
 import { audit } from '../shared/audit.js';
 import { ensure } from '../shared/errors.js';
 import { page, pagination } from './catalogs.js';
+import { validDoeDate } from './doe-contract.js';
+import { reviewOnPublicationDate } from './doe-history.js';
 import {
   documentHash,
   doeMonitorReviewBodyLimit,
@@ -67,21 +69,10 @@ export async function doeMonitorReviewRoutes(app: FastifyInstance, db: Pool) {
     return reply.code(created ? 201 : 200).send({ recebido: true, id: item.id });
   });
 
-  app.get('/api/monitoramento-doe/execucoes/:id/publicacoes/:hash/revisoes', async (req) => {
-    await staffContext(db, req);
-    const { id, hash } = z.object({ id: z.uuid(), hash: documentHash }).parse(req.params);
-    const f = pagination.pick({ limit: true, offset: true }).parse(req.query);
+  async function listReviews(where: string, scope: string[], query: unknown) {
+    const f = pagination.pick({ limit: true, offset: true }).parse(query);
     const match = `FROM doe_monitor_cases c
-      LEFT JOIN doe_monitor_case_completions done ON done.case_id=c.id
-      WHERE c.execution_id=$1 AND c.document_sha256=$2`;
-    const run = await db.query(
-      `SELECT execution_id FROM doe_monitor_runs WHERE id=$1
-       AND EXISTS(SELECT 1 FROM jsonb_array_elements(summary->'publications') p
-                  WHERE p->'documento'->>'sha256'=$2)`,
-      [id, hash],
-    );
-    ensure(run.rows[0], 404, 'Publicação não encontrada.');
-    const scope = [run.rows[0].execution_id, hash];
+      LEFT JOIN doe_monitor_case_completions done ON done.case_id=c.id WHERE ${where}`;
     const [totals, rows] = await Promise.all([
       db.query(
         `SELECT count(*)::int AS total,count(done.case_id)::int AS concluidas ${match}`,
@@ -92,11 +83,35 @@ export async function doeMonitorReviewRoutes(app: FastifyInstance, db: Pool) {
           CASE WHEN done.case_id IS NOT NULL THEN jsonb_build_object(
             'autor',(SELECT full_name FROM people WHERE id=done.person_id),
             'em',done.completed_at,'observacao',done.note) END AS conclusao
-         ${match} ORDER BY (done.case_id IS NOT NULL),c.received_at,c.id LIMIT $3 OFFSET $4`,
+         ${match} ORDER BY (done.case_id IS NOT NULL),c.received_at,c.id
+         LIMIT $${scope.length + 1} OFFSET $${scope.length + 2}`,
         [...scope, f.limit + 1, f.offset],
       ),
     ]);
     return { ...page(rows.rows, f.limit, f.offset), ...totals.rows[0] };
+  }
+
+  app.get('/api/monitoramento-doe/execucoes/:id/publicacoes/:hash/revisoes', async (req) => {
+    await staffContext(db, req);
+    const { id, hash } = z.object({ id: z.uuid(), hash: documentHash }).parse(req.params);
+    const run = await db.query<{ execution_id: string }>(
+      `SELECT execution_id FROM doe_monitor_runs WHERE id=$1
+       AND EXISTS(SELECT 1 FROM jsonb_array_elements(summary->'publications') p
+                  WHERE p->'documento'->>'sha256'=$2)`,
+      [id, hash],
+    );
+    ensure(run.rows[0], 404, 'Publicação não encontrada.');
+    return listReviews(
+      'c.execution_id=$1 AND c.document_sha256=$2',
+      [run.rows[0].execution_id, hash],
+      req.query,
+    );
+  });
+
+  app.get('/api/monitoramento-doe/dias/:date/revisoes', async (req) => {
+    await staffContext(db, req);
+    const { date } = z.object({ date: z.string().refine(validDoeDate) }).parse(req.params);
+    return listReviews(reviewOnPublicationDate, [date], req.query);
   });
 
   app.post('/api/monitoramento-doe/revisoes/:id/concluir', async (req) => {

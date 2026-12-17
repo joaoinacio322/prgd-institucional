@@ -14,7 +14,29 @@ type Kind = 'organization' | 'sector';
 const reason = z.string().trim().min(3).max(300);
 const base = z.object({ expectedVersion: z.number().int().positive(), reason }).strict();
 const keys = {
-  organization: ['name', 'code', 'cnpj', 'phone', 'address', 'latitude', 'longitude'],
+  organization: [
+    'name',
+    'code',
+    'cnpj',
+    'phone',
+    'address',
+    'latitude',
+    'longitude',
+    'legal_nature',
+    'email',
+    'website',
+    'siafe_code',
+    'cep',
+    'street',
+    'address_number',
+    'address_complement',
+    'neighborhood',
+    'city',
+    'state',
+    'reference_point',
+    'contacts',
+    'logo_image',
+  ],
   sector: ['name', 'code', 'phone', 'email', 'type'],
 } as const;
 function snapshot(record: Record<string, unknown>, kind: Kind) {
@@ -119,7 +141,7 @@ async function apply(
     await uniqueFields(client, kind, record, data);
     if (kind === 'organization')
       await client.query(
-        'UPDATE organizations SET name=$1,code=$2,cnpj=$3,phone=$4,address=$5,latitude=$6,longitude=$7,version=version+1 WHERE id=$8',
+        'UPDATE organizations SET name=$1,code=$2,cnpj=$3,phone=$4,address=$5,latitude=$6,longitude=$7,legal_nature=$8,email=$9,website=$10,siafe_code=$11,cep=$12,street=$13,address_number=$14,address_complement=$15,neighborhood=$16,city=$17,state=$18,reference_point=$19,contacts=$20,logo_image=$21,updated_at=now(),version=version+1 WHERE id=$22',
         [
           data.name,
           data.code,
@@ -128,6 +150,20 @@ async function apply(
           data.address,
           data.latitude,
           data.longitude,
+          data.legal_nature,
+          data.email,
+          data.website,
+          data.siafe_code,
+          data.cep,
+          data.street,
+          data.address_number,
+          data.address_complement,
+          data.neighborhood,
+          data.city,
+          data.state,
+          data.reference_point,
+          JSON.stringify(data.contacts ?? []),
+          data.logo_image,
           record.id,
         ],
       );
@@ -245,6 +281,7 @@ export async function catalogChangeRoutes(app: FastifyInstance, db: Pool) {
     for (const operation of ['edit', 'delete'] as const) {
       app.post(
         '/api/' + path + '/:id/' + (operation === 'edit' ? 'editar' : 'excluir'),
+        { bodyLimit: 196608 },
         async (req) => {
           const id = z
             .string()

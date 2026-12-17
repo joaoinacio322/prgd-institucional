@@ -7,7 +7,11 @@ const hourInRecife = new Intl.DateTimeFormat('pt-BR', {
   minute: '2-digit',
 });
 
-export default function EventSchedule({ event }: { event: Event }) {
+export default function EventSchedule({
+  event,
+}: {
+  event: Pick<Event, 'day_schedule' | 'starts_at' | 'additional_days'>;
+}) {
   const days = event.day_schedule;
   if (days?.length)
     return (

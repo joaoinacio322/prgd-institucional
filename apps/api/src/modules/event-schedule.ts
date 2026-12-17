@@ -13,20 +13,46 @@ type ScheduleInput = {
   additionalDays?: string[];
   daySchedule?: DaySchedule;
 };
-type PreviousSchedule = {
+export type EventScheduleRecord = {
   starts_at: Date | string;
   ends_at: Date | string | null;
   additional_days: string[];
   day_schedule: DaySchedule | null;
 };
-const dateInRecife = (value: string) =>
+export const dateInRecife = (value: string | Date) =>
   new Date(value).toLocaleDateString('sv-SE', { timeZone: 'America/Recife' });
 const nextMidnight = (day: string) =>
   new Date(new Date(day + 'T00:00:00-03:00').getTime() + 86400000).toISOString();
 const epoch = (value: string | Date | null | undefined) =>
   value ? new Date(value).getTime() : null;
 
-export function eventSchedule(data: ScheduleInput, before?: PreviousSchedule) {
+export function scheduledDays(event: EventScheduleRecord): DaySchedule {
+  if (event.day_schedule?.length) return event.day_schedule;
+  const main = new Date(event.starts_at);
+  const localTime = main.toLocaleTimeString('en-GB', {
+    timeZone: 'America/Recife',
+    hourCycle: 'h23',
+  });
+  const starts = [
+    main.toISOString(),
+    ...event.additional_days.map((day) => new Date(`${day}T${localTime}-03:00`).toISOString()),
+  ];
+  return starts.map((startsAt, index) => {
+    const end = event.ends_at && new Date(event.ends_at).toISOString();
+    return {
+      startsAt,
+      endsAt:
+        index === starts.length - 1 &&
+        end &&
+        end > startsAt &&
+        end < nextMidnight(dateInRecife(startsAt))
+          ? end
+          : null,
+    };
+  });
+}
+
+export function eventSchedule(data: ScheduleInput, before?: EventScheduleRecord) {
   const previousDays = before?.additional_days ?? [];
   const firstDay = dateInRecife(data.startsAt);
   const sameStart = epoch(data.startsAt) === epoch(before?.starts_at);

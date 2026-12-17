@@ -6,11 +6,22 @@ import { randomBytes } from 'node:crypto';
 import * as oidc from 'openid-client';
 import { hashToken, membershipsFor, viewerFor } from './access.js';
 import { createSession, SESSION_COOKIE } from './session.js';
+import { effectivePermissionsFor } from './permissions.js';
 import { verifiedMfa } from './mfa.js';
 import { institutionalAccount } from './institutional-account.js';
 import { googleAccount } from './google.js';
+import {
+  createLdapAuthenticator,
+  ldapAccount,
+  type LdapAuthenticator,
+} from './ldap.js';
 import { ensure, AppError } from '../shared/errors.js';
-export async function authRoutes(app: FastifyInstance, db: Pool, config: Config) {
+export async function authRoutes(
+  app: FastifyInstance,
+  db: Pool,
+  config: Config,
+  ldapAuth?: LdapAuthenticator,
+) {
   let oidcConfig: Promise<oidc.Configuration> | undefined;
   const provider = () =>
     (oidcConfig ??= oidc
@@ -49,6 +60,10 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
           )
         ).rows[0] ?? null)
       : null;
+    const activeMembership = memberships.find((m) => m.id === viewer?.membershipId);
+    const permissions = viewer
+      ? await effectivePermissionsFor(db, viewer.personId, activeMembership?.role ?? null)
+      : null;
     return {
       registrationStatus,
       authenticated: !!viewer,
@@ -59,10 +74,13 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
         : null,
       authMode: config.AUTH_MODE,
       passwordLogin: config.PASSWORD_LOGIN,
+      ldapEnabled: config.LDAP_ENABLED,
+      emailConfigured: Boolean(config.SMTP_HOST && config.SMTP_FROM),
       person: viewer ? { id: viewer.personId, name: viewer.name } : null,
       csrfToken: viewer?.csrfToken,
       memberships,
       activeMembershipId: viewer?.membershipId,
+      permissions,
       developmentUsers,
     };
   });
@@ -110,10 +128,104 @@ export async function authRoutes(app: FastifyInstance, db: Pool, config: Config)
     ]);
     return { ok: true };
   });
+  const identifySchema = z.object({ identifier: z.string().trim().min(2).max(200) }).strict();
+  app.post(
+    '/auth/identificar',
+    { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } },
+    async (req) => {
+      const { identifier } = identifySchema.parse(req.body);
+      const raw = identifier.trim().toLowerCase();
+      const ldapMatch = (
+        await db.query(
+          `SELECT 1 FROM identities i
+           JOIN people p ON p.id=i.person_id
+           JOIN access_accounts a ON a.person_id=p.id
+           WHERE i.issuer='urn:prgd:ldap' AND i.active AND p.active AND a.status='active'
+             AND (lower(i.subject)=$1 OR lower(i.institutional_email)=$1)
+           LIMIT 1`,
+          [raw],
+        )
+      ).rows[0];
+      if (ldapMatch || !raw.includes('@')) {
+        return {
+          mode: 'ldap' as const,
+          ldapEnabled: config.LDAP_ENABLED,
+          passwordLogin: config.PASSWORD_LOGIN,
+        };
+      }
+      const passwordMatch = (
+        await db.query(
+          `SELECT 1 FROM password_accounts w
+           JOIN people p ON p.id=w.person_id
+           JOIN access_accounts a ON a.person_id=p.id
+           JOIN identities i ON i.id=w.identity_id
+           WHERE w.email=$1 AND w.invitation_expires_at IS NULL
+             AND p.active AND a.status='active' AND i.active
+           LIMIT 1`,
+          [raw],
+        )
+      ).rows[0];
+      return {
+        mode: passwordMatch ? ('password' as const) : ('signup' as const),
+        ldapEnabled: config.LDAP_ENABLED,
+        passwordLogin: config.PASSWORD_LOGIN,
+      };
+    },
+  );
+  const ldapLoginSchema = z
+    .object({
+      username: z.string().trim().min(1).max(254),
+      password: z.string().min(1).max(128),
+      reauth: z.boolean().optional(),
+    })
+    .strict();
+  const authenticateLdap = ldapAuth ?? createLdapAuthenticator(config);
+  app.post(
+    '/auth/ldap',
+    { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const started = new Date();
+      ensure(
+        config.LDAP_ENABLED,
+        503,
+        'A autenticação LDAP da ATI ainda não foi configurada. Utilize a Conta Padrão ou procure a administração.',
+        'LDAP_NOT_CONFIGURED',
+      );
+      const input = ldapLoginSchema.parse(req.body);
+      const current = input.reauth ? await viewerFor(db, req.cookies[SESSION_COOKIE]) : null;
+      if (input.reauth)
+        ensure(current?.assurance === 'ldap', 401, 'Entre novamente para continuar.');
+      const profile = await authenticateLdap(input.username, input.password);
+      ensure(profile, 401, 'E-mail, login LDAP ou senha inválidos.');
+      const identity = await ldapAccount(db, profile, config.LDAP_AUTO_REGISTER && !input.reauth);
+      if (input.reauth) {
+        ensure(
+          identity.id === current?.identityId && identity.person_id === current?.personId,
+          403,
+          'Confirme com a mesma conta LDAP que iniciou a operação.',
+          'REAUTH_ACCOUNT_MISMATCH',
+        );
+      }
+      await createSession(
+        db,
+        reply,
+        config,
+        identity.person_id,
+        identity.id,
+        new Date(),
+        req.cookies[SESSION_COOKIE],
+        started,
+        'ldap',
+        Boolean(input.reauth),
+      );
+      return { ok: true };
+    },
+  );
   app.get('/auth/login', async (req, reply) => {
     const reauth = (req.query as { reauth?: string }).reauth === '1';
     const viewer = await viewerFor(db, req.cookies[SESSION_COOKIE]);
     if (reauth && viewer?.assurance === 'local_password') return reply.redirect('/?reconfirmar=1');
+    if (reauth && viewer?.assurance === 'ldap') return reply.redirect('/?reconfirmar=ldap');
     ensure(
       ['oidc', 'google'].includes(config.AUTH_MODE),
       503,

@@ -1,0 +1,467 @@
+/* ==========================================================================
+   PRGD V4 — Modal de Exportação Personalizada + Prévia PDF Lista de Inscritos
+   ========================================================================== */
+
+.v4-exp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(10, 26, 56, 0.56);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.v4-exp-modal {
+  width: 100%;
+  max-width: 680px;
+  max-height: 92vh;
+  overflow-y: auto;
+  border-radius: 18px;
+  background: var(--v4-surface-lowest, #ffffff);
+  border: 1px solid var(--v4-outline-variant, #d4dceb);
+  box-shadow: 0 20px 50px rgba(10, 26, 56, 0.24);
+  display: flex;
+  flex-direction: column;
+}
+
+.v4-exp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--v4-outline-variant, #e4eaf4);
+}
+
+.v4-exp-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.v4-exp-icon-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #e8effd;
+  color: #0c2856;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.v4-exp-head h2 {
+  margin: 0;
+  font-family: 'Wix Madefor Display', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--v4-on-surface, #131c2e);
+}
+
+.v4-exp-head p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--v4-on-surface-variant, #5b6982);
+}
+
+.v4-exp-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--v4-on-surface-variant, #5b6982);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.v4-exp-close:hover {
+  background: var(--v4-surface-low, #f2f5fb);
+  color: var(--v4-on-surface, #131c2e);
+}
+
+.v4-exp-body {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.v4-exp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.v4-exp-sec-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.v4-exp-sec-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--v4-on-surface, #131c2e);
+}
+
+.v4-exp-quick-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v4-exp-text-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0c2856;
+  cursor: pointer;
+}
+.v4-exp-text-btn:hover {
+  text-decoration: underline;
+}
+
+.v4-exp-cols-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.v4-exp-check-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--v4-outline-variant, #dce3f0);
+  background: var(--v4-surface-low, #f6f8fd);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--v4-on-surface, #131c2e);
+  cursor: pointer;
+  margin: 0;
+}
+.v4-exp-check-card.is-checked {
+  border-color: #0c2856;
+  background: #edf2ff;
+}
+.v4-exp-check-card input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #0c2856;
+  flex-shrink: 0;
+}
+
+.v4-exp-radio-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.v4-exp-radio-pill {
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--v4-outline-variant, #d4dceb);
+  background: var(--v4-surface-lowest, #ffffff);
+  color: var(--v4-on-surface-variant, #4c5a74);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.v4-exp-radio-pill.active {
+  background: #0c2856;
+  border-color: #0c2856;
+  color: #ffffff;
+}
+
+.v4-exp-sort-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+
+.v4-exp-select-wrap {
+  position: relative;
+}
+.v4-exp-select-wrap select {
+  width: 100%;
+  height: 40px;
+  padding: 8px 34px 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--v4-outline-variant, #d4dceb);
+  background: var(--v4-surface-low, #f4f7fc);
+  color: var(--v4-on-surface, #131c2e);
+  font-size: 13px;
+  font-weight: 600;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: none;
+}
+.v4-exp-select-wrap select::picker-icon {
+  display: none;
+}
+.v4-exp-select-wrap .material-symbols-outlined {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 18px;
+  color: var(--v4-on-surface-variant, #5b6982);
+  pointer-events: none;
+}
+
+.v4-exp-formats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.v4-exp-fmt-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--v4-outline-variant, #dce3f0);
+  background: var(--v4-surface-lowest, #ffffff);
+  cursor: pointer;
+  text-align: left;
+}
+.v4-exp-fmt-card.active {
+  border-color: #0c2856;
+  background: #eff4ff;
+}
+.v4-exp-fmt-card strong {
+  font-size: 13.5px;
+  color: var(--v4-on-surface, #131c2e);
+}
+.v4-exp-fmt-card small {
+  font-size: 12px;
+  color: var(--v4-on-surface-variant, #5b6982);
+}
+
+.v4-exp-summary {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f4f7fc;
+  border: 1px solid #dce3f0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #1e2d48;
+}
+
+.v4-exp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--v4-outline-variant, #e4eaf4);
+}
+
+/* PDF Preview Page (PRGD — PDF Exportado Lista de Inscritos) */
+.v4-pdf-page {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.v4-pdf-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.v4-pdf-sheet {
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #d4dceb;
+  box-shadow: 0 8px 26px rgba(12, 40, 86, 0.08);
+  overflow: hidden;
+  color: #131c2e;
+}
+
+.v4-pdf-banner {
+  background: #0c2856;
+  color: #ffffff;
+  padding: 22px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.v4-pdf-banner-eyebrow {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+  text-transform: uppercase;
+}
+
+.v4-pdf-banner h1 {
+  margin: 4px 0 0;
+  font-family: 'Wix Madefor Display', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.v4-pdf-body {
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.v4-pdf-meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f5f8fd;
+  border: 1px solid #dce3f0;
+}
+
+.v4-pdf-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.v4-pdf-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #dbe4ff;
+  color: #1e3a6e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.v4-pdf-kpis {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.v4-pdf-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v4-pdf-group h2 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0c2856;
+}
+
+.v4-pdf-table-wrap {
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid #dce3f0;
+}
+
+.v4-pdf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.v4-pdf-table th {
+  background: #0c2856;
+  color: #ffffff;
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.v4-pdf-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e8edf6;
+  color: #131c2e;
+}
+
+.v4-pdf-table tr:last-child td {
+  border-bottom: none;
+}
+
+.v4-pdf-table tr:nth-child(even) td {
+  background: #f9fbff;
+}
+
+/* Dark theme for modal */
+[data-theme='dark'] .v4-exp-modal {
+  background: #131b2b;
+  border-color: #26334d;
+  color: #e6edf8;
+}
+[data-theme='dark'] .v4-exp-head h2,
+[data-theme='dark'] .v4-exp-sec-label,
+[data-theme='dark'] .v4-exp-fmt-card strong {
+  color: #f1f5fb;
+}
+[data-theme='dark'] .v4-exp-head p,
+[data-theme='dark'] .v4-exp-fmt-card small {
+  color: #9fb0cc;
+}
+[data-theme='dark'] .v4-exp-check-card,
+[data-theme='dark'] .v4-exp-radio-pill,
+[data-theme='dark'] .v4-exp-select-wrap select,
+[data-theme='dark'] .v4-exp-fmt-card,
+[data-theme='dark'] .v4-exp-summary {
+  background: #1a2438;
+  border-color: #2b3a57;
+  color: #e6edf8;
+}
+[data-theme='dark'] .v4-exp-check-card.is-checked,
+[data-theme='dark'] .v4-exp-fmt-card.active {
+  background: #1d2f52;
+  border-color: #8ab4ff;
+}
+[data-theme='dark'] .v4-exp-radio-pill.active {
+  background: #b7ceff;
+  border-color: #b7ceff;
+  color: #0b1c3d;
+}
+[data-theme='dark'] .v4-exp-text-btn {
+  color: #93b8ff;
+}
+[data-theme='dark'] .v4-exp-icon-badge {
+  background: #1d2f52;
+  color: #b7d0ff;
+}
+
+@media (max-width: 680px) {
+  .v4-exp-cols-grid,
+  .v4-exp-sort-row,
+  .v4-exp-formats {
+    grid-template-columns: 1fr;
+  }
+}

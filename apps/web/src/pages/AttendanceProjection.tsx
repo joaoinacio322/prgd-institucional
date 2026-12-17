@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Maximize, ArrowLeft, Settings } from 'lucide-react';
 import QRCode from 'qrcode';
 import { api } from '../api';
 import AttendanceManager from '../components/AttendanceManager';
-import { ErrorNotice, formatDate } from '../components/Interface';
+import { formatDate } from '../components/Interface';
+import './attendance-projection.css';
+
 type Projection = {
   title: string;
   state: string;
@@ -16,7 +17,9 @@ type Projection = {
   opensAt: string | null;
   closesAt: string | null;
 };
+
 type Sample = { data: Projection; receivedAt: number; serverAtReceipt: number };
+
 export default function AttendanceProjection({
   eventId,
   onBack,
@@ -24,16 +27,25 @@ export default function AttendanceProjection({
   eventId: string;
   onBack: () => void;
 }) {
-  const [sample, setSample] = useState<Sample | null>(null),
-    [time, setTime] = useState(performance.now()),
-    [error, setError] = useState(''),
-    [qr, setQr] = useState(''),
-    [configure, setConfigure] = useState(false),
-    [revision, setRevision] = useState(0);
+  const [sample, setSample] = useState<Sample | null>(null);
+  const [time, setTime] = useState(performance.now());
+  const [error, setError] = useState('');
+  const [qr, setQr] = useState('');
+  const [configure, setConfigure] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
   useEffect(() => {
-    let active = true,
-      pending = false,
-      timer: ReturnType<typeof setTimeout>;
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let pending = false;
+    let timer: ReturnType<typeof setTimeout>;
+
     async function refresh() {
       if (!active || pending) return;
       pending = true;
@@ -42,15 +54,16 @@ export default function AttendanceProjection({
       let next = 5000;
       try {
         const data = await api<Projection>('/api/eventos/' + eventId + '/presenca/projecao');
-        const receivedAt = performance.now(),
-          serverAtReceipt = data.serverNow + (receivedAt - started) / 2;
+        const receivedAt = performance.now();
+        const serverAtReceipt = data.serverNow + (receivedAt - started) / 2;
         if (active) {
           setSample({ data, receivedAt, serverAtReceipt });
           setError('');
           setTime(receivedAt);
         }
-        if (data.expiresAt != null)
+        if (data.expiresAt != null) {
           next = Math.min(5000, Math.max(100, data.expiresAt - serverAtReceipt));
+        }
       } catch (e) {
         if (active) setError((e as Error).message);
         next = 2000;
@@ -59,6 +72,7 @@ export default function AttendanceProjection({
         if (active) timer = setTimeout(() => void refresh(), next);
       }
     }
+
     const tick = setInterval(() => setTime(performance.now()), 100);
     const visible = () => {
       if (document.visibilityState === 'visible') void refresh();
@@ -66,6 +80,7 @@ export default function AttendanceProjection({
     window.addEventListener('focus', visible);
     document.addEventListener('visibilitychange', visible);
     void refresh();
+
     return () => {
       active = false;
       clearTimeout(timer);
@@ -74,121 +89,178 @@ export default function AttendanceProjection({
       document.removeEventListener('visibilitychange', visible);
     };
   }, [eventId, revision]);
+
   const data = sample?.data;
+
   useEffect(() => {
     let active = true;
     setQr('');
-    if (data?.attendanceUrl)
-      QRCode.toDataURL(data.attendanceUrl, { errorCorrectionLevel: 'M', width: 420, margin: 4 })
+    if (data?.attendanceUrl) {
+      QRCode.toDataURL(data.attendanceUrl, {
+        errorCorrectionLevel: 'M',
+        width: 600,
+        margin: 2,
+        color: { dark: '#071A3F', light: '#FFFFFF' },
+      })
         .then((image) => active && setQr(image))
         .catch(() => active && setError('Não foi possível preparar o QR Code. Atualize a tela.'));
+    }
     return () => {
       active = false;
     };
   }, [data?.attendanceUrl]);
+
   const now = sample ? sample.serverAtReceipt + (time - sample.receivedAt) : 0;
+  const intervalMs = data?.intervalMs ?? 30000;
   const remaining = Math.max(0, (data?.expiresAt ?? 0) - now);
   const code = !error && data?.state === 'available' && remaining > 0 ? data.code : null;
+  const progressPct = code ? Math.min(100, Math.max(0, (remaining / intervalMs) * 100)) : 0;
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    } else {
+      void document.documentElement
+        .requestFullscreen()
+        .catch(() => setError('Use F11 para ampliar a tela neste navegador.'));
+    }
+  }
+
   return (
-    <main className="attendance-projection">
-      <header className="projection-toolbar">
-        <button onClick={onBack}>
-          <ArrowLeft size={18} />
-          Voltar ao sistema
+    <div className="v4-proj-page">
+      {/* Top Projection Controls Bar */}
+      <header className="v4-proj-toolbar">
+        <button type="button" className="v4-proj-btn" onClick={onBack}>
+          <span className="material-symbols-outlined" aria-hidden="true">
+            arrow_back
+          </span>
+          <span>Voltar ao sistema</span>
         </button>
-        <span>PRGD · Presença no evento</span>
-        <div>
-          <button onClick={() => setConfigure(true)}>
-            <Settings size={18} />
-            Configurar presença
-          </button>
-          <button
-            onClick={() => {
-              if (document.fullscreenElement) void document.exitFullscreen();
-              else
-                void document.documentElement
-                  .requestFullscreen()
-                  .catch(() => setError('Use F11 para ampliar a tela neste navegador.'));
-            }}
-          >
-            <Maximize size={18} />
-            Tela cheia
+
+        <span className="v4-proj-toolbar-center">PRGD · Presença no evento</span>
+
+        <div className="v4-proj-toolbar-actions">
+          <button type="button" className="v4-proj-btn" onClick={toggleFullscreen}>
+            <span className="material-symbols-outlined" aria-hidden="true">
+              {isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
+            </span>
+            <span>{isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}</span>
           </button>
         </div>
       </header>
-      <div className="projection-content">
-        <span className="projection-eyebrow">CONFIRMAÇÃO DE PRESENÇA</span>
-        <h1>{data?.title ?? 'Preparando a presença do evento'}</h1>
-        <ErrorNotice message={error} />
-        <div className="projection-grid">
-          <section className="projection-qr">
+
+      {/* Main Projection Content */}
+      <main className="v4-proj-main">
+        <div className="v4-proj-heading">
+          <span className="v4-proj-eyebrow">CONFIRMAÇÃO DE PRESENÇA</span>
+          <h1 className="v4-proj-title">{data?.title ?? 'Preparando a presença do evento'}</h1>
+        </div>
+
+        {error && (
+          <div className="v4-proj-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="v4-proj-grid">
+          {/* Left White Card: 1. Acesse pelo QR Code (6 cols) */}
+          <section className="v4-proj-qr-card" aria-label="QR Code de acesso à presença">
             <h2>1. Acesse pelo QR Code</h2>
-            {qr ? (
-              <img src={qr} alt="QR Code para acessar a presença deste evento" />
-            ) : (
-              <div className="projection-qr-placeholder" role="status">
-                Preparando QR Code…
-              </div>
-            )}
-            <p>
-              Faça login na sua conta do PRGD e clique em <strong>Confirmar presença</strong>.
+
+            <div className="v4-proj-qr-box">
+              {qr ? (
+                <img src={qr} alt="QR Code para acessar confirmação de presença" />
+              ) : (
+                <div className="v4-proj-qr-placeholder" role="status">
+                  Preparando QR Code…
+                </div>
+              )}
+            </div>
+
+            <p className="v4-proj-qr-copy">
+              Aponte a câmera do celular e faça login na sua conta utilizada na inscrição (ou LDAP).
             </p>
-            {data && (
-              <a href={data.attendanceUrl} target="_blank" rel="noopener noreferrer">
-                {data.attendanceUrl}
-              </a>
-            )}
           </section>
-          <section className="projection-numeric">
+
+          {/* Right Dynamic 30s Code: 2. Informe o código da tela (6 cols) */}
+          <section className="v4-proj-code-col" aria-label="Código rotativo de presença">
             <h2>2. Informe o código da tela</h2>
+
             <div
-              className="projection-code"
+              className="v4-proj-code-value"
               aria-label="Código atual de presença"
               data-valid-from={data?.validFrom ?? ''}
             >
               {code ?? '••••••'}
             </div>
-            <p className="projection-clock" role="timer">
-              {code ? (
-                <>
-                  Renova em <strong>{Math.ceil(remaining / 1000)} s</strong>
-                </>
-              ) : error ? (
-                'Reconectando para atualizar o código…'
-              ) : data?.state === 'available' ? (
-                'Renovando código…'
-              ) : data?.state === 'waiting' ? (
-                'Disponível a partir de ' + formatDate(data.opensAt!)
-              ) : data?.state === 'closed' ? (
-                'Confirmação de presença encerrada'
-              ) : data?.state === 'legacy' || data?.state === 'unconfigured' ? (
-                'Configure a presença para gerar o código rotativo'
-              ) : data?.state === 'unavailable' ? (
-                'Confirmação de presença indisponível'
-              ) : (
-                'Consultando o evento…'
+
+            <div className="v4-proj-timer-block">
+              <div className="v4-proj-countdown-row" role="timer">
+                {code ? (
+                  <>
+                    <span>Renova em</span>
+                    <span className="v4-proj-countdown-num">
+                      {Math.ceil(remaining / 1000)} s
+                    </span>
+                  </>
+                ) : error ? (
+                  <span>Reconectando para atualizar o código…</span>
+                ) : data?.state === 'available' ? (
+                  <span>Renovando código…</span>
+                ) : data?.state === 'waiting' && data.opensAt ? (
+                  <span>Disponível a partir de {formatDate(data.opensAt)}</span>
+                ) : data?.state === 'closed' ? (
+                  <span>Confirmação de presença encerrada</span>
+                ) : data?.state === 'legacy' || data?.state === 'unconfigured' ? (
+                  <span>Configure a presença para gerar o código rotativo</span>
+                ) : data?.state === 'unavailable' ? (
+                  <span>Confirmação de presença indisponível</span>
+                ) : (
+                  <span>Consultando o evento…</span>
+                )}
+              </div>
+
+              <div
+                className="v4-proj-progress-track"
+                role="progressbar"
+                aria-label="Tempo restante do código"
+                aria-valuemin={0}
+                aria-valuemax={Math.round(intervalMs / 1000)}
+                aria-valuenow={code ? Math.ceil(remaining / 1000) : 0}
+              >
+                <div
+                  className="v4-proj-progress-fill"
+                  style={{ width: `${progressPct.toFixed(1)}%` }}
+                />
+              </div>
+
+              <p className="v4-proj-helper">
+                O código muda automaticamente a cada 30 segundos. Use o código que estiver aparecendo
+                agora.
+              </p>
+
+              {data && ['legacy', 'unconfigured', 'waiting'].includes(data.state) && (
+                <button
+                  type="button"
+                  className="v4-proj-config-cta"
+                  onClick={() => setConfigure(true)}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    settings
+                  </span>
+                  <span>Configurar / liberar presença</span>
+                </button>
               )}
-            </p>
-            <progress
-              aria-label="Tempo restante do código"
-              max={data?.intervalMs ?? 30000}
-              value={code ? remaining : 0}
-            />
-            <p>
-              O código muda automaticamente a cada 30 segundos. Use o código que estiver aparecendo
-              agora.
-            </p>
-            {data && ['legacy', 'unconfigured', 'waiting'].includes(data.state) && (
-              <button className="primary" onClick={() => setConfigure(true)}>
-                Configurar / liberar presença
-              </button>
-            )}
+            </div>
           </section>
         </div>
-        <p className="projection-note">
-          A confirmação é individual e exclusiva para quem possui inscrição neste evento.
-        </p>
-      </div>
+      </main>
+
+      {/* Footer Note */}
+      <footer className="v4-proj-footer">
+        <p>A confirmação é individual e exclusiva para quem possui inscrição neste evento.</p>
+      </footer>
+
       {configure && (
         <AttendanceManager
           eventId={eventId}
@@ -202,6 +274,6 @@ export default function AttendanceProjection({
           }}
         />
       )}
-    </main>
+    </div>
   );
 }
