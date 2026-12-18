@@ -22,11 +22,21 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
       await db.query(
         `SELECT p.id, p.full_name,
                 pp.phone, pp.job_title, pp.organization_id, pp.sector_id,
-                (SELECT min(i.institutional_email) FROM identities i WHERE i.person_id = p.id AND i.active) AS email,
+                idn.institutional_email AS email,
+                idn.subject AS ldap_login,
+                idn.ldap_org_code,
+                idn.ldap_job_title,
                 (SELECT m.organization_id FROM memberships m WHERE m.person_id = p.id AND m.status = 'active' ORDER BY m.valid_from DESC LIMIT 1) AS membership_org_id,
                 (SELECT m.role FROM memberships m WHERE m.person_id = p.id AND m.status = 'active' ORDER BY m.valid_from DESC LIMIT 1) AS membership_role
          FROM people p
          LEFT JOIN professional_profiles pp ON pp.person_id = p.id
+         LEFT JOIN LATERAL (
+           SELECT i.institutional_email, i.subject, i.ldap_org_code, i.ldap_job_title
+           FROM identities i
+           WHERE i.person_id = p.id AND i.active
+           ORDER BY (i.issuer = 'urn:prgd:ldap') DESC, i.id DESC
+           LIMIT 1
+         ) idn ON true
          WHERE p.id = $1`,
         [viewer.personId],
       )
@@ -39,19 +49,39 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
           organization_id: string | null;
           sector_id: string | null;
           email: string | null;
+          ldap_login: string | null;
+          ldap_org_code: string | null;
+          ldap_job_title: string | null;
           membership_org_id: string | null;
           membership_role: string | null;
         }
       | undefined;
     ensure(personRow, 404, 'Cadastro não encontrado.');
 
-    const orgId = personRow.organization_id || personRow.membership_org_id;
-    const [orgRow, sectorsRes, permissions] = await Promise.all([
-      orgId
-        ? db
-            .query('SELECT id, code, name FROM organizations WHERE id = $1 AND active', [orgId])
-            .then((r) => r.rows[0] ?? null)
-        : Promise.resolve(null),
+    let orgId = personRow.organization_id || personRow.membership_org_id;
+    let orgRow: { id: string; code: string; name: string } | null = null;
+    if (orgId) {
+      orgRow =
+        (
+          await db.query<{ id: string; code: string; name: string }>(
+            'SELECT id, code, name FROM organizations WHERE id = $1 AND active',
+            [orgId],
+          )
+        ).rows[0] ?? null;
+    } else if (personRow.ldap_org_code) {
+      orgRow =
+        (
+          await db.query<{ id: string; code: string; name: string }>(
+            `SELECT id, code, name FROM organizations
+             WHERE active AND (upper(code) = upper($1) OR lower(name) = lower($1))
+             ORDER BY (upper(code) = upper($1)) DESC, name ASC LIMIT 1`,
+            [personRow.ldap_org_code],
+          )
+        ).rows[0] ?? null;
+      orgId = orgRow?.id ?? null;
+    }
+
+    const [sectorsRes, permissions] = await Promise.all([
       orgId
         ? db.query(
             'SELECT id, code, name FROM sectors WHERE organization_id = $1 AND active ORDER BY name ASC LIMIT 100',
@@ -64,9 +94,11 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
     return {
       personId: personRow.id,
       fullName: personRow.full_name,
+      login: personRow.ldap_login || '',
       email: personRow.email || '',
       phone: personRow.phone || '',
-      jobTitle: personRow.job_title || '',
+      jobTitle: personRow.job_title || personRow.ldap_job_title || '',
+      ldapOrgCode: personRow.ldap_org_code || '',
       organization: orgRow,
       sectorId: personRow.sector_id || '',
       sectors: sectorsRes.rows,

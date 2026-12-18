@@ -44,3 +44,9 @@ void test('origem não aceita caminho e CSV neutraliza fórmulas', () => {
   assert.equal(csvCell('  @formula'), '"\'  @formula"');
   assert.equal(csvCell('Nome "citado"'), '"Nome ""citado"""');
 });
+
+void test('readConfig aceita SMTP_TLS_MODE ssl, starttls e none', () => {
+  assert.equal(readConfig({ ...base, SMTP_PORT: '587', SMTP_TLS_MODE: 'ssl' }).SMTP_TLS_MODE, 'ssl');
+  assert.equal(readConfig({ ...base, SMTP_PORT: '587', SMTP_TLS_MODE: 'none' }).SMTP_TLS_MODE, 'none');
+  assert.throws(() => readConfig({ ...base, SMTP_TLS_MODE: 'invalido' }));
+});

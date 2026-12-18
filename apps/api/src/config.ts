@@ -33,6 +33,8 @@ const schema = z.object({
   LDAP_ATTR_UID: z.string().min(1).default('uid'),
   LDAP_ATTR_EMAIL: z.string().min(1).default('mail'),
   LDAP_ATTR_NAME: z.string().min(1).default('cn'),
+  LDAP_ATTR_ORG: z.string().min(1).default('o'),
+  LDAP_ATTR_JOB_TITLE: z.string().min(1).default('title'),
   LDAP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(8000),
   LDAP_AUTO_REGISTER: z
     .enum(['true', 'false'])
@@ -59,6 +61,7 @@ const schema = z.object({
     .optional(),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+  SMTP_TLS_MODE: z.enum(['ssl', 'starttls', 'none']).optional(),
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.email().optional(),
