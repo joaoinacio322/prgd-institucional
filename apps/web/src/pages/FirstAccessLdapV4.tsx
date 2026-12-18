@@ -8,9 +8,11 @@ import './portal-views-v4.css';
 type FirstAccessData = {
   personId: string;
   fullName: string;
+  login?: string;
   email: string;
   phone: string;
   jobTitle: string;
+  ldapOrgCode?: string;
   organization: { id: string; code: string; name: string } | null;
   sectorId: string;
   sectors: { id: string; code: string | null; name: string }[];
@@ -110,7 +112,16 @@ export default function FirstAccessLdapV4({
                       <input id="fa-name" value={data.fullName} readOnly />
                     </div>
                     <div className="v4-pv-field">
-                      <label htmlFor="fa-email">E-mail / Login institucional (LDAP)</label>
+                      <label htmlFor="fa-login">Login LDAP</label>
+                      <input
+                        id="fa-login"
+                        className="is-mono"
+                        value={data.login || 'Sincronizado via diretório'}
+                        readOnly
+                      />
+                    </div>
+                    <div className="v4-pv-field">
+                      <label htmlFor="fa-email">E-mail institucional (LDAP)</label>
                       <input
                         id="fa-email"
                         className="is-mono"
@@ -118,14 +129,14 @@ export default function FirstAccessLdapV4({
                         readOnly
                       />
                     </div>
-                    <div className="v4-pv-field is-full">
+                    <div className="v4-pv-field">
                       <label htmlFor="fa-org">Órgão de lotação (LDAP)</label>
                       <input
                         id="fa-org"
                         value={
                           data.organization
                             ? `${data.organization.code} — ${data.organization.name}`
-                            : 'Não vinculado no diretório'
+                            : data.ldapOrgCode || 'Não vinculado no diretório'
                         }
                         readOnly
                       />

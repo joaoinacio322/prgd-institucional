@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { Pool } from 'pg';
 import { buildApp } from '../apps/api/src/app.js';
-import { escapeLdapFilterValue, LDAP_ISSUER } from '../apps/api/src/auth/ldap.js';
+import { escapeLdapFilterValue, LDAP_ISSUER, resolveLdapOrg } from '../apps/api/src/auth/ldap.js';
 import { readConfig } from '../apps/api/src/config.js';
 import { migrate } from '../apps/api/src/db/migrate.js';
 import { ids, seedDevelopment } from '../apps/api/src/db/seed.js';
@@ -13,6 +13,18 @@ void test('escapeLdapFilterValue neutraliza caracteres especiais RFC 4515', () =
   assert.equal(
     escapeLdapFilterValue('user)(|(uid=*)\\admin\0'),
     'user\\29\\28|\\28uid=\\2a\\29\\5cadmin\\00',
+  );
+});
+
+void test('resolveLdapOrg extrai sigla do atributo o, DN ou domínio pe.gov.br', () => {
+  assert.equal(resolveLdapOrg({ o: 'ati' }, 'o', undefined, undefined), 'ATI');
+  assert.equal(
+    resolveLdapOrg({}, 'o', 'uid=joao,ou=users,dc=sad,dc=pe,dc=gov,dc=br', undefined),
+    'SAD',
+  );
+  assert.equal(
+    resolveLdapOrg({}, 'o', 'uid=maria,dc=pe,dc=gov,dc=br', 'maria@sefaz.pe.gov.br'),
+    'SEFAZ',
   );
 });
 
@@ -121,7 +133,13 @@ void test('autenticação LDAP simulada, segurança de sessão e indisponibilida
           directory.get(key) ??
           [...directory.values()].find((item) => item.uid === username.trim());
         if (!entry || entry.password !== password) return null;
-        return { uid: entry.uid, email: entry.email, name: entry.name };
+        return {
+          uid: entry.uid,
+          email: entry.email,
+          name: entry.name,
+          org: 'AURORA',
+          jobTitle: 'Analista de Governança',
+        };
       },
     },
   );
@@ -186,6 +204,18 @@ void test('autenticação LDAP simulada, segurança de sessão e indisponibilida
     ).rows[0];
     assert.ok(idRow);
     assert.equal(idRow.institutional_email, 'servidora.ficticia@ati.pe.gov.br');
+    assert.equal(idRow.ldap_org_code, 'AURORA');
+    assert.equal(idRow.ldap_job_title, 'Analista de Governança');
+
+    // Primeiro acesso LDAP deve retornar login, e-mail, órgão (resolvido pela sigla) e cargo
+    const firstAccessRes = await app.inject({ url: '/api/portal/primeiro-acesso', headers: { cookie } });
+    assert.equal(firstAccessRes.statusCode, 200, firstAccessRes.body);
+    const firstAccess = firstAccessRes.json();
+    assert.equal(firstAccess.login, 'ldap-uid-servidora-001');
+    assert.equal(firstAccess.email, 'servidora.ficticia@ati.pe.gov.br');
+    assert.equal(firstAccess.ldapOrgCode, 'AURORA');
+    assert.equal(firstAccess.jobTitle, 'Analista de Governança');
+    assert.equal(firstAccess.organization?.id, ids.aurora);
     const pwRows = (
       await owner.query('SELECT * FROM password_accounts WHERE person_id=$1', [idRow.person_id])
     ).rows;

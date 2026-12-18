@@ -16,6 +16,8 @@ export type LdapDirectoryProfile = {
   uid: string;
   email?: string;
   name?: string;
+  org?: string;
+  jobTitle?: string;
   dn?: string;
 };
 
@@ -48,6 +50,49 @@ function firstStringAttribute(
   return undefined;
 }
 
+const GENERIC_LDAP_OU = new Set([
+  'users',
+  'user',
+  'usuarios',
+  'usuários',
+  'people',
+  'pessoas',
+  'contas',
+  'accounts',
+]);
+
+/** Resolve a sigla/identificador de órgão a partir de atributo LDAP, DN ou domínio de e-mail estadual. */
+export function resolveLdapOrg(
+  entry: Record<string, unknown>,
+  attrOrg = 'o',
+  dn?: string,
+  email?: string,
+): string | undefined {
+  const direct = firstStringAttribute(entry, attrOrg);
+  if (direct && !GENERIC_LDAP_OU.has(direct.toLowerCase())) {
+    return direct.length <= 16 ? direct.toUpperCase() : direct;
+  }
+  if (dn) {
+    const dcMatch = /(?:dc|ou)=([^,]+),\s*dc=pe,\s*dc=gov,\s*dc=br\b/i.exec(dn);
+    const seg = dcMatch?.[1]?.trim();
+    if (seg && !GENERIC_LDAP_OU.has(seg.toLowerCase())) {
+      return seg.toUpperCase();
+    }
+  }
+  const ou = firstStringAttribute(entry, 'ou');
+  if (ou && !GENERIC_LDAP_OU.has(ou.toLowerCase())) {
+    return ou.length <= 16 ? ou.toUpperCase() : ou;
+  }
+  if (email) {
+    const mailMatch = /@([a-z0-9-]+)\.pe\.gov\.br$/i.exec(email.trim());
+    const sub = mailMatch?.[1]?.trim();
+    if (sub && sub.toLowerCase() !== 'expresso') {
+      return sub.toUpperCase();
+    }
+  }
+  return undefined;
+}
+
 export function createLdapAuthenticator(config: Config): LdapAuthenticator {
   const ca = config.LDAP_TLS_CA ? [readFileSync(config.LDAP_TLS_CA, 'utf8')] : undefined;
   const tlsOptions = { rejectUnauthorized: true, ...(ca ? { ca } : {}) };
@@ -75,6 +120,8 @@ export function createLdapAuthenticator(config: Config): LdapAuthenticator {
     let uid: string | undefined;
     let email: string | undefined;
     let name: string | undefined;
+    let org: string | undefined;
+    let jobTitle: string | undefined;
 
     try {
       if (!isLdaps && config.LDAP_STARTTLS) {
@@ -93,7 +140,14 @@ export function createLdapAuthenticator(config: Config): LdapAuthenticator {
       const { searchEntries } = await searchClient.search(config.LDAP_BASE_DN, {
         scope: 'sub',
         filter,
-        attributes: [config.LDAP_ATTR_UID, config.LDAP_ATTR_EMAIL, config.LDAP_ATTR_NAME],
+        attributes: [
+          config.LDAP_ATTR_UID,
+          config.LDAP_ATTR_EMAIL,
+          config.LDAP_ATTR_NAME,
+          config.LDAP_ATTR_ORG,
+          'ou',
+          config.LDAP_ATTR_JOB_TITLE,
+        ],
         sizeLimit: 2,
       });
 
@@ -107,6 +161,8 @@ export function createLdapAuthenticator(config: Config): LdapAuthenticator {
         entry.dn;
       email = firstStringAttribute(entry, config.LDAP_ATTR_EMAIL);
       name = firstStringAttribute(entry, config.LDAP_ATTR_NAME);
+      org = resolveLdapOrg(entry, config.LDAP_ATTR_ORG, matchedDn, email);
+      jobTitle = firstStringAttribute(entry, config.LDAP_ATTR_JOB_TITLE);
     } catch (error) {
       const code = (error as { code?: number | string }).code;
       // 49 = invalidCredentials no protocolo LDAP
@@ -148,7 +204,7 @@ export function createLdapAuthenticator(config: Config): LdapAuthenticator {
       }
     }
 
-    return { uid, email, name, dn: matchedDn };
+    return { uid, email, name, org, jobTitle, dn: matchedDn };
   };
 }
 
@@ -166,6 +222,8 @@ export async function ldapAccount(
       uid: institutionalSubject,
       email: loginEmail.optional().catch(undefined),
       name: z.string().trim().min(1).max(150).optional().catch(undefined),
+      org: z.string().trim().min(1).max(80).optional().catch(undefined),
+      jobTitle: z.string().trim().min(1).max(120).optional().catch(undefined),
     })
     .parse(rawProfile);
 
@@ -175,7 +233,8 @@ export async function ldapAccount(
 
     const existing = (
       await client.query(
-        `SELECT i.id,i.person_id,i.active,i.institutional_email,p.active AS person_active,a.status
+        `SELECT i.id,i.person_id,i.active,i.institutional_email,i.ldap_org_code,i.ldap_job_title,
+                p.active AS person_active,a.status
          FROM identities i JOIN people p ON p.id=i.person_id
          LEFT JOIN access_accounts a ON a.person_id=p.id
          WHERE i.issuer=$1 AND i.subject=$2`,
@@ -190,11 +249,18 @@ export async function ldapAccount(
         'Conta bloqueada ou inativa.',
         'ACCOUNT_BLOCKED',
       );
-      if (profile.email && profile.email !== existing.institutional_email) {
-        await client.query('UPDATE identities SET institutional_email=$2 WHERE id=$1', [
-          existing.id,
-          profile.email,
-        ]);
+      const nextEmail = profile.email ?? existing.institutional_email;
+      const nextOrg = profile.org ?? existing.ldap_org_code ?? '';
+      const nextJob = profile.jobTitle ?? existing.ldap_job_title ?? '';
+      if (
+        nextEmail !== existing.institutional_email ||
+        nextOrg !== (existing.ldap_org_code ?? '') ||
+        nextJob !== (existing.ldap_job_title ?? '')
+      ) {
+        await client.query(
+          'UPDATE identities SET institutional_email=$2, ldap_org_code=$3, ldap_job_title=$4 WHERE id=$1',
+          [existing.id, nextEmail, nextOrg, nextJob],
+        );
       }
       return { id: existing.id as string, person_id: existing.person_id as string };
     }
@@ -221,8 +287,16 @@ export async function ldapAccount(
     }
 
     await client.query(
-      'INSERT INTO identities(id,person_id,issuer,subject,institutional_email) VALUES($1,$2,$3,$4,$5)',
-      [identityId, personId, LDAP_ISSUER, profile.uid, profile.email ?? null],
+      'INSERT INTO identities(id,person_id,issuer,subject,institutional_email,ldap_org_code,ldap_job_title) VALUES($1,$2,$3,$4,$5,$6,$7)',
+      [
+        identityId,
+        personId,
+        LDAP_ISSUER,
+        profile.uid,
+        profile.email ?? null,
+        profile.org ?? '',
+        profile.jobTitle ?? '',
+      ],
     );
 
     await audit(
