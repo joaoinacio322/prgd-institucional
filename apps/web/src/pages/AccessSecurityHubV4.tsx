@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
-import { Empty, ErrorNotice, Form, Modal, Success, formatDate, inputValue } from '../components/Interface';
+import { Empty, ErrorNotice, Success, formatDate, inputValue } from '../components/Interface';
 import { PhoneInput } from '../components/LocalizedInputs';
-import Reauthentication from '../components/Reauthentication';
+import V4Dialog from '../components/V4Dialog';
 import { usePagedSearch } from '../components/usePagedSearch';
 import PaginationBar, { usePagination } from '../components/PaginationBar';
 import type { AccessAccount, AccessSession, Audit, Context, Session } from '../types';
@@ -1049,7 +1049,12 @@ export default function AccessSecurityHubV4({
             )}
           </div>
 
-          <Form onSubmit={saveMyProfile} busy={profileSaving} hideSubmit>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveMyProfile(new FormData(e.currentTarget));
+            }}
+          >
             <div className="v4-as-profile-grid">
               <div className="v4-as-field">
                 <label htmlFor="my-full-name">Nome completo</label>
@@ -1113,7 +1118,7 @@ export default function AccessSecurityHubV4({
                 </button>
               </div>
             )}
-          </Form>
+          </form>
         </section>
 
         <section id="sec-sessoes" className="v4-as-card" aria-label="Minhas sessões">
@@ -1392,8 +1397,12 @@ export default function AccessSecurityHubV4({
 
       {/* Modal: Bloquear / Reativar conta */}
       {action && (
-        <Modal
+        <V4Dialog
           title={action.operation === 'bloquear' ? 'Inativar / bloquear conta' : 'Reativar conta'}
+          icon={action.operation === 'bloquear' ? 'block' : 'check_circle'}
+          tone={action.operation === 'bloquear' ? 'danger' : 'default'}
+          size="sm"
+          busy={busy}
           onClose={() => {
             setAction(null);
             setError('');
@@ -1401,47 +1410,105 @@ export default function AccessSecurityHubV4({
           }}
         >
           <ErrorNotice message={error} />
-          <Reauthentication needed={reauth} authMode={authMode} />
-          <Form onSubmit={changeAccountStatus} busy={busy} hideSubmit>
-            <p>
+          {reauth && (
+            <div className="v4-info-banner">
+              <span className="material-symbols-outlined" aria-hidden="true">
+                verified_user
+              </span>
+              {authMode === 'development' ? (
+                <span>
+                  No teste local, feche esta janela, saia e entre novamente com a mesma conta.
+                  Depois repita a operação.
+                </span>
+              ) : (
+                <a className="v4-link-btn" href="/auth/login?reauth=1">
+                  Confirmar novamente minha identidade
+                </a>
+              )}
+            </div>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void changeAccountStatus(new FormData(e.currentTarget));
+            }}
+            style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+          >
+            <p className="v4-dialog-note">
               {action.operation === 'bloquear'
                 ? `Informe o motivo para bloquear o acesso de ${action.account.full_name}. As sessões ativas serão encerradas imediatamente.`
                 : `Informe o motivo para reativar o acesso de ${action.account.full_name}.`}
             </p>
-            <label>
-              Motivo
-              <input name="reason" required minLength={5} placeholder="Ex.: Solicitação do gestor da unidade" />
-            </label>
-            <div className="modal-actions">
-              <button type="button" className="secondary" onClick={() => setAction(null)}>
+            <div className="v4-form-field">
+              <label htmlFor="v4-as-action-reason">Motivo</label>
+              <input
+                id="v4-as-action-reason"
+                name="reason"
+                className="v4-field-input"
+                required
+                minLength={5}
+                disabled={busy}
+                placeholder="Ex.: Solicitação do gestor da unidade"
+              />
+            </div>
+            <div className="v4-dialog-actions">
+              <button
+                type="button"
+                className="v4-btn-secondary"
+                disabled={busy}
+                onClick={() => setAction(null)}
+              >
                 Cancelar
               </button>
-              <button type="submit" className="primary" disabled={busy}>
-                {busy ? 'Salvando…' : action.operation === 'bloquear' ? 'Confirmar bloqueio' : 'Confirmar reativação'}
+              <button
+                type="submit"
+                className={
+                  action.operation === 'bloquear' ? 'v4-btn-danger-solid' : 'v4-btn-primary'
+                }
+                disabled={busy}
+              >
+                {busy
+                  ? 'Salvando…'
+                  : action.operation === 'bloquear'
+                    ? 'Confirmar bloqueio'
+                    : 'Confirmar reativação'}
               </button>
             </div>
-          </Form>
-        </Modal>
+          </form>
+        </V4Dialog>
       )}
 
       {/* Modal: Detalhes de auditoria */}
       {auditDetail && (
-        <Modal title="Detalhe do registro de auditoria" onClose={() => setAuditDetail(null)}>
-          <dl className="detail-list">
-            <dt>Ação</dt>
-            <dd>{actionLabels[auditDetail.action] || auditDetail.action}</dd>
-            <dt>Responsável</dt>
-            <dd>{auditDetail.actor_name || 'Sistema'}</dd>
-            <dt>Data e hora</dt>
-            <dd>{formatDate(auditDetail.created_at)}</dd>
+        <V4Dialog
+          title="Detalhe do registro de auditoria"
+          icon="history"
+          size="sm"
+          onClose={() => setAuditDetail(null)}
+        >
+          <div className="v4-ficha-kv-list">
+            <div className="v4-ficha-kv-row">
+              <span className="v4-ficha-kv-label">Ação</span>
+              <span className="v4-ficha-kv-value">
+                {actionLabels[auditDetail.action] || auditDetail.action}
+              </span>
+            </div>
+            <div className="v4-ficha-kv-row">
+              <span className="v4-ficha-kv-label">Responsável</span>
+              <span className="v4-ficha-kv-value">{auditDetail.actor_name || 'Sistema'}</span>
+            </div>
+            <div className="v4-ficha-kv-row">
+              <span className="v4-ficha-kv-label">Data e hora</span>
+              <span className="v4-ficha-kv-value is-mono">{formatDate(auditDetail.created_at)}</span>
+            </div>
             {auditDetail.organization_name && (
-              <>
-                <dt>Órgão</dt>
-                <dd>{auditDetail.organization_name}</dd>
-              </>
+              <div className="v4-ficha-kv-row">
+                <span className="v4-ficha-kv-label">Órgão</span>
+                <span className="v4-ficha-kv-value">{auditDetail.organization_name}</span>
+              </div>
             )}
-          </dl>
-        </Modal>
+          </div>
+        </V4Dialog>
       )}
 
       {toast && (

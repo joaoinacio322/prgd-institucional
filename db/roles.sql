@@ -47,6 +47,7 @@ REVOKE DELETE,TRUNCATE ON event_venues FROM prgd_app;
 
 -- Cadastro explícito de stakeholders e lista institucional de monitoramento.
 GRANT SELECT,INSERT,DELETE ON stakeholders TO prgd_app;
+GRANT UPDATE(doe_monitored, sector_id, role_level, job_title, phone, email) ON stakeholders TO prgd_app;
 
 GRANT SELECT, INSERT ON password_accounts TO prgd_app;
 GRANT UPDATE(email,credential_hash,invitation_expires_at,failed_attempts,locked_until,phone,registration_number,affiliation) ON password_accounts TO prgd_app;

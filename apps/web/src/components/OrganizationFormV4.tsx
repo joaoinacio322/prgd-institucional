@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import atiLogo from '../assets/ati-logo.png';
-import type { Context, Page } from '../types';
+import type { Context } from '../types';
 import ContactsRepeater, { cleanContactsForSave, emptyContact } from './ContactsRepeater';
 import { eventMapEmbed, type EventPin } from './event-map';
 import {
@@ -12,28 +12,70 @@ import {
   legalNatures,
   mapsLink,
   prepareOrgLogo,
-  sectorTypes,
+  type InstitutionDetail,
   type InstitutionForm,
 } from './InstitutionFields';
-import type { InstitutionDetail } from './InstitutionRecordModal';
 import { ErrorNotice } from './Interface';
-import SectorCreate from './SectorCreate';
+import { PhoneInput } from './LocalizedInputs';
 import StructuredAddressFields from './StructuredAddressFields';
 
 const EventMapPicker = lazy(() => import('./EventMapPicker'));
 
-type SectorItem = {
-  id: string;
-  name: string;
-  code?: string | null;
-  type?: string | null;
+type CatalogSectorLink = {
+  sectorId: string;
+  organizationId: string;
+  organizationCode: string;
+  organizationName: string;
+  responsibleName: string;
+  responsibleRole: string;
+  responsiblePhone: string;
+  responsibleEmail: string;
+  employmentType: 'proprio' | 'cedido';
+  originOrg: string;
 };
 
-type StakeholderItem = {
+type CatalogSectorDef = {
   id: string;
-  full_name: string;
-  organization_name: string;
-  tic_manager: boolean;
+  code: string;
+  name: string;
+  area: string;
+  description: string;
+  active: boolean;
+  links: CatalogSectorLink[];
+};
+
+type EditableSectorLink = {
+  catalogId: string;
+  code: string;
+  name: string;
+  area: string;
+  sectorId?: string;
+  responsibleName: string;
+  responsibleRole: string;
+  responsiblePhone: string;
+  responsibleEmail: string;
+  employmentType: 'proprio' | 'cedido';
+  originOrg: string;
+};
+
+type InitialSectorDraft = {
+  catalogId: string;
+  responsibleName: string;
+  responsibleRole: string;
+  responsiblePhone: string;
+  responsibleEmail: string;
+  employmentType: 'proprio' | 'cedido';
+  originOrg: string;
+};
+
+const EMPTY_INITIAL_SECTOR: InitialSectorDraft = {
+  catalogId: '',
+  responsibleName: '',
+  responsibleRole: '',
+  responsiblePhone: '',
+  responsibleEmail: '',
+  employmentType: 'proprio',
+  originOrg: '',
 };
 
 export default function OrganizationFormV4({
@@ -43,6 +85,7 @@ export default function OrganizationFormV4({
   backLabel,
   onCancel,
   onSaved,
+  onNavigate,
 }: {
   mode: 'create' | 'edit';
   id?: string;
@@ -50,6 +93,7 @@ export default function OrganizationFormV4({
   backLabel?: string;
   onCancel: () => void;
   onSaved: (message: string, savedId?: string) => void;
+  onNavigate?: (view: string) => void;
 }) {
   const isEdit = mode === 'edit';
   const proposal = ctx.role === 'grgd' && isEdit;
@@ -59,10 +103,12 @@ export default function OrganizationFormV4({
   const [value, setValue] = useState<InstitutionForm>(() => institutionForm());
   const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
   const [detail, setDetail] = useState<InstitutionDetail | null>(null);
-  const [sectors, setSectors] = useState<SectorItem[]>([]);
-  const [stakeholders, setStakeholders] = useState<StakeholderItem[]>([]);
-  const [initialSectorName, setInitialSectorName] = useState('');
-  const [initialSectorCode, setInitialSectorCode] = useState('');
+  const [catalogSectors, setCatalogSectors] = useState<CatalogSectorDef[]>([]);
+  const [sectorLinks, setSectorLinks] = useState<EditableSectorLink[]>([]);
+  const [initialSectorSnapshot, setInitialSectorSnapshot] = useState<string>('[]');
+  const [selectedCatalogId, setSelectedCatalogId] = useState('');
+  const [sectorFeedback, setSectorFeedback] = useState('');
+  const [initialSector, setInitialSector] = useState<InitialSectorDraft>(EMPTY_INITIAL_SECTOR);
   const [reason, setReason] = useState('');
   const [geoBusy, setGeoBusy] = useState(false);
   const [mapNotice, setMapNotice] = useState('');
@@ -73,8 +119,6 @@ export default function OrganizationFormV4({
   const [error, setError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
-  const [addSectorOpen, setAddSectorOpen] = useState(false);
-  const [sectorRev, setSectorRev] = useState(0);
 
   useEffect(() => {
     if (!isEdit || !id) return;
@@ -101,32 +145,47 @@ export default function OrganizationFormV4({
   }, [isEdit, id]);
 
   useEffect(() => {
-    if (!isEdit || !id) return;
     let active = true;
-    api<Page<SectorItem>>(`/api/setores?organizationId=${encodeURIComponent(id)}&limit=50`)
-      .then((res) => active && setSectors(res.items))
-      .catch(() => active && setSectors([]));
-    return () => {
-      active = false;
-    };
-  }, [isEdit, id, sectorRev]);
-
-  useEffect(() => {
-    if (!isEdit || !staff || !detail?.record.name) return;
-    let active = true;
-    const orgName = String(detail.record.name);
-    api<Page<StakeholderItem>>(`/api/stakeholders?q=${encodeURIComponent(orgName)}&limit=50`)
+    api<{ sectors: CatalogSectorDef[] }>('/api/setores-catalogo')
       .then((res) => {
         if (!active) return;
-        setStakeholders(
-          res.items.filter((s) => s.organization_name.toLowerCase() === orgName.toLowerCase()),
-        );
+        const defs = res.sectors ?? [];
+        setCatalogSectors(defs);
+        if (isEdit && id) {
+          const linked: EditableSectorLink[] = [];
+          for (const def of defs) {
+            const match = def.links.find((l) => l.organizationId === id);
+            if (match) {
+              linked.push({
+                catalogId: def.id,
+                code: def.code,
+                name: def.name,
+                area: def.area,
+                sectorId: match.sectorId,
+                responsibleName: match.responsibleName || '',
+                responsibleRole: match.responsibleRole || '',
+                responsiblePhone: match.responsiblePhone || '',
+                responsibleEmail: match.responsibleEmail || '',
+                employmentType: match.employmentType === 'cedido' ? 'cedido' : 'proprio',
+                originOrg: match.originOrg || '',
+              });
+            }
+          }
+          setSectorLinks(linked);
+          setInitialSectorSnapshot(JSON.stringify(linked));
+          const firstUnlinked = defs.find(
+            (def) => def.active && !linked.some((l) => l.catalogId === def.id),
+          );
+          setSelectedCatalogId(firstUnlinked?.id ?? '');
+        }
       })
-      .catch(() => active && setStakeholders([]));
+      .catch(() => {
+        if (active) setCatalogSectors([]);
+      });
     return () => {
       active = false;
     };
-  }, [isEdit, staff, detail]);
+  }, [isEdit, id]);
 
   function change(key: keyof InstitutionForm, text: string) {
     setValue((old) => ({ ...old, [key]: text }));
@@ -181,7 +240,55 @@ export default function OrganizationFormV4({
     }
   }
 
-  const isOrgDirty = isEdit && initialSnapshot !== null && JSON.stringify(value) !== initialSnapshot;
+  const orgDirty = isEdit && initialSnapshot !== null && JSON.stringify(value) !== initialSnapshot;
+  const sectorsDirty = isEdit && JSON.stringify(sectorLinks) !== initialSectorSnapshot;
+  const isOrgDirty = orgDirty || sectorsDirty;
+
+  function handleAddSectorLink() {
+    setSectorFeedback('');
+    const def = catalogSectors.find((s) => s.id === selectedCatalogId);
+    if (!def) return;
+    if (sectorLinks.some((s) => s.catalogId === def.id)) {
+      setSectorFeedback(`O setor ${def.code} já está vinculado a este órgão.`);
+      return;
+    }
+    const nextLinks: EditableSectorLink[] = [
+      ...sectorLinks,
+      {
+        catalogId: def.id,
+        code: def.code,
+        name: def.name,
+        area: def.area,
+        responsibleName: '',
+        responsibleRole: '',
+        responsiblePhone: '',
+        responsibleEmail: '',
+        employmentType: 'proprio',
+        originOrg: '',
+      },
+    ];
+    setSectorLinks(nextLinks);
+    setSectorFeedback(`Setor ${def.code} vinculado. Informe o responsável.`);
+    const nextAvailable = catalogSectors.find(
+      (s) => s.active && !nextLinks.some((l) => l.catalogId === s.id),
+    );
+    setSelectedCatalogId(nextAvailable?.id ?? '');
+  }
+
+  function updateSectorLink(catalogId: string, patch: Partial<EditableSectorLink>) {
+    setSectorLinks((prev) =>
+      prev.map((item) => (item.catalogId === catalogId ? { ...item, ...patch } : item)),
+    );
+  }
+
+  function removeSectorLink(catalogId: string) {
+    const target = sectorLinks.find((item) => item.catalogId === catalogId);
+    setSectorLinks((prev) => prev.filter((item) => item.catalogId !== catalogId));
+    if (target) {
+      setSectorFeedback(`Setor ${target.code} desvinculado do órgão ao salvar.`);
+      if (!selectedCatalogId) setSelectedCatalogId(target.catalogId);
+    }
+  }
 
   function requestCancel() {
     if (isOrgDirty) {
@@ -213,7 +320,37 @@ export default function OrganizationFormV4({
         return;
       }
     }
-    if (isEdit && reason.trim().length < 3) {
+    if (!isEdit && initialSector.catalogId) {
+      const digits = initialSector.responsiblePhone.replace(/\D/g, '');
+      if (digits && (digits.length < 10 || digits.length > 11)) {
+        setError('Confira o telefone do responsável pelo setor: use DDD + 8 ou 9 dígitos.');
+        return;
+      }
+      if (
+        initialSector.responsibleEmail.trim() &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(initialSector.responsibleEmail.trim())
+      ) {
+        setError(`E-mail inválido no responsável pelo setor: ${initialSector.responsibleEmail.trim()}`);
+        return;
+      }
+    }
+    if (isEdit) {
+      for (const s of sectorLinks) {
+        const digits = s.responsiblePhone.replace(/\D/g, '');
+        if (digits && (digits.length < 10 || digits.length > 11)) {
+          setError(`Confira o telefone do responsável no setor ${s.code}: use DDD + 8 ou 9 dígitos.`);
+          return;
+        }
+        if (
+          s.responsibleEmail.trim() &&
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.responsibleEmail.trim())
+        ) {
+          setError(`E-mail inválido no setor ${s.code}: ${s.responsibleEmail.trim()}`);
+          return;
+        }
+      }
+    }
+    if (isEdit && orgDirty && reason.trim().length < 3) {
       setError(
         proposal
           ? 'Informe a justificativa da solicitação (mínimo 3 caracteres).'
@@ -228,35 +365,70 @@ export default function OrganizationFormV4({
     setBusy(true);
     setError('');
     try {
-      const payload = institutionPayload('orgaos', value);
-      const result = await api<{ id?: string; status?: string }>(
-        isEdit ? `/api/orgaos/${id}/editar` : '/api/orgaos',
-        isEdit
-          ? {
-              expectedVersion: detail!.record.version,
-              reason: reason.trim(),
-              data: payload,
-            }
-          : payload,
-      );
-      const createdId = result.id;
-      if (!isEdit && createdId && initialSectorName.trim().length >= 2) {
+      let createdId: string | undefined;
+      let resultStatus: string | undefined;
+      if (!isEdit || orgDirty) {
+        const payload = institutionPayload('orgaos', value);
+        const result = await api<{ id?: string; status?: string }>(
+          isEdit ? `/api/orgaos/${id}/editar` : '/api/orgaos',
+          isEdit
+            ? {
+                expectedVersion: detail!.record.version,
+                reason: reason.trim(),
+                data: payload,
+              }
+            : payload,
+        );
+        createdId = result.id;
+        resultStatus = result.status;
+      }
+
+      if (!isEdit && createdId && initialSector.catalogId) {
         try {
-          await api('/api/setores', {
+          await api(`/api/setores-catalogo/${initialSector.catalogId}/vinculos`, {
             organizationId: createdId,
-            name: initialSectorName.trim(),
-            code: initialSectorCode.trim().toUpperCase(),
-            phone: '',
-            email: '',
-            type: null,
+            responsibleName: initialSector.responsibleName.trim(),
+            responsibleRole: initialSector.responsibleRole.trim(),
+            responsiblePhone: initialSector.responsiblePhone.trim(),
+            responsibleEmail: initialSector.responsibleEmail.trim(),
+            employmentType: initialSector.employmentType,
+            originOrg: initialSector.employmentType === 'cedido' ? initialSector.originOrg.trim() : '',
           });
         } catch {
-          // O órgão foi criado; o setor pode ser ajustado depois se houver validação pendente
+          // O órgão foi criado; eventuais vínculos de setor podem ser ajustados na ficha
         }
       }
+
+      if (isEdit && id && sectorsDirty) {
+        const prevLinks = JSON.parse(initialSectorSnapshot) as EditableSectorLink[];
+        for (const prev of prevLinks) {
+          if (prev.sectorId && !sectorLinks.some((curr) => curr.catalogId === prev.catalogId)) {
+            await api(
+              `/api/setores-catalogo/${prev.catalogId}/vinculos/${prev.sectorId}`,
+              undefined,
+              'DELETE',
+            );
+          }
+        }
+        for (const curr of sectorLinks) {
+          const prev = prevLinks.find((p) => p.catalogId === curr.catalogId);
+          if (!prev || JSON.stringify(prev) !== JSON.stringify(curr)) {
+            await api(`/api/setores-catalogo/${curr.catalogId}/vinculos`, {
+              organizationId: id,
+              responsibleName: curr.responsibleName.trim(),
+              responsibleRole: curr.responsibleRole.trim(),
+              responsiblePhone: curr.responsiblePhone.trim(),
+              responsibleEmail: curr.responsibleEmail.trim(),
+              employmentType: curr.employmentType,
+              originOrg: curr.employmentType === 'cedido' ? curr.originOrg.trim() : '',
+            });
+          }
+        }
+      }
+
       setConfirmOpen(false);
       onSaved(
-        result.status === 'pending'
+        resultStatus === 'pending'
           ? 'Solicitação enviada para aprovação do administrador PRGD.'
           : isEdit
             ? 'Ficha do órgão atualizada com sucesso.'
@@ -729,55 +901,189 @@ export default function OrganizationFormV4({
               </div>
             </article>
 
-            {/* Card 4: Setores e stakeholder de TIC */}
+            {/* Card 4: Setores vinculados e responsáveis (Catálogo Único V4) */}
             {isEdit ? (
               <>
                 <article className="v4-card">
-                  <div className="v4-card-head">
-                    <h2 className="v4-profile-card-title">Setores e stakeholder de TIC</h2>
-                    <button
-                      type="button"
-                      className="v4-btn-tonal"
-                      onClick={() => setAddSectorOpen(true)}
-                    >
-                      <span className="material-symbols-outlined" aria-hidden="true">
-                        add
-                      </span>
-                      <span>Adicionar setor</span>
-                    </button>
+                  <div className="v4-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
+                    <div>
+                      <h2 className="v4-profile-card-title">Setores vinculados e responsáveis</h2>
+                      <p className="v4-event-meta" style={{ marginTop: '2px' }}>
+                        Selecione setores do catálogo único e informe o gestor/stakeholder que atua
+                        neste órgão.
+                      </p>
+                    </div>
+                    {staff && (
+                      <div className="v4-org-sector-add-bar">
+                        <select
+                          aria-label="Selecionar setor do catálogo"
+                          className="v4-field-input"
+                          value={selectedCatalogId}
+                          onChange={(e) => setSelectedCatalogId(e.target.value)}
+                          disabled={busy || inactive}
+                        >
+                          <option value="">Selecionar setor do catálogo…</option>
+                          {catalogSectors
+                            .filter(
+                              (s) => s.active && !sectorLinks.some((l) => l.catalogId === s.id),
+                            )
+                            .map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.code} — {s.name}
+                              </option>
+                            ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="v4-btn-tonal"
+                          disabled={!selectedCatalogId || busy || inactive}
+                          onClick={handleAddSectorLink}
+                        >
+                          <span className="material-symbols-outlined" aria-hidden="true">
+                            add
+                          </span>
+                          <span>Vincular setor</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  {staff && (
-                    <div className="v4-form-field">
-                      <label>Stakeholder responsável (Gestor de TIC)</label>
-                      <div className="v4-field-input" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                        <span>
-                          {stakeholders.length
-                            ? stakeholders
-                                .map(
-                                  (s) =>
-                                    `${s.full_name}${s.tic_manager ? ' — Gestor de TIC' : ''}`,
-                                )
-                                .join(', ')
-                            : 'Aguardando designação / cadastro em Stakeholders'}
-                        </span>
-                      </div>
+                  {sectorFeedback && (
+                    <div className="v4-info-banner" role="status">
+                      <span className="material-symbols-outlined" aria-hidden="true">
+                        info
+                      </span>
+                      <span>{sectorFeedback}</span>
                     </div>
                   )}
 
-                  {sectors.length === 0 ? (
-                    <div className="v4-empty-box">Nenhum setor cadastrado para este órgão.</div>
+                  {sectorLinks.length === 0 ? (
+                    <div className="v4-empty-box">
+                      Nenhum setor vinculado a este órgão. Selecione um setor do catálogo único acima.
+                    </div>
                   ) : (
                     <div className="v4-modal-grid-2">
-                      {sectors.map((s) => (
-                        <div key={s.id} className="v4-profile-sector-item">
-                          <div className="v4-event-info">
-                            <span className="v4-event-name">{s.code || s.name}</span>
-                            <span className="v4-event-meta">
-                              {s.code ? s.name : s.type ? sectorTypes[s.type] || s.type : 'Setor'}
-                            </span>
+                      {sectorLinks.map((s) => (
+                        <div key={s.catalogId} className="v4-org-sector-edit-card">
+                          <div className="v4-org-sector-edit-head">
+                            <div className="v4-org-title-row">
+                              <span className="v4-sigla-pill-solid">{s.code}</span>
+                              <span className="v4-event-name">{s.name}</span>
+                            </div>
+                            {staff && (
+                              <button
+                                type="button"
+                                className="v4-icon-btn-danger"
+                                aria-label={`Desvincular setor ${s.code}`}
+                                disabled={busy || inactive}
+                                onClick={() => removeSectorLink(s.catalogId)}
+                              >
+                                <span className="material-symbols-outlined" aria-hidden="true">
+                                  delete
+                                </span>
+                              </button>
+                            )}
                           </div>
-                          {s.code && <span className="v4-sigla-pill-solid">{s.code}</span>}
+
+                          <div className="v4-org-sector-fields">
+                            <div className="v4-form-field">
+                              <label htmlFor={`sec-resp-${s.catalogId}`}>Stakeholder / Gestor</label>
+                              <input
+                                id={`sec-resp-${s.catalogId}`}
+                                type="text"
+                                maxLength={150}
+                                placeholder="Nome do responsável"
+                                value={s.responsibleName}
+                                onChange={(e) =>
+                                  updateSectorLink(s.catalogId, { responsibleName: e.target.value })
+                                }
+                                disabled={busy || inactive || !staff}
+                                className="v4-field-input"
+                              />
+                            </div>
+
+                            <div className="v4-form-field">
+                              <label htmlFor={`sec-role-${s.catalogId}`}>Cargo</label>
+                              <input
+                                id={`sec-role-${s.catalogId}`}
+                                type="text"
+                                maxLength={120}
+                                placeholder="Cargo / Função"
+                                value={s.responsibleRole}
+                                onChange={(e) =>
+                                  updateSectorLink(s.catalogId, { responsibleRole: e.target.value })
+                                }
+                                disabled={busy || inactive || !staff}
+                                className="v4-field-input"
+                              />
+                            </div>
+
+                            <div className="v4-form-field">
+                              <label htmlFor={`sec-phone-${s.catalogId}`}>Telefone</label>
+                              <PhoneInput
+                                id={`sec-phone-${s.catalogId}`}
+                                value={s.responsiblePhone}
+                                onValueChange={(val) =>
+                                  updateSectorLink(s.catalogId, { responsiblePhone: val })
+                                }
+                                disabled={busy || inactive || !staff}
+                                className="v4-field-input"
+                              />
+                            </div>
+
+                            <div className="v4-form-field">
+                              <label htmlFor={`sec-email-${s.catalogId}`}>E-mail</label>
+                              <input
+                                id={`sec-email-${s.catalogId}`}
+                                type="email"
+                                maxLength={200}
+                                placeholder="gestor@orgao.pe.gov.br"
+                                value={s.responsibleEmail}
+                                onChange={(e) =>
+                                  updateSectorLink(s.catalogId, { responsibleEmail: e.target.value })
+                                }
+                                disabled={busy || inactive || !staff}
+                                className="v4-field-input"
+                              />
+                            </div>
+
+                            <div className="v4-form-field">
+                              <label htmlFor={`sec-vinc-${s.catalogId}`}>Vínculo</label>
+                              <select
+                                id={`sec-vinc-${s.catalogId}`}
+                                value={s.employmentType}
+                                onChange={(e) =>
+                                  updateSectorLink(s.catalogId, {
+                                    employmentType:
+                                      e.target.value === 'cedido' ? 'cedido' : 'proprio',
+                                  })
+                                }
+                                disabled={busy || inactive || !staff}
+                                className="v4-field-input"
+                              >
+                                <option value="proprio">Quadro próprio</option>
+                                <option value="cedido">Servidor cedido</option>
+                              </select>
+                            </div>
+
+                            {s.employmentType === 'cedido' && (
+                              <div className="v4-form-field">
+                                <label htmlFor={`sec-orig-${s.catalogId}`}>Órgão de origem</label>
+                                <input
+                                  id={`sec-orig-${s.catalogId}`}
+                                  type="text"
+                                  maxLength={120}
+                                  placeholder="Ex.: SEPLAG-PE"
+                                  value={s.originOrg}
+                                  onChange={(e) =>
+                                    updateSectorLink(s.catalogId, { originOrg: e.target.value })
+                                  }
+                                  disabled={busy || inactive || !staff}
+                                  className="v4-field-input"
+                                />
+                              </div>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -792,14 +1098,16 @@ export default function OrganizationFormV4({
                   </div>
                   <div className="v4-form-field">
                     <label htmlFor="org-v4-reason">
-                      {proposal
-                        ? 'Explique o motivo da edição proposta para análise do administrador PRGD'
-                        : 'Registre o motivo da alteração para auditoria institucional'}
+                      {orgDirty
+                        ? proposal
+                          ? 'Explique o motivo da edição proposta para análise do administrador PRGD'
+                          : 'Registre o motivo da alteração para auditoria institucional'
+                        : 'Opcional quando você altera apenas os setores vinculados'}
                     </label>
                     <textarea
                       id="org-v4-reason"
-                      required
-                      minLength={3}
+                      required={orgDirty}
+                      minLength={orgDirty ? 3 : undefined}
                       maxLength={300}
                       rows={2}
                       placeholder="Ex.: Atualização de endereço oficial, contatos e logotipo"
@@ -814,35 +1122,137 @@ export default function OrganizationFormV4({
             ) : (
               <article className="v4-card">
                 <div className="v4-card-head">
-                  <h2 className="v4-profile-card-title">Setor inicial (opcional)</h2>
+                  <div>
+                    <h2 className="v4-profile-card-title">Setor inicial e responsável</h2>
+                    <p className="v4-event-meta" style={{ marginTop: '2px' }}>
+                      Escolha um setor do catálogo único e informe os dados do gestor/stakeholder
+                      neste órgão.
+                    </p>
+                  </div>
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      className="v4-link-btn"
+                      onClick={() => onNavigate('setores')}
+                    >
+                      Ver catálogo →
+                    </button>
+                  )}
                 </div>
                 <div className="v4-form-grid-12">
-                  <div className="v4-col-8 v4-form-field">
-                    <label htmlFor="org-v4-init-sector">Setor principal</label>
-                    <input
+                  <div className="v4-col-6 v4-form-field">
+                    <label htmlFor="org-v4-init-sector">Setor do catálogo único</label>
+                    <select
                       id="org-v4-init-sector"
-                      type="text"
-                      maxLength={120}
-                      placeholder="Ex.: Núcleo de Segurança da Informação"
-                      value={initialSectorName}
-                      onChange={(e) => setInitialSectorName(e.target.value)}
+                      value={initialSector.catalogId}
+                      onChange={(e) =>
+                        setInitialSector((old) => ({ ...old, catalogId: e.target.value }))
+                      }
                       disabled={busy}
+                      className="v4-field-input"
+                    >
+                      <option value="">Selecione um setor (opcional)</option>
+                      {catalogSectors
+                        .filter((s) => s.active)
+                        .map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.code} — {s.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div className="v4-col-6 v4-form-field">
+                    <label htmlFor="org-v4-init-st-name">Stakeholder / Responsável</label>
+                    <input
+                      id="org-v4-init-st-name"
+                      type="text"
+                      maxLength={150}
+                      placeholder="Nome completo do responsável"
+                      value={initialSector.responsibleName}
+                      onChange={(e) =>
+                        setInitialSector((old) => ({ ...old, responsibleName: e.target.value }))
+                      }
+                      disabled={busy || !initialSector.catalogId}
                       className="v4-field-input"
                     />
                   </div>
                   <div className="v4-col-4 v4-form-field">
-                    <label htmlFor="org-v4-init-sector-code">Sigla do setor</label>
+                    <label htmlFor="org-v4-init-st-role">Cargo</label>
                     <input
-                      id="org-v4-init-sector-code"
+                      id="org-v4-init-st-role"
                       type="text"
-                      maxLength={30}
-                      placeholder="Ex.: NSI"
-                      value={initialSectorCode}
-                      onChange={(e) => setInitialSectorCode(e.target.value.toUpperCase())}
-                      disabled={busy}
-                      className="v4-field-input is-mono"
+                      maxLength={120}
+                      placeholder="Ex.: Coordenador de TI"
+                      value={initialSector.responsibleRole}
+                      onChange={(e) =>
+                        setInitialSector((old) => ({ ...old, responsibleRole: e.target.value }))
+                      }
+                      disabled={busy || !initialSector.catalogId}
+                      className="v4-field-input"
                     />
                   </div>
+                  <div className="v4-col-4 v4-form-field">
+                    <label htmlFor="org-v4-init-st-phone">Telefone</label>
+                    <PhoneInput
+                      id={`org-v4-init-st-phone`}
+                      value={initialSector.responsiblePhone}
+                      onValueChange={(val) =>
+                        setInitialSector((old) => ({ ...old, responsiblePhone: val }))
+                      }
+                      disabled={busy || !initialSector.catalogId}
+                      className="v4-field-input"
+                    />
+                  </div>
+                  <div className="v4-col-4 v4-form-field">
+                    <label htmlFor="org-v4-init-st-email">E-mail do responsável</label>
+                    <input
+                      id="org-v4-init-st-email"
+                      type="email"
+                      maxLength={200}
+                      placeholder="gestor@orgao.pe.gov.br"
+                      value={initialSector.responsibleEmail}
+                      onChange={(e) =>
+                        setInitialSector((old) => ({ ...old, responsibleEmail: e.target.value }))
+                      }
+                      disabled={busy || !initialSector.catalogId}
+                      className="v4-field-input"
+                    />
+                  </div>
+                  <div className="v4-col-6 v4-form-field">
+                    <label htmlFor="org-v4-init-st-vinculo">Vínculo do servidor</label>
+                    <select
+                      id="org-v4-init-st-vinculo"
+                      value={initialSector.employmentType}
+                      onChange={(e) =>
+                        setInitialSector((old) => ({
+                          ...old,
+                          employmentType: e.target.value === 'cedido' ? 'cedido' : 'proprio',
+                        }))
+                      }
+                      disabled={busy || !initialSector.catalogId}
+                      className="v4-field-input"
+                    >
+                      <option value="proprio">Quadro próprio do órgão</option>
+                      <option value="cedido">Servidor cedido de outro órgão</option>
+                    </select>
+                  </div>
+                  {initialSector.employmentType === 'cedido' && (
+                    <div className="v4-col-6 v4-form-field">
+                      <label htmlFor="org-v4-init-st-origem">Órgão de origem</label>
+                      <input
+                        id="org-v4-init-st-origem"
+                        type="text"
+                        maxLength={120}
+                        placeholder="Ex.: ATI-PE, SEPLAG-PE"
+                        value={initialSector.originOrg}
+                        onChange={(e) =>
+                          setInitialSector((old) => ({ ...old, originOrg: e.target.value }))
+                        }
+                        disabled={busy || !initialSector.catalogId}
+                        className="v4-field-input"
+                      />
+                    </div>
+                  )}
                 </div>
               </article>
             )}
@@ -1064,16 +1474,6 @@ export default function OrganizationFormV4({
         </div>
       )}
 
-      {addSectorOpen && id && (
-        <SectorCreate
-          initialOrganizationId={id}
-          onClose={() => setAddSectorOpen(false)}
-          onSaved={() => {
-            setAddSectorOpen(false);
-            setSectorRev((v) => v + 1);
-          }}
-        />
-      )}
     </section>
   );
 }

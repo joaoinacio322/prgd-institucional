@@ -223,7 +223,25 @@ export default function EventCreateV4({
     Promise.all([
       catalogItems<VenueOption>('/api/locais'),
       catalogItems<Organization>('/api/orgaos'),
-      catalogItems<Sector>('/api/setores'),
+      api<{
+        sectors: Array<{
+          id: string;
+          name: string;
+          active: boolean;
+          links: Array<{ sectorId: string; organizationId: string; organizationName: string }>;
+        }>;
+      }>('/api/setores-catalogo').then((res) =>
+        (res.sectors ?? [])
+          .filter((d) => d.active)
+          .flatMap((d) =>
+            d.links.map((l) => ({
+              id: l.sectorId,
+              organization_id: l.organizationId,
+              organization_name: l.organizationName,
+              name: d.name,
+            })),
+          ),
+      ),
     ])
       .then(([v, o, s]) => {
         if (!active) return;

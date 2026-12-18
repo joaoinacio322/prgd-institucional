@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api';
-import { PhoneInput } from './LocalizedInputs';
 
 type PasswordView = 'login' | 'provisional' | 'forgot' | 'reset';
 
@@ -10,18 +9,24 @@ export default function PasswordAccess({
   unavailable = false,
   emailConfigured = true,
   resetToken = '',
+  initialProvisional = false,
   onResetDone,
   onToast,
+  onViewChange,
 }: {
   reload: () => Promise<void>;
   reconfirm?: boolean;
   unavailable?: boolean;
   emailConfigured?: boolean;
   resetToken?: string;
+  initialProvisional?: boolean;
   onResetDone?: () => void;
   onToast?: (message: string) => void;
+  onViewChange?: (view: PasswordView) => void;
 }) {
-  const [view, setView] = useState<PasswordView>(resetToken ? 'reset' : 'login');
+  const [view, setView] = useState<PasswordView>(
+    resetToken ? 'reset' : initialProvisional ? 'provisional' : 'login',
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -35,13 +40,15 @@ export default function PasswordAccess({
 
   // Primeiro acesso
   const [code, setCode] = useState('');
-  const [registrationNumber, setRegistrationNumber] = useState('');
-  const [affiliation, setAffiliation] = useState('');
 
   // Validação do token de redefinição
   const [resetState, setResetState] = useState<'checking' | 'valid' | 'invalid'>(
     resetToken ? 'checking' : 'invalid',
   );
+
+  useEffect(() => {
+    onViewChange?.(view);
+  }, [view, onViewChange]);
 
   useEffect(() => {
     if (!resetToken) return;
@@ -110,18 +117,17 @@ export default function PasswordAccess({
   async function handleProvisionalSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (unavailable || busy) return;
-    const data = new FormData(event.currentTarget);
     const cleanEmail = email.trim();
-    const cleanCode = code.replace(/\D/g, '');
-    const phone = String(data.get('phone') ?? '').trim();
-    const cleanAffiliation = affiliation.trim();
+    const cleanCode = code.trim().toUpperCase();
 
     if (!cleanEmail) {
-      setError('Informe o e-mail institucional cadastrado no convite.');
+      setError('Informe o e-mail cadastrado.');
       return;
     }
-    if (!/^\d{8}$/.test(cleanCode)) {
-      setError('Informe o código provisório de 8 dígitos enviado por e-mail.');
+    if (!/^(\d{8}|PRGD-[A-Z0-9]{6})$/.test(cleanCode)) {
+      setError(
+        'Informe o código provisório válido enviado pela equipe PRGD (ex.: PRGD-XXXXXX ou 8 dígitos).',
+      );
       return;
     }
     if (password.length < 12) {
@@ -132,12 +138,8 @@ export default function PasswordAccess({
       setError('Escolha uma senha com pelo menos um caractere que não seja número.');
       return;
     }
-    if (phone.replace(/\D/g, '').length < 8) {
-      setError('Informe um número de telefone válido.');
-      return;
-    }
-    if (cleanAffiliation.length < 2) {
-      setError('Informe a empresa ou órgão.');
+    if (password !== confirmPassword) {
+      setError('As senhas informadas não conferem.');
       return;
     }
 
@@ -149,11 +151,8 @@ export default function PasswordAccess({
         email: cleanEmail,
         code: cleanCode,
         password,
-        phone,
-        registrationNumber: registrationNumber.trim() || undefined,
-        affiliation: cleanAffiliation,
       });
-      onToast?.('Conta ativada com sucesso!');
+      onToast?.('Conta ativada com sucesso! Redirecionando...');
       await reload();
     } catch (e) {
       setError((e as Error).message);
@@ -253,13 +252,21 @@ export default function PasswordAccess({
             </div>
             <button
               type="button"
-              className="stitch-btn-primary stitch-btn-full"
+              className="stitch-btn-primary stitch-btn-full stitch-btn-between"
               onClick={() => {
                 onResetDone?.();
                 switchView('forgot');
               }}
             >
-              Solicitar novo link
+              <span className="stitch-btn-inner">
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  mail
+                </span>
+                <span>Solicitar novo link</span>
+              </span>
+              <span className="material-symbols-outlined" aria-hidden="true">
+                arrow_forward
+              </span>
             </button>
           </>
         ) : (
@@ -347,8 +354,20 @@ export default function PasswordAccess({
                 </div>
               </div>
 
-              <button type="submit" className="stitch-btn-primary stitch-btn-full" disabled={busy}>
-                {busy ? 'Redefinindo…' : 'Redefinir senha'}
+              <button
+                type="submit"
+                className="stitch-btn-primary stitch-btn-full stitch-btn-between"
+                disabled={busy}
+              >
+                <span className="stitch-btn-inner">
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    lock_reset
+                  </span>
+                  <span>{busy ? 'Redefinindo…' : 'Redefinir senha'}</span>
+                </span>
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  arrow_forward
+                </span>
               </button>
             </fieldset>
           </form>
@@ -433,10 +452,18 @@ export default function PasswordAccess({
 
             <button
               type="submit"
-              className="stitch-btn-primary stitch-btn-full"
+              className="stitch-btn-primary stitch-btn-full stitch-btn-between"
               disabled={unavailable || busy}
             >
-              {busy ? 'Enviando…' : 'Enviar link de redefinição'}
+              <span className="stitch-btn-inner">
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  mail
+                </span>
+                <span>{busy ? 'Enviando…' : 'Enviar link de redefinição'}</span>
+              </span>
+              <span className="material-symbols-outlined" aria-hidden="true">
+                arrow_forward
+              </span>
             </button>
           </fieldset>
         </form>
@@ -446,25 +473,37 @@ export default function PasswordAccess({
 
   if (view === 'provisional' && !reconfirm) {
     return (
-      <section className="stitch-form" aria-label={sectionLabel}>
-        <form className="stitch-form" onSubmit={handleProvisionalSubmit} noValidate>
-          <div className="stitch-panel-header">
-            <span className="stitch-panel-title">Primeiro acesso</span>
-            <button
-              type="button"
-              className="stitch-link-btn"
-              disabled={busy}
-              onClick={() => switchView('login')}
-            >
-              Voltar ao login
-            </button>
+      <section className="stitch-form" aria-label="Primeiro acesso com código provisório">
+        <div className="stitch-card-header-between">
+          <div className="stitch-card-header-left">
+            <span className="stitch-card-accent" aria-hidden="true" />
+            <h1 className="stitch-card-title">Primeiro acesso</h1>
           </div>
+          <button
+            type="button"
+            className="stitch-back-link"
+            disabled={busy}
+            onClick={() => switchView('login')}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              arrow_back
+            </span>
+            <span>Voltar ao login</span>
+          </button>
+        </div>
 
+        <div className="stitch-subhead-block">
+          <div className="stitch-subhead-row">
+            <span className="stitch-panel-title">Conta Padrão</span>
+            <span className="stitch-badge">Código provisório</span>
+          </div>
           <p className="stitch-helper-text">
-            Informe seu e-mail institucional, o código provisório de 8 dígitos enviado pela equipe
-            PRGD e defina sua senha definitiva.
+            Para contas sem LDAP/SOGO: informe o código provisório enviado pelo administrador e
+            defina sua senha pessoal.
           </p>
+        </div>
 
+        <form className="stitch-form" onSubmit={handleProvisionalSubmit} noValidate>
           {error && (
             <div className="stitch-alert stitch-alert-error" role="alert">
               <span className="material-symbols-outlined" aria-hidden="true">
@@ -477,55 +516,55 @@ export default function PasswordAccess({
           <fieldset className="stitch-fieldset" disabled={unavailable || busy}>
             <div className="stitch-field">
               <label htmlFor="prov-email" className="stitch-label">
-                E-mail
+                E-mail cadastrado
               </label>
-              <div className="stitch-input-wrap">
-                <span className="material-symbols-outlined stitch-input-icon" aria-hidden="true">
-                  mail
-                </span>
-                <input
-                  id="prov-email"
-                  name="email"
-                  type="email"
-                  required
-                  maxLength={254}
-                  autoComplete="username"
-                  placeholder="nome@ati.pe.gov.br"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="stitch-input stitch-input-with-left"
-                />
-              </div>
+              <input
+                id="prov-email"
+                name="email"
+                type="email"
+                required
+                maxLength={254}
+                autoComplete="username"
+                placeholder="nome@ati.pe.gov.br"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="stitch-input"
+              />
             </div>
 
             <div className="stitch-field">
-              <label htmlFor="prov-code" className="stitch-label">
-                Código provisório
-              </label>
+              <div className="stitch-field-row">
+                <label htmlFor="prov-code" className="stitch-label">
+                  Código provisório
+                </label>
+                <span className="stitch-mono-tag">Uso único</span>
+              </div>
               <input
                 id="prov-code"
                 name="code"
                 type="text"
-                inputMode="numeric"
-                pattern="[0-9]{8}"
-                maxLength={8}
+                maxLength={16}
                 required
                 autoComplete="one-time-code"
-                placeholder="00000000"
+                placeholder="PRGD-XXXXXX"
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                className="stitch-input stitch-input-mono"
+                onChange={(e) =>
+                  setCode(
+                    e.target.value
+                      .toUpperCase()
+                      .replace(/[^A-Z0-9-]/g, '')
+                      .slice(0, 16),
+                  )
+                }
+                className="stitch-input stitch-input-mono stitch-input-code"
               />
             </div>
 
             <div className="stitch-field">
               <label htmlFor="prov-password" className="stitch-label">
-                Nova senha (mínimo 12 caracteres)
+                Nova senha
               </label>
               <div className="stitch-input-wrap">
-                <span className="material-symbols-outlined stitch-input-icon" aria-hidden="true">
-                  lock
-                </span>
                 <input
                   id="prov-password"
                   name="password"
@@ -534,15 +573,15 @@ export default function PasswordAccess({
                   minLength={12}
                   maxLength={128}
                   autoComplete="new-password"
-                  placeholder="••••••••••••"
+                  placeholder="Mínimo de 12 caracteres"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="stitch-input stitch-input-with-left stitch-input-with-right"
+                  className="stitch-input stitch-input-with-right"
                 />
                 <button
                   type="button"
                   className="stitch-pw-toggle"
-                  aria-label="Mostrar ou ocultar senha"
+                  aria-label="Mostrar nova senha"
                   aria-pressed={showPassword}
                   onClick={() => setShowPassword((v) => !v)}
                 >
@@ -553,57 +592,67 @@ export default function PasswordAccess({
               </div>
             </div>
 
-            <div className="stitch-grid-2">
-              <div className="stitch-field">
-                <label htmlFor="prov-phone" className="stitch-label">
-                  Telefone
-                </label>
-                <PhoneInput
-                  id="prov-phone"
-                  name="phone"
-                  autoComplete="tel"
-                  required
-                  className="stitch-input"
-                />
-              </div>
-              <div className="stitch-field">
-                <label htmlFor="prov-registration" className="stitch-label">
-                  Matrícula (opcional)
-                </label>
-                <input
-                  id="prov-registration"
-                  name="registration"
-                  maxLength={80}
-                  value={registrationNumber}
-                  onChange={(e) => setRegistrationNumber(e.target.value)}
-                  className="stitch-input"
-                />
-              </div>
-            </div>
-
             <div className="stitch-field">
-              <label htmlFor="prov-affiliation" className="stitch-label">
-                Empresa ou órgão
+              <label htmlFor="prov-confirm-password" className="stitch-label">
+                Confirmar nova senha
               </label>
-              <input
-                id="prov-affiliation"
-                name="affiliation"
-                autoComplete="organization"
-                required
-                maxLength={180}
-                value={affiliation}
-                onChange={(e) => setAffiliation(e.target.value)}
-                className="stitch-input"
-              />
+              <div className="stitch-input-wrap">
+                <input
+                  id="prov-confirm-password"
+                  name="confirmPassword"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  required
+                  minLength={12}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  placeholder="Repita a nova senha"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="stitch-input stitch-input-with-right"
+                />
+                <button
+                  type="button"
+                  className="stitch-pw-toggle"
+                  aria-label="Mostrar confirmação de senha"
+                  aria-pressed={showConfirmPassword}
+                  onClick={() => setShowConfirmPassword((v) => !v)}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    {showConfirmPassword ? 'visibility_off' : 'visibility'}
+                  </span>
+                </button>
+              </div>
             </div>
 
             <button
               type="submit"
-              className="stitch-btn-primary stitch-btn-full"
+              className="stitch-btn-primary stitch-btn-full stitch-btn-between"
               disabled={unavailable || busy}
             >
-              {busy ? 'Validando…' : 'Validar código e definir senha'}
+              <span className="stitch-btn-inner">
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  verified_user
+                </span>
+                <span>{busy ? 'Ativando…' : 'Ativar conta e entrar'}</span>
+              </span>
+              <span className="material-symbols-outlined" aria-hidden="true">
+                arrow_forward
+              </span>
             </button>
+
+            <div className="stitch-prov-footer">
+              <span className="stitch-helper-text">Não recebeu o código?</span>
+              <button
+                type="button"
+                className="stitch-link-btn"
+                disabled={busy}
+                onClick={() =>
+                  onToast?.('Solicite um novo código provisório ao administrador da ATI/PE.')
+                }
+              >
+                Solicitar novo código
+              </button>
+            </div>
           </fieldset>
         </form>
       </section>
@@ -613,12 +662,11 @@ export default function PasswordAccess({
   return (
     <section className="stitch-form" aria-label={sectionLabel}>
       <form className="stitch-form" onSubmit={handleLoginSubmit} noValidate>
-        <div className="stitch-panel-header">
-          <span className="stitch-panel-title">
-            {reconfirm ? 'Confirme seu acesso' : 'Conta PRGD'}
-          </span>
-          {!reconfirm && <span className="stitch-badge">Acesso local</span>}
-        </div>
+        {reconfirm && (
+          <div className="stitch-panel-header">
+            <span className="stitch-panel-title">Confirme seu acesso</span>
+          </div>
+        )}
 
         {unavailable && (
           <div className="stitch-alert stitch-alert-warning" role="status">
@@ -719,32 +767,35 @@ export default function PasswordAccess({
             </div>
           </div>
 
-          <div className="stitch-form-footer">
-            {reconfirm ? (
+          <button
+            type="submit"
+            className="stitch-btn-primary stitch-btn-full stitch-btn-between"
+            disabled={unavailable || busy}
+          >
+            <span className="stitch-btn-inner">
+              <span className="material-symbols-outlined" aria-hidden="true">
+                login
+              </span>
+              <span>
+                {busy
+                  ? 'Entrando…'
+                  : reconfirm
+                    ? 'Confirmar'
+                    : 'Entrar com conta Padrão'}
+              </span>
+            </span>
+            <span className="material-symbols-outlined" aria-hidden="true">
+              arrow_forward
+            </span>
+          </button>
+
+          {reconfirm && (
+            <div className="stitch-prov-footer">
               <a className="stitch-link-btn" href="/">
                 Voltar ao PRGD
               </a>
-            ) : (
-              <button
-                type="button"
-                className="stitch-link-btn"
-                disabled={unavailable || busy}
-                onClick={() => switchView('provisional')}
-              >
-                Primeiro acesso com código provisório
-              </button>
-            )}
-            <button
-              type="submit"
-              className="stitch-btn-primary"
-              disabled={unavailable || busy}
-            >
-              <span>{busy ? 'Entrando…' : reconfirm ? 'Confirmar' : 'Entrar'}</span>
-              <span className="material-symbols-outlined" aria-hidden="true">
-                arrow_forward
-              </span>
-            </button>
-          </div>
+            </div>
+          )}
         </fieldset>
       </form>
     </section>

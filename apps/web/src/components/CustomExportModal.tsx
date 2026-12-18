@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import V4Dialog from './V4Dialog';
 import './custom-export-modal.css';
 
 export type ExportColumnOption = {
@@ -80,24 +81,16 @@ export default function CustomExportModal({
     format === 'xlsx' ? 'Planilha (.xlsx)' : format === 'csv' ? 'Planilha (.csv)' : 'Documento PDF';
 
   return (
-    <div className="v4-exp-backdrop" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
-      <div className="v4-exp-modal">
-        <div className="v4-exp-head">
-          <div className="v4-exp-head-left">
-            <span className="v4-exp-icon-badge" aria-hidden="true">
-              <span className="material-symbols-outlined">ios_share</span>
-            </span>
-            <div>
-              <h2 id="export-modal-title">{title}</h2>
-              <p>{subtitle}</p>
-            </div>
-          </div>
-          <button type="button" className="v4-exp-close" aria-label="Fechar" onClick={onClose}>
-            <span className="material-symbols-outlined">close</span>
-          </button>
-        </div>
-
-        <div className="v4-exp-body">
+    <V4Dialog
+      title={title}
+      subtitle={subtitle}
+      icon="ios_share"
+      size="md"
+      busy={busy}
+      dismissOnEscape
+      onClose={onClose}
+    >
+      <div className="v4-exp-body">
           {/* 1. Atributos selecionáveis */}
           <div className="v4-exp-sec">
             <div className="v4-exp-sec-top">
@@ -233,13 +226,13 @@ export default function CustomExportModal({
           </div>
         </div>
 
-        <div className="v4-exp-foot">
-          <button type="button" className="v4-pv-btn-outline" onClick={onClose} disabled={busy}>
+        <div className="v4-dialog-actions">
+          <button type="button" className="v4-btn-secondary" onClick={onClose} disabled={busy}>
             Cancelar
           </button>
           <button
             type="button"
-            className="v4-pv-btn-primary"
+            className="v4-btn-primary"
             disabled={busy || orderedCols.length === 0}
             onClick={() =>
               void onConfirm({
@@ -257,7 +250,6 @@ export default function CustomExportModal({
             <span>{busy ? 'Gerando…' : 'Gerar exportação'}</span>
           </button>
         </div>
-      </div>
-    </div>
+    </V4Dialog>
   );
 }

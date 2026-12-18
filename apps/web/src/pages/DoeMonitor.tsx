@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { DateInput } from '../components/LocalizedInputs';
-import { Empty, ErrorNotice, Modal, formatDate } from '../components/Interface';
+import { Empty, ErrorNotice, formatDate } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
 import PaginationBar, { usePagination } from '../components/PaginationBar';
+import V4Dialog from '../components/V4Dialog';
 import DoeMonitorReviews from './DoeMonitorReviews';
 
 type Status =
@@ -819,11 +820,12 @@ export default function DoeMonitor({
       />
 
       {selected && (
-        <Modal
+        <V4Dialog
           title="Detalhes da execução do monitor"
-          onClose={() => setSelected(null)}
+          icon="monitoring"
+          size="lg"
           dismissOnEscape
-          confirmOnDirty={false}
+          onClose={() => setSelected(null)}
         >
           <ErrorNotice message={detailError} />
           {!detail && !detailError && <p role="status">Carregando execução…</p>}
@@ -863,7 +865,7 @@ export default function DoeMonitor({
               </details>
             </div>
           )}
-        </Modal>
+        </V4Dialog>
       )}
     </div>
   );

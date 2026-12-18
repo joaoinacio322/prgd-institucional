@@ -42,6 +42,12 @@ type AreaEventDetail = {
   } | null;
 };
 
+type IdentifyResponse = {
+  mode: 'ldap' | 'password' | 'signup';
+  ldapEnabled: boolean;
+  passwordLogin: boolean;
+};
+
 const shortDayMonthYear = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Recife',
   day: '2-digit',
@@ -88,17 +94,20 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
   const [registration, setRegistration] = useState<AreaEventDetail['registration']>(null);
   const [profileLoading, setProfileLoading] = useState(false);
 
-  // Step 1: Authentication state
-  const [authTab, setAuthTab] = useState<'ldap' | 'password'>('ldap');
-  const [ldapUser, setLdapUser] = useState('');
-  const [ldapPass, setLdapPass] = useState('');
-  const [showLdapPass, setShowLdapPass] = useState(false);
-  const [pwdEmail, setPwdEmail] = useState('');
-  const [pwdPass, setPwdPass] = useState('');
-  const [showPwdPass, setShowPwdPass] = useState(false);
+  // Step 1: Smart Lookup & Authentication state
+  const [identifier, setIdentifier] = useState('');
+  const [lookupMode, setLookupMode] = useState<'idle' | 'ldap' | 'password' | 'signup'>('idle');
+  const [authPass, setAuthPass] = useState('');
+  const [showAuthPass, setShowAuthPass] = useState(false);
   const [devPersonId, setDevPersonId] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authInfo, setAuthInfo] = useState('');
+
+  // Public 1st-time signup password (when lookupMode === 'signup')
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupPasswordConfirm, setSignupPasswordConfirm] = useState('');
+  const [showSignupPass, setShowSignupPass] = useState(false);
 
   // Step 2: Profile confirmation & update state
   const [editing, setEditing] = useState(false);
@@ -185,9 +194,6 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
       if (s.developmentUsers?.length && !devPersonId) {
         setDevPersonId(s.developmentUsers[0].id);
       }
-      if (!s.ldapEnabled && s.passwordLogin) {
-        setAuthTab('password');
-      }
       if (s.authenticated) {
         const [myData, orgPage, regRes] = await Promise.all([
           api<MyProfileResponse>('/api/meu-cadastro'),
@@ -208,6 +214,11 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
         setProfileData(null);
         setRegistration(null);
         setEditing(false);
+        const orgPage = await api<Page<Organization>>('/api/divulgacao/orgaos').catch(() => ({
+          items: [],
+          nextOffset: null,
+        }));
+        setOrgs(orgPage.items);
       }
     } catch {
       // Falha silenciosa em carregamento secundário será exibida no estado apropriado
@@ -243,15 +254,20 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
   }, [slug]);
 
   useEffect(() => {
-    if (!session?.authenticated || !organizationId) {
+    if (!organizationId) {
+      setSectors([]);
+      return;
+    }
+    if (!session?.authenticated && lookupMode !== 'signup') {
       setSectors([]);
       return;
     }
     let active = true;
     setSectorsLoading(true);
-    api<Page<Sector>>(
-      `/api/meu-cadastro/setores?organizationId=${encodeURIComponent(organizationId)}&limit=100`,
-    )
+    const endpoint = session?.authenticated
+      ? `/api/meu-cadastro/setores?organizationId=${encodeURIComponent(organizationId)}&limit=100`
+      : `/api/divulgacao/setores?organizationId=${encodeURIComponent(organizationId)}`;
+    api<Page<Sector>>(endpoint)
       .then((res) => {
         if (!active) return;
         setSectors(res.items);
@@ -261,22 +277,38 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
     return () => {
       active = false;
     };
-  }, [session?.authenticated, organizationId]);
+  }, [session?.authenticated, lookupMode, organizationId]);
 
-  async function handleLdapLogin(e: FormEvent) {
+  async function handleLookupSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!session?.ldapEnabled || authBusy) return;
-    if (!ldapUser.trim() || !ldapPass) {
-      setAuthError('Informe seu e-mail ou login LDAP e sua senha.');
+    if (authBusy) return;
+    const raw = identifier.trim();
+    if (raw.length < 2) {
+      setAuthError('Informe seu e-mail ou login institucional.');
       return;
     }
     setAuthBusy(true);
     setAuthError('');
+    setAuthInfo('');
+    setAuthPass('');
     try {
-      await api('/auth/ldap', { username: ldapUser.trim(), password: ldapPass, reauth: false });
-      setLdapPass('');
-      await refreshSessionAndProfile(event?.id);
-      showToast('Credenciais LDAP validadas com sucesso');
+      const res = await api<IdentifyResponse>('/auth/identificar', { identifier: raw });
+      setSession((prev) =>
+        prev ? { ...prev, ldapEnabled: res.ldapEnabled, passwordLogin: res.passwordLogin } : prev,
+      );
+      setLookupMode(res.mode);
+      if (res.mode === 'signup') {
+        if (!res.passwordLogin) {
+          setAuthError('O cadastro de conta padrão está indisponível no momento.');
+          return;
+        }
+        if (raw.includes('@') && !workEmail.trim()) {
+          setWorkEmail(raw.toLowerCase());
+        }
+        setEditing(true);
+        setSignupPassword('');
+        setSignupPasswordConfirm('');
+      }
     } catch (err) {
       setAuthError((err as Error).message);
     } finally {
@@ -284,22 +316,114 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
     }
   }
 
-  async function handlePasswordLogin(e: FormEvent) {
+  async function handleAuthSubmit(e: FormEvent) {
     e.preventDefault();
-    if (authBusy) return;
-    if (!pwdEmail.trim() || !pwdPass) {
-      setAuthError('Informe seu e-mail e sua senha.');
+    if (authBusy || (lookupMode !== 'ldap' && lookupMode !== 'password')) return;
+    if (lookupMode === 'ldap' && !session?.ldapEnabled) return;
+    if (!authPass) {
+      setAuthError('Informe sua senha.');
+      return;
+    }
+    setAuthBusy(true);
+    setAuthError('');
+    setAuthInfo('');
+    try {
+      if (lookupMode === 'ldap') {
+        await api('/auth/ldap', { username: identifier.trim(), password: authPass, reauth: false });
+      } else {
+        await api('/auth/senha', {
+          email: identifier.trim().toLowerCase(),
+          password: authPass,
+          reauth: false,
+        });
+      }
+      setAuthPass('');
+      setLookupMode('idle');
+      await refreshSessionAndProfile(event?.id);
+      showToast('Credenciais validadas com sucesso');
+    } catch (err) {
+      setAuthError((err as Error).message);
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleForgotShortcut() {
+    const clean = identifier.trim().toLowerCase();
+    if (!clean || !clean.includes('@')) {
+      setAuthError('Informe um e-mail válido no campo acima para solicitar a redefinição.');
       return;
     }
     setAuthBusy(true);
     setAuthError('');
     try {
-      await api('/auth/senha', { email: pwdEmail.trim(), password: pwdPass, reauth: false });
-      setPwdPass('');
-      await refreshSessionAndProfile(event?.id);
-      showToast('Sessão autenticada com sucesso');
+      const res = await api<{ message?: string }>('/auth/esqueci-senha', { email: clean });
+      const msg =
+        res.message || 'Se o e-mail estiver cadastrado, enviaremos o link de redefinição.';
+      setAuthInfo(msg);
+      showToast('Link de redefinição enviado para seu e-mail');
     } catch (err) {
       setAuthError((err as Error).message);
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handlePublicSignupSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (authBusy || !event) return;
+    setStep2Error('');
+    const cleanEmail = workEmail.trim().toLowerCase();
+    if (fullName.trim().length < 3) {
+      setStep2Error('Informe seu nome completo (mínimo 3 caracteres).');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setStep2Error('Informe um e-mail válido.');
+      return;
+    }
+    const phoneDigits = phone.replace(/\D/g, '');
+    if (phoneDigits.length < 10 || phoneDigits.length > 11) {
+      setStep2Error('Informe um telefone/WhatsApp válido com DDD (10 ou 11 dígitos).');
+      return;
+    }
+    if (!organizationId || !sectorId) {
+      setStep2Error('Selecione seu órgão e setor de atuação.');
+      return;
+    }
+    if (signupPassword.length < 12 || /^\d+$/.test(signupPassword)) {
+      setStep2Error('A senha deve ter pelo menos 12 caracteres e incluir letras ou símbolos.');
+      return;
+    }
+    if (signupPassword !== signupPasswordConfirm) {
+      setStep2Error('As senhas digitadas não conferem.');
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      const signup = await api<{ ok: boolean; csrfToken?: string }>('/auth/cadastro-publico', {
+        name: fullName.trim(),
+        email: cleanEmail,
+        phone: formatPhone(phoneDigits),
+        password: signupPassword,
+        organizationId,
+        sectorId,
+        jobTitle: jobTitle.trim(),
+      });
+      if (signup.csrfToken) setCsrf(signup.csrfToken);
+      const s = await api<Session>('/api/session');
+      setSession(s);
+      setCsrf(s.csrfToken);
+      if (!requestKeyRef.current) requestKeyRef.current = crypto.randomUUID();
+      const created = await api<{ id: string; status: string }>(
+        `/api/area-eventos/${event.id}/inscricao`,
+        { requestKey: requestKeyRef.current },
+      );
+      requestKeyRef.current = null;
+      showToast('Inscrição confirmada!');
+      window.location.href = `/inscricoes/${created.id}/comprovante`;
+    } catch (err) {
+      setStep2Error((err as Error).message);
     } finally {
       setAuthBusy(false);
     }
@@ -525,11 +649,7 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
         <section className="v4-reg-banner">
           <div className="v4-reg-banner-copy">
             <span className="v4-reg-banner-pill">
-              {isAuthenticated
-                ? isLdapIdentity
-                  ? 'Inscrição em evento · Acesso via LDAP'
-                  : 'Inscrição em evento · Conta PRGD'
-                : 'Inscrição em evento · Acesso via LDAP'}
+              Inscrição em evento · LDAP/SOGO ou Cadastro PRGD
             </span>
             <h1 className="v4-reg-banner-title">{event.title}</h1>
             <p className="v4-reg-banner-sub">
@@ -585,24 +705,40 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
 
         {/* Two-Step Flow Side by Side (5 cols + 7 cols) */}
         <section className="v4-reg-grid">
-          {/* Step 1: LDAP & Account Authentication (5 cols) */}
+          {/* Step 1: Identificação & Autenticação (5 cols) */}
           <article className="v4-reg-card v4-reg-col-step1">
             <div className="v4-reg-card-head">
               <div className="v4-reg-step-title">
                 <span className="v4-reg-step-num">1</span>
-                <h2>Autenticação LDAP</h2>
+                <h2>Identificação</h2>
               </div>
               <span
-                className={`v4-reg-pill ${isAuthenticated ? 'is-auth' : 'is-pending'}`}
+                className={`v4-reg-pill ${
+                  isAuthenticated
+                    ? 'is-auth'
+                    : lookupMode === 'ldap'
+                      ? 'is-auth'
+                      : lookupMode === 'password'
+                        ? 'is-first'
+                        : 'is-pending'
+                }`}
               >
-                {isAuthenticated ? 'Autenticado' : 'Aguardando login'}
+                {isAuthenticated
+                  ? 'Autenticado'
+                  : lookupMode === 'ldap'
+                    ? 'Encontrado no LDAP/SOGO'
+                    : lookupMode === 'password'
+                      ? 'Conta PRGD encontrada'
+                      : lookupMode === 'signup'
+                        ? 'Novo cadastro'
+                        : 'Consulta automática'}
               </span>
             </div>
 
             <p className="v4-reg-card-desc">
-              Informe suas credenciais institucionais do seu órgão. No 1º acesso, seus dados são
-              salvos no PRGD; nos próximos, o sistema autentica e carrega seu perfil salvo
-              automaticamente.
+              Digite seu e-mail ou login. O sistema consulta automaticamente o{' '}
+              <strong>LDAP/SOGO</strong> e a <strong>base do PRGD</strong> para pedir sua senha ou
+              liberar o primeiro cadastro.
             </p>
 
             {isAuthenticated && session?.person ? (
@@ -635,144 +771,99 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
               </div>
             ) : (
               <>
-                <div className="v4-reg-auth-tabs" role="tablist" aria-label="Método de autenticação">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={authTab === 'ldap'}
-                    className={`v4-reg-auth-tab${authTab === 'ldap' ? ' is-active' : ''}`}
-                    onClick={() => {
-                      setAuthTab('ldap');
-                      setAuthError('');
-                    }}
-                  >
-                    LDAP · ATI
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={authTab === 'password'}
-                    className={`v4-reg-auth-tab${authTab === 'password' ? ' is-active' : ''}`}
-                    onClick={() => {
-                      setAuthTab('password');
-                      setAuthError('');
-                    }}
-                  >
-                    Conta Padrão
-                  </button>
-                </div>
-
                 <ErrorNotice message={authError} />
+                {authInfo && (
+                  <div className="v4-reg-info-notice" role="status">
+                    <span className="material-symbols-outlined" aria-hidden="true">
+                      mark_email_read
+                    </span>
+                    <span>{authInfo}</span>
+                  </div>
+                )}
 
-                {authTab === 'ldap' ? (
-                  <form onSubmit={handleLdapLogin} className="v4-reg-form">
-                    {!session?.ldapEnabled && (
+                <form onSubmit={handleLookupSubmit} className="v4-reg-form">
+                  <div className="v4-reg-field">
+                    <label htmlFor="reg-lookup-user">E-mail ou login institucional</label>
+                    <div className="v4-per-lookup-row">
+                      <input
+                        id="reg-lookup-user"
+                        type="text"
+                        required
+                        autoComplete="username"
+                        disabled={authBusy}
+                        value={identifier}
+                        onChange={(e) => {
+                          setIdentifier(e.target.value);
+                          if (lookupMode !== 'idle') {
+                            setLookupMode('idle');
+                            setAuthPass('');
+                            setAuthError('');
+                            setAuthInfo('');
+                          }
+                        }}
+                        placeholder="nome.sobrenome@orgao.pe.gov.br"
+                        className="v4-reg-input"
+                      />
+                      <button
+                        type="submit"
+                        disabled={authBusy}
+                        className="v4-reg-btn-tonal"
+                      >
+                        {authBusy && lookupMode === 'idle' ? 'Buscando…' : 'Consultar'}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+
+                {(lookupMode === 'ldap' || lookupMode === 'password') && (
+                  <form onSubmit={handleAuthSubmit} className="v4-reg-form v4-per-auth-divider">
+                    {lookupMode === 'ldap' && !session?.ldapEnabled && (
                       <div className="v4-reg-info-notice" role="status">
                         <span className="material-symbols-outlined" aria-hidden="true">
                           info
                         </span>
                         <span>
-                          A integração LDAP da ATI ainda não está ativada neste ambiente. Utilize a
-                          aba <strong>Conta Padrão</strong>
-                          {session?.authMode === 'development' ? ' ou o acesso local abaixo' : ''}.
+                          A integração LDAP/SOGO ainda não está ativada neste ambiente.
                         </span>
                       </div>
                     )}
 
                     <div className="v4-reg-field">
-                      <label htmlFor="reg-ldap-user">E-mail ou login LDAP</label>
-                      <input
-                        id="reg-ldap-user"
-                        type="text"
-                        autoComplete="username"
-                        required
-                        disabled={!session?.ldapEnabled || authBusy}
-                        value={ldapUser}
-                        onChange={(e) => setLdapUser(e.target.value)}
-                        placeholder="nome.sobrenome@orgao.pe.gov.br"
-                        className="v4-reg-input"
-                      />
-                    </div>
-
-                    <div className="v4-reg-field">
-                      <label htmlFor="reg-ldap-pass">Senha LDAP</label>
-                      <div className="v4-reg-pass-wrap">
-                        <input
-                          id="reg-ldap-pass"
-                          type={showLdapPass ? 'text' : 'password'}
-                          autoComplete="current-password"
-                          required
-                          disabled={!session?.ldapEnabled || authBusy}
-                          value={ldapPass}
-                          onChange={(e) => setLdapPass(e.target.value)}
-                          placeholder="Digite sua senha institucional"
-                          className="v4-reg-input"
-                        />
-                        <button
-                          type="button"
-                          className="v4-reg-pass-eye"
-                          aria-label={showLdapPass ? 'Ocultar senha' : 'Mostrar senha'}
-                          onClick={() => setShowLdapPass((v) => !v)}
-                        >
-                          <span className="material-symbols-outlined" aria-hidden="true">
-                            {showLdapPass ? 'visibility_off' : 'visibility'}
-                          </span>
-                        </button>
+                      <div className="v4-per-pass-label-row">
+                        <label htmlFor="reg-auth-pass">
+                          {lookupMode === 'ldap' ? 'Senha LDAP/SOGO' : 'Senha da conta PRGD'}
+                        </label>
+                        {lookupMode === 'password' && (
+                          <button
+                            type="button"
+                            className="v4-per-forgot-btn"
+                            disabled={authBusy}
+                            onClick={() => void handleForgotShortcut()}
+                          >
+                            Esqueci minha senha
+                          </button>
+                        )}
                       </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={!session?.ldapEnabled || authBusy}
-                      className="v4-reg-btn-primary is-full"
-                    >
-                      <span className="material-symbols-outlined" aria-hidden="true">
-                        lock_open
-                      </span>
-                      <span>
-                        {authBusy ? 'Validando…' : 'Validar credenciais LDAP'}
-                      </span>
-                    </button>
-                  </form>
-                ) : (
-                  <form onSubmit={handlePasswordLogin} className="v4-reg-form">
-                    <div className="v4-reg-field">
-                      <label htmlFor="reg-pwd-email">E-mail cadastrado</label>
-                      <input
-                        id="reg-pwd-email"
-                        type="email"
-                        autoComplete="email"
-                        required
-                        disabled={authBusy}
-                        value={pwdEmail}
-                        onChange={(e) => setPwdEmail(e.target.value)}
-                        placeholder="seu.email@orgao.pe.gov.br"
-                        className="v4-reg-input"
-                      />
-                    </div>
-
-                    <div className="v4-reg-field">
-                      <label htmlFor="reg-pwd-pass">Senha</label>
                       <div className="v4-reg-pass-wrap">
                         <input
-                          id="reg-pwd-pass"
-                          type={showPwdPass ? 'text' : 'password'}
+                          id="reg-auth-pass"
+                          type={showAuthPass ? 'text' : 'password'}
                           autoComplete="current-password"
                           required
-                          disabled={authBusy}
-                          value={pwdPass}
-                          onChange={(e) => setPwdPass(e.target.value)}
+                          disabled={(lookupMode === 'ldap' && !session?.ldapEnabled) || authBusy}
+                          value={authPass}
+                          onChange={(e) => setAuthPass(e.target.value)}
                           placeholder="Digite sua senha"
                           className="v4-reg-input"
                         />
                         <button
                           type="button"
                           className="v4-reg-pass-eye"
-                          aria-label={showPwdPass ? 'Ocultar senha' : 'Mostrar senha'}
-                          onClick={() => setShowPwdPass((v) => !v)}
+                          aria-label={showAuthPass ? 'Ocultar senha' : 'Mostrar senha'}
+                          onClick={() => setShowAuthPass((v) => !v)}
                         >
                           <span className="material-symbols-outlined" aria-hidden="true">
-                            {showPwdPass ? 'visibility_off' : 'visibility'}
+                            {showAuthPass ? 'visibility_off' : 'visibility'}
                           </span>
                         </button>
                       </div>
@@ -780,19 +871,33 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
 
                     <button
                       type="submit"
-                      disabled={authBusy}
+                      disabled={(lookupMode === 'ldap' && !session?.ldapEnabled) || authBusy}
                       className="v4-reg-btn-primary is-full"
                     >
                       <span className="material-symbols-outlined" aria-hidden="true">
-                        login
+                        lock_open
                       </span>
-                      <span>{authBusy ? 'Entrando…' : 'Entrar com Conta Padrão'}</span>
+                      <span>
+                        {authBusy
+                          ? 'Validando…'
+                          : lookupMode === 'ldap'
+                            ? 'Validar credenciais LDAP/SOGO'
+                            : 'Validar credenciais PRGD'}
+                      </span>
                     </button>
-
-                    <a href={`/?evento=${event.id}`} className="v4-reg-helper-link">
-                      Primeiro acesso ou esqueceu a senha? Acesse a tela de login
-                    </a>
                   </form>
+                )}
+
+                {lookupMode === 'signup' && (
+                  <div className="v4-per-signup-hint" role="status">
+                    <span className="material-symbols-outlined" aria-hidden="true">
+                      person_add
+                    </span>
+                    <p>
+                      E-mail não localizado no LDAP/SOGO nem na base do PRGD. Preencha seus dados e
+                      crie uma senha ao lado para se cadastrar e concluir a inscrição.
+                    </p>
+                  </div>
                 )}
 
                 {session?.authMode === 'development' &&
@@ -839,43 +944,264 @@ export default function PublicEventRegistration({ slug }: { slug: string }) {
             )}
           </article>
 
-          {/* Step 2: Confirm or Update Stored Profile (7 cols) */}
+          {/* Step 2: Confirm, Update or Complete New Signup (7 cols) */}
           <article className="v4-reg-card v4-reg-col-step2">
             <div className="v4-reg-card-head">
               <div className="v4-reg-step-title">
-                <span className={`v4-reg-step-num${!isAuthenticated ? ' is-muted' : ''}`}>2</span>
-                <h2>Suas informações estão corretas?</h2>
+                <span
+                  className={`v4-reg-step-num${
+                    !isAuthenticated && lookupMode !== 'signup' ? ' is-muted' : ''
+                  }`}
+                >
+                  2
+                </span>
+                <h2>
+                  {!isAuthenticated && lookupMode === 'signup'
+                    ? 'Complete seu cadastro'
+                    : 'Suas informações estão corretas?'}
+                </h2>
               </div>
               <span
                 className={`v4-reg-pill ${
                   isConfirmed
                     ? 'is-success'
-                    : !isAuthenticated
+                    : !isAuthenticated && lookupMode !== 'signup'
                       ? 'is-pending'
-                      : isReturning
-                        ? 'is-auth'
-                        : 'is-first'
+                      : !isAuthenticated && lookupMode === 'signup'
+                        ? 'is-first'
+                        : isReturning
+                          ? 'is-auth'
+                          : 'is-first'
                 }`}
               >
                 {isConfirmed
                   ? 'Inscrição confirmada'
-                  : !isAuthenticated
-                    ? 'Etapa bloqueada'
-                    : isReturning
-                      ? 'Perfil salvo no PRGD'
-                      : '1º acesso · Completar cadastro'}
+                  : !isAuthenticated && lookupMode === 'signup'
+                    ? '1º cadastro PRGD'
+                    : !isAuthenticated
+                      ? 'Etapa bloqueada'
+                      : isReturning
+                        ? 'Perfil salvo no PRGD'
+                        : '1º acesso · Completar cadastro'}
               </span>
             </div>
 
-            {!isAuthenticated ? (
+            {!isAuthenticated && lookupMode === 'signup' ? (
+              <>
+                {!eventOpenForReg && (
+                  <div className="v4-reg-warn-banner" role="status">
+                    <span className="material-symbols-outlined" aria-hidden="true">
+                      event_busy
+                    </span>
+                    <span>{eventStateMessage}</span>
+                  </div>
+                )}
+
+                <ErrorNotice message={step2Error} />
+
+                <form onSubmit={(e) => void handlePublicSignupSubmit(e)} className="v4-reg-form">
+                  <div className="v4-reg-fields-grid">
+                    <div className="v4-reg-field is-span2">
+                      <label htmlFor="su-name">Nome completo</label>
+                      <input
+                        id="su-name"
+                        type="text"
+                        required
+                        minLength={3}
+                        maxLength={150}
+                        disabled={authBusy}
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Seu nome completo"
+                        className="v4-reg-input"
+                      />
+                    </div>
+
+                    <div className="v4-reg-field">
+                      <label htmlFor="su-email">E-mail</label>
+                      <input
+                        id="su-email"
+                        type="email"
+                        required
+                        maxLength={200}
+                        disabled={authBusy}
+                        value={workEmail}
+                        onChange={(e) => setWorkEmail(e.target.value)}
+                        placeholder="nome@orgao.pe.gov.br"
+                        className="v4-reg-input"
+                      />
+                    </div>
+
+                    <div className="v4-reg-field">
+                      <label htmlFor="su-phone">Telefone / WhatsApp</label>
+                      <PhoneInput
+                        id="su-phone"
+                        required
+                        disabled={authBusy}
+                        value={phone}
+                        onValueChange={setPhone}
+                        placeholder="(81) 99999-0000"
+                        className="v4-reg-input is-mono"
+                      />
+                    </div>
+
+                    <div className="v4-reg-field">
+                      <label htmlFor="su-org">Órgão / Instituição</label>
+                      <div className="v4-reg-select-wrap">
+                        <select
+                          id="su-org"
+                          required
+                          disabled={authBusy}
+                          value={organizationId}
+                          onChange={(e) => {
+                            const nextId = e.target.value;
+                            setOrganizationId(nextId);
+                            const found = orgs.find((o) => o.id === nextId);
+                            setOrganizationName(found ? found.name : '');
+                            setSectorId('');
+                            setSectorName('');
+                          }}
+                          className="v4-reg-select"
+                        >
+                          <option value="">Selecione seu órgão...</option>
+                          {orgs.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.code ? `${o.code} — ${o.name}` : o.name}
+                            </option>
+                          ))}
+                        </select>
+                        <span
+                          className="material-symbols-outlined v4-reg-select-caret"
+                          aria-hidden="true"
+                        >
+                          expand_more
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="v4-reg-field">
+                      <label htmlFor="su-sector">Setor de atuação</label>
+                      <div className="v4-reg-select-wrap">
+                        <select
+                          id="su-sector"
+                          required
+                          disabled={!organizationId || sectorsLoading || authBusy}
+                          value={sectorId}
+                          onChange={(e) => {
+                            const nextId = e.target.value;
+                            setSectorId(nextId);
+                            const found = sectors.find((s) => s.id === nextId);
+                            setSectorName(found ? found.name : '');
+                          }}
+                          className="v4-reg-select"
+                        >
+                          <option value="">
+                            {!organizationId
+                              ? 'Selecione o órgão primeiro'
+                              : sectorsLoading
+                                ? 'Carregando setores…'
+                                : 'Selecione seu setor...'}
+                          </option>
+                          {sectors.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                        <span
+                          className="material-symbols-outlined v4-reg-select-caret"
+                          aria-hidden="true"
+                        >
+                          expand_more
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="v4-reg-field is-span2">
+                      <label htmlFor="su-role">Cargo / Função</label>
+                      <input
+                        id="su-role"
+                        type="text"
+                        maxLength={120}
+                        disabled={authBusy}
+                        value={jobTitle}
+                        onChange={(e) => setJobTitle(e.target.value)}
+                        placeholder="Ex.: Analista de TIC, Gestor(a) de Governança..."
+                        className="v4-reg-input"
+                      />
+                    </div>
+
+                    <div className="v4-reg-field">
+                      <label htmlFor="su-pass">Criar senha de acesso PRGD</label>
+                      <div className="v4-reg-pass-wrap">
+                        <input
+                          id="su-pass"
+                          type={showSignupPass ? 'text' : 'password'}
+                          required
+                          minLength={12}
+                          maxLength={128}
+                          disabled={authBusy}
+                          value={signupPassword}
+                          onChange={(e) => setSignupPassword(e.target.value)}
+                          placeholder="Mínimo 12 caracteres"
+                          className="v4-reg-input"
+                        />
+                        <button
+                          type="button"
+                          className="v4-reg-pass-eye"
+                          aria-label={showSignupPass ? 'Ocultar senha' : 'Mostrar senha'}
+                          onClick={() => setShowSignupPass((v) => !v)}
+                        >
+                          <span className="material-symbols-outlined" aria-hidden="true">
+                            {showSignupPass ? 'visibility_off' : 'visibility'}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="v4-reg-field">
+                      <label htmlFor="su-pass-confirm">Confirmar senha</label>
+                      <input
+                        id="su-pass-confirm"
+                        type={showSignupPass ? 'text' : 'password'}
+                        required
+                        minLength={12}
+                        maxLength={128}
+                        disabled={authBusy}
+                        value={signupPasswordConfirm}
+                        onChange={(e) => setSignupPasswordConfirm(e.target.value)}
+                        placeholder="Repita a senha"
+                        className="v4-reg-input"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="v4-reg-form-foot">
+                    <span />
+                    <button
+                      type="submit"
+                      disabled={authBusy || !eventOpenForReg}
+                      className="v4-reg-btn-primary"
+                    >
+                      <span className="material-symbols-outlined" aria-hidden="true">
+                        how_to_reg
+                      </span>
+                      <span>
+                        {authBusy ? 'Cadastrando…' : 'Cadastrar e confirmar inscrição'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              </>
+            ) : !isAuthenticated ? (
               <div className="v4-reg-locked-box">
                 <span className="material-symbols-outlined" aria-hidden="true">
                   lock
                 </span>
-                <strong>Autenticação necessária</strong>
+                <strong>Identificação necessária</strong>
                 <p>
-                  Valide suas credenciais na etapa 1 ao lado para carregar automaticamente seu perfil
-                  PRGD e concluir a inscrição neste evento.
+                  Consulte seu e-mail ou login na etapa 1 ao lado para autenticar ou liberar seu
+                  primeiro cadastro neste evento.
                 </p>
               </div>
             ) : profileLoading ? (

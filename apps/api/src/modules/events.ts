@@ -114,6 +114,45 @@ export async function eventRoutes(app: FastifyInstance, db: Pool, receiptEmailEn
       p.offset,
     );
   });
+  app.get('/api/eventos/:id/participantes-elegiveis', async (req) => {
+    const eventId = z
+        .string()
+        .uuid()
+        .parse((req.params as { id: string }).id),
+      ctx = await current(db, req),
+      p = pagination.parse(req.query);
+    const rows = (
+      await db.query(
+        `SELECT t.id,t.person_id,p.full_name,t.work_email,t.job_title,t.affiliation_verified,
+                t.organization_id,t.sector_id,o.name AS organization_name,s.name AS sector_name
+         FROM participants t
+         JOIN people p ON p.id=t.person_id
+         JOIN organizations o ON o.id=t.organization_id
+         JOIN sectors s ON s.id=t.sector_id
+         WHERE t.active AND p.active AND o.active AND s.active
+           AND ($1::boolean OR (t.organization_id=$2 AND ($3::uuid IS NULL OR t.sector_id=$3)))
+           AND (p.full_name ILIKE $4 OR t.work_email ILIKE $4)
+           AND EXISTS (
+             SELECT 1 FROM events e
+             WHERE e.id=$7
+               AND ($1::boolean OR ${managerAudience('$2', '$3', '$8')})
+               AND ${participantAudience}
+           )
+         ORDER BY p.full_name,t.id LIMIT $5 OFFSET $6`,
+        [
+          isGrgd(ctx),
+          ctx.organizationId,
+          ctx.sectorId,
+          '%' + p.q.trim() + '%',
+          p.limit + 1,
+          p.offset,
+          eventId,
+          ctx.role,
+        ],
+      )
+    ).rows;
+    return page(rows, p.limit, p.offset);
+  });
   app.post('/api/eventos/:id/inscricoes', async (req) => {
     const eventId = z
         .string()

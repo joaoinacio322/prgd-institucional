@@ -47,7 +47,7 @@ body {
   font-size: 0.875rem;
 }
 button,
-input,
+:where(input:not([type='checkbox']):not([type='radio'])),
 textarea,
 select {
   font: inherit;
@@ -323,7 +323,7 @@ label {
   color: var(--ink);
   margin: 17px 0;
 }
-input,
+:where(input:not([type='checkbox']):not([type='radio'])),
 textarea,
 select {
   display: block;
@@ -2660,7 +2660,7 @@ tr:last-child td {
   white-space: normal;
   min-height: 44px;
 }
-.adaptive-workspace input,
+.adaptive-workspace :where(input:not([type='checkbox']):not([type='radio'])),
 .adaptive-workspace select,
 .adaptive-workspace textarea {
   font-size: 0.9375rem;

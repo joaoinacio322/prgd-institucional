@@ -505,3 +505,63 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Participant Portal — Registration Cards (Stitch Sync) */
+.v4-pv-reg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--v4-surface-low, #f4f7fc);
+  border: 1px solid var(--v4-outline-variant, #e1e8f3);
+}
+
+.v4-pv-reg-card.is-featured {
+  background: rgba(219, 225, 255, 0.35);
+  border-color: rgba(12, 40, 86, 0.22);
+}
+
+.v4-pv-reg-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--v4-on-surface-variant, #5b6982);
+}
+
+.v4-pv-reg-card.is-featured .v4-pv-reg-meta-row {
+  color: var(--v4-primary, #0c2856);
+}
+
+.v4-pv-reg-proto {
+  font-family: var(--v4-font-mono, monospace);
+  font-size: 11.5px;
+}
+
+.v4-pv-reg-title {
+  font-size: 14.5px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--v4-on-surface, #131c2e);
+}
+
+[data-theme='dark'] .v4-pv-reg-card {
+  background: #1a2438;
+  border-color: #2b3a57;
+}
+
+[data-theme='dark'] .v4-pv-reg-card.is-featured {
+  background: rgba(37, 75, 146, 0.28);
+  border-color: rgba(147, 184, 255, 0.35);
+}
+
+[data-theme='dark'] .v4-pv-reg-card.is-featured .v4-pv-reg-meta-row {
+  color: #93b8ff;
+}
+
+[data-theme='dark'] .v4-pv-reg-title {
+  color: #eef3fc;
+}

@@ -15,6 +15,7 @@ export default function Access({
 }) {
   const initialParams = new URLSearchParams(location.search);
   const initialResetToken = initialParams.get('redefinir-senha')?.trim() ?? '';
+  const initialProvisional = initialParams.has('primeiro-acesso');
   const reconfirmParam = initialParams.get('reconfirmar');
   const reconfirmMode: 'password' | 'ldap' | null =
     session.authenticated && reconfirmParam !== null
@@ -25,7 +26,10 @@ export default function Access({
 
   const [resetToken, setResetToken] = useState(initialResetToken);
   const [method, setMethod] = useState<'ldap' | 'password'>(
-    initialResetToken ? 'password' : 'ldap',
+    initialResetToken || initialProvisional ? 'password' : 'ldap',
+  );
+  const [passwordSubView, setPasswordSubView] = useState<'login' | 'provisional' | 'forgot' | 'reset'>(
+    initialResetToken ? 'reset' : initialProvisional ? 'provisional' : 'login',
   );
   const [dark, setDark] = useState(() => localStorage.getItem('prgd-theme') === 'dark');
 
@@ -98,7 +102,7 @@ export default function Access({
     if (!session.ldapEnabled || ldapBusy) return;
     const cleanUser = ldapUsername.trim();
     if (!cleanUser || !ldapPassword) {
-      setLdapError('Informe seu e-mail ou login LDAP e sua senha.');
+      setLdapError('Informe seu e-mail ou login LDAP/SOGO e sua senha.');
       return;
     }
     setLdapError('');
@@ -134,6 +138,8 @@ export default function Access({
 
   const ldapAvailable = Boolean(session.ldapEnabled);
   const loginErrorParam = new URLSearchParams(location.search).has('loginError');
+  const hideOuterAuthChrome =
+    !reconfirmMode && method === 'password' && passwordSubView === 'provisional';
 
   return (
     <div className="stitch-login-shell">
@@ -217,21 +223,27 @@ export default function Access({
         {/* Auth Card */}
         <section
           aria-label={
-            method === 'ldap' ? 'Autenticação institucional' : 'Autenticação na plataforma'
+            hideOuterAuthChrome
+              ? 'Primeiro acesso com código provisório'
+              : method === 'ldap'
+                ? 'Autenticação institucional'
+                : 'Autenticação na plataforma'
           }
           className="stitch-auth-card"
         >
-          <div className="stitch-card-header">
-            <span className="stitch-card-accent" aria-hidden="true" />
-            <h1 className="stitch-card-title">Acesse sua plataforma</h1>
-          </div>
+          {!hideOuterAuthChrome && (
+            <div className="stitch-card-header">
+              <span className="stitch-card-accent" aria-hidden="true" />
+              <h1 className="stitch-card-title">Acesse sua plataforma</h1>
+            </div>
+          )}
 
           {reconfirmMode === 'password' ? (
             <PasswordAccess reload={reload} reconfirm onToast={showToast} />
           ) : reconfirmMode === 'ldap' ? (
             <form className="stitch-form" onSubmit={handleLdapSubmit} noValidate>
               <div className="stitch-panel-header">
-                <span className="stitch-panel-title">Confirme seu acesso LDAP</span>
+                <span className="stitch-panel-title">Confirme seu acesso LDAP/SOGO</span>
                 <a className="stitch-link-btn" href="/">
                   Voltar ao PRGD
                 </a>
@@ -247,7 +259,7 @@ export default function Access({
               <fieldset className="stitch-fieldset" disabled={!ldapAvailable || ldapBusy}>
                 <div className="stitch-field">
                   <label htmlFor="ldap-user" className="stitch-label">
-                    E-mail ou login LDAP
+                    E-mail ou login LDAP/SOGO
                   </label>
                   <input
                     id="ldap-user"
@@ -307,37 +319,39 @@ export default function Access({
             </form>
           ) : (
             <>
-              {/* Mode Switcher (LDAP / Padrão) */}
-              <div className="stitch-tablist" role="tablist" aria-label="Tipo de acesso">
-                <button
-                  ref={ldapTab}
-                  type="button"
-                  role="tab"
-                  id="tab-login-ldap"
-                  aria-controls="painel-login-ldap"
-                  aria-selected={method === 'ldap'}
-                  tabIndex={method === 'ldap' ? 0 : -1}
-                  className="stitch-tab"
-                  onClick={() => setMethod('ldap')}
-                  onKeyDown={switchMethod}
-                >
-                  LDAP
-                </button>
-                <button
-                  ref={passwordTab}
-                  type="button"
-                  role="tab"
-                  id="tab-login-padrao"
-                  aria-controls="painel-login-padrao"
-                  aria-selected={method === 'password'}
-                  tabIndex={method === 'password' ? 0 : -1}
-                  className="stitch-tab"
-                  onClick={() => setMethod('password')}
-                  onKeyDown={switchMethod}
-                >
-                  Padrão
-                </button>
-              </div>
+              {/* Mode Switcher (LDAP/SOGO / Padrão) */}
+              {!hideOuterAuthChrome && (
+                <div className="stitch-tablist" role="tablist" aria-label="Tipo de acesso">
+                  <button
+                    ref={ldapTab}
+                    type="button"
+                    role="tab"
+                    id="tab-login-ldap"
+                    aria-controls="painel-login-ldap"
+                    aria-selected={method === 'ldap'}
+                    tabIndex={method === 'ldap' ? 0 : -1}
+                    className="stitch-tab"
+                    onClick={() => setMethod('ldap')}
+                    onKeyDown={switchMethod}
+                  >
+                    LDAP/SOGO
+                  </button>
+                  <button
+                    ref={passwordTab}
+                    type="button"
+                    role="tab"
+                    id="tab-login-padrao"
+                    aria-controls="painel-login-padrao"
+                    aria-selected={method === 'password'}
+                    tabIndex={method === 'password' ? 0 : -1}
+                    className="stitch-tab"
+                    onClick={() => setMethod('password')}
+                    onKeyDown={switchMethod}
+                  >
+                    Padrão
+                  </button>
+                </div>
+              )}
 
               {/* LDAP Panel */}
               <section
@@ -372,27 +386,50 @@ export default function Access({
                   <fieldset className="stitch-fieldset" disabled={ldapBusy}>
                     <div className="stitch-field">
                       <label htmlFor="ldap-user" className="stitch-label">
-                        E-mail ou login LDAP
+                        E-mail ou login LDAP/SOGO
                       </label>
-                      <input
-                        id="ldap-user"
-                        name="username"
-                        type="text"
-                        required
-                        maxLength={254}
-                        autoComplete="username"
-                        placeholder="nome.sobrenome@orgao.pe.gov.br"
-                        value={ldapUsername}
-                        onChange={(e) => setLdapUsername(e.target.value)}
-                        className="stitch-input"
-                      />
+                      <div className="stitch-input-wrap">
+                        <span
+                          className="material-symbols-outlined stitch-input-icon"
+                          aria-hidden="true"
+                        >
+                          mail
+                        </span>
+                        <input
+                          id="ldap-user"
+                          name="username"
+                          type="text"
+                          required
+                          maxLength={254}
+                          autoComplete="username"
+                          placeholder="nome.sobrenome@orgao.pe.gov.br"
+                          value={ldapUsername}
+                          onChange={(e) => setLdapUsername(e.target.value)}
+                          className="stitch-input stitch-input-with-left"
+                        />
+                      </div>
                     </div>
 
                     <div className="stitch-field">
-                      <label htmlFor="ldap-password" className="stitch-label">
-                        Senha
-                      </label>
+                      <div className="stitch-field-row">
+                        <label htmlFor="ldap-password" className="stitch-label">
+                          Senha
+                        </label>
+                        <span
+                          className="stitch-link-btn"
+                          style={{ visibility: 'hidden', pointerEvents: 'none', userSelect: 'none' }}
+                          aria-hidden="true"
+                        >
+                          Esqueci minha senha
+                        </span>
+                      </div>
                       <div className="stitch-input-wrap">
+                        <span
+                          className="material-symbols-outlined stitch-input-icon"
+                          aria-hidden="true"
+                        >
+                          lock
+                        </span>
                         <input
                           id="ldap-password"
                           name="password"
@@ -403,7 +440,7 @@ export default function Access({
                           placeholder="••••••••"
                           value={ldapPassword}
                           onChange={(e) => setLdapPassword(e.target.value)}
-                          className="stitch-input stitch-input-with-right"
+                          className="stitch-input stitch-input-with-left stitch-input-with-right"
                         />
                         <button
                           type="button"
@@ -428,7 +465,7 @@ export default function Access({
                         <span className="material-symbols-outlined" aria-hidden="true">
                           dns
                         </span>
-                        <span>{ldapBusy ? 'Autenticando…' : 'Entrar com LDAP'}</span>
+                        <span>{ldapBusy ? 'Autenticando…' : 'Entrar com LDAP/SOGO'}</span>
                       </span>
                       <span className="material-symbols-outlined" aria-hidden="true">
                         arrow_forward
@@ -436,8 +473,31 @@ export default function Access({
                     </button>
                   </fieldset>
                 </form>
+              </section>
 
-                {session.authMode === 'development' && session.developmentUsers.length > 0 && (
+              {/* Padrão Panel */}
+              <section
+                id="painel-login-padrao"
+                role="tabpanel"
+                aria-labelledby="tab-login-padrao"
+                hidden={method !== 'password'}
+                className="stitch-form"
+              >
+                <PasswordAccess
+                  reload={reload}
+                  unavailable={!session.passwordLogin}
+                  emailConfigured={session.emailConfigured}
+                  resetToken={resetToken}
+                  initialProvisional={initialProvisional}
+                  onResetDone={clearResetToken}
+                  onToast={showToast}
+                  onViewChange={setPasswordSubView}
+                />
+              </section>
+
+              {!hideOuterAuthChrome &&
+                session.authMode === 'development' &&
+                session.developmentUsers.length > 0 && (
                   <div className="stitch-dev-box">
                     <label htmlFor="dev-account-select" className="stitch-label">
                       Conta de desenvolvimento
@@ -479,25 +539,6 @@ export default function Access({
                     )}
                   </div>
                 )}
-              </section>
-
-              {/* Padrão Panel */}
-              <section
-                id="painel-login-padrao"
-                role="tabpanel"
-                aria-labelledby="tab-login-padrao"
-                hidden={method !== 'password'}
-                className="stitch-form"
-              >
-                <PasswordAccess
-                  reload={reload}
-                  unavailable={!session.passwordLogin}
-                  emailConfigured={session.emailConfigured}
-                  resetToken={resetToken}
-                  onResetDone={clearResetToken}
-                  onToast={showToast}
-                />
-              </section>
             </>
           )}
         </section>

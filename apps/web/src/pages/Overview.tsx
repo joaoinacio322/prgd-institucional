@@ -189,7 +189,7 @@ export default function Overview({
       desc: staff
         ? 'Cadastre setores, pontos focais e valide vínculos institucionais antes da abertura das inscrições.'
         : 'Mantenha atualizados os colaboradores e setores do seu órgão para agilizar inscrições.',
-      action: () => navigate(staff ? 'stakeholders' : 'colaboradores'),
+      action: () => navigate(staff ? 'stakeholders' : 'orgaos'),
     },
     2: {
       title: staff ? 'Configure o evento e a identidade visual' : 'Escolha um evento na agenda',
@@ -337,7 +337,7 @@ export default function Overview({
                           className="v4-search-item"
                           onClick={() => {
                             setSearchResults(null);
-                            navigate(staff ? 'stakeholders' : 'colaboradores');
+                            navigate(staff ? 'stakeholders' : 'orgaos');
                           }}
                         >
                           <span>
@@ -390,7 +390,7 @@ export default function Overview({
           <button
             type="button"
             className="v4-kpi-pill"
-            onClick={() => navigate(staff ? 'stakeholders' : 'colaboradores')}
+            onClick={() => navigate(staff ? 'stakeholders' : 'orgaos')}
           >
             <span className="v4-kpi-value">{data?.kpis.participants ?? '—'}</span>
             <span className="v4-kpi-label">Equipe</span>
