@@ -22,6 +22,7 @@ import AccountGrantV4 from './pages/AccountGrantV4';
 import AccessProfilesMatrixV4 from './pages/AccessProfilesMatrixV4';
 import SectorsV4 from './pages/SectorsV4';
 import SectorCreateV4 from './pages/SectorCreateV4';
+import OrganizationsSectorsTab from './pages/OrganizationsSectorsTab';
 import FirstAccessLdapV4 from './pages/FirstAccessLdapV4';
 import AgencyManagerHomeV4 from './pages/AgencyManagerHomeV4';
 import SectorManagerHomeV4 from './pages/SectorManagerHomeV4';
@@ -68,6 +69,7 @@ function viewFromHash(hash: string): string | null {
   if (hash === '#acessos/perfis') return 'acessos-perfis';
   if (hash === '#acessos') return 'contas';
   if (hash === '#setores/novo') return 'setores-novo';
+  if (hash === '#setores/gerenciar') return 'setores-gerenciar';
   if (hash === '#setores') return 'setores';
   if (hash === '#stakeholders') return 'stakeholders';
   if (hash === '#revisoes') return 'revisoes';
@@ -192,6 +194,9 @@ export default function App() {
       setSelectedParticipantId(null);
     } else if (value === 'setores-novo') {
       history.replaceState(null, '', location.pathname + location.search + '#setores/novo');
+      setSelectedParticipantId(null);
+    } else if (value === 'setores-gerenciar') {
+      history.replaceState(null, '', location.pathname + location.search + '#setores/gerenciar');
       setSelectedParticipantId(null);
     } else if (value === 'setores') {
       history.replaceState(null, '', location.pathname + location.search + '#setores');
@@ -462,9 +467,15 @@ export default function App() {
               <CatalogRevisions key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
             ) : view === 'setores-novo' && permissions.orgaos.edit ? (
               <SectorCreateV4 key={unifiedCtx.membershipId} onBack={() => navigate('setores')} />
-            ) : view === 'setores' ? (
+            ) : view === 'setores-gerenciar' ? (
               permissions.orgaos.view ? (
                 <SectorsV4 key={unifiedCtx.membershipId} onNavigate={navigate} />
+              ) : (
+                <ErrorNotice message="Acesso ao módulo de setores não delegado para o seu perfil." />
+              )
+            ) : view === 'setores' ? (
+              permissions.orgaos.view && ctx ? (
+                <OrganizationsSectorsTab key={ctx.membershipId} ctx={ctx} onNavigate={navigate} />
               ) : (
                 <ErrorNotice message="Acesso ao módulo de setores não delegado para o seu perfil." />
               )

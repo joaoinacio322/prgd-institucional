@@ -8,7 +8,6 @@ import {
   formatStructuredAddress,
   institutionForm,
   mapsLink,
-  sectorTypes,
 } from './InstitutionFields';
 import { ErrorNotice, formatDate } from './Interface';
 import { formatPhone } from './LocalizedInputs';
@@ -18,10 +17,14 @@ type OrganizationRecord = Record<string, unknown>;
 type OrgSector = {
   id: string;
   name: string;
-  code?: string | null;
-  type?: string | null;
-  email?: string | null;
-  phone?: string | null;
+  code: string;
+  area?: string;
+  responsibleName?: string;
+  responsibleRole?: string;
+  responsiblePhone?: string;
+  responsibleEmail?: string;
+  employmentType?: 'proprio' | 'cedido';
+  originOrg?: string;
 };
 
 type OrgStakeholder = {
@@ -107,9 +110,46 @@ export default function OrganizationProfileV4({
         const orgCode = str(org.code);
 
         const [secRes, stRes, venueRes] = await Promise.all([
-          api<Page<OrgSector>>(`/api/setores?organizationId=${encodeURIComponent(id)}&limit=50`).catch(
-            () => ({ items: [], nextOffset: null }),
-          ),
+          api<{
+            sectors: Array<{
+              id: string;
+              code: string;
+              name: string;
+              area: string;
+              links: Array<{
+                sectorId: string;
+                organizationId: string;
+                responsibleName: string;
+                responsibleRole: string;
+                responsiblePhone: string;
+                responsibleEmail: string;
+                employmentType: 'proprio' | 'cedido';
+                originOrg: string;
+              }>;
+            }>;
+          }>('/api/setores-catalogo')
+            .then((cat) => {
+              const items: OrgSector[] = [];
+              for (const def of cat.sectors ?? []) {
+                const match = def.links.find((l) => l.organizationId === id);
+                if (match) {
+                  items.push({
+                    id: match.sectorId || def.id,
+                    name: def.name,
+                    code: def.code,
+                    area: def.area,
+                    responsibleName: match.responsibleName,
+                    responsibleRole: match.responsibleRole,
+                    responsiblePhone: match.responsiblePhone,
+                    responsibleEmail: match.responsibleEmail,
+                    employmentType: match.employmentType,
+                    originOrg: match.originOrg,
+                  });
+                }
+              }
+              return { items };
+            })
+            .catch(() => ({ items: [] as OrgSector[] })),
           staff
             ? api<Page<OrgStakeholder>>(
                 `/api/stakeholders?q=${encodeURIComponent(orgName)}&limit=50`,
@@ -396,8 +436,14 @@ export default function OrganizationProfileV4({
                           <span className="v4-event-name">{s.name}</span>
                           <span className="v4-event-meta">
                             {[
-                              s.type ? sectorTypes[s.type] || s.type : 'Setor institucional',
-                              s.email || s.phone || null,
+                              s.responsibleName
+                                ? `${s.responsibleName}${s.responsibleRole ? ` (${s.responsibleRole})` : ''}`
+                                : s.area || 'Setor institucional',
+                              s.responsiblePhone ? formatPhone(s.responsiblePhone) : null,
+                              s.responsibleEmail || null,
+                              s.employmentType === 'cedido'
+                                ? `Cedido${s.originOrg ? ` · ${s.originOrg}` : ''}`
+                                : null,
                             ]
                               .filter(Boolean)
                               .join(' · ')}

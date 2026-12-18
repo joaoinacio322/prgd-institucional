@@ -269,7 +269,7 @@ export async function portalViewsV4Routes(app: FastifyInstance, db: Pool) {
          LIMIT 30`,
       ),
       db.query(
-        `SELECT r.id, r.event_id, e.title AS event_title, e.starts_at,
+        `SELECT r.id, r.event_id, e.title AS event_title, e.starts_at, e.event_format,
                 CASE WHEN es.published IS NOT NULL THEN es.slug ELSE NULL END AS public_slug,
                 r.status, r.ticket_credential AS receipt_token, r.created_at AS registered_at
          FROM registrations r

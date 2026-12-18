@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api';
-import { ErrorNotice, Form, Success, formatDate, inputValue } from '../components/Interface';
+import { ErrorNotice, Success, formatDate, inputValue } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
 
 type Review = {
@@ -119,24 +119,37 @@ export default function DoeMonitorReviews({
               {conclusao.observacao && <span>{conclusao.observacao}</span>}
             </div>
           ) : selected === id ? (
-            <Form
-              busy={busy}
-              onSubmit={(form) => complete(id, form)}
-              submitLabel="Confirmar conclusão"
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void complete(id, new FormData(e.currentTarget));
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
             >
               <label className="v4-form-field">
                 Observação (opcional)
-                <textarea className="v4-field-input" name="observacao" maxLength={500} rows={2} />
+                <textarea
+                  className="v4-field-input"
+                  name="observacao"
+                  maxLength={500}
+                  rows={2}
+                  disabled={busy}
+                />
               </label>
-              <button
-                type="button"
-                className="v4-doe-btn-outline"
-                disabled={busy}
-                onClick={() => setSelected(null)}
-              >
-                Cancelar
-              </button>
-            </Form>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="v4-doe-btn-outline"
+                  disabled={busy}
+                  onClick={() => setSelected(null)}
+                >
+                  Cancelar
+                </button>
+                <button type="submit" className="v4-doe-btn-primary" disabled={busy}>
+                  {busy ? 'Salvando…' : 'Confirmar conclusão'}
+                </button>
+              </div>
+            </form>
           ) : (
             <div>
               <button

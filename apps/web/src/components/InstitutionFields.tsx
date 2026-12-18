@@ -7,6 +7,11 @@ import { formatCep, PhoneInput } from './LocalizedInputs';
 
 export type InstitutionKind = 'orgaos' | 'setores';
 
+export type InstitutionDetail = {
+  record: Record<string, any>;
+  impact: Record<string, number> | null;
+};
+
 export const legalNatures = [
   'Órgão da Administração Direta',
   'Autarquia Estadual',

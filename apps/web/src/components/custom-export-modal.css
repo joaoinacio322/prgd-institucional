@@ -86,10 +86,9 @@
 }
 
 .v4-exp-body {
-  padding: 20px 24px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 .v4-exp-sec {
@@ -141,23 +140,33 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 11px;
-  border-radius: 10px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 11px;
+  box-sizing: border-box;
+  border-radius: 9px;
   border: 1px solid var(--v4-outline-variant, #dce3f0);
   background: var(--v4-surface-low, #f6f8fd);
   font-size: 13px;
   font-weight: 600;
   color: var(--v4-on-surface, #131c2e);
+  white-space: nowrap;
   cursor: pointer;
   margin: 0;
+}
+.v4-exp-check-card span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .v4-exp-check-card.is-checked {
   border-color: #0c2856;
   background: #edf2ff;
 }
 .v4-exp-check-card input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
+  min-height: 15px;
+  padding: 0;
   margin: 0;
   accent-color: #0c2856;
   flex-shrink: 0;
@@ -170,7 +179,11 @@
 }
 
 .v4-exp-radio-pill {
-  padding: 7px 13px;
+  height: 32px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 999px;
   border: 1px solid var(--v4-outline-variant, #d4dceb);
   background: var(--v4-surface-lowest, #ffffff);
@@ -188,8 +201,8 @@
 .v4-exp-sort-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  align-items: end;
+  gap: 10px;
+  align-items: center;
 }
 
 .v4-exp-select-wrap {
@@ -197,9 +210,12 @@
 }
 .v4-exp-select-wrap select {
   width: 100%;
-  height: 40px;
-  padding: 8px 34px 8px 12px;
-  border-radius: 10px;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 32px 0 12px;
+  box-sizing: border-box;
+  border-radius: 9px;
   border: 1px solid var(--v4-outline-variant, #d4dceb);
   background: var(--v4-surface-low, #f4f7fc);
   color: var(--v4-on-surface, #131c2e);
@@ -232,8 +248,11 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding: 12px 14px;
+  justify-content: center;
+  gap: 3px;
+  min-height: 58px;
+  padding: 10px 12px;
+  box-sizing: border-box;
   border-radius: 12px;
   border: 1.5px solid var(--v4-outline-variant, #dce3f0);
   background: var(--v4-surface-lowest, #ffffff);

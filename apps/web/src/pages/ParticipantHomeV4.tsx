@@ -19,11 +19,18 @@ type ParticipantPortalData = {
     event_id: string;
     event_title: string;
     starts_at: string;
+    event_format?: string | null;
     public_slug: string | null;
     status: string;
     receipt_token: string | null;
   }[];
 };
+
+function fmtShortDayMonth(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+}
 
 function fmtLongDate(iso: string) {
   const d = new Date(iso);
@@ -61,7 +68,7 @@ export default function ParticipantHomeV4() {
       <header className="v4-pv-head">
         <div className="v4-pv-head-copy">
           <div className="v4-pv-eyebrow">
-            <span className="v4-pv-pill">Portal do Participante</span>
+            <span className="v4-pv-pill">Eventos · PRGD</span>
           </div>
           <h1 className="v4-pv-title">Eventos públicos e inscrições</h1>
           <p className="v4-pv-sub">
@@ -118,32 +125,42 @@ export default function ParticipantHomeV4() {
             {!data.registrations.length ? (
               <Empty>Você ainda não possui inscrições confirmadas.</Empty>
             ) : (
-              data.registrations.map((r) => (
-                <div
-                  key={r.id}
-                  className="v4-pv-sector-row"
-                  style={{ flexDirection: 'column', alignItems: 'stretch', gap: '10px' }}
-                >
-                  <div className="v4-pv-sector-copy">
-                    <strong>{r.event_title}</strong>
-                    <small className="v4-pv-date">
-                      Inscrição confirmada · {fmtLongDate(r.starts_at)}
-                    </small>
-                  </div>
-                  {r.id && (
-                    <a
-                      className="v4-pv-btn-primary"
-                      style={{ width: '100%' }}
-                      href={`/inscricoes/${r.id}/comprovante`}
-                    >
-                      <span className="material-symbols-outlined" aria-hidden="true">
-                        qr_code_2
+              data.registrations.map((r, idx) => {
+                const proto = r.receipt_token
+                  ? `#${r.receipt_token.slice(0, 12).toUpperCase()}`
+                  : `#${r.id.slice(0, 8).toUpperCase()}`;
+                const featured = idx === 0;
+                return (
+                  <div
+                    key={r.id}
+                    className={'v4-pv-reg-card' + (featured ? ' is-featured' : '')}
+                  >
+                    <div className="v4-pv-reg-meta-row">
+                      <span>
+                        {fmtShortDayMonth(r.starts_at)} · {formatLabel(r.event_format)}
                       </span>
-                      <span>Abrir comprovante QR</span>
-                    </a>
-                  )}
-                </div>
-              ))
+                      <span className="v4-pv-reg-proto">{proto}</span>
+                    </div>
+                    <strong className="v4-pv-reg-title">{r.event_title}</strong>
+                    {r.id && (
+                      <a
+                        className={featured ? 'v4-pv-btn-primary' : 'v4-pv-btn-outline'}
+                        style={{ width: '100%' }}
+                        href={`/inscricoes/${r.id}/comprovante`}
+                      >
+                        <span
+                          className="material-symbols-outlined"
+                          aria-hidden="true"
+                          style={!featured ? { color: 'var(--v4-primary, #0c2856)' } : undefined}
+                        >
+                          qr_code_2
+                        </span>
+                        <span>Abrir comprovante QR</span>
+                      </a>
+                    )}
+                  </div>
+                );
+              })
             )}
           </div>
         </aside>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
-import { Empty, ErrorNotice, Modal, Success, formatDate } from '../components/Interface';
+import { Empty, ErrorNotice, Success, formatDate } from '../components/Interface';
+import V4Dialog from '../components/V4Dialog';
 import { usePagedSearch } from '../components/usePagedSearch';
 
 export type DoeReview = {
@@ -270,14 +271,17 @@ export default function DoeReviewControls({
       </details>
 
       {action && (
-        <Modal
+        <V4Dialog
           title={`${actionLabel[action]} ocorrência?`}
+          icon={action === 'descartar' ? 'warning' : 'fact_check'}
+          tone={action === 'descartar' ? 'danger' : 'default'}
           role="alertdialog"
-          confirmOnDirty={false}
+          size="sm"
+          busy={busy}
+          dismissOnEscape
           onClose={() => {
             if (!busy) conflict ? void refresh() : setAction(null);
           }}
-          dismissOnEscape
         >
           <form
             onSubmit={(e) => {
@@ -286,7 +290,7 @@ export default function DoeReviewControls({
             }}
             style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
           >
-            <p style={{ margin: 0, fontSize: '14px', color: 'var(--v4-on-surface-variant)' }}>
+            <p className="v4-dialog-note">
               {action === 'validar'
                 ? 'Confirme que conferiu a publicação e a evidência. As pendências de extração continuarão visíveis.'
                 : action === 'descartar'
@@ -308,10 +312,7 @@ export default function DoeReviewControls({
                 onChange={(e) => setNote(e.target.value)}
               />
             </div>
-            <label
-              className="doe-confirm"
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px' }}
-            >
+            <label className="v4-st-checkbox-row">
               <input
                 type="checkbox"
                 checked={confirmed}
@@ -322,7 +323,7 @@ export default function DoeReviewControls({
               <span>Confirmo esta decisão sobre a ocorrência.</span>
             </label>
             <ErrorNotice message={error} />
-            <div className="form-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+            <div className="v4-dialog-actions">
               <button
                 type="button"
                 className="v4-doe-btn-outline"
@@ -334,7 +335,7 @@ export default function DoeReviewControls({
               {!conflict && (
                 <button
                   type="submit"
-                  className="v4-doe-btn-primary"
+                  className={action === 'descartar' ? 'v4-btn-danger-solid' : 'v4-doe-btn-primary'}
                   disabled={busy || !confirmed || (action !== 'validar' && !note.trim())}
                 >
                   {busy
@@ -344,7 +345,7 @@ export default function DoeReviewControls({
               )}
             </div>
           </form>
-        </Modal>
+        </V4Dialog>
       )}
     </section>
   );

@@ -921,8 +921,11 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 12px;
-  border-radius: 10px;
+  min-height: 36px;
+  padding: 6px 12px;
+  margin: 0;
+  box-sizing: border-box;
+  border-radius: 9px;
   background-color: var(--v4-surface-low);
   border: 1px solid var(--v4-outline-variant);
   cursor: pointer;
@@ -931,9 +934,9 @@
 }
 
 .v4-rep-check-item input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
-  min-height: 16px;
+  width: 15px;
+  height: 15px;
+  min-height: 15px;
   margin: 0;
   padding: 0;
   accent-color: var(--v4-primary);

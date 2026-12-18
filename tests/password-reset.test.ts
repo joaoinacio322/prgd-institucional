@@ -155,6 +155,62 @@ void test('recuperação e redefinição de senha com link seguro, temporário e
     });
     assert.equal(expired.statusCode, 400);
     assert.equal(expired.json().code, 'RESET_TOKEN_INVALID');
+
+    // 8. Primeiro acesso com código provisório alfanumérico (PRGD-XXXXXX) gerado por /api/contas/conceder
+    const adminLogin = await post('/auth/development', { personId: ids.admin });
+    const adminCookie = cookieFrom(adminLogin);
+    const adminCsrf = (
+      await app.inject({ url: '/api/session', headers: { cookie: adminCookie } })
+    ).json().csrfToken as string;
+
+    const profilesRes = await app.inject({
+      url: '/api/perfis-acesso',
+      headers: { cookie: adminCookie },
+    });
+    assert.equal(profilesRes.statusCode, 200);
+    const profiles = profilesRes.json().profiles as Array<{ id: string; base_role: string | null }>;
+    const managerProfile = profiles.find((p) => p.base_role === 'manager') ?? profiles[0];
+    assert.ok(managerProfile);
+
+    const v4Email = 'novo.gestor.prgd@example.test';
+    const grantV4 = await post(
+      '/api/contas/conceder',
+      {
+        fullName: 'Novo Gestor PRGD',
+        email: v4Email,
+        phone: '(81) 98888-7777',
+        organizationId: ids.aurora,
+        authMode: 'padrao',
+        profileId: managerProfile.id,
+        scope: 'organization',
+        modules: {
+          eventos: true,
+          checkin: false,
+          orgaos: true,
+          doe: false,
+          acessos: false,
+          stakeholder: false,
+        },
+        sendEmail: false,
+      },
+      { cookie: adminCookie, 'x-csrf-token': adminCsrf },
+    );
+    assert.equal(grantV4.statusCode, 201, grantV4.body);
+    const provisionalCode = grantV4.json().provisionalCode as string;
+    assert.match(provisionalCode, /^PRGD-[A-Z0-9]{6}$/);
+
+    const v4Password = 'SenhaGestorPrgd#2026';
+    const v4Activated = await post('/auth/primeiro-acesso', {
+      email: v4Email,
+      code: provisionalCode.toLowerCase(),
+      password: v4Password,
+      phone: '(81) 98888-7777',
+      affiliation: 'Órgão Aurora',
+    });
+    assert.equal(v4Activated.statusCode, 200, v4Activated.body);
+
+    const v4Login = await post('/auth/senha', { email: v4Email, password: v4Password });
+    assert.equal(v4Login.statusCode, 200, v4Login.body);
   } finally {
     await app.close();
     if (embedded) await embedded.close();

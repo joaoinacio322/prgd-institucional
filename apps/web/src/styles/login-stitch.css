@@ -131,7 +131,9 @@
   border: 0;
   background: transparent;
   color: var(--st-on-gov-navy);
-  padding: 2px 8px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
   border-radius: 6px;
   font-family: var(--st-font-body);
   font-size: 12px;
@@ -154,7 +156,8 @@
 }
 
 .stitch-topbar-btn-icon {
-  padding: 4px;
+  width: 28px;
+  padding: 0;
 }
 
 .stitch-topbar-btn-icon .material-symbols-outlined {
@@ -291,12 +294,16 @@
 .stitch-tab {
   border: 0;
   background: transparent;
-  padding: 8px 12px;
-  border-radius: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--st-font-body);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 18px;
   letter-spacing: 0.2px;
   color: var(--st-on-surface-variant);
   transition: background-color 150ms ease-out, color 150ms ease-out, box-shadow 150ms ease-out;
@@ -429,6 +436,79 @@
   color: var(--st-on-surface-variant);
 }
 
+.stitch-card-header-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--st-outline-variant);
+}
+
+.stitch-card-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.stitch-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--st-font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--st-primary);
+  flex-shrink: 0;
+}
+
+.stitch-back-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.stitch-back-link .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.stitch-subhead-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stitch-subhead-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stitch-mono-tag {
+  font-family: var(--st-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--st-on-surface-variant);
+}
+
+.stitch-input-code {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stitch-prov-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--st-outline-variant);
+}
+
 .stitch-field {
   display: flex;
   flex-direction: column;
@@ -467,7 +547,10 @@
 
 .stitch-input {
   width: 100%;
-  padding: 10px 14px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  box-sizing: border-box;
   border-radius: 12px;
   border: 1px solid var(--st-outline-variant);
   background-color: var(--st-surface-low);
@@ -548,10 +631,14 @@ select.stitch-input {
   border: 0;
   background: transparent;
   padding: 0;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-family: var(--st-font-body);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 18px;
   letter-spacing: 0.2px;
   color: var(--st-primary);
   text-align: left;
@@ -581,8 +668,12 @@ select.stitch-input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 10px 20px;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  box-sizing: border-box;
   border-radius: 12px;
   background-color: #0A2558;
   color: #FFFFFF;
@@ -624,7 +715,7 @@ select.stitch-input {
 
 .stitch-btn-full {
   width: 100%;
-  padding: 12px 20px;
+  padding: 0 18px;
 }
 
 .stitch-btn-between {
@@ -678,10 +769,13 @@ select.stitch-input {
   border: 1px solid var(--st-outline-variant);
   background-color: var(--st-surface-lowest);
   color: var(--st-on-surface);
-  padding: 8px 12px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  box-sizing: border-box;
   border-radius: 12px;
   font-family: var(--st-font-body);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
@@ -838,8 +932,9 @@ select.stitch-input {
   }
 
   .stitch-input {
-    padding: 8px 12px;
-    min-height: 36px;
+    padding: 0 12px;
+    height: 38px;
+    min-height: 38px;
   }
 
   .stitch-input-with-left {
@@ -850,8 +945,17 @@ select.stitch-input {
     padding-right: 38px;
   }
 
+  .stitch-btn-primary,
   .stitch-btn-full {
-    padding: 9px 16px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 16px;
+  }
+
+  .stitch-dev-btn {
+    height: 38px;
+    min-height: 38px;
+    padding: 0 14px;
   }
 
   .stitch-form-footer {
@@ -946,8 +1050,9 @@ select.stitch-input {
   }
 
   .stitch-input {
-    padding: 6px 10px;
-    min-height: 34px;
+    padding: 0 10px;
+    height: 36px;
+    min-height: 36px;
     font-size: 13px;
     line-height: 18px;
   }
@@ -960,13 +1065,19 @@ select.stitch-input {
     padding-right: 36px;
   }
 
-  .stitch-btn-primary {
-    padding: 8px 16px;
+  .stitch-btn-primary,
+  .stitch-btn-full {
+    height: 38px;
+    min-height: 38px;
+    padding: 0 14px;
     font-size: 13px;
   }
 
-  .stitch-btn-full {
-    padding: 8px 16px;
+  .stitch-dev-btn {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 12.5px;
   }
 
   .stitch-form-footer {

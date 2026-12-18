@@ -263,6 +263,93 @@ void test('stakeholders DOE e concessão direta de Gestor de TIC com papel limit
       ).rows.length,
       1,
     );
+
+    // Cadastro completo com nível de cargo, setor do catálogo único (vinculação automática) e contatos
+    const invalidLevel = await post(
+      '/api/stakeholders',
+      {
+        personMode: 'new',
+        name: 'Nivel Invalido ' + randomUUID(),
+        organizationId: ids.aurora,
+        roleLevel: 'Presidente',
+      },
+      staff,
+    );
+    assert.equal(invalidLevel.statusCode, 400);
+
+    const catSectorId = randomUUID();
+    await owner.query(
+      `INSERT INTO sector_catalog_definitions (id, code, name, area, description, active)
+       VALUES ($1, 'DGOV', 'Diretoria de Governança Digital', 'Governança Digital e TIC', 'Setor de teste', true)`,
+      [catSectorId],
+    );
+    const fullName = 'Coordenador Setorial ' + randomUUID();
+    const fullRes = await post(
+      '/api/stakeholders',
+      {
+        personMode: 'new',
+        name: fullName,
+        organizationId: ids.aurora,
+        catalogSectorId: catSectorId,
+        roleLevel: 'Coordenador',
+        jobTitle: 'Coordenador de Dados',
+        email: 'coord.dados@orgao.pe.gov.br',
+        phone: '(81) 99999-8888',
+        doeMonitored: false,
+      },
+      staff,
+    );
+    assert.equal(fullRes.statusCode, 201, fullRes.body);
+    const fullItem = (await get('/api/stakeholders?q=' + encodeURIComponent(fullName))).json()
+      .items[0];
+    assert.equal(fullItem.role_level, 'Coordenador');
+    assert.equal(fullItem.job_title, 'Coordenador de Dados');
+    assert.equal(fullItem.sector_code, 'DGOV');
+    assert.equal(fullItem.email, 'coord.dados@orgao.pe.gov.br');
+    assert.equal(fullItem.phone, '(81) 99999-8888');
+    assert.equal(fullItem.doe_monitored, false);
+
+    // Pessoa participante de evento (sem login prévio) deve aparecer na busca com os dados da inscrição
+    const evPersonId = randomUUID();
+    const evPartId = randomUUID();
+    const evEventId = randomUUID();
+    const evRegId = randomUUID();
+    const evSectorId = randomUUID();
+    await owner.query(
+      "INSERT INTO sectors(id, organization_id, code, name, active) VALUES($1, $2, 'SINT', 'Setor Integrado', true)",
+      [evSectorId, ids.aurora],
+    );
+    await owner.query('INSERT INTO people(id, full_name) VALUES($1, $2)', [
+      evPersonId,
+      'Participante Evento Teste ' + evPersonId.slice(0, 8),
+    ]);
+    await owner.query(
+      `INSERT INTO participants(id, person_id, organization_id, sector_id, work_email, phone, job_title, active)
+       VALUES($1, $2, $3, $4, $5, '(81) 98888-7777', 'Coordenadora de Sistemas', true)`,
+      [evPartId, evPersonId, ids.aurora, evSectorId, 'part.evento@orgao.pe.gov.br'],
+    );
+    await owner.query(
+      `INSERT INTO events(id, title, description, starts_at, ends_at, registration_opens_at, registration_closes_at, location, audience, responsible_id, status, created_by)
+       VALUES($1, 'Fórum PRGD', 'Evento de teste', now() + interval '1 day', now() + interval '1 day 2 hours', now() - interval '1 day', now() + interval '23 hours', 'Auditório', 'all', $2, 'open', $2)`,
+      [evEventId, ids.staff],
+    );
+    await owner.query(
+      `INSERT INTO registrations(id, event_id, participant_id, organization_id, sector_id, created_by, request_key, source, status)
+       VALUES($1, $2, $3, $4, $5, $6, $7, 'self', 'confirmed')`,
+      [evRegId, evEventId, evPartId, ids.aurora, evSectorId, ids.staff, randomUUID()],
+    );
+
+    const byEventEmail = (await get(lookup + encodeURIComponent('part.evento@orgao.pe.gov.br'))).json()
+      .items;
+    assert.equal(byEventEmail.length, 1);
+    assert.equal(byEventEmail[0].id, evPersonId);
+    assert.equal(byEventEmail[0].email, 'part.evento@orgao.pe.gov.br');
+    assert.equal(byEventEmail[0].phone, '(81) 98888-7777');
+    assert.equal(byEventEmail[0].job_title, 'Coordenadora de Sistemas');
+    assert.equal(byEventEmail[0].organization_id, ids.aurora);
+    assert.equal(byEventEmail[0].sector_id, evSectorId);
+    assert.equal(byEventEmail[0].events_count, 1);
+    assert.equal(byEventEmail[0].last_event_title, 'Fórum PRGD');
   } finally {
     await app.close();
     await db.end();

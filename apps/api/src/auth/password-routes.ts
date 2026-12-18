@@ -40,15 +40,23 @@ const strongPassword = z
 const activation = z
   .object({
     email,
-    code: z.string().regex(/^\d{8}$/),
+    code: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .refine(
+        (v) => /^\d{8}$/.test(v) || /^PRGD-[A-Z0-9]{6}$/.test(v),
+        'Informe um código provisório válido (ex.: PRGD-XXXXXX ou 8 dígitos).',
+      ),
     password: strongPassword,
     phone: z
       .string()
       .trim()
       .regex(/^[+()\d .-]{8,20}$/)
-      .refine((v) => v.replace(/\D/g, '').length >= 8),
+      .refine((v) => v.replace(/\D/g, '').length >= 8)
+      .optional(),
     registrationNumber: z.string().trim().max(80).optional(),
-    affiliation: z.string().trim().min(2).max(180),
+    affiliation: z.string().trim().min(2).max(180).optional(),
   })
   .strict();
 const forgotPasswordSchema = z.object({ email }).strict();
@@ -254,15 +262,21 @@ export async function passwordRoutes(
       }
       if (first) {
         await client.query(
-          `UPDATE password_accounts SET credential_hash=$2,invitation_expires_at=NULL,
-           phone=$3,registration_number=$4,affiliation=$5,failed_attempts=0,locked_until=NULL
-           WHERE person_id=$1`,
+          `UPDATE password_accounts
+              SET credential_hash=$2,
+                  invitation_expires_at=NULL,
+                  phone=COALESCE($3, phone),
+                  registration_number=COALESCE($4, registration_number),
+                  affiliation=COALESCE($5, affiliation),
+                  failed_attempts=0,
+                  locked_until=NULL
+            WHERE person_id=$1`,
           [
             row.person_id,
             await hash(first.password, pepper),
-            first.phone,
+            first.phone ?? null,
             first.registrationNumber ?? null,
-            first.affiliation,
+            first.affiliation ?? null,
           ],
         );
         await audit(

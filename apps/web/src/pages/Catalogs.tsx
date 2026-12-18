@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import atiLogo from '../assets/ati-logo.png';
 import { eventMapEmbed } from '../components/event-map';
-import { formatShortAddress } from '../components/InstitutionFields';
-import InstitutionRecordModal, { type InstitutionMode } from '../components/InstitutionRecordModal';
+import { formatShortAddress, type InstitutionDetail } from '../components/InstitutionFields';
 import { Empty, ErrorNotice, Success } from '../components/Interface';
 import OrganizationFormV4 from '../components/OrganizationFormV4';
 import OrganizationProfileV4 from '../components/OrganizationProfileV4';
 import OrganizationsSubNav from '../components/OrganizationsSubNav';
 import PaginationBar, { usePagination } from '../components/PaginationBar';
+import V4Dialog from '../components/V4Dialog';
 import type { Context, Page } from '../types';
 
 type CatalogRow = Record<string, string | number | null | undefined>;
@@ -80,7 +80,65 @@ export default function Catalogs({
       null,
     ),
     [editFromProfile, setEditFromProfile] = useState(false),
-    [recordAction, setRecordAction] = useState<{ id?: string; mode: InstitutionMode } | null>(null);
+    [recordAction, setRecordAction] = useState<{ id?: string; mode: 'create' | 'edit' } | null>(null),
+    [deleteModal, setDeleteModal] = useState<{
+      id: string;
+      name: string;
+      code: string;
+      version: number;
+      impact: Record<string, number> | null;
+    } | null>(null),
+    [deleteLoading, setDeleteLoading] = useState(false),
+    [deleteBusy, setDeleteBusy] = useState(false),
+    [deleteReason, setDeleteReason] = useState(''),
+    [deleteError, setDeleteError] = useState('');
+
+  async function openDeleteModal(orgId: string, name: string, code: string) {
+    setDeleteReason('');
+    setDeleteError('');
+    setDeleteLoading(true);
+    setDeleteModal({ id: orgId, name, code, version: 0, impact: null });
+    try {
+      const detail = await api<InstitutionDetail>(`/api/orgaos/${orgId}`);
+      setDeleteModal({
+        id: orgId,
+        name: str(detail.record.name) || name,
+        code: str(detail.record.code) || code,
+        version: Number(detail.record.version ?? 0),
+        impact: detail.impact ?? null,
+      });
+    } catch (e) {
+      setDeleteError((e as Error).message);
+    } finally {
+      setDeleteLoading(false);
+    }
+  }
+
+  async function confirmDeleteOrg() {
+    if (!deleteModal || deleteReason.trim().length < 3) {
+      setDeleteError('Informe o motivo da exclusão (mínimo 3 caracteres).');
+      return;
+    }
+    setDeleteBusy(true);
+    setDeleteError('');
+    try {
+      const result = await api<{ status?: string }>(`/api/orgaos/${deleteModal.id}/excluir`, {
+        expectedVersion: deleteModal.version,
+        reason: deleteReason.trim(),
+      });
+      setDeleteModal(null);
+      setSuccess(
+        result.status === 'pending'
+          ? 'Solicitação enviada para aprovação do administrador PRGD.'
+          : 'Cadastro excluído dos ativos. Histórico preservado.',
+      );
+      setRevision((v) => v + 1);
+    } catch (e) {
+      setDeleteError((e as Error).message);
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
   const generation = useRef(0);
 
   async function load(offset = 0) {
@@ -122,9 +180,31 @@ export default function Catalogs({
     }
     let active = true;
     Promise.all([
-      api<Page<{ id: string; name: string; code?: string | null; type?: string | null }>>(
-        `/api/setores?organizationId=${encodeURIComponent(activeRowId)}&limit=50`,
-      ).catch(() => ({ items: [], nextOffset: null })),
+      api<{
+        sectors: Array<{
+          id: string;
+          code: string;
+          name: string;
+          area: string;
+          links: Array<{ sectorId: string; organizationId: string }>;
+        }>;
+      }>('/api/setores-catalogo')
+        .then((res) => {
+          const items: OrgRelated['sectors'] = [];
+          for (const def of res.sectors ?? []) {
+            const match = def.links.find((l) => l.organizationId === activeRowId);
+            if (match) {
+              items.push({
+                id: match.sectorId || def.id,
+                name: def.name,
+                code: def.code,
+                type: def.area || null,
+              });
+            }
+          }
+          return { items, nextOffset: null };
+        })
+        .catch(() => ({ items: [] as OrgRelated['sectors'], nextOffset: null })),
       staff
         ? api<
             Page<{ id: string; full_name: string; organization_name: string; tic_manager: boolean }>
@@ -182,6 +262,7 @@ export default function Catalogs({
         mode={recordAction.mode}
         id={recordAction.id}
         ctx={ctx}
+        onNavigate={onNavigate}
         backLabel={editFromProfile ? 'Voltar para ficha do órgão' : 'Voltar para Órgãos'}
         onCancel={() => {
           const targetId = recordAction.id;
@@ -537,7 +618,7 @@ export default function Catalogs({
                       <button
                         type="button"
                         className="v4-btn-danger-outline"
-                        onClick={() => setRecordAction({ id: activeRowId, mode: 'delete' })}
+                        onClick={() => void openDeleteModal(activeRowId, str(activeRow.name), str(activeRow.code))}
                       >
                         {ctx.role === 'admin' ? 'Excluir órgão' : 'Solicitar exclusão'}
                       </button>
@@ -548,20 +629,108 @@ export default function Catalogs({
         )}
       </div>
 
-      {recordAction && (
-        <InstitutionRecordModal
-          key={recordAction.mode + (recordAction.id || 'new')}
-          kind="orgaos"
-          id={recordAction.id}
-          mode={recordAction.mode}
-          ctx={ctx}
-          onClose={() => setRecordAction(null)}
-          onSaved={(s) => {
-            setRecordAction(null);
-            setSuccess(s);
-            setRevision((v) => v + 1);
-          }}
-        />
+      {deleteModal && (
+        <V4Dialog
+          title={ctx.role === 'grgd' ? 'Solicitar exclusão do órgão' : 'Excluir órgão'}
+          subtitle={`${deleteModal.code ? `${deleteModal.code} · ` : ''}${deleteModal.name}`}
+          icon="delete_forever"
+          tone="danger"
+          role="alertdialog"
+          size="sm"
+          busy={deleteBusy}
+          dismissOnBackdrop
+          onClose={() => setDeleteModal(null)}
+        >
+            <ErrorNotice message={deleteError} />
+
+            {ctx.role === 'admin' && deleteModal.id === ctx.organizationId ? (
+              <>
+                <div className="v4-info-banner">
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    block
+                  </span>
+                  <span>
+                    Você não pode excluir o próprio órgão administrador enquanto houver vínculo ativo.
+                  </span>
+                </div>
+                <div className="v4-dialog-actions">
+                  <button
+                    type="button"
+                    className="v4-btn-secondary"
+                    onClick={() => setDeleteModal(null)}
+                  >
+                    Fechar
+                  </button>
+                </div>
+              </>
+            ) : deleteLoading ? (
+              <p className="v4-event-meta">Carregando impactos cadastrais…</p>
+            ) : (
+              <>
+                {deleteModal.impact && (
+                  <div className="v4-ficha-section">
+                    <span className="v4-ficha-section-label">Vínculos afetados</span>
+                    <div className="v4-chip-list">
+                      <span className="v4-pill-tonal">
+                        {deleteModal.impact.sectors ?? 0} setor(es) ativo(s)
+                      </span>
+                      <span className="v4-pill-tonal">
+                        {deleteModal.impact.memberships ?? 0} vínculo(s) de gestão
+                      </span>
+                      <span className="v4-pill-tonal">
+                        {deleteModal.impact.participants ?? 0} colaborador(es)
+                      </span>
+                      <span className="v4-pill-tonal">
+                        {deleteModal.impact.registrations ?? 0} inscrição(ões)
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="v4-form-field">
+                  <label htmlFor="v4-org-delete-reason">
+                    {ctx.role === 'grgd'
+                      ? 'Justificativa da solicitação para revisão do administrador'
+                      : 'Motivo da exclusão (preserva o histórico em auditoria)'}
+                  </label>
+                  <textarea
+                    id="v4-org-delete-reason"
+                    rows={2}
+                    minLength={3}
+                    maxLength={300}
+                    placeholder="Ex.: Órgão incorporado ou cadastro duplicado"
+                    value={deleteReason}
+                    onChange={(e) => setDeleteReason(e.target.value)}
+                    disabled={deleteBusy}
+                    className="v4-field-input"
+                  />
+                </div>
+
+                <div className="v4-dialog-actions">
+                  <button
+                    type="button"
+                    className="v4-btn-secondary"
+                    disabled={deleteBusy}
+                    onClick={() => setDeleteModal(null)}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="v4-btn-danger-solid"
+                    disabled={deleteBusy || deleteReason.trim().length < 3}
+                    onClick={() => void confirmDeleteOrg()}
+                  >
+                    {deleteBusy
+                      ? 'Processando…'
+                      : ctx.role === 'grgd'
+                        ? 'Solicitar exclusão'
+                        : 'Confirmar exclusão'}
+                  </button>
+                </div>
+              </>
+            )}
+        </V4Dialog>
       )}
     </section>
   );

@@ -74,6 +74,40 @@ const PART_COL_LABELS: Record<z.infer<typeof partColumnEnum>, string> = {
   events_count: 'Eventos participados',
 };
 
+const stColumnEnum = z.enum([
+  'name',
+  'organization',
+  'sector',
+  'job_title',
+  'email',
+  'phone',
+  'doe_monitored',
+  'login_status',
+]);
+
+const exportStakeholdersSchema = z
+  .object({
+    columns: z.array(stColumnEnum).min(1, 'Selecione ao menos uma coluna.'),
+    scopeFilter: z.enum(['all', 'current', 'doe_active', 'doe_inactive']).default('all'),
+    q: z.string().trim().max(150).optional(),
+    doeFilter: z.enum(['all', 'monitored', 'inactive']).optional(),
+    sortBy: z.enum(['name', 'organization', 'doe_desc']).default('name'),
+    groupByOrganization: z.boolean().default(false),
+    format: z.enum(['xlsx', 'csv', 'pdf']).default('xlsx'),
+  })
+  .strict();
+
+const ST_COL_LABELS: Record<z.infer<typeof stColumnEnum>, string> = {
+  name: 'Nome',
+  organization: 'Órgão',
+  sector: 'Setor',
+  job_title: 'Cargo / Função',
+  email: 'E-mail',
+  phone: 'Telefone',
+  doe_monitored: 'Monitoramento DOE',
+  login_status: 'Acesso PRGD',
+};
+
 function slugifyFile(text: string): string {
   return (
     text
@@ -674,6 +708,209 @@ export async function exportsV4Routes(app: FastifyInstance, db: Pool) {
     return reply
       .header('Content-Type', 'application/pdf')
       .header('Content-Disposition', 'attachment; filename="participantes-prgd.pdf"')
+      .send(pdfBuf);
+  });
+
+  app.post('/api/exportacoes/stakeholders', async (req, reply) => {
+    const ctx = await current(db, req);
+    ensure(isGrgd(ctx), 403, 'Exportação de stakeholders restrita à equipe GRGD ou Administração.');
+    const body = exportStakeholdersSchema.parse(req.body);
+
+    const searchLike = body.scopeFilter === 'current' && body.q ? `%${body.q}%` : '%%';
+    const { rows } = await db.query<{
+      id: string;
+      full_name: string;
+      organization_code: string;
+      organization_name: string;
+      sector_code: string | null;
+      job_title: string | null;
+      email: string | null;
+      phone: string | null;
+      doe_monitored: boolean;
+      doe_mentions_count: number;
+      has_active_login: boolean;
+      account_status: string | null;
+    }>(
+      `SELECT s.id,
+              p.full_name,
+              o.code AS organization_code,
+              o.name AS organization_name,
+              COALESCE(
+                COALESCE(NULLIF(ssec.code, ''), ssec.name),
+                (SELECT COALESCE(NULLIF(sec.code, ''), sec.name) FROM memberships m JOIN sectors sec ON sec.id=m.sector_id
+                 WHERE m.person_id=s.person_id AND m.organization_id=s.organization_id AND m.status='active'
+                 ORDER BY m.created_at DESC LIMIT 1),
+                (SELECT COALESCE(NULLIF(sec.code, ''), sec.name) FROM participants pt JOIN sectors sec ON sec.id=pt.sector_id
+                 WHERE pt.person_id=s.person_id AND pt.organization_id=s.organization_id AND pt.active
+                 ORDER BY pt.created_at DESC LIMIT 1)
+              ) AS sector_code,
+              COALESCE(
+                CASE
+                  WHEN NULLIF(s.role_level, '') IS NOT NULL AND NULLIF(s.job_title, '') IS NOT NULL AND lower(s.role_level) <> lower(s.job_title)
+                    THEN s.role_level || ' · ' || s.job_title
+                  ELSE COALESCE(NULLIF(s.job_title, ''), NULLIF(s.role_level, ''))
+                END,
+                NULLIF(pp.job_title, ''),
+                CASE WHEN EXISTS(
+                  SELECT 1 FROM memberships m
+                  WHERE m.person_id=s.person_id AND m.organization_id=s.organization_id
+                    AND m.role='manager' AND m.sector_id IS NULL AND m.status='active'
+                ) THEN 'Gestor de TIC' ELSE NULL END
+              ) AS job_title,
+              COALESCE(NULLIF(s.email, ''), contact.email) AS email,
+              COALESCE(
+                NULLIF(s.phone, ''),
+                (SELECT NULLIF(w.phone, '') FROM password_accounts w WHERE w.person_id=p.id AND w.phone IS NOT NULL AND w.phone <> '' LIMIT 1),
+                NULLIF(pp.phone, '')
+              ) AS phone,
+              s.doe_monitored,
+              (SELECT count(*)::int FROM doe_occurrences d
+               WHERE lower(trim(d.search_data->>'pessoa')) = lower(trim(p.full_name))) AS doe_mentions_count,
+              EXISTS(SELECT 1 FROM identities i WHERE i.person_id=p.id AND i.active) AS has_active_login,
+              a.status AS account_status
+         FROM stakeholders s
+         JOIN people p ON p.id=s.person_id
+         JOIN organizations o ON o.id=s.organization_id
+         LEFT JOIN sectors ssec ON ssec.id=s.sector_id AND ssec.active
+         LEFT JOIN access_accounts a ON a.person_id=p.id
+         LEFT JOIN professional_profiles pp ON pp.person_id=p.id
+         LEFT JOIN LATERAL (
+           SELECT e.email FROM (
+             SELECT w.email,1 AS priority FROM password_accounts w
+             JOIN identities i ON i.id=w.identity_id AND i.active WHERE w.person_id=p.id
+             UNION ALL
+             SELECT g.verified_email,2 FROM google_profiles g
+             JOIN identities i ON i.id=g.identity_id AND i.active WHERE i.person_id=p.id
+             UNION ALL
+             SELECT i.institutional_email,3 FROM identities i WHERE i.person_id=p.id AND i.active
+               AND i.institutional_email IS NOT NULL
+           ) e ORDER BY e.priority,e.email LIMIT 1
+         ) contact ON true
+        WHERE p.active AND o.active
+          AND (p.full_name ILIKE $1 OR o.name ILIKE $1 OR o.code ILIKE $1)`,
+      [searchLike],
+    );
+
+    const filtered = rows.filter((r) => {
+      if (body.scopeFilter === 'doe_active') return r.doe_monitored;
+      if (body.scopeFilter === 'doe_inactive') return !r.doe_monitored;
+      if (body.scopeFilter === 'current') {
+        if (body.doeFilter === 'monitored') return r.doe_monitored;
+        if (body.doeFilter === 'inactive') return !r.doe_monitored;
+      }
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      if (body.sortBy === 'doe_desc') {
+        const diff = b.doe_mentions_count - a.doe_mentions_count;
+        if (diff !== 0) return diff;
+      } else if (body.sortBy === 'organization') {
+        const orgCmp = a.organization_name.localeCompare(b.organization_name, 'pt-BR');
+        if (orgCmp !== 0) return orgCmp;
+      }
+      return a.full_name.localeCompare(b.full_name, 'pt-BR');
+    });
+
+    const mapRow = (r: (typeof filtered)[number]): Record<z.infer<typeof stColumnEnum>, string> => ({
+      name: r.full_name,
+      organization: `${r.organization_code} — ${r.organization_name}`,
+      sector: r.sector_code || 'Não informado',
+      job_title: r.job_title || 'Stakeholder',
+      email: r.email || 'Não informado',
+      phone: r.phone || 'Não informado',
+      doe_monitored: r.doe_monitored ? 'Monitorado no DOE' : 'Sem monitoramento',
+      login_status:
+        r.account_status === 'blocked'
+          ? 'Bloqueado'
+          : r.has_active_login
+            ? 'Login ativo'
+            : 'Sem login',
+    });
+
+    const groups: Array<{ title: string | null; countLabel?: string; rows: string[][] }> = [];
+    if (body.groupByOrganization) {
+      const byOrg = new Map<string, { name: string; code: string; rows: string[][] }>();
+      for (const r of filtered) {
+        const key = r.organization_code + '::' + r.organization_name;
+        let g = byOrg.get(key);
+        if (!g) {
+          g = { code: r.organization_code, name: r.organization_name, rows: [] };
+          byOrg.set(key, g);
+        }
+        const m = mapRow(r);
+        g.rows.push(body.columns.map((k) => m[k]));
+      }
+      for (const g of [...byOrg.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))) {
+        groups.push({
+          title: `${g.code} — ${g.name}`,
+          countLabel: `${g.rows.length} ${g.rows.length === 1 ? 'stakeholder' : 'stakeholders'}`,
+          rows: g.rows,
+        });
+      }
+    } else {
+      groups.push({
+        title: null,
+        rows: filtered.map((r) => {
+          const m = mapRow(r);
+          return body.columns.map((k) => m[k]);
+        }),
+      });
+    }
+
+    const scopeLabel =
+      body.scopeFilter === 'doe_active'
+        ? 'Apenas monitorados no DOE'
+        : body.scopeFilter === 'doe_inactive'
+          ? 'Apenas sem monitoramento'
+          : body.scopeFilter === 'current'
+            ? 'Filtros atuais da tela'
+            : 'Todos os stakeholders';
+    const sortLabel =
+      body.sortBy === 'doe_desc'
+        ? 'Mais menções no DOE'
+        : body.sortBy === 'organization'
+          ? 'Por órgão (A–Z)'
+          : 'Ordem alfabética (A–Z)';
+    const headers = body.columns.map((k) => ST_COL_LABELS[k]);
+
+    if (body.format === 'csv') {
+      const buf = buildCsvBuffer(headers, groups, body.groupByOrganization);
+      return reply
+        .header('Content-Type', 'text/csv; charset=utf-8')
+        .header('Content-Disposition', 'attachment; filename="stakeholders-prgd.csv"')
+        .send(buf);
+    }
+
+    if (body.format === 'xlsx') {
+      const buf = await buildXlsxBuffer(
+        'Stakeholders · Rede Institucional PRGD',
+        `Escopo: ${scopeLabel} · Ordenação: ${sortLabel} · Total: ${filtered.length}`,
+        headers,
+        groups,
+        body.groupByOrganization,
+      );
+      return reply
+        .header(
+          'Content-Type',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        .header('Content-Disposition', 'attachment; filename="stakeholders-prgd.xlsx"')
+        .send(buf);
+    }
+
+    const pdfBuf = await buildInstitutionalPdfBuffer({
+      eyebrow: 'GOVERNO DE PERNAMBUCO · ATI/PE · GRGD',
+      title: 'Lista de Stakeholders e Monitoramento DOE',
+      subtitle: 'Relatório personalizado gerado pela Plataforma de Relacionamento do Governo Digital',
+      filterChips: [scopeLabel, sortLabel, body.groupByOrganization ? 'Agrupado por órgão' : 'Lista única'],
+      summaryText: `Total de stakeholders exportados: ${filtered.length}`,
+      headers,
+      groups,
+    });
+    return reply
+      .header('Content-Type', 'application/pdf')
+      .header('Content-Disposition', 'attachment; filename="stakeholders-prgd.pdf"')
       .send(pdfBuf);
   });
 }

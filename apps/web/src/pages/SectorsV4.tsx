@@ -79,6 +79,14 @@ export default function SectorsV4({
       const res = await api<CatalogResponse>('/api/setores-catalogo');
       setData(res);
       setActiveId((prev) => {
+        const focusCode = sessionStorage.getItem('prgd-v4-focus-sector');
+        if (focusCode) {
+          sessionStorage.removeItem('prgd-v4-focus-sector');
+          const byCode = res.sectors.find(
+            (s) => s.code.toUpperCase() === focusCode.toUpperCase(),
+          );
+          if (byCode) return byCode.id;
+        }
         const target = preferId ?? prev;
         if (target && res.sectors.some((s) => s.id === target)) return target;
         return res.sectors[0]?.id ?? null;
@@ -276,11 +284,11 @@ export default function SectorsV4({
       {/* Contextual Back Bar & Header */}
       <section className="v4-sec-header-wrap">
         <a
-          href="#orgaos"
+          href="#setores"
           className="v4-sec-backlink"
           onClick={(e) => {
             e.preventDefault();
-            onNavigate('orgaos');
+            onNavigate('setores');
           }}
         >
           <span className="material-symbols-outlined" aria-hidden="true">

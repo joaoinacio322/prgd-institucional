@@ -2,10 +2,24 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { Context } from '../types';
 import { usePagedSearch } from '../components/usePagedSearch';
-import { ErrorNotice, Modal, Success, formatDate } from '../components/Interface';
+import { ErrorNotice, Success, formatDate } from '../components/Interface';
 import OrganizationsSubNav from '../components/OrganizationsSubNav';
-import { CatalogImpact } from '../components/InstitutionRecordModal';
+import PaginationBar, { usePagination } from '../components/PaginationBar';
+import V4Dialog from '../components/V4Dialog';
 import { fieldLabels, sectorTypes } from '../components/InstitutionFields';
+function CatalogImpact({ impact }: { impact: Record<string, number> | null }) {
+  return impact ? (
+    <div className="v4-ficha-section">
+      <span className="v4-ficha-section-label">Vínculos afetados</span>
+      <div className="v4-chip-list">
+        <span className="v4-pill-tonal">{impact.sectors} setor(es) ativo(s)</span>
+        <span className="v4-pill-tonal">{impact.memberships} vínculo(s) de gestão no prazo</span>
+        <span className="v4-pill-tonal">{impact.participants} colaborador(es) ativo(s)</span>
+        <span className="v4-pill-tonal">{impact.registrations} inscrição(ões) no histórico</span>
+      </div>
+    </div>
+  ) : null;
+}
 type Change = {
   id: string;
   resource_type: 'organization' | 'sector';
@@ -59,14 +73,16 @@ export default function CatalogRevisions({
   const listing = usePagedSearch<Change>(
     '/api/revisoes-cadastrais?' +
       new URLSearchParams({ status, q, refresh: String(refresh) }).toString(),
+    0,
+    100,
   );
+  const revPag = usePagination(listing.items, [status, q, refresh], 10);
   return (
     <section className="v4-org-hub" aria-label="Revisões cadastrais">
       <OrganizationsSubNav
         active="revisoes"
         role={ctx.role}
         onNavigate={onNavigate}
-        subtitle="Acompanhe e decida solicitações de edição ou exclusão de órgãos e setores."
         toolbarRight={
           <>
             <select
@@ -89,10 +105,10 @@ export default function CatalogRevisions({
               <input
                 type="search"
                 className="v4-search-input"
-                aria-label="Buscar revisões cadastrais"
+                aria-label="Buscar cadastro"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Nome do cadastro ou órgão"
+                placeholder="Buscar cadastro..."
               />
             </div>
           </>
@@ -101,7 +117,7 @@ export default function CatalogRevisions({
       <Success message={success} />
       <ErrorNotice message={listing.error} />
       {!listing.items.length && !listing.loading ? (
-        <div className="v4-empty-card">
+        <div className="v4-empty-card v4-empty-card-centered">
           <span className="material-symbols-outlined" aria-hidden="true">
             fact_check
           </span>
@@ -109,23 +125,24 @@ export default function CatalogRevisions({
             {status === 'pending' ? 'Nenhuma revisão pendente' : 'Nenhuma revisão encontrada'}
           </h2>
           <p className="v4-event-meta">
-            Todos os cadastros de órgãos e setores estão atualizados para este filtro.
+            Todos os cadastros de órgãos e setores estão atualizados.
           </p>
         </div>
       ) : (
-        <div className="v4-table-card table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Cadastro</th>
-                <th>Operação</th>
-                <th>Solicitante</th>
-                <th>Situação</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {listing.items.map((r) => (
+        <>
+          <div className="v4-table-card table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cadastro</th>
+                  <th>Operação</th>
+                  <th>Solicitante</th>
+                  <th>Situação</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {revPag.pageItems.map((r) => (
                 <tr key={r.id}>
                   <td>
                     <strong>{String(r.before_data.name)}</strong>
@@ -157,12 +174,18 @@ export default function CatalogRevisions({
             </tbody>
           </table>
           {listing.loading && <p className="empty">Carregando revisões…</p>}
-          {listing.nextOffset !== null && (
-            <button className="secondary more" disabled={listing.loading} onClick={listing.loadMore}>
-              Carregar mais revisões
-            </button>
-          )}
         </div>
+        <PaginationBar
+          id="revisoes-pagination"
+          variant="card"
+          page={revPag.page}
+          total={revPag.total}
+          onPageChange={revPag.setPage}
+          hasMore={listing.nextOffset !== null}
+          loadingMore={listing.loading}
+          onLoadMore={listing.loadMore}
+        />
+      </>
       )}
       {selected && (
         <RevisionModal
@@ -224,23 +247,31 @@ function RevisionModal({
   }
   const r = detail?.request;
   return (
-    <Modal title="Revisar cadastro" onClose={() => !busy && onClose()}>
+    <V4Dialog
+      title="Revisar cadastro"
+      icon="fact_check"
+      size="lg"
+      busy={busy}
+      onClose={() => !busy && onClose()}
+    >
       <ErrorNotice message={error} />
       {!r ? (
-        <p className="modal-description">Carregando revisão…</p>
+        <p className="v4-dialog-note">Carregando revisão…</p>
       ) : (
         <>
-          <h3>{String(r.before_data.name)}</h3>
-          <p className="modal-description">
-            {r.operation === 'edit' ? 'Edição' : 'Exclusão'} solicitada por {r.requester_name} em{' '}
-            {formatDate(r.created_at)}.
-          </p>
-          <div className="detail-box">
+          <div>
+            <h3 className="v4-profile-card-title">{String(r.before_data.name)}</h3>
+            <p className="v4-dialog-note" style={{ marginTop: '4px' }}>
+              {r.operation === 'edit' ? 'Edição' : 'Exclusão'} solicitada por {r.requester_name} em{' '}
+              {formatDate(r.created_at)}.
+            </p>
+          </div>
+          <div className="v4-dialog-kv-box">
             <strong>Justificativa</strong>
             <span>{r.reason}</span>
           </div>
           {r.operation === 'edit' ? (
-            <div className="table-scroll catalog-comparison">
+            <div className="v4-dialog-table">
               <table>
                 <thead>
                   <tr>
@@ -269,7 +300,7 @@ function RevisionModal({
             </div>
           ) : (
             <>
-              <p className="modal-description">
+              <p className="v4-dialog-note">
                 A aprovação retirará o cadastro dos ativos. Inscrições e auditoria serão
                 preservadas.
               </p>
@@ -277,22 +308,37 @@ function RevisionModal({
             </>
           )}
           {r.status !== 'pending' ? (
-            <div className="notice">
-              {statusLabels[r.status]} por {r.reviewer_name}. {r.review_reason}
+            <div className="v4-info-banner">
+              <span className="material-symbols-outlined" aria-hidden="true">
+                info
+              </span>
+              <span>
+                {statusLabels[r.status]} por {r.reviewer_name}. {r.review_reason}
+              </span>
             </div>
           ) : ctx.role === 'admin' ? (
             <>
               {detail!.stale && (
-                <p className="notice error">
-                  O cadastro mudou ou ficou inativo após o envio. Reprove esta solicitação e
-                  solicite uma nova proposta.
-                </p>
+                <div className="v4-dialog-alert-danger">
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    warning
+                  </span>
+                  <span>
+                    O cadastro mudou ou ficou inativo após o envio. Reprove esta solicitação e
+                    solicite uma nova proposta.
+                  </span>
+                </div>
               )}
               {detail!.blocked && (
-                <p className="notice">
-                  O órgão do vínculo administrativo em uso não pode ser excluído. Reatribua o acesso
-                  antes de aprovar a exclusão.
-                </p>
+                <div className="v4-info-banner">
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    block
+                  </span>
+                  <span>
+                    O órgão do vínculo administrativo em uso não pode ser excluído. Reatribua o
+                    acesso antes de aprovar a exclusão.
+                  </span>
+                </div>
               )}
               <form
                 onSubmit={async (e) => {
@@ -301,10 +347,14 @@ function RevisionModal({
                     .submitter as HTMLButtonElement | null;
                   await decide(button?.value === 'approve' ? 'approve' : 'reject');
                 }}
+                style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
               >
-                <label>
-                  Motivo da decisão
+                <div className="v4-form-field">
+                  <label htmlFor="v4-rev-decision-reason">Motivo da decisão</label>
                   <textarea
+                    id="v4-rev-decision-reason"
+                    className="v4-field-input"
+                    rows={2}
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     required
@@ -312,10 +362,10 @@ function RevisionModal({
                     maxLength={300}
                     disabled={busy}
                   />
-                </label>
-                <div className="form-actions">
+                </div>
+                <div className="v4-dialog-actions">
                   <button
-                    className="secondary danger"
+                    className="v4-btn-danger-outline"
                     type="submit"
                     name="decision"
                     value="reject"
@@ -324,7 +374,7 @@ function RevisionModal({
                     Reprovar solicitação
                   </button>
                   <button
-                    className="primary"
+                    className="v4-btn-primary"
                     type="submit"
                     name="decision"
                     value="approve"
@@ -337,28 +387,36 @@ function RevisionModal({
             </>
           ) : (
             <>
-              <p className="notice">Aguardando decisão do administrador PRGD.</p>
-              <button
-                className="secondary danger"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await api('/api/revisoes-cadastrais/' + id + '/cancelar', {});
-                    onDone('Solicitação cancelada. O cadastro foi preservado.');
-                  } catch (e) {
-                    setError((e as Error).message);
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                Cancelar solicitação
-              </button>
+              <div className="v4-info-banner">
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  hourglass_top
+                </span>
+                <span>Aguardando decisão do administrador PRGD.</span>
+              </div>
+              <div className="v4-dialog-actions">
+                <button
+                  type="button"
+                  className="v4-btn-danger-outline"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await api('/api/revisoes-cadastrais/' + id + '/cancelar', {});
+                      onDone('Solicitação cancelada. O cadastro foi preservado.');
+                    } catch (e) {
+                      setError((e as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Cancelar solicitação
+                </button>
+              </div>
             </>
           )}
         </>
       )}
-    </Modal>
+    </V4Dialog>
   );
 }

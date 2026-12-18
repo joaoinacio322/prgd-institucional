@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, Download, MapPin, Ticket } from 'lucide-react';
 import { api } from '../api';
 import { programTime } from './event-program';
-import { ErrorNotice, Modal } from './Interface';
+import { ErrorNotice } from './Interface';
+import V4Dialog from './V4Dialog';
 import './registration-ticket.css';
 
 type TicketData = {
@@ -47,12 +47,12 @@ export default function RegistrationTicket({
   }, [path]);
 
   return (
-    <Modal
+    <V4Dialog
       title="Comprovante de inscrição"
-      className="registration-ticket-dialog"
-      onClose={onClose}
+      icon="confirmation_number"
+      size="md"
       dismissOnEscape
-      confirmOnDirty={false}
+      onClose={onClose}
     >
       <ErrorNotice message={error} />
       {!error && !ticket && <p role="status">Carregando ingresso digital…</p>}
@@ -64,13 +64,18 @@ export default function RegistrationTicket({
             )}
             <header className="registration-ticket-heading">
               <p>
-                <Ticket size={17} aria-hidden="true" /> Ingresso digital
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
+                  confirmation_number
+                </span>{' '}
+                Ingresso digital
               </p>
               <h3>{ticket.title}</h3>
             </header>
             <div className="registration-ticket-details">
               <div>
-                <CalendarDays size={17} aria-hidden="true" />
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
+                  calendar_month
+                </span>
                 <div>
                   <ul aria-label="Datas do evento">
                     {ticket.days.map(({ startsAt, endsAt }) => (
@@ -85,7 +90,9 @@ export default function RegistrationTicket({
               </div>
               {ticket.location && (
                 <div>
-                  <MapPin size={17} aria-hidden="true" />
+                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
+                    location_on
+                  </span>
                   <div>
                     <strong>{ticket.location}</strong>
                     {ticket.address && <small>{ticket.address}</small>}
@@ -115,16 +122,19 @@ export default function RegistrationTicket({
               </div>
             </div>
           </article>
-          <div className="form-actions registration-ticket-actions">
-            <a className="secondary" href={`/inscricoes/${ticket.id}/comprovante`}>
+          <div className="v4-dialog-actions">
+            <a className="v4-btn-secondary" href={`/inscricoes/${ticket.id}/comprovante`}>
               Abrir página do comprovante
             </a>
-            <a className="primary" href={path}>
-              <Download size={17} aria-hidden="true" /> Exportar PDF
+            <a className="v4-btn-primary" href={path}>
+              <span className="material-symbols-outlined" aria-hidden="true">
+                download
+              </span>
+              <span>Exportar PDF</span>
             </a>
           </div>
         </>
       )}
-    </Modal>
+    </V4Dialog>
   );
 }

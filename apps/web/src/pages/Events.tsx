@@ -22,10 +22,9 @@ import { participantEventState } from '../components/participant-event-state';
 import { profileLabels } from '../components/AccessProfiles';
 import { api } from '../api';
 import PaginationBar, { usePagination } from '../components/PaginationBar';
+import V4Dialog from '../components/V4Dialog';
 import type { Context, Event, Participant, Page } from '../types';
 import {
-  Modal,
-  Form,
   inputValue,
   ErrorNotice,
   Success,
@@ -124,9 +123,9 @@ export default function Events({
     let active = true;
     const timer = setTimeout(() => {
       api<Page<Participant>>(
-        '/api/colaboradores?limit=100&eventId=' +
+        '/api/eventos/' +
           selected.id +
-          '&q=' +
+          '/participantes-elegiveis?limit=100&q=' +
           encodeURIComponent(participantSearch),
       )
         .then((d) => {
@@ -791,9 +790,15 @@ export default function Events({
     return (
       <>
         {selected && (
-          <Modal title={selected.title} onClose={() => setSelected(null)}>
-            <p className="modal-description">{selected.description}</p>
-            <div className="detail-box">
+          <V4Dialog
+            title={selected.title}
+            icon="event"
+            size="md"
+            busy={busy}
+            onClose={() => setSelected(null)}
+          >
+            {selected.description && <p className="v4-dialog-note">{selected.description}</p>}
+            <div className="v4-dialog-kv-box">
               <EventSchedule event={selected} />
               <span>{selected.location}</span>
               {selected.venue_address && <span>{selected.venue_address}</span>}
@@ -846,21 +851,33 @@ export default function Events({
               />
             )}
             {staff && Boolean(selected.eligible_profiles?.length) && (
-              <p className="notice">
-                Perfis elegíveis:{' '}
-                {selected.eligible_profiles!.map((p) => profileLabels[p]).join(', ')}
-              </p>
+              <div className="v4-info-banner">
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  badge
+                </span>
+                <span>
+                  Perfis elegíveis:{' '}
+                  {selected.eligible_profiles!.map((p) => profileLabels[p]).join(', ')}
+                </span>
+              </div>
             )}
             <ErrorNotice message={error} />
             {(!selected.organization_quota_enabled ||
               (ctx.role === 'manager' && selected.release_mode != null)) && (
-              <section className="personal-event-section">
-                <h3>Minha participação</h3>
+              <section className="v4-dialog-kv-box">
+                <strong style={{ fontSize: '14px' }}>Minha participação</strong>
                 {!personal ? (
-                  <p role="status">Conferindo sua elegibilidade…</p>
+                  <span role="status" className="v4-dialog-note">
+                    Conferindo sua elegibilidade…
+                  </span>
                 ) : personal.registration?.status === 'confirmed' ? (
                   <>
-                    <p className="notice success">Sua inscrição está confirmada neste evento.</p>
+                    <div className="v4-info-banner">
+                      <span className="material-symbols-outlined" aria-hidden="true">
+                        check_circle
+                      </span>
+                      <span>Sua inscrição está confirmada neste evento.</span>
+                    </div>
                     {selected.status !== 'cancelled' && (
                       <RegistrationReceiptActions id={personal.registration.id} scope="mine" />
                     )}
@@ -870,32 +887,42 @@ export default function Events({
                   </>
                 ) : (
                   <>
-                    {!personal.eligible && <p className="field-help">{personal.reason}</p>}
-                    <button
-                      className="primary"
-                      disabled={
-                        busy ||
-                        !personal.eligible ||
-                        !openNow(selected) ||
-                        (selected.capacity != null &&
-                          (selected.occupied ?? 0) >= selected.capacity) ||
-                        selected.full === true
-                      }
-                      onClick={() => void registerSelf()}
-                    >
-                      Inscrever-me neste evento
-                    </button>
+                    {!personal.eligible && <span className="v4-dialog-note">{personal.reason}</span>}
+                    <div>
+                      <button
+                        type="button"
+                        className="v4-btn-primary"
+                        disabled={
+                          busy ||
+                          !personal.eligible ||
+                          !openNow(selected) ||
+                          (selected.capacity != null &&
+                            (selected.occupied ?? 0) >= selected.capacity) ||
+                          selected.full === true
+                        }
+                        onClick={() => void registerSelf()}
+                      >
+                        Inscrever-me neste evento
+                      </button>
+                    </div>
                   </>
                 )}
               </section>
             )}
             {selected.organization_quota_enabled && staff ? (
-              <p className="notice">
-                As vagas por órgão são destinadas à indicação de colaboradores pelos gestores de TIC
-                ou de setor.
-              </p>
+              <div className="v4-info-banner">
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  info
+                </span>
+                <span>
+                  As vagas por órgão são destinadas à indicação de colaboradores pelos gestores de
+                  TIC ou de setor.
+                </span>
+              </div>
             ) : (
-              <h3>Inscrever colaborador</h3>
+              <strong style={{ fontSize: '15px', color: 'var(--v4-on-surface)' }}>
+                Inscrever colaborador
+              </strong>
             )}
             {selected.organization_quota_enabled && staff ? null : openNow(selected) &&
               (selected.capacity == null || (selected.occupied ?? 0) < selected.capacity) &&
@@ -908,19 +935,34 @@ export default function Events({
                     : selected.release_mode === 'shared'
                       ? (selected.quota_occupied ?? 0) < (selected.quota_capacity ?? 0)
                       : (selected.direct_available ?? 0) > 0))) ? (
-              <Form busy={busy} onSubmit={register} submitLabel="Confirmar inscrição">
-                <label>
-                  Buscar colaborador
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void register(new FormData(e.currentTarget));
+                }}
+                style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+              >
+                <div className="v4-form-field">
+                  <label htmlFor="v4-ev-part-search">Buscar colaborador</label>
                   <input
+                    id="v4-ev-part-search"
                     type="search"
+                    className="v4-field-input"
                     value={participantSearch}
                     onChange={(e) => setParticipantSearch(e.target.value)}
                     placeholder="Digite parte do nome"
                   />
-                </label>
-                <label>
-                  Colaborador
-                  <select aria-label="Colaborador" name="participantId" required defaultValue="">
+                </div>
+                <div className="v4-form-field">
+                  <label htmlFor="v4-ev-part-select">Colaborador</label>
+                  <select
+                    id="v4-ev-part-select"
+                    className="v4-field-input"
+                    aria-label="Colaborador"
+                    name="participantId"
+                    required
+                    defaultValue=""
+                  >
                     <option value="" disabled>
                       Selecione quem vai participar
                     </option>
@@ -931,22 +973,32 @@ export default function Events({
                       </option>
                     ))}
                   </select>
-                </label>
-                <p className="field-help">
+                </div>
+                <p className="v4-dialog-note">
                   A inscrição será realizada por {ctx.name}. O colaborador deve pertencer ao público
                   do evento.
                 </p>
                 {participants.length >= 100 && (
-                  <p className="field-help">
+                  <p className="v4-dialog-note">
                     Há muitos colaboradores. Refine a busca pelo nome para encontrar a pessoa
                     desejada.
                   </p>
                 )}
-              </Form>
+                <div className="v4-dialog-actions">
+                  <button type="submit" className="v4-btn-primary" disabled={busy}>
+                    {busy ? 'Salvando…' : 'Confirmar inscrição'}
+                  </button>
+                </div>
+              </form>
             ) : (
-              <div className="notice">Este evento não está recebendo novas inscrições.</div>
+              <div className="v4-info-banner">
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  event_busy
+                </span>
+                <span>Este evento não está recebendo novas inscrições.</span>
+              </div>
             )}
-          </Modal>
+          </V4Dialog>
         )}
 
       </>

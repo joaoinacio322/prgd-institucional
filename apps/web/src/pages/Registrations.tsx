@@ -3,10 +3,11 @@ import { api, catalogItems, downloadFile, exportRegistrations } from '../api';
 import type { Event, Registration, Context } from '../types';
 import AttendanceConfirmation from '../components/AttendanceConfirmation';
 import CustomExportModal, { type CustomExportSelection } from '../components/CustomExportModal';
-import { Modal, ErrorNotice, Success } from '../components/Interface';
+import { ErrorNotice, Success } from '../components/Interface';
 import { usePagedSearch } from '../components/usePagedSearch';
 import PaginationBar, { usePagination } from '../components/PaginationBar';
 import RegistrationReceiptActions from '../components/RegistrationReceiptActions';
+import V4Dialog from '../components/V4Dialog';
 import EventRegistrationsPdfPreview, {
   type RegistrationsPdfPreviewData,
 } from './EventRegistrationsPdfPreview';
@@ -780,19 +781,27 @@ export default function Registrations({
       </section>
 
       {cancel && (
-        <Modal title="Cancelar inscrição?" onClose={() => setCancel(null)}>
-          <p>
+        <V4Dialog
+          title="Cancelar inscrição?"
+          icon="warning"
+          tone="danger"
+          role="alertdialog"
+          size="sm"
+          busy={busy}
+          onClose={() => setCancel(null)}
+        >
+          <p style={{ margin: 0, fontSize: '14px', color: 'var(--v4-on-surface)' }}>
             <strong>{cancel.participant_name}</strong> está inscrito em{' '}
             <strong>{cancel.event_title}</strong>.
           </p>
-          <p className="modal-description">
+          <p className="v4-dialog-note">
             O cancelamento libera a vaga imediatamente e preserva o registro histórico da ação.
           </p>
           <ErrorNotice message={error} />
-          <div className="form-actions">
+          <div className="v4-dialog-actions">
             <button
               type="button"
-              className="secondary"
+              className="v4-btn-secondary"
               disabled={busy}
               onClick={() => setCancel(null)}
             >
@@ -800,14 +809,14 @@ export default function Registrations({
             </button>
             <button
               type="button"
-              className="primary red"
+              className="v4-btn-danger-solid"
               disabled={busy}
               onClick={() => void confirmCancel()}
             >
               {busy ? 'Cancelando…' : 'Confirmar cancelamento'}
             </button>
           </div>
-        </Modal>
+        </V4Dialog>
       )}
 
       {exportModalOpen && (

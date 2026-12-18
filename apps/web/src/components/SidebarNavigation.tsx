@@ -102,6 +102,9 @@ export function navigationLocation(view: string) {
   if (view === 'setores-novo') {
     return { name: 'Novo setor', group: 'Órgãos' };
   }
+  if (view === 'setores-gerenciar') {
+    return { name: 'Setores', group: 'Órgãos' };
+  }
   return {
     name: item?.name ?? '',
     group: events.some((item) => item.id === view)
@@ -149,11 +152,9 @@ export default function SidebarNavigation({
 
   const accessOpen = openGroup === 'access';
   const eventsOpen = openGroup === 'events';
-  const organizationsOpen = openGroup === 'organizations';
   const location = navigationLocation(view);
   const submenuId = useId();
   const eventsId = useId();
-  const organizationsId = useId();
 
   const allowedWorkspace = workspace.filter((i) => !i.allow || i.allow(permissions));
   const allowedEvents = events.filter((i) => !i.allow || i.allow(permissions));
@@ -209,26 +210,20 @@ export default function SidebarNavigation({
       )}
 
       {allowedOrgs.length > 0 && (
-        <div className="v4-nav-group">
-          <button
-            type="button"
-            className={'v4-nav-group-btn' + (location.group === 'Órgãos' ? ' group-active' : '')}
-            aria-expanded={organizationsOpen}
-            aria-controls={organizationsId}
-            onClick={() => toggle('organizations')}
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              account_balance
-            </span>
-            <span>Órgãos</span>
-            <span className="material-symbols-outlined" aria-hidden="true">
-              expand_more
-            </span>
-          </button>
-          <div id={organizationsId} className="v4-nav-dropdown" hidden={!organizationsOpen}>
-            {allowedOrgs.map((item) => itemButton(item, true))}
-          </div>
-        </div>
+        <button
+          type="button"
+          className={'v4-nav-item' + (location.group === 'Órgãos' ? ' active' : '')}
+          aria-current={location.group === 'Órgãos' ? 'page' : undefined}
+          onClick={() => {
+            setOpenGroup('');
+            onNavigate('orgaos');
+          }}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">
+            account_balance
+          </span>
+          <span>Órgãos</span>
+        </button>
       )}
 
       {showDoe && itemButton(monitoring)}

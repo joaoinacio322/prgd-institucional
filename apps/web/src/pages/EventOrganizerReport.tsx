@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import atiLogo from '../assets/ati-logo.png';
 import { ErrorNotice } from '../components/Interface';
+import V4Dialog from '../components/V4Dialog';
 import './reports-v4.css';
 
 export type FullEventReportData = {
@@ -790,123 +791,96 @@ export default function EventOrganizerReport({ eventId }: { eventId: string }) {
 
       {/* Export PDF Customization Modal */}
       {pdfModalOpen && (
-        <div
-          className="v4-rep-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="pdf-modal-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPdfModalOpen(false);
-          }}
+        <V4Dialog
+          title="Exportar PDF institucional"
+          subtitle="Selecione as seções que deseja incluir no documento"
+          icon="picture_as_pdf"
+          size="md"
+          onClose={() => setPdfModalOpen(false)}
         >
-          <div className="v4-rep-modal">
-            <div className="v4-rep-modal-head">
-              <div className="v4-rep-modal-head-title">
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  picture_as_pdf
-                </span>
-                <h2 id="pdf-modal-title">Exportar PDF institucional</h2>
-              </div>
-              <button
-                type="button"
-                className="v4-rep-modal-close"
-                aria-label="Fechar"
-                onClick={() => setPdfModalOpen(false)}
-              >
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  close
-                </span>
-              </button>
+          <form onSubmit={handleConfirmPdf} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div className="v4-rep-check-list">
+              <label className="v4-rep-check-item">
+                <input
+                  type="checkbox"
+                  checked={includeHeader}
+                  onChange={(e) => setIncludeHeader(e.target.checked)}
+                />
+                <span>Cabeçalho com logo do organizador e resumo do evento</span>
+              </label>
+
+              <label className="v4-rep-check-item">
+                <input
+                  type="checkbox"
+                  checked={includeKpis}
+                  onChange={(e) => setIncludeKpis(e.target.checked)}
+                />
+                <span>Indicadores gerais (inscritos, presentes, ausentes e no dia)</span>
+              </label>
+
+              <label className="v4-rep-check-item">
+                <input
+                  type="checkbox"
+                  checked={includeOrgCoverage}
+                  onChange={(e) => setIncludeOrgCoverage(e.target.checked)}
+                />
+                <span>Quantidade de órgãos inscritos e presentes</span>
+              </label>
+
+              <label className="v4-rep-check-item">
+                <input
+                  type="checkbox"
+                  checked={includeOrgRanking}
+                  onChange={(e) => setIncludeOrgRanking(e.target.checked)}
+                />
+                <span>Ranking de órgãos com maior participação</span>
+              </label>
+
+              <label className="v4-rep-check-item">
+                <input
+                  type="checkbox"
+                  checked={includeOrgTable}
+                  onChange={(e) => setIncludeOrgTable(e.target.checked)}
+                />
+                <span>Tabela detalhada por órgão</span>
+              </label>
+
+              <label className="v4-rep-check-item">
+                <input
+                  type="checkbox"
+                  checked={includeNominalList}
+                  onChange={(e) => setIncludeNominalList(e.target.checked)}
+                />
+                <span>Lista nominal de participantes presentes</span>
+              </label>
+
+              <label className="v4-rep-check-item">
+                <input
+                  type="checkbox"
+                  checked={includeFooter}
+                  onChange={(e) => setIncludeFooter(e.target.checked)}
+                />
+                <span>Rodapé institucional com logo da ATI</span>
+              </label>
             </div>
 
-            <form onSubmit={handleConfirmPdf} className="v4-rep-modal-body">
-              <p className="v4-rep-modal-desc">
-                Selecione as seções que deseja incluir no documento PDF institucional:
-              </p>
-
-              <div className="v4-rep-check-list">
-                <label className="v4-rep-check-item">
-                  <input
-                    type="checkbox"
-                    checked={includeHeader}
-                    onChange={(e) => setIncludeHeader(e.target.checked)}
-                  />
-                  <span>Cabeçalho com logo do organizador e resumo do evento</span>
-                </label>
-
-                <label className="v4-rep-check-item">
-                  <input
-                    type="checkbox"
-                    checked={includeKpis}
-                    onChange={(e) => setIncludeKpis(e.target.checked)}
-                  />
-                  <span>Indicadores gerais (inscritos, presentes, ausentes e no dia)</span>
-                </label>
-
-                <label className="v4-rep-check-item">
-                  <input
-                    type="checkbox"
-                    checked={includeOrgCoverage}
-                    onChange={(e) => setIncludeOrgCoverage(e.target.checked)}
-                  />
-                  <span>Quantidade de órgãos inscritos e presentes</span>
-                </label>
-
-                <label className="v4-rep-check-item">
-                  <input
-                    type="checkbox"
-                    checked={includeOrgRanking}
-                    onChange={(e) => setIncludeOrgRanking(e.target.checked)}
-                  />
-                  <span>Ranking de órgãos com maior participação</span>
-                </label>
-
-                <label className="v4-rep-check-item">
-                  <input
-                    type="checkbox"
-                    checked={includeOrgTable}
-                    onChange={(e) => setIncludeOrgTable(e.target.checked)}
-                  />
-                  <span>Tabela detalhada por órgão</span>
-                </label>
-
-                <label className="v4-rep-check-item">
-                  <input
-                    type="checkbox"
-                    checked={includeNominalList}
-                    onChange={(e) => setIncludeNominalList(e.target.checked)}
-                  />
-                  <span>Lista nominal de participantes presentes</span>
-                </label>
-
-                <label className="v4-rep-check-item">
-                  <input
-                    type="checkbox"
-                    checked={includeFooter}
-                    onChange={(e) => setIncludeFooter(e.target.checked)}
-                  />
-                  <span>Rodapé institucional com logo da ATI</span>
-                </label>
-              </div>
-
-              <div className="v4-rep-modal-foot">
-                <button
-                  type="button"
-                  className="v4-rep-btn-outline"
-                  onClick={() => setPdfModalOpen(false)}
-                >
-                  Cancelar
-                </button>
-                <button type="submit" className="v4-rep-btn-primary">
-                  <span className="material-symbols-outlined" aria-hidden="true">
-                    description
-                  </span>
-                  <span>Gerar PDF institucional</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="v4-dialog-actions">
+              <button
+                type="button"
+                className="v4-btn-secondary"
+                onClick={() => setPdfModalOpen(false)}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="v4-btn-primary">
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  description
+                </span>
+                <span>Gerar PDF institucional</span>
+              </button>
+            </div>
+          </form>
+        </V4Dialog>
       )}
 
       {toast && (

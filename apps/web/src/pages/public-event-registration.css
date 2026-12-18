@@ -1109,3 +1109,70 @@
     width: 100%;
   }
 }
+
+/* Smart Lookup & Inline Signup helpers */
+.v4-per-lookup-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.v4-per-lookup-row .v4-reg-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.v4-per-auth-divider {
+  padding-top: 14px;
+  border-top: 1px solid var(--v4-outline-variant);
+}
+
+.v4-per-pass-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v4-per-forgot-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--v4-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.v4-per-forgot-btn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.v4-per-signup-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: #eef4ff;
+  border: 1px solid rgba(10, 37, 88, 0.16);
+  color: #0a2558;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.v4-per-signup-hint .material-symbols-outlined {
+  font-size: 20px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.v4-per-signup-hint p {
+  margin: 0;
+}
+
+:root[data-theme='dark'] .v4-per-signup-hint {
+  background-color: rgba(21, 94, 239, 0.18);
+  border-color: rgba(147, 197, 253, 0.28);
+  color: #dbeafe;
+}
